@@ -234,3 +234,21 @@ def test_new_controller_is_in_both_pr_and_full_release_lint_scopes():
     assert all(
         path in lint["run"] for path in ["release/pr_ci.py", "release/pr_ci_pytest.py", "release/contract_canary.py"]
     )
+
+
+def test_main_revalidation_uses_trusted_main_reader_and_reports_plan_failure():
+    jobs = workflow("ci.yml")["jobs"]
+    reader = next(step for step in jobs["typescript-ownership"]["steps"]
+                  if step.get("with", {}).get("path") == "reader")
+    assert reader["with"]["ref"] == "${{ github.event.pull_request.base.sha || github.sha }}"
+    steps = jobs["complete"]["steps"]
+    require = next(i for i, step in enumerate(steps) if step.get("name") == "Require a successful plan")
+    download = next(i for i, step in enumerate(steps)
+                    if step.get("with", {}).get("path") == "incoming/pr-ci")
+    assert require < download
+    assert steps[require]["env"]["PLAN_RESULT"] == "${{ needs.plan.result }}"
+    baseline = next(step for step in jobs["core-check-inputs"]["steps"]
+                    if step.get("id") == "freeze")
+    assert baseline["env"]["BASELINE_SHA"] == (
+        "${{ github.event.pull_request.base.sha || needs.plan.outputs.base-sha }}"
+    )

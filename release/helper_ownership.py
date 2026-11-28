@@ -42,17 +42,18 @@ def freeze(args):
             "Base policy differs from the reader",
         )
         canary.require(
-            plan["mode"] == "pull-request"
+            plan["mode"] in {"pull-request", "main-revalidation"}
             and plan["candidate_sha"] == sha
             and "typescript-ownership" in plan["jobs"],
             "Conditional ownership was not selected",
         )
+        reader_sha = plan["base_sha"] if plan["mode"] == "pull-request" else plan["candidate_sha"]
         canary.require(
             canary.git_output(Path(__file__).resolve().parents[1], "rev-parse", "HEAD")
             .decode()
             .strip()
-            == plan["base_sha"],
-            "PR ownership reader must come from the trusted base",
+            == reader_sha,
+            "Ownership reader differs from the trusted planner checkout",
         )
         canary.verify_pr_source(
             checkout,
