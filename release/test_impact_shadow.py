@@ -317,8 +317,10 @@ class FixtureGit:
 
     def fixture(self, function, project: Path):
         """Give only this fixture generator its own subprocess binding."""
+        templates = self.templates
         if (
-            not self.identity
+            templates is None
+            or not self.identity
             or function.__name__ != "tmp_project"
             or Path(function.__code__.co_filename).resolve()
             != self.root / "tests/conftest.py"
@@ -386,7 +388,7 @@ class FixtureGit:
                 # Git never opens the shared template directory. Recreate the
                 # reviewed bytes in a fresh private directory for this one init.
                 with tempfile.TemporaryDirectory(dir=self.scratch) as private:
-                    for name, (data, mode) in sorted(self.templates.items()):
+                    for name, (data, mode) in sorted(templates.items()):
                         target = Path(private) / name
                         if mode:
                             target.write_bytes(data)
