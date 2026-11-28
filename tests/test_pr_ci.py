@@ -1164,7 +1164,7 @@ def test_pr_source_evidence_requires_actual_tree_and_both_parents(tmp_path, poli
         pr_evidence.compare(root,local,plan,merge,tree)
 
 
-def test_main_revalidates_actual_merge_after_main_advances(tmp_path, policy, sources):
+def test_main_revalidates_actual_merge_after_main_advances(tmp_path, monkeypatch, policy, sources):
     sources["tests/test_other.py"] = b"def test_other(): pass\n"
     root, trusted, event, tested_candidate = fixture_repository(tmp_path, policy, sources)
     plan = ci.make_plan(root, trusted, event, tested_candidate, "owner/repo", 100, 2)
@@ -1200,6 +1200,9 @@ def test_main_revalidates_actual_merge_after_main_advances(tmp_path, policy, sou
         "tests/test_unrelated.py",
     ]
     assert "reuse" not in result
+    monkeypatch.setenv("GITHUB_REPOSITORY", result["repository"])
+    monkeypatch.setenv("GITHUB_RUN_ID", str(result["run_id"]))
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", str(result["run_attempt"]))
     path = trusted / "plan.json"
     ci.write_json(path, result)
     assert ci.verify_plan(path, ci.digest(path.read_bytes()), root) == result
