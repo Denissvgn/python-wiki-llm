@@ -1,0 +1,41 @@
+name: Test execution shadow
+"on":
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  shadow:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          # workflow_run supplies the trusted default-branch commit.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Compare recorded execution with the full Ubuntu test result
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "${{ steps.python.outputs.python-path }}" -m venv .venv
+          .venv/bin/python -I release/test_impact_hosted.py --output "${RUNNER_TEMP}/test-impact-shadow.json"
+      - name: Retain the advisory result
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          archive: true
+          name: test-impact-shadow
+          path: ${{ runner.temp }}/test-impact-shadow.json
+          if-no-files-found: error
+          retention-days: 30
