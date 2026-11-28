@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 from bisect import bisect_left
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import importlib.metadata
 import math
@@ -16,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Sequence
 import xml.etree.ElementTree as ET
@@ -109,7 +111,37 @@ def recorder_environment() -> dict:
     }
 
 
-def record_worker(root: Path, path: str, output: Path) -> None:
+OPAQUE_STOP = 78
+# Unknown program names and arguments are deliberately omitted from the map.
+PROGRAM_FAMILIES = {
+    "git",
+    "node",
+    "npm",
+    "bash",
+    "sh",
+    "go",
+    "cargo",
+    "rustc",
+    "ghc",
+    "docker",
+    "llm-wiki",
+}
+
+
+def process_family(event: str, args: tuple) -> str:
+    if event not in {"subprocess.Popen", "os.posix_spawn", "os.exec"} or not args:
+        return "unknown"
+    if not isinstance(args[0], (str, bytes)):
+        return "unknown"
+    name = os.path.basename(os.fsdecode(args[0])).lower().removesuffix(".exe")
+    if re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", name):
+        return "python"
+    return name if name in PROGRAM_FAMILIES else "other"
+
+
+def record_worker(
+    root: Path, path: str, output: Path, *, control: bool = False
+) -> None:
     """Measure one test module in its own interpreter, including collection."""
     import coverage
     import pytest
@@ -117,12 +149,46 @@ def record_worker(root: Path, path: str, output: Path) -> None:
     class Observer:
         outcomes: dict[str, str] = {}
         collected: set[str] = set()
-        opaque = False
+        first_process: dict | None = None
+        phase = "startup"
+        collection_done: float | None = None
+        counts: Counter[str] = Counter()
+        lock = threading.Lock()
         documents: set[str] = set()
 
         def audit(self, event, args):
             if event in PROCESS_EVENTS:
-                self.opaque = True
+                with self.lock:
+                    if self.first_process is None:
+                        self.first_process = {
+                            "event": event,
+                            "family": process_family(event, args),
+                            "phase": self.phase,
+                            "seconds": round(time.monotonic() - started, 3),
+                        }
+                    if not control:
+                        # The launch has not happened yet. Never unwind through pytest,
+                        # which could catch an exception and continue running the file.
+                        ci.write_json(
+                            output,
+                            {
+                                "status": "subprocess",
+                                "seconds": None,
+                                "files": {},
+                                "documents": [],
+                                "collected": len(self.collected),
+                                "early_stopped": True,
+                                "diagnostics": {
+                                    **self.diagnostics(),
+                                    "loaded_product_modules": sum(
+                                        name.partition(".")[0]
+                                        in {"llm_wiki_cli", "llm_wiki_engine"}
+                                        for name in tuple(sys.modules)
+                                    ),
+                                },
+                            },
+                        )
+                        os._exit(OPAQUE_STOP)
             elif event == "open" and isinstance(args[0], str):
                 path = os.path.abspath(args[0])
                 prefix = str(root) + os.sep
@@ -131,10 +197,42 @@ def record_worker(root: Path, path: str, output: Path) -> None:
                     if document_path(relative):
                         self.documents.add(relative)
 
+        def diagnostics(self):
+            return {
+                "first_process": self.first_process,
+                "phase_outcomes": dict(self.counts),
+                "reported_cases": len(self.outcomes),
+                "full_control": control,
+                "document_paths_observed": len(self.documents),
+                "collection_finished_seconds": self.collection_done,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+            }
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_collection(self, session):
+            self.phase = "collection"
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_setup(self, item):
+            self.phase = "setup"
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_call(self, item):
+            self.phase = "call"
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_teardown(self, item):
+            self.phase = "teardown"
+
+        def pytest_sessionfinish(self, session):
+            self.phase = "session-finish"
+
         def pytest_collection_finish(self, session):
             self.collected = {item.nodeid for item in session.items}
+            self.collection_done = round(time.monotonic() - started, 3)
 
         def pytest_runtest_logreport(self, report):
+            self.counts[f"{report.when}.{report.outcome}"] += 1
             if report.outcome != "passed" or report.when == "call":
                 self.outcomes[report.nodeid] = report.outcome
 
@@ -184,7 +282,7 @@ def record_worker(root: Path, path: str, output: Path) -> None:
         and observer.collected
         and observer.collected == observer.outcomes.keys()
         and all(status == "passed" for status in observer.outcomes.values())
-        and not observer.opaque
+        and observer.first_process is None
         and files
     )
     ci.write_json(
@@ -193,10 +291,19 @@ def record_worker(root: Path, path: str, output: Path) -> None:
             "status": "complete"
             if complete
             else "subprocess"
-            if observer.opaque
+            if observer.first_process is not None
             else "incomplete",
             "seconds": round(time.monotonic() - started, 3),
             "collected": len(observer.collected),
+            "early_stopped": False,
+            "diagnostics": {
+                **observer.diagnostics(),
+                "pytest_exit": int(result),
+                "foreign_package": foreign_package,
+                "product_files": len(files),
+                "collection_matches": observer.collected == observer.outcomes.keys(),
+                "collected_any": bool(observer.collected),
+            },
             "files": files if complete else {},
             "documents": sorted(observer.documents) if complete else [],
         },
@@ -204,7 +311,12 @@ def record_worker(root: Path, path: str, output: Path) -> None:
 
 
 def record(
-    root: Path, output: Path, profile: str, paths: Sequence[str], jobs: int, timeout: int
+    root: Path,
+    output: Path,
+    profile: str,
+    paths: Sequence[str],
+    jobs: int,
+    timeout: int,
 ) -> dict:
     revision = ci.git(root, "rev-parse", "HEAD").decode().strip()
     ci.require(
@@ -251,6 +363,10 @@ def record(
     def run_file(item: tuple[int, str]):
         index, path = item
         raw = output / f"{index}.json"
+        # A rotating, reproducible 1/32 full-run sample provides timing and
+        # rejection controls without using partial durations as test weights.
+        control = int(ci.digest(f"{revision}:{path}".encode())[:8], 16) % 32 == 0
+        worker_started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="test-impact-") as scratch:
             environment = {**env, "TMPDIR": scratch, "TEMP": scratch, "TMP": scratch}
             with (output / f"{index}.log").open("wb") as log:
@@ -264,6 +380,7 @@ def record(
                         str(root),
                         path,
                         str(raw),
+                        *(["--control"] if control else []),
                     ],
                     cwd=root,
                     env=environment,
@@ -283,8 +400,32 @@ def record(
                             pass
                         process.wait()
                         return {"status": "timeout", "seconds": timeout, "files": {}}
-                if status == 0 and raw.is_file():
-                    return ci.read_json(raw)
+                if status == OPAQUE_STOP and os.name == "posix":
+                    # The worker owns this session. Clean up any descendants
+                    # still in its process group before deleting its scratch.
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                if status in {0, OPAQUE_STOP} and raw.is_file():
+                    entry = ci.read_json(raw)
+                    if status == OPAQUE_STOP:
+                        if not (
+                            entry.get("early_stopped") is True
+                            and entry.get("status") == "subprocess"
+                            and entry.get("seconds") is None
+                            and not entry.get("files")
+                            and not entry.get("documents")
+                        ):
+                            return {
+                                "status": "unavailable",
+                                "seconds": None,
+                                "files": {},
+                            }
+                    entry["worker_wall_seconds"] = round(
+                        time.monotonic() - worker_started, 3
+                    )
+                    return entry
         return {"status": "unavailable", "seconds": None, "files": {}}
 
     observed: dict[str, int] = {}
@@ -292,8 +433,10 @@ def record(
     documents: dict[str, int] = {}
     definitions: dict[str, dict] = {}
     rows = []
+    aggregation_seconds = 0.0
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for position, entry in enumerate(pool.map(run_file, enumerate(tests))):
+            aggregating = time.monotonic()
             rows.append(
                 {k: v for k, v in entry.items() if k not in {"files", "documents"}}
             )
@@ -316,6 +459,7 @@ def record(
                     if index < len(lines) and lines[index] <= last:
                         key = f"{path}:{name}"
                         hits[key] = hits.get(key, 0) | 1 << position
+            aggregation_seconds += time.monotonic() - aggregating
     ci.require(
         not ci.git(root, "status", "--porcelain", "--untracked-files=no").strip(),
         "recording modified tracked inputs",
@@ -331,6 +475,7 @@ def record(
         "test_files": tests,
         "records": rows,
         "worker_count": jobs,
+        "aggregation_seconds": round(aggregation_seconds, 3),
         "wall_seconds": round(time.monotonic() - started, 3),
         "files": {path: format(mask, "x") for path, mask in sorted(observed.items())},
         "symbols": {symbol: format(mask, "x") for symbol, mask in sorted(hits.items())},
@@ -668,6 +813,7 @@ def main() -> int:
     worker.add_argument("root", type=Path)
     worker.add_argument("path")
     worker.add_argument("output", type=Path)
+    worker.add_argument("--control", action="store_true")
     recording = commands.add_parser("record")
     recording.add_argument("--root", type=Path, default=Path.cwd())
     recording.add_argument("--output", type=Path, required=True)
@@ -686,7 +832,7 @@ def main() -> int:
     replay.add_argument("--historical", action="store_true")
     args = parser.parse_args()
     if args.command == "worker":
-        record_worker(args.root.resolve(), args.path, args.output)
+        record_worker(args.root.resolve(), args.path, args.output, control=args.control)
     elif args.command == "record":
         record(
             args.root.resolve(),

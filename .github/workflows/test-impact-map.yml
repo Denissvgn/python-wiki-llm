@@ -3,18 +3,23 @@ name: Test execution map
   schedule:
     - cron: '35 2 * * *'
   workflow_dispatch:
+    inputs:
+      compare_main:
+        description: Measure this ref's recorder on the current main test suite
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: test-impact-map-main
+  group: test-impact-map-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   record:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.compare_main)
     name: Record Ubuntu execution (${{ matrix.profile }})
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -46,6 +51,16 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         with:
           persist-credentials: false
+      - name: Stage the comparison recorder
+        if: inputs.compare_main
+        run: |
+          mkdir -p "${RUNNER_TEMP}/recorder"
+          cp release/{pr_ci,test_impact_shadow}.py "${RUNNER_TEMP}/recorder/"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: inputs.compare_main
+        with:
+          ref: main
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         id: python
         if: steps.existing.outputs.skip != 'true'
@@ -64,12 +79,15 @@ jobs:
         env:
           PROFILE: ${{ matrix.profile }}
           PYTHONUTF8: '1'
+          COMPARISON: ${{ inputs.compare_main }}
           PYTHONIOENCODING: utf-8
           LLM_WIKI_CACHE_DIR: ${{ runner.temp }}/test-impact-helpers
         run: |
           jobs=$(nproc)
           if (( jobs > 4 )); then jobs=4; fi
-          .venv/bin/python -I release/test_impact_shadow.py record --profile "$PROFILE" --jobs "$jobs" --output "${RUNNER_TEMP}/test-impact-map"
+          recorder=release/test_impact_shadow.py
+          if [[ "$COMPARISON" == true ]]; then recorder="${RUNNER_TEMP}/recorder/test_impact_shadow.py"; fi
+          .venv/bin/python -I "$recorder" record --profile "$PROFILE" --jobs "$jobs" --output "${RUNNER_TEMP}/test-impact-map"
       - name: Retain the advisory map
         if: steps.existing.outputs.skip != 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
