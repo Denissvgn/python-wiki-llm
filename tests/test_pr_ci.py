@@ -1162,3 +1162,49 @@ def test_pr_source_evidence_requires_actual_tree_and_both_parents(tmp_path, poli
         tree["tree"][0]["sha" if changed == "blob" else "mode"] = "0"*40 if changed == "blob" else "100777"
     with pytest.raises(ValueError):
         pr_evidence.compare(root,local,plan,merge,tree)
+
+
+def test_main_revalidates_actual_merge_after_main_advances(tmp_path, monkeypatch, policy, sources):
+    sources["tests/test_other.py"] = b"def test_other(): pass\n"
+    root, trusted, event, tested_candidate = fixture_repository(tmp_path, policy, sources)
+    plan = ci.make_plan(root, trusted, event, tested_candidate, "owner/repo", 100, 2)
+    # An optional check from the PR receipt must execute again on the actual merge.
+    plan["lanes"]["ubuntu"]["selectors"].append("tests/test_unrelated.py")
+    receipt = {
+        "schema": ci.SCHEMA,
+        "kind": "complete",
+        "status": "passed",
+        "qualification": False,
+        "plan_sha256": ci.digest(ci.canonical(plan) + b"\n"),
+        **{key: plan[key] for key in (
+            "repository", "candidate_sha", "candidate_tree", "policy_sha256",
+            "head_sha", "base_sha", "run_id", "run_attempt",
+        )},
+    }
+    client = HostedFixture(plan, receipt)
+    git(root, "checkout", "--detach", plan["base_sha"])
+    (root / "README.md").write_text("A concurrent documentation change.\n")
+    landed_base = commit(root, "advance main before the PR lands")
+    git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "merge", "--no-ff", "-qm", "actual merge", plan["head_sha"])
+    candidate = git(root, "rev-parse", "HEAD")
+    client.pr["merge_commit_sha"] = candidate
+
+    result = ci.reuse_main(root, trusted, candidate, "owner/repo", 200, 1, client)
+    assert result["mode"] == "main-revalidation"
+    assert result["previous_pr"]["candidate_tree"] == plan["candidate_tree"]
+    assert result["candidate_tree"] == git(root, "rev-parse", "HEAD^{tree}")
+    assert result["base_sha"] == landed_base
+    assert result["lanes"]["ubuntu"]["selectors"] == [
+        "tests/test_api.py", "tests/test_docs.py", "tests/test_query.py",
+        "tests/test_unrelated.py",
+    ]
+    assert "reuse" not in result
+    monkeypatch.setenv("GITHUB_REPOSITORY", result["repository"])
+    monkeypatch.setenv("GITHUB_RUN_ID", str(result["run_id"]))
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", str(result["run_attempt"]))
+    path = trusted / "plan.json"
+    ci.write_json(path, result)
+    assert ci.verify_plan(path, ci.digest(path.read_bytes()), root) == result
+    with pytest.raises(ci.SelectionError, match="missing or unexpected native test report"):
+        ci.aggregate(result, {job: {"result": "success"} for job in [*result["jobs"], "plan", "test"]}, {})

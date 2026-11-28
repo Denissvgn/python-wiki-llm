@@ -72,6 +72,7 @@ jobs:
     outputs:
       plan-sha256: ${{ steps.select.outputs.plan-sha256 }}
       policy-sha256: ${{ steps.select.outputs.policy-sha256 }}
+      base-sha: ${{ steps.select.outputs.base-sha }}
       has-tests: ${{ steps.select.outputs.has-tests }}
       matrix: ${{ steps.select.outputs.matrix }}
       typescript-ownership: ${{ steps.select.outputs.typescript-ownership }}
@@ -172,7 +173,7 @@ jobs:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         path: reader
-        ref: ${{ github.event.pull_request.base.sha }}
+        ref: ${{ github.event.pull_request.base.sha || github.sha }}
         persist-credentials: false
     - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
@@ -690,8 +691,6 @@ jobs:
         persist-credentials: false
     - name: Use the trusted affected-contract decision
       id: changes
-      env:
-        BASELINE_SHA: ${{ github.event.pull_request.base.sha }}
       run: echo "enabled=true" >> "${GITHUB_OUTPUT}"
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       if: ${{ steps.changes.outputs.enabled == 'true' }}
@@ -701,7 +700,7 @@ jobs:
       id: freeze
       if: ${{ steps.changes.outputs.enabled == 'true' }}
       env:
-        BASELINE_SHA: ${{ github.event.pull_request.base.sha }}
+        BASELINE_SHA: ${{ github.event.pull_request.base.sha || needs.plan.outputs.base-sha }}
       run: python -I release/core_check_performance.py freeze --baseline "${BASELINE_SHA}" --candidate "${GITHUB_SHA}"
         --output core-check-inputs
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -830,6 +829,14 @@ jobs:
         python-version: '3.13'
     - name: Create gate environment
       run: '"${{ steps.python.outputs.python-path }}" -m venv .venv'
+    - name: Require a successful plan
+      env:
+        PLAN_RESULT: ${{ needs.plan.result }}
+      run: |
+        if [[ "$PLAN_RESULT" != success ]]; then
+          echo "::error::CI selection failed. See Select affected PR contracts for the cause."
+          exit 1
+        fi
     - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
         name: pr-ci-plan-${{ github.run_attempt }}

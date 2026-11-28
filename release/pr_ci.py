@@ -257,7 +257,10 @@ def policy_identity(directory: Path) -> str:
 
 
 def policy_load(directory: Path) -> dict:
-    value = read_json(directory / "pr-ci-policy.json")
+    return validate_policy(read_json(directory / "pr-ci-policy.json"))
+
+
+def validate_policy(value: dict) -> dict:
     require(
         isinstance(value, dict)
         and set(value) == {"schema", "revision", "groups", "rules", "owners", "always"}
@@ -267,7 +270,7 @@ def policy_load(directory: Path) -> dict:
         "invalid trusted selection policy",
     )
     require(
-        isinstance(value["groups"], dict) and value["groups"], "empty suite registry"
+        isinstance(value["groups"], dict) and bool(value["groups"]), "empty suite registry"
     )
     for name, group in value["groups"].items():
         require(
@@ -883,6 +886,38 @@ def additive_floor(floor: dict, effective: dict) -> None:
     )
 
 
+def add_selection(current: dict, addition: dict) -> dict:
+    """Combine test and producer obligations without discarding earlier coverage."""
+    candidate = json.loads(canonical(current))
+    for field in ("groups", "jobs", "typescript_families"):
+        candidate[field] = sorted(set(candidate[field]) | set(addition[field]))
+    for lane, value in addition["lanes"].items():
+        if lane not in candidate["lanes"]:
+            candidate["lanes"][lane] = value
+        else:
+            target = candidate["lanes"][lane]
+            target["selectors"] = compact(
+                set(target["selectors"]) | set(value["selectors"])
+            )
+            target["helpers"] = sorted(
+                set(target["helpers"]) | set(value["helpers"])
+            )
+            target["profile"] = ",".join(
+                sorted(
+                    set(target["profile"].split(","))
+                    | set(value["profile"].split(","))
+                )
+            )
+    edge_map = {
+        canonical(e): e
+        for e in [*candidate["skip_edges"], *addition["skip_edges"]]
+    }
+    candidate["skip_edges"] = sorted(
+        edge_map.values(), key=lambda e: (e["lane"], e["node_id"], e["reason"])
+    )
+    return candidate
+
+
 def impact_module(directory: Path):
     spec = importlib.util.spec_from_file_location(
         "trusted_pr_ci_impact", directory / "pr_ci_impact.py"
@@ -986,33 +1021,7 @@ def enrich_impact(
                 read_json(directory / "skip-allowlist.json"),
                 imports_index=imports_index,
             )
-            candidate = json.loads(canonical(current))
-            for field in ("groups", "jobs", "typescript_families"):
-                candidate[field] = sorted(set(candidate[field]) | set(addition[field]))
-            for lane, value in addition["lanes"].items():
-                if lane not in candidate["lanes"]:
-                    candidate["lanes"][lane] = value
-                else:
-                    target = candidate["lanes"][lane]
-                    target["selectors"] = compact(
-                        set(target["selectors"]) | set(value["selectors"])
-                    )
-                    target["helpers"] = sorted(
-                        set(target["helpers"]) | set(value["helpers"])
-                    )
-                    target["profile"] = ",".join(
-                        sorted(
-                            set(target["profile"].split(","))
-                            | set(value["profile"].split(","))
-                        )
-                    )
-            edge_map = {
-                canonical(e): e
-                for e in [*candidate["skip_edges"], *addition["skip_edges"]]
-            }
-            candidate["skip_edges"] = sorted(
-                edge_map.values(), key=lambda e: (e["lane"], e["node_id"], e["reason"])
-            )
+            candidate = add_selection(current, addition)
             selected = {
                 s.partition("::")[0]
                 for lane in candidate["lanes"].values()
@@ -1179,7 +1188,7 @@ def verify_plan(path: Path, expected: str, root: Path | None = None) -> dict:
         )
     require(
         plan.get("schema") == SCHEMA
-        and plan.get("mode") in {"pull-request", "main-reuse"}
+        and plan.get("mode") in {"pull-request", "main-reuse", "main-revalidation"}
         and plan.get("qualification") is False,
         "not a nonqualifying selection receipt",
     )
@@ -1330,7 +1339,7 @@ def verify_lane(
 def run_lane(args: argparse.Namespace) -> None:
     plan = verify_plan(args.plan, args.expected_sha256, args.root)
     require(
-        plan["mode"] == "pull-request" and args.lane in plan["lanes"],
+        plan["mode"] in {"pull-request", "main-revalidation"} and args.lane in plan["lanes"],
         "lane was not selected",
     )
     lane = plan["lanes"][args.lane]
@@ -1555,7 +1564,7 @@ def reuse_main(
     attempt: int,
     client=None,
 ) -> dict:
-    """Authenticate an exact-tree merged PR; never run or qualify downloaded code."""
+    """Reuse exact-tree evidence or select fresh checks for an authenticated merge."""
     hosted = hosted_module(directory)
     require(
         SHA.fullmatch(candidate) is not None
@@ -1691,10 +1700,11 @@ def reuse_main(
             value.get("repository") == repository
             and value.get("head_sha") == pr["head"]["sha"]
             and value.get("base_sha") == pr["base"]["sha"]
-            and value.get("candidate_tree") == current_tree
+            and value.get("candidate_tree") == receipt["candidate_tree"]
+            and SHA.fullmatch(receipt["candidate_tree"]) is not None
             and value.get("run_id") == run["id"]
             and value.get("run_attempt") == run["run_attempt"],
-            "PR evidence tree/base/head/run differs",
+            "PR evidence tree/base/head/run binding differs",
         )
     require(
         receipt["plan_sha256"] == digest(canonical(old_plan) + b"\n"),
@@ -1718,9 +1728,8 @@ def reuse_main(
         bool(latest_runs) and max(r["id"] for r in latest_runs) == run["id"],
         "a newer PR run invalidates receipt reuse",
     )
-    return {
+    identity = {
         "schema": SCHEMA,
-        "mode": "main-reuse",
         "repository": repository,
         "candidate_sha": candidate,
         "candidate_tree": current_tree,
@@ -1729,18 +1738,61 @@ def reuse_main(
         "policy_sha256": policy_identity(directory),
         "run_id": run_id,
         "run_attempt": attempt,
+        "qualification": False,
+    }
+    evidence = {
+        "run_id": run["id"],
+        "run_attempt": run["run_attempt"],
+        "artifact_id": artifact["id"],
+        "artifact_sha256": digest(raw),
+        "candidate_tree": receipt["candidate_tree"],
+    }
+    if receipt["candidate_tree"] != current_tree:
+        return revalidate_main(root, identity, old_plan, evidence)
+    return {
+        **identity,
+        "mode": "main-reuse",
         "lanes": {},
         "jobs": ["activation-proof", "wiki-integrity"],
         "skip_edges": [],
-        "qualification": False,
-        "reuse": {
-            "run_id": run["id"],
-            "run_attempt": run["run_attempt"],
-            "artifact_id": artifact["id"],
-            "artifact_sha256": digest(raw),
-            "candidate_tree": current_tree,
-        },
+        "reuse": evidence,
     }
+
+
+def revalidate_main(root: Path, identity: dict, pr_plan: dict, evidence: dict) -> dict:
+    """Select fresh checks for a merge that landed on a newer base."""
+    candidate = identity["candidate_sha"]
+    tested_base = identity["base_sha"]
+    require(SHA.fullmatch(tested_base) is not None, "invalid tested PR base")
+    parents = git(root, "show", "-s", "--format=%P", candidate).decode().split()
+    require(
+        len(parents) == 2 and parents[1] == identity["head_sha"] and parents[0] != tested_base,
+        "changed PR test tree requires a merge onto a newer base",
+    )
+    landed_base = parents[0]
+    git(root, "merge-base", "--is-ancestor", tested_base, landed_base)
+
+    policy = validate_policy(strict_json(git(root, "show", f"{landed_base}:release/pr-ci-policy.json")))
+    allowlist = strict_json(git(root, "show", f"{landed_base}:release/skip-allowlist.json"))
+    before = blobs(root, tree(root, tested_base))
+    after = blobs(root, tree(root, candidate))
+    rows = changes(root, tested_base, candidate)
+    # Include changes since the tested base and preserve the authenticated PR
+    # obligations. The old artifact supplies selectors, not passing results.
+    selected = add_selection(select(policy, before, after, rows, None, allowlist), pr_plan)
+    additive_floor(pr_plan, selected)
+    inventory = {p for p in after if p.startswith("tests/") and Path(p).name.startswith("test_")}
+    files = {s.partition("::")[0] for lane in selected["lanes"].values() for s in lane["selectors"]}
+    require(len(inventory) <= 1 or files != inventory, "main revalidation selects the complete test inventory")
+    return {
+        **identity,
+        **selected,
+        "mode": "main-revalidation",
+        "base_sha": landed_base,
+        "changes": rows,
+        "previous_pr": {**evidence, "base_sha": tested_base},
+    }
+
 
 
 def outputs(plan: dict, plan_path: Path) -> None:
@@ -1758,6 +1810,7 @@ def outputs(plan: dict, plan_path: Path) -> None:
     data = {
         "plan-sha256": digest(plan_path.read_bytes()),
         "policy-sha256": plan["policy_sha256"],
+        "base-sha": plan["base_sha"],
         "has-tests": str(bool(plan["lanes"])).lower(),
         "matrix": json.dumps(
             {
