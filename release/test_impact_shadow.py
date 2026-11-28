@@ -7,18 +7,23 @@ import ast
 from bisect import bisect_left
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import importlib.metadata
+import inspect
 import math
 import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
+import stat
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import types
 from typing import Any, Sequence
 import xml.etree.ElementTree as ET
 
@@ -139,12 +144,303 @@ def process_family(event: str, args: tuple) -> str:
     return name if name in PROGRAM_FAMILIES else "other"
 
 
+def _custom_git_environment() -> bool:
+    for key, value in os.environ.items():
+        if key in {"GIT_PAGER", "GIT_TERMINAL_PROMPT"}:
+            continue
+        # setup-python supplies its interpreter's library directory. Git's
+        # own environment below always omits it, including for the probe.
+        if key == "LD_LIBRARY_PATH" and value == str(Path(sys.base_prefix) / "lib"):
+            continue
+        if key.startswith(("LD_", "GIT_")):
+            return True
+    return False
+
+
+def _git_defaults(root: Path) -> str:
+    """Read only initialization options. Refuse configurations the fixture cannot mirror."""
+    if sys.platform != "linux" or Path(shutil.which("git") or "").resolve() != Path(
+        "/usr/bin/git"
+    ):
+        return ""
+    if _custom_git_environment():
+        return ""
+    result = subprocess.run(
+        [
+            "/usr/bin/git",
+            "--no-pager",
+            "config",
+            "--null",
+            "--get-regexp",
+            r"^(init\.|extensions\.|core\.(sharedrepository|hookspath|prefersymlinkrefs)$)",
+        ],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        env={k: v for k, v in os.environ.items() if not k.startswith("LD_")},
+        timeout=5,
+    )
+    if result.returncode == 1 and not result.stdout:
+        return "default"
+    if result.returncode != 0:
+        return ""
+    branch = "default"
+    for item in result.stdout.rstrip(b"\0").split(b"\0"):
+        key, _, value = item.partition(b"\n")
+        if key != b"init.defaultbranch" or not re.fullmatch(
+            rb"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", value
+        ):
+            return ""
+        branch = "branch:" + value.decode("ascii")
+    return branch
+
+
+# Only this reviewed generator gets a private subprocess binding. Fixture edits
+# require review before its operations can contribute complete trace evidence.
+TMP_PROJECT_SHA256 = "a13152b356140a423e905abfe9d90c887f7ab8bc2f8b3324381d5159f2c34281"
+
+
+# Fingerprints of relative filenames and file contents from Ubuntu's Git
+# 2.43.0 and git-core PPA 2.56.1 packages. Hosted images chmod /usr/share;
+# even stock templates must be verified and privately staged before use.
+STOCK_GIT_TEMPLATES = {
+    "9753bd49ac50f91f05bf5e4f75b72fe2bd8c101928528cf49d1d0a8e118bcdd0",
+    "79daee794d32f250a6e378842fc09cbf59a1fc96d00675c5f1cbeb93a55e482b",
+}
+
+
+def _stock_git_templates(source: Path) -> dict[str, tuple[bytes, int]] | None:
+    """Snapshot only the reviewed inactive template data, preserving Git's execute bit."""
+    if not hasattr(os, "O_NOFOLLOW"):
+        return None
+    entries: dict[str, tuple[bytes, int]] = {}
+    directories = [source]
+    try:
+        if source.resolve(strict=True) != source:
+            return None
+        while directories:
+            for item in directories.pop().iterdir():
+                name = item.relative_to(source).as_posix()
+                mode = item.lstat().st_mode
+                if name in {"branches", "hooks", "info"} and stat.S_ISDIR(mode):
+                    entries[name] = (b"", 0)
+                    directories.append(item)
+                    continue
+                if (
+                    len(entries) >= 32
+                    or not stat.S_ISREG(mode)
+                    or not (
+                        name in {"description", "info/exclude"}
+                        or (
+                            item.parent == source / "hooks" and item.suffix == ".sample"
+                        )
+                    )
+                ):
+                    return None
+                fd = os.open(item, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as stream:
+                    mode = os.fstat(stream.fileno()).st_mode
+                    if not stat.S_ISREG(mode):
+                        return None
+                    data = stream.read(32769)
+                if len(data) > 32768:
+                    return None
+                entries[name] = (data, 0o755 if mode & 0o111 else 0o644)
+    except (OSError, RuntimeError):
+        return None
+    manifest = hashlib.sha256()
+    for name, (data, mode) in sorted(entries.items()):
+        if mode:
+            manifest.update(os.fsencode(name) + b"\0" + hashlib.sha256(data).digest())
+    return entries if manifest.hexdigest() in STOCK_GIT_TEMPLATES else None
+
+
+class FixtureGit:
+    """Permit single, recorder-issued Git processes during tmp_project setup."""
+
+    def __init__(self, root: Path, defaults: str):
+        self.root = root
+        self.scratch = Path(tempfile.gettempdir()).resolve()
+        self.defaults = defaults
+        self.home = (os.environ.get("HOME"), os.environ.get("XDG_CONFIG_HOME"))
+        self.pending = threading.local()
+        self.completed: Counter[str] = Counter()
+        self.runner = subprocess.run
+        self.popen = subprocess.Popen
+        self.git = Path("/usr/bin/git")
+        self.identity = None
+        self.templates = None
+        if (
+            defaults
+            and sys.platform == "linux"
+            and self.git.is_file()
+            and self.scratch.name.startswith("test-impact-")
+            and self.scratch.stat().st_uid == os.getuid()
+            and stat.S_IMODE(self.scratch.stat().st_mode) == 0o700
+        ):
+            chain = (self.git, *self.git.parents)
+            if all(
+                not p.is_symlink()
+                and p.stat().st_uid == 0
+                and not p.stat().st_mode & 0o022
+                for p in chain
+            ):
+                self.templates = _stock_git_templates(
+                    Path("/usr/share/git-core/templates")
+                )
+                if self.templates is not None:
+                    self.identity = ci.digest(self.git.read_bytes())
+
+    def launch(self, command, project, env):
+        self.pending.event = (str(self.git), command.copy(), str(project), env.copy())
+        try:
+            result = subprocess.run(
+                command,
+                cwd=str(project),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                check=True,
+            )
+            if self.pending.event is not None:
+                raise RuntimeError("Missing fixture Git audit event")
+            return result
+        finally:
+            self.pending.event = None
+
+    def accepts(self, event: str, args: tuple) -> bool:
+        expected = getattr(self.pending, "event", None)
+        if expected is None or event != "subprocess.Popen" or args != expected:
+            return False
+        self.pending.event = None
+        return True
+
+    def fixture(self, function, project: Path):
+        """Give only this fixture generator its own subprocess binding."""
+        templates = self.templates
+        if (
+            templates is None
+            or not self.identity
+            or function.__name__ != "tmp_project"
+            or Path(function.__code__.co_filename).resolve()
+            != self.root / "tests/conftest.py"
+            or function.__globals__.get("subprocess") is not subprocess
+            or ci.digest(inspect.getsource(function).encode()) != TMP_PROJECT_SHA256
+            or project.resolve() != project
+            or not project.is_relative_to(self.scratch)
+            or project.is_relative_to(self.root)
+        ):
+            return function
+
+        expected = (
+            (["git", "init", str(project)], "init"),
+            (
+                ["git", "-C", str(project), "config", "user.email", "test@test.com"],
+                "email",
+            ),
+            (["git", "-C", str(project), "config", "user.name", "Test"], "name"),
+        )
+        step = 0
+        config = project / ".git/config"
+        config_bytes = None
+        # Invoke Git builtins in the private fixture directory with explicit
+        # configuration, template, hooks and executable. Inherited Git and
+        # loader overrides never enter an admitted child.
+        env = {
+            "PATH": "/usr/bin:/bin",
+            "LC_ALL": "C",
+            "HOME": str(self.scratch),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_ATTR_NOSYSTEM": "1",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_DIR": str(project / ".git"),
+            "GIT_WORK_TREE": str(project),
+        }
+
+        def run(*args, **kwargs):
+            nonlocal step, config_bytes
+            # Nonmatching calls go through the normal opaque-process path.
+            if (
+                subprocess.run is not self.runner
+                or subprocess.Popen is not self.popen
+                or step >= len(expected)
+                or args != (expected[step][0],)
+                or kwargs != {"capture_output": True, "check": True}
+                or project.resolve() != project
+                or Path.cwd() != self.root
+                or self.home
+                != (os.environ.get("HOME"), os.environ.get("XDG_CONFIG_HOME"))
+                or Path(shutil.which("git") or "").resolve() != self.git
+                or _custom_git_environment()
+            ):
+                return subprocess.run(*args, **kwargs)
+            _, operation = expected[step]
+            command = [
+                str(self.git),
+                "--no-pager",
+                "-c",
+                f"core.hooksPath={os.devnull}",
+            ]
+            if step == 0:
+                if not project.is_dir() or any(project.iterdir()):
+                    return subprocess.run(*args, **kwargs)
+                # Git never opens the shared template directory. Recreate the
+                # reviewed bytes in a fresh private directory for this one init.
+                with tempfile.TemporaryDirectory(dir=self.scratch) as private:
+                    for name, (data, mode) in sorted(templates.items()):
+                        target = Path(private) / name
+                        if mode:
+                            target.write_bytes(data)
+                            target.chmod(mode)
+                        else:
+                            target.mkdir()
+                    command.extend(["init", f"--template={private}"])
+                    if self.defaults.startswith("branch:"):
+                        command.append(
+                            "--initial-branch=" + self.defaults.removeprefix("branch:")
+                        )
+                    command.append(str(project))
+                    result = self.launch(command, project, env)
+            else:
+                if (
+                    config.resolve() != config
+                    or not config.is_file()
+                    or config.stat().st_nlink != 1
+                    or config.read_bytes() != config_bytes
+                ):
+                    return subprocess.run(*args, **kwargs)
+                command.extend(
+                    ["config", "--no-includes", "--file", str(config), *args[0][-2:]]
+                )
+                result = self.launch(command, project, env)
+            config_bytes = config.read_bytes()
+            self.completed[operation] += 1
+            step += 1
+            return result
+
+        return types.FunctionType(
+            function.__code__,
+            {**function.__globals__, "subprocess": types.SimpleNamespace(run=run)},
+            function.__name__,
+            function.__defaults__,
+            function.__closure__,
+        )
+
+
 def record_worker(
-    root: Path, path: str, output: Path, *, control: bool = False
+    root: Path,
+    path: str,
+    output: Path,
+    *,
+    control: bool = False,
+    git_defaults: str = "",
 ) -> None:
     """Measure one test module in its own interpreter, including collection."""
     import coverage
     import pytest
+
+    fixture_git = FixtureGit(root, git_defaults)
 
     class Observer:
         outcomes: dict[str, str] = {}
@@ -158,6 +454,8 @@ def record_worker(
 
         def audit(self, event, args):
             if event in PROCESS_EVENTS:
+                if fixture_git.accepts(event, args):
+                    return
                 with self.lock:
                     if self.first_process is None:
                         self.first_process = {
@@ -200,6 +498,8 @@ def record_worker(
         def diagnostics(self):
             return {
                 "first_process": self.first_process,
+                "verified_fixture_git": dict(fixture_git.completed),
+                "git_sha256": fixture_git.identity if fixture_git.completed else None,
                 "phase_outcomes": dict(self.counts),
                 "reported_cases": len(self.outcomes),
                 "full_control": control,
@@ -207,6 +507,20 @@ def record_worker(
                 "collection_finished_seconds": self.collection_done,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
             }
+
+        @pytest.hookimpl(hookwrapper=True)
+        def pytest_fixture_setup(self, fixturedef, request):
+            original = fixturedef.func
+            if (
+                fixturedef.argname == "tmp_project"
+                and "tmp_path" in fixturedef.argnames
+            ):
+                project = request.getfixturevalue("tmp_path") / "project"
+                fixturedef.func = fixture_git.fixture(original, project)
+            try:
+                yield
+            finally:
+                fixturedef.func = original
 
         @pytest.hookimpl(tryfirst=True)
         def pytest_collection(self, session):
@@ -360,6 +674,11 @@ def record(
     }
     env["PYTHONDONTWRITEBYTECODE"] = "1"
 
+    try:
+        git_defaults = _git_defaults(root)
+    except (OSError, subprocess.SubprocessError):
+        git_defaults = ""
+
     def run_file(item: tuple[int, str]):
         index, path = item
         raw = output / f"{index}.json"
@@ -381,6 +700,7 @@ def record(
                         path,
                         str(raw),
                         *(["--control"] if control else []),
+                        *(["--git-defaults", git_defaults] if git_defaults else []),
                     ],
                     cwd=root,
                     env=environment,
@@ -814,6 +1134,7 @@ def main() -> int:
     worker.add_argument("path")
     worker.add_argument("output", type=Path)
     worker.add_argument("--control", action="store_true")
+    worker.add_argument("--git-defaults", default="")
     recording = commands.add_parser("record")
     recording.add_argument("--root", type=Path, default=Path.cwd())
     recording.add_argument("--output", type=Path, required=True)
@@ -832,7 +1153,13 @@ def main() -> int:
     replay.add_argument("--historical", action="store_true")
     args = parser.parse_args()
     if args.command == "worker":
-        record_worker(args.root.resolve(), args.path, args.output, control=args.control)
+        record_worker(
+            args.root.resolve(),
+            args.path,
+            args.output,
+            control=args.control,
+            git_defaults=args.git_defaults,
+        )
     elif args.command == "record":
         record(
             args.root.resolve(),
