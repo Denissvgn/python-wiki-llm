@@ -507,6 +507,7 @@ def test_probes(tmp_path):
     for name, extra in (
         ("verified", ""),
         ("past_budget", ""),
+        ("notice_error", ""),
         ("control", ""),
         (
             "later",
@@ -515,6 +516,8 @@ def test_probes(tmp_path):
     ):
         test = write(root, f"test_{name}.py", source + extra)
         output = tmp_path / (name + ".json")
+        if name == "notice_error":
+            output.with_suffix(".admission").mkdir()
         run = subprocess.run(
             [
                 sys.executable,
@@ -537,12 +540,16 @@ def test_probes(tmp_path):
             timeout=40,
         )
         if (
-            name == "past_budget"
+            name in {"past_budget", "notice_error"}
             and sys.platform == "linux"
             and shutil.which("git") == "/usr/bin/git"
             and not impact._custom_git_environment()
         ):
-            assert run.returncode == impact.BUDGET_STOP and not output.exists()
+            assert not output.exists()
+            if name == "notice_error":
+                assert run.returncode == 1
+                continue
+            assert run.returncode == impact.BUDGET_STOP
             assert float(output.with_suffix(".admission").read_text()) >= 60
             continue
         assert run.returncode in (0, impact.OPAQUE_STOP), run.stderr

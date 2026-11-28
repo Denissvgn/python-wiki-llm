@@ -639,8 +639,13 @@ def record_worker(
             # Publish once and atomically, before launching the verified child.
             marker = output.with_suffix(".admission")
             temp = marker.with_suffix(".tmp")
-            temp.write_text(str(first_discovery), encoding="ascii")
-            temp.replace(marker)
+            try:
+                temp.write_text(str(first_discovery), encoding="ascii")
+                temp.replace(marker)
+            except OSError:
+                # Product callers can catch I/O errors as an ordinary non-repository
+                # result. A failed notification cannot supply complete evidence.
+                os._exit(1)
             if time.monotonic() - launch >= DISCOVERY_BUDGET:
                 os._exit(BUDGET_STOP)
 
