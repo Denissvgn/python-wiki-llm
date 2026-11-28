@@ -7,6 +7,7 @@ import ast
 from bisect import bisect_left
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import hashlib
 import importlib.metadata
 import inspect
@@ -144,8 +145,14 @@ def process_family(event: str, args: tuple) -> str:
     return name if name in PROGRAM_FAMILIES else "other"
 
 
-def _custom_git_environment() -> bool:
-    for key, value in os.environ.items():
+def _custom_git_environment(environment=None, *, probe=False) -> bool:
+    for key, value in (os.environ if environment is None else environment).items():
+        if probe and (key, value) in {
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_CONFIG_GLOBAL", os.devnull),
+            ("GIT_OPTIONAL_LOCKS", "0"),
+        }:
+            continue
         if key in {"GIT_PAGER", "GIT_TERMINAL_PROMPT"}:
             continue
         # setup-python supplies its interpreter's library directory. Git's
@@ -288,8 +295,7 @@ class FixtureGit:
                 self.templates = _stock_git_templates(
                     Path("/usr/share/git-core/templates")
                 )
-                if self.templates is not None:
-                    self.identity = ci.digest(self.git.read_bytes())
+                self.identity = ci.digest(self.git.read_bytes())
 
     def launch(self, command, project, env):
         self.pending.event = (str(self.git), command.copy(), str(project), env.copy())
@@ -428,6 +434,183 @@ class FixtureGit:
         )
 
 
+# Pin the function bodies, including the transparent Host.run forwarding frame.
+# Resolve code from source without importing product modules before coverage starts.
+DISCOVERY_CALLERS = {
+    "_run_git_result": (
+        "llm_wiki_engine/knowledge_envelope.py",
+        "501161b6122288aa2c92f2ff0666d851074d71940b9cd426312eb95eccad5bc2",
+        ("--is-inside-work-tree",),
+    ),
+    "_git_changed_files": (
+        "llm_wiki_cli/services/extraction_service.py",
+        "d44c2925b802d453e1246d0364660c7636d48da009539bb4d48cfb33ba0845cb",
+        ("--show-toplevel",),
+    ),
+    "_git_identity.<locals>.git": (
+        "llm_wiki_cli/services/context_session.py",
+        "cc020b9d1f4fea52c357bdd7ce05ab6b11977b4adccd78dd4c4795e30ef829fb",
+        ("--absolute-git-dir", "--git-path", "index"),
+    ),
+    "source_identity": (
+        "llm_wiki_cli/services/documentation_run/refresh.py",
+        "ef2c78512b7ef20a52a07c924a7b9e667e8bac736b790b2c798b1d4713ac25dd",
+        ("HEAD",),
+    ),
+}
+HOST_RUN = (
+    "llm_wiki_engine/host.py",
+    "c79422616d53f2e45c314608181b31051dcc120f8fa092f099d080b3de500621",
+)
+
+
+@lru_cache(maxsize=8)
+def _reviewed_code(path: Path, name: str, digest: str) -> types.CodeType | None:
+    try:
+        code = compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
+        for part in name.replace(".<locals>", "").split("."):
+            code = next(
+                child
+                for child in code.co_consts
+                if isinstance(child, types.CodeType) and child.co_name == part
+            )
+        if ci.digest(inspect.getsource(code).encode()) == digest:
+            return code
+    except (OSError, StopIteration, SyntaxError, TypeError):
+        pass
+    return None
+
+
+def _private_nonrepository(target: Path, scratch: Path, root: Path) -> bool:
+    try:
+        if (
+            not target.is_relative_to(scratch)
+            or target.is_relative_to(root)
+            or target.resolve(strict=True) != target
+            or not target.is_dir()
+        ):
+            return False
+        # lstat also detects dangling gitfiles. Fail closed on unreadable ancestors.
+        for directory in (target, *target.parents):
+            for marker in (".git", "HEAD"):
+                try:
+                    (directory / marker).lstat()
+                except FileNotFoundError:
+                    continue
+                return False
+        return True
+    except (OSError, RuntimeError):
+        return False
+
+
+class GitDiscovery:
+    """Verify real negative results only for the four reviewed product calls."""
+
+    def __init__(self, fixture_git: FixtureGit, opaque):
+        self.git = fixture_git
+        self.original_run = subprocess.run
+        self.opaque = opaque
+        self.started = 0
+        self.completed: Counter[str] = Counter()
+        self.lock = threading.Lock()
+
+    def matches(self, frame, path, digest):
+        code = frame.f_code
+        source = self.git.root / "src" / path
+        return code.co_filename == str(source) and code == _reviewed_code(
+            source, code.co_qualname, digest
+        )
+
+    def caller(self, frame):
+        through_host = frame.f_code.co_qualname == "Host.run"
+        if through_host:
+            if not self.matches(frame, *HOST_RUN):
+                return None
+            frame = frame.f_back
+        name = frame.f_code.co_qualname
+        entry = DISCOVERY_CALLERS.get(name)
+        if entry is None or through_host != (name != "source_identity"):
+            return None
+        return name if self.matches(frame, entry[0], entry[1]) else None
+
+    def run(self, *args, **options):
+        if (
+            len(args) != 1
+            or type(args[0]) is not list
+            or args[0][:1] != ["git"]
+            or subprocess.Popen is not self.git.popen
+            or not self.git.identity
+        ):
+            return self.original_run(*args, **options)
+        caller = self.caller(sys._getframe(1))
+        if caller is None:
+            return self.original_run(*args, **options)
+        command = args[0]
+        query = ["rev-parse", *DISCOVERY_CALLERS[caller][2]]
+        cwd = Path.cwd() / options.get("cwd", ".")
+        if caller == "_git_changed_files" and command == ["git", *query]:
+            target = cwd
+        elif (
+            command[:2] == ["git", "-C"]
+            and command[3:] == query
+            and isinstance(command[2], str)
+        ):
+            target = cwd / command[2]
+        else:
+            return self.original_run(*args, **options)
+
+        # The reviewed frames own stdin, capture, timeout and check semantics.
+        # Reject additions to the call contract and Git/loader redirections.
+        env = dict(options.get("env", os.environ))
+        if (
+            shutil.which("git", path=env.get("PATH", os.defpath)) != str(self.git.git)
+            or _custom_git_environment()
+            or _custom_git_environment(env, probe=True)
+            or not _private_nonrepository(target, self.git.scratch, self.git.root)
+        ):
+            return self.original_run(*args, **options)
+        env.pop("LD_LIBRARY_PATH", None)
+        actual = {
+            **options,
+            "executable": str(self.git.git),
+            "env": env,
+            "cwd": str(cwd),
+        }
+        permit = (str(self.git.git), list(command), str(cwd), env.copy())
+        with self.lock:
+            self.started += 1
+        self.git.pending.event = permit
+        verified = False
+        try:
+            try:
+                result = self.original_run(command, **actual)
+            except subprocess.CalledProcessError as exc:
+                verified = self.negative(exc)
+                raise
+            else:
+                verified = self.negative(result)
+                return result
+        finally:
+            consumed = self.git.pending.event is None
+            self.git.pending.event = None
+            if verified and consumed:
+                with self.lock:
+                    self.completed[caller] += 1
+            else:
+                self.opaque("subprocess.Popen", permit)
+
+    @staticmethod
+    def negative(result):
+        expected = (
+            b"fatal: not a git repository (or any of the parent directories): .git\n"
+        )
+        return (
+            result.returncode == 128
+            and result.stdout in (b"", "")
+            and result.stderr in (expected, expected.decode("ascii"))
+        )
+
+
 def record_worker(
     root: Path,
     path: str,
@@ -456,37 +639,7 @@ def record_worker(
             if event in PROCESS_EVENTS:
                 if fixture_git.accepts(event, args):
                     return
-                with self.lock:
-                    if self.first_process is None:
-                        self.first_process = {
-                            "event": event,
-                            "family": process_family(event, args),
-                            "phase": self.phase,
-                            "seconds": round(time.monotonic() - started, 3),
-                        }
-                    if not control:
-                        # The launch has not happened yet. Never unwind through pytest,
-                        # which could catch an exception and continue running the file.
-                        ci.write_json(
-                            output,
-                            {
-                                "status": "subprocess",
-                                "seconds": None,
-                                "files": {},
-                                "documents": [],
-                                "collected": len(self.collected),
-                                "early_stopped": True,
-                                "diagnostics": {
-                                    **self.diagnostics(),
-                                    "loaded_product_modules": sum(
-                                        name.partition(".")[0]
-                                        in {"llm_wiki_cli", "llm_wiki_engine"}
-                                        for name in tuple(sys.modules)
-                                    ),
-                                },
-                            },
-                        )
-                        os._exit(OPAQUE_STOP)
+                self.opaque(event, args)
             elif event == "open" and isinstance(args[0], str):
                 path = os.path.abspath(args[0])
                 prefix = str(root) + os.sep
@@ -495,11 +648,48 @@ def record_worker(
                     if document_path(relative):
                         self.documents.add(relative)
 
+        def opaque(self, event, args):
+            with self.lock:
+                if self.first_process is None:
+                    self.first_process = {
+                        "event": event,
+                        "family": process_family(event, args),
+                        "phase": self.phase,
+                        "seconds": round(time.monotonic() - started, 3),
+                    }
+                if not control:
+                    # Stop at the first unverified process. Never unwind through pytest,
+                    # which could catch an exception and continue running the file.
+                    ci.write_json(
+                        output,
+                        {
+                            "status": "subprocess",
+                            "seconds": None,
+                            "files": {},
+                            "documents": [],
+                            "collected": len(self.collected),
+                            "early_stopped": True,
+                            "diagnostics": {
+                                **self.diagnostics(),
+                                "loaded_product_modules": sum(
+                                    name.partition(".")[0]
+                                    in {"llm_wiki_cli", "llm_wiki_engine"}
+                                    for name in tuple(sys.modules)
+                                ),
+                            },
+                        },
+                    )
+                    os._exit(OPAQUE_STOP)
+
         def diagnostics(self):
             return {
                 "first_process": self.first_process,
                 "verified_fixture_git": dict(fixture_git.completed),
-                "git_sha256": fixture_git.identity if fixture_git.completed else None,
+                "verified_git_discovery": dict(discovery.completed),
+                "git_discovery_started": discovery.started,
+                "git_sha256": fixture_git.identity
+                if fixture_git.completed or discovery.started
+                else None,
                 "phase_outcomes": dict(self.counts),
                 "reported_cases": len(self.outcomes),
                 "full_control": control,
@@ -551,6 +741,7 @@ def record_worker(
                 self.outcomes[report.nodeid] = report.outcome
 
     observer = Observer()
+    discovery = GitDiscovery(fixture_git, observer.opaque)
     trace = coverage.Coverage(
         data_file=None,
         config_file=False,
@@ -559,6 +750,9 @@ def record_worker(
     started = time.monotonic()
     sys.addaudithook(observer.audit)
     trace.start()
+    if fixture_git.identity:
+        subprocess.run = discovery.run
+        fixture_git.runner = subprocess.run
     try:
         result = pytest.main(
             [
@@ -576,6 +770,7 @@ def record_worker(
             plugins=[observer],
         )
     finally:
+        subprocess.run = discovery.original_run
         trace.stop()
     data = trace.get_data()
     files: dict[str, list[int]] = {}
@@ -596,6 +791,7 @@ def record_worker(
         and observer.collected
         and observer.collected == observer.outcomes.keys()
         and all(status == "passed" for status in observer.outcomes.values())
+        and discovery.started == sum(discovery.completed.values())
         and observer.first_process is None
         and files
     )

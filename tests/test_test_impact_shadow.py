@@ -469,3 +469,104 @@ def test_stock_templates_verify_bytes_on_writable_host(tmp_path, monkeypatch):
     (source / "hooks").mkdir()
     (source / "hooks/pre-commit").write_text("unexpected hook")
     assert impact._stock_git_templates(source) is None
+
+
+def test_discovery_worker_qualifies_only_reviewed_calls(tmp_path, monkeypatch):
+    import os
+    import shutil
+
+    root = tmp_path / "source"
+    for package in ("llm_wiki_cli", "llm_wiki_engine"):
+        shutil.copytree(
+            ROOT / "src" / package,
+            root / "src" / package,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    write(root, "pyproject.toml", '[tool.pytest.ini_options]\npythonpath=["src"]\n')
+    source = """from types import SimpleNamespace
+import subprocess
+from llm_wiki_engine.knowledge_envelope import _run_git_result
+from llm_wiki_cli.services.context_session import _git_identity
+from llm_wiki_cli.services.extraction_service import _git_changed_files
+from llm_wiki_cli.services.documentation_run.refresh import source_identity
+
+def test_probes(tmp_path):
+    assert _run_git_result(tmp_path, 'rev-parse', '--is-inside-work-tree').returncode == 128
+    assert _git_changed_files(str(tmp_path)) is None
+    assert _git_identity(tmp_path) == {'state': 'no-git'}
+    assert source_identity(tmp_path, SimpleNamespace(tree_hash='tree'))['revision'] == 'content:tree'
+"""
+    for key in tuple(os.environ):
+        if key.startswith("GIT_"):
+            monkeypatch.delenv(key)
+    monkeypatch.setenv("LC_ALL", "C")
+    scratch = tmp_path / "test-impact-worker"
+    scratch.mkdir(mode=0o700)
+    monkeypatch.setenv("TMPDIR", str(scratch))
+    for name, extra in (
+        ("verified", ""),
+        (
+            "later",
+            "    subprocess.run(['git','rev-parse','--is-inside-work-tree'], cwd=tmp_path)\n",
+        ),
+    ):
+        test = write(root, f"test_{name}.py", source + extra)
+        output = tmp_path / (name + ".json")
+        run = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                impact.__file__,
+                "worker",
+                str(root),
+                test.name,
+                str(output),
+                "--git-defaults",
+                "default",
+            ],
+            cwd=root,
+            capture_output=True,
+            timeout=40,
+        )
+        assert run.returncode in (0, impact.OPAQUE_STOP), run.stderr
+        row = impact.ci.read_json(output)
+        d = row["diagnostics"]
+        if (
+            sys.platform == "linux"
+            and shutil.which("git") == "/usr/bin/git"
+            and not impact._custom_git_environment()
+        ):
+            assert d["verified_git_discovery"] == dict.fromkeys(
+                impact.DISCOVERY_CALLERS, 1
+            ), d
+            assert d["git_discovery_started"] == 4
+            assert row["status"] == ("complete" if name == "verified" else "subprocess")
+            assert bool(row["files"]) == (name == "verified")
+        else:
+            assert row["status"] == "subprocess"
+
+
+def test_negative_probe_rejects_ambiguous_discovery_and_results(tmp_path):
+    target = tmp_path / "tmp" / "nested"
+    target.mkdir(parents=True)
+    source = tmp_path / "source"
+    assert impact._private_nonrepository(target, tmp_path, source)
+    assert not impact._private_nonrepository(target, tmp_path, target.parent)
+    assert not impact._private_nonrepository(target, tmp_path / "other", source)
+    assert not impact._private_nonrepository(target / "missing", tmp_path, source)
+    for marker in (".git", "HEAD"):
+        path = target.parent / marker
+        path.write_text("external repository")
+        assert not impact._private_nonrepository(target, tmp_path, source)
+        path.unlink()
+    result = subprocess.CompletedProcess(
+        ["git"],
+        128,
+        "",
+        "fatal: not a git repository (or any of the parent directories): .git\n",
+    )
+    assert impact.GitDiscovery.negative(result)
+    result.stderr += "another diagnostic"
+    assert not impact.GitDiscovery.negative(result)
+    result.returncode = 0
+    assert not impact.GitDiscovery.negative(result)
