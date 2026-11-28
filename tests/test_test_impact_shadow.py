@@ -272,3 +272,75 @@ def test_junit_refuses_doctype_encoded_in_another_character_set():
     raw = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE testsuite><testsuite/>'
     with pytest.raises(ValueError):
         impact.junit_observations(raw.encode("utf-16"), set())
+
+
+@pytest.mark.parametrize("control", [False, True])
+def test_opaque_worker_stops_before_launch_and_controls_finish(tmp_path, control):
+    root = tmp_path / "repo"
+    root.mkdir()
+    test = "tests/test_launch.py"
+    write(
+        root,
+        test,
+        "import subprocess, sys\n"
+        "def test_launch():\n"
+        "    subprocess.run([sys.executable, '-c', "
+        "\"from pathlib import Path; Path('child-ran').touch()\"], check=True)\n",
+    )
+    raw = tmp_path / "report.json"
+    command = [
+        sys.executable,
+        "-I",
+        str(ROOT / "release/test_impact_shadow.py"),
+        "worker",
+        str(root),
+        test,
+        str(raw),
+    ]
+    if control:
+        command.append("--control")
+    run = subprocess.run(command, cwd=root, capture_output=True, timeout=30)
+    assert run.returncode == (0 if control else impact.OPAQUE_STOP)
+    entry = impact.ci.read_json(raw)
+    assert (
+        entry["status"] == "subprocess"
+        and not entry["files"]
+        and not entry["documents"]
+    )
+    assert entry["early_stopped"] is (not control)
+    assert (entry["seconds"] is None) is (not control)
+    assert (root / "child-ran").exists() is control
+    first = entry["diagnostics"]["first_process"]
+    assert first["phase"] == "call" and first["family"] == "python"
+    assert set(first) == {"phase", "family", "event", "seconds"}
+    assert "child-ran" not in raw.read_text()
+
+
+def test_recorder_explains_incomplete_module(tmp_path):
+    test = write(
+        tmp_path,
+        "test_gated.py",
+        "import pytest\ndef test_gated(): pytest.skip('optional')\n",
+    )
+    output = tmp_path / "receipt.json"
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(ROOT / "release/test_impact_shadow.py"),
+            "worker",
+            str(tmp_path),
+            test.name,
+            str(output),
+            "--control",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        timeout=30,
+    )
+    assert run.returncode == 0
+    row = impact.ci.read_json(output)
+    assert row["status"] == "incomplete"
+    assert row["diagnostics"]["phase_outcomes"]["setup.passed"] == 1
+    assert row["diagnostics"]["phase_outcomes"]["call.skipped"] == 1
+    assert row["diagnostics"]["product_files"] == 0
