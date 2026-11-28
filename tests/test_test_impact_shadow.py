@@ -401,9 +401,10 @@ def test_verified_project_fixture_is_scoped_and_preserves_repository(
     if (
         sys.platform == "linux"
         and impact._git_defaults(root)
-        and Path("/usr/share/git-core/templates/hooks").is_dir()
+        and impact._stock_git_templates(Path("/usr/share/git-core/templates"))
+        is not None
     ):
-        assert rows[good]["status"] == "complete"
+        assert rows[good]["status"] == "complete", rows[good]["diagnostics"]
         assert rows[good]["diagnostics"]["verified_fixture_git"] == {
             "init": 1,
             "email": 1,
@@ -441,3 +442,30 @@ def test_fixture_git_admission_is_exact_and_one_shot(tmp_path):
     )
     assert gate.accepts("subprocess.Popen", expected)
     assert not gate.accepts("subprocess.Popen", expected)
+
+
+def test_stock_templates_verify_bytes_on_writable_host(tmp_path, monkeypatch):
+    import hashlib
+    import os
+
+    if not hasattr(os, "O_NOFOLLOW"):
+        assert impact._stock_git_templates(tmp_path) is None
+        return
+    source = tmp_path / "templates"
+    source.mkdir()
+    description = source / "description"
+    description.write_bytes(b"fixture description")
+    description.chmod(0o777)
+    digest = hashlib.sha256(
+        b"description\0" + hashlib.sha256(description.read_bytes()).digest()
+    )
+    monkeypatch.setattr(impact, "STOCK_GIT_TEMPLATES", {digest.hexdigest()})
+    snapshot = impact._stock_git_templates(source)
+    assert snapshot is not None
+    assert snapshot["description"] == (description.read_bytes(), 0o755)
+    description.write_bytes(b"modified template")
+    assert impact._stock_git_templates(source) is None
+    description.write_bytes(snapshot["description"][0])
+    (source / "hooks").mkdir()
+    (source / "hooks/pre-commit").write_text("unexpected hook")
+    assert impact._stock_git_templates(source) is None

@@ -7,6 +7,7 @@ import ast
 from bisect import bisect_left
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import importlib.metadata
 import inspect
 import math
@@ -199,6 +200,61 @@ def _git_defaults(root: Path) -> str:
 TMP_PROJECT_SHA256 = "a13152b356140a423e905abfe9d90c887f7ab8bc2f8b3324381d5159f2c34281"
 
 
+# Fingerprints of relative filenames and file contents from Ubuntu's Git
+# 2.43.0 and git-core PPA 2.56.1 packages. Hosted images chmod /usr/share;
+# even stock templates must be verified and privately staged before use.
+STOCK_GIT_TEMPLATES = {
+    "9753bd49ac50f91f05bf5e4f75b72fe2bd8c101928528cf49d1d0a8e118bcdd0",
+    "79daee794d32f250a6e378842fc09cbf59a1fc96d00675c5f1cbeb93a55e482b",
+}
+
+
+def _stock_git_templates(source: Path) -> dict[str, tuple[bytes, int]] | None:
+    """Snapshot only the reviewed inactive template data, preserving Git's execute bit."""
+    if not hasattr(os, "O_NOFOLLOW"):
+        return None
+    entries: dict[str, tuple[bytes, int]] = {}
+    directories = [source]
+    try:
+        if source.resolve(strict=True) != source:
+            return None
+        while directories:
+            for item in directories.pop().iterdir():
+                name = item.relative_to(source).as_posix()
+                mode = item.lstat().st_mode
+                if name in {"branches", "hooks", "info"} and stat.S_ISDIR(mode):
+                    entries[name] = (b"", 0)
+                    directories.append(item)
+                    continue
+                if (
+                    len(entries) >= 32
+                    or not stat.S_ISREG(mode)
+                    or not (
+                        name in {"description", "info/exclude"}
+                        or (
+                            item.parent == source / "hooks" and item.suffix == ".sample"
+                        )
+                    )
+                ):
+                    return None
+                fd = os.open(item, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as stream:
+                    mode = os.fstat(stream.fileno()).st_mode
+                    if not stat.S_ISREG(mode):
+                        return None
+                    data = stream.read(32769)
+                if len(data) > 32768:
+                    return None
+                entries[name] = (data, 0o755 if mode & 0o111 else 0o644)
+    except (OSError, RuntimeError):
+        return None
+    manifest = hashlib.sha256()
+    for name, (data, mode) in sorted(entries.items()):
+        if mode:
+            manifest.update(os.fsencode(name) + b"\0" + hashlib.sha256(data).digest())
+    return entries if manifest.hexdigest() in STOCK_GIT_TEMPLATES else None
+
+
 class FixtureGit:
     """Permit single, recorder-issued Git processes during tmp_project setup."""
 
@@ -213,7 +269,7 @@ class FixtureGit:
         self.popen = subprocess.Popen
         self.git = Path("/usr/bin/git")
         self.identity = None
-        self.templates = Path("/usr/share/git-core/templates")
+        self.templates = None
         if (
             defaults
             and sys.platform == "linux"
@@ -229,32 +285,28 @@ class FixtureGit:
                 and not p.stat().st_mode & 0o022
                 for p in chain
             ):
-                # Retain the stock Git fixture layout, including inactive
-                # sample hooks. Unexpected templates cannot be admitted.
-                entries = (
-                    list(self.templates.rglob("*")) if self.templates.is_dir() else []
+                self.templates = _stock_git_templates(
+                    Path("/usr/share/git-core/templates")
                 )
-                if entries and all(
-                    not item.is_symlink()
-                    and item.stat().st_uid == 0
-                    and not item.stat().st_mode & 0o022
-                    and (
-                        item.is_dir()
-                        or (
-                            item.is_file()
-                            and (
-                                item.relative_to(self.templates).as_posix()
-                                in {"description", "info/exclude"}
-                                or (
-                                    item.parent == self.templates / "hooks"
-                                    and item.suffix == ".sample"
-                                )
-                            )
-                        )
-                    )
-                    for item in [*self.templates.parents, self.templates, *entries]
-                ):
+                if self.templates is not None:
                     self.identity = ci.digest(self.git.read_bytes())
+
+    def launch(self, command, project, env):
+        self.pending.event = (str(self.git), command.copy(), str(project), env.copy())
+        try:
+            result = subprocess.run(
+                command,
+                cwd=str(project),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                check=True,
+            )
+            if self.pending.event is not None:
+                raise RuntimeError("Missing fixture Git audit event")
+            return result
+        finally:
+            self.pending.event = None
 
     def accepts(self, event: str, args: tuple) -> bool:
         expected = getattr(self.pending, "event", None)
@@ -314,6 +366,7 @@ class FixtureGit:
                 or args != (expected[step][0],)
                 or kwargs != {"capture_output": True, "check": True}
                 or project.resolve() != project
+                or Path.cwd() != self.root
                 or self.home
                 != (os.environ.get("HOME"), os.environ.get("XDG_CONFIG_HOME"))
                 or Path(shutil.which("git") or "").resolve() != self.git
@@ -330,12 +383,23 @@ class FixtureGit:
             if step == 0:
                 if not project.is_dir() or any(project.iterdir()):
                     return subprocess.run(*args, **kwargs)
-                command.extend(["init", f"--template={self.templates}"])
-                if self.defaults.startswith("branch:"):
-                    command.append(
-                        "--initial-branch=" + self.defaults.removeprefix("branch:")
-                    )
-                command.append(str(project))
+                # Git never opens the shared template directory. Recreate the
+                # reviewed bytes in a fresh private directory for this one init.
+                with tempfile.TemporaryDirectory(dir=self.scratch) as private:
+                    for name, (data, mode) in sorted(self.templates.items()):
+                        target = Path(private) / name
+                        if mode:
+                            target.write_bytes(data)
+                            target.chmod(mode)
+                        else:
+                            target.mkdir()
+                    command.extend(["init", f"--template={private}"])
+                    if self.defaults.startswith("branch:"):
+                        command.append(
+                            "--initial-branch=" + self.defaults.removeprefix("branch:")
+                        )
+                    command.append(str(project))
+                    result = self.launch(command, project, env)
             else:
                 if (
                     config.resolve() != config
@@ -347,25 +411,7 @@ class FixtureGit:
                 command.extend(
                     ["config", "--no-includes", "--file", str(config), *args[0][-2:]]
                 )
-            self.pending.event = (
-                str(self.git),
-                command.copy(),
-                str(project),
-                env.copy(),
-            )
-            try:
-                result = subprocess.run(
-                    command,
-                    cwd=str(project),
-                    env=env,
-                    stdin=subprocess.DEVNULL,
-                    capture_output=True,
-                    check=True,
-                )
-                if self.pending.event is not None:
-                    raise RuntimeError("Missing fixture Git audit event")
-            finally:
-                self.pending.event = None
+                result = self.launch(command, project, env)
             config_bytes = config.read_bytes()
             self.completed[operation] += 1
             step += 1
