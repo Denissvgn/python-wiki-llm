@@ -977,7 +977,7 @@ def record(
                         return {"status": "timeout", "seconds": timeout, "files": {}}
                     if status in {OPAQUE_STOP, BUDGET_STOP}:
                         stop_file(process)
-                    if status == BUDGET_STOP:
+                    if status == BUDGET_STOP and not control and marker.is_file():
                         elapsed = round(time.monotonic() - worker_started, 3)
                         return {
                             "status": "budget-exhausted",
@@ -988,9 +988,9 @@ def record(
                             "worker_wall_seconds": elapsed,
                             "diagnostics": {
                                 "full_control": False,
-                                "first_git_discovery_seconds": float(marker.read_text())
-                                if marker.is_file()
-                                else None,
+                                "first_git_discovery_seconds": float(
+                                    marker.read_text()
+                                ),
                                 "elapsed_seconds": elapsed,
                             },
                         }

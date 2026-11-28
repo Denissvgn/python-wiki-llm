@@ -92,6 +92,7 @@ def find_map(
         return None
     since = datetime.fromtimestamp(cutoff - shadow.MAX_AGE - 86400, timezone.utc).date()
     recorder = ci.digest((root / "release/test_impact_shadow.py").read_bytes())
+    producer_digests = {}
     for workflow, events in (
         (SHADOW_WORKFLOW, {"workflow_run"}),
         (MAP_WORKFLOW, {"schedule", "workflow_dispatch"}),
@@ -114,6 +115,19 @@ def find_map(
                 or (completed and stamp(row["updated_at"]) > cutoff)
                 or stamp(row["created_at"]) > cutoff
             ):
+                continue
+            producer = row["head_sha"]
+            if producer not in producer_digests:
+                try:
+                    producer_digests[producer] = ci.digest(
+                        shadow.read_blob(
+                            root, producer, "release/test_impact_shadow.py"
+                        )
+                    )
+                except ci.SelectionError:
+                    # This checkout may predate a concurrent deployment.
+                    producer_digests[producer] = None
+            if producer_digests[producer] != recorder:
                 continue
             try:
                 evidence = ci.strict_json(
@@ -143,12 +157,6 @@ def find_map(
                     or (
                         workflow == SHADOW_WORKFLOW
                         and main_base(root, revision, row["head_sha"])
-                    )
-                )
-                and recorder
-                == ci.digest(
-                    shadow.read_blob(
-                        root, row["head_sha"], "release/test_impact_shadow.py"
                     )
                 )
                 and stamp(row["created_at"]) <= evidence["recorded_at"] <= end
