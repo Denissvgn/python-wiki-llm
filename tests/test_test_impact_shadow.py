@@ -344,3 +344,100 @@ def test_recorder_explains_incomplete_module(tmp_path):
     assert row["diagnostics"]["phase_outcomes"]["setup.passed"] == 1
     assert row["diagnostics"]["phase_outcomes"]["call.skipped"] == 1
     assert row["diagnostics"]["product_files"] == 0
+
+
+def test_verified_project_fixture_is_scoped_and_preserves_repository(
+    tmp_path, monkeypatch
+):
+    import ast
+    import os
+
+    root = tmp_path / "source"
+    root.mkdir()
+    git(root, "init", "-q")
+    text = (ROOT / "tests/conftest.py").read_text()
+    function = next(
+        item
+        for item in ast.parse(text).body
+        if isinstance(item, ast.FunctionDef) and item.name == "tmp_project"
+    )
+    fixture = "".join(
+        text.splitlines(keepends=True)[
+            function.decorator_list[0].lineno - 1 : function.end_lineno
+        ]
+    )
+    assert impact.ci.digest(fixture.encode()) == impact.TMP_PROJECT_SHA256
+    write(
+        root,
+        "tests/conftest.py",
+        "import pytest, os, subprocess, textwrap\n_GIT_AVAILABLE=True\n" + fixture,
+    )
+    write(root, "pyproject.toml", '[tool.pytest.ini_options]\npythonpath=["src"]\n')
+    write(root, "src/llm_wiki_cli/__init__.py", "")
+    module = "src/llm_wiki_cli/sample.py"
+    write(root, module, "def value(): return 3\n")
+    checks = (
+        "from llm_wiki_cli.sample import value\nimport subprocess\n"
+        "def test_fixture(tmp_project):\n"
+        "    assert value() == 3\n"
+        "    assert (tmp_project / '.git/hooks').is_dir()\n"
+        "    config=(tmp_project / '.git/config').read_text()\n"
+        "    assert 'email = test@test.com' in config and 'name = Test' in config\n"
+    )
+    good = "tests/test_fixture.py"
+    mixed = "tests/test_extra_git.py"
+    write(root, good, checks)
+    write(root, mixed, checks + "    subprocess.run(['git', 'status'], check=True)\n")
+    commit(root, "project fixture")
+    # Isolate host Git settings; an explicit template override must fall back.
+    for name in tuple(os.environ):
+        if name.startswith("GIT_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    evidence = impact.record(
+        root, tmp_path / "normal-map", "dev,tokens", [good, mixed], 1, 40
+    )
+    rows = dict(zip(evidence["test_files"], evidence["records"], strict=True))
+    if (
+        sys.platform == "linux"
+        and impact._git_defaults(root)
+        and Path("/usr/share/git-core/templates/hooks").is_dir()
+    ):
+        assert rows[good]["status"] == "complete"
+        assert rows[good]["diagnostics"]["verified_fixture_git"] == {
+            "init": 1,
+            "email": 1,
+            "name": 1,
+        }
+        assert len(rows[good]["diagnostics"]["git_sha256"]) == 64
+        assert evidence["symbols"][module + ":value"] == format(
+            1 << evidence["test_files"].index(good), "x"
+        )
+        assert rows[mixed]["diagnostics"]["first_process"]["phase"] == "call"
+    else:
+        assert rows[good]["status"] == "subprocess"
+    assert rows[mixed]["status"] == "subprocess"
+    monkeypatch.setenv("GIT_TEMPLATE_DIR", str(root))
+    fallback = impact.record(
+        root, tmp_path / "override-map", "dev,tokens", [good], 1, 40
+    )["records"][0]
+    assert fallback["status"] == "subprocess"
+    assert fallback["diagnostics"]["verified_fixture_git"] == {}
+
+
+def test_fixture_git_admission_is_exact_and_one_shot(tmp_path):
+    gate = impact.FixtureGit(tmp_path, "")
+    expected = (
+        "/usr/bin/git",
+        ["/usr/bin/git", "init"],
+        str(tmp_path),
+        {"LC_ALL": "C"},
+    )
+    gate.pending.event = expected
+    assert not gate.accepts("os.posix_spawn", expected)
+    assert not gate.accepts("subprocess.Popen", (*expected[:3], {}))
+    assert not gate.accepts(
+        "subprocess.Popen", (expected[0], ["git", "other"], *expected[2:])
+    )
+    assert gate.accepts("subprocess.Popen", expected)
+    assert not gate.accepts("subprocess.Popen", expected)
