@@ -501,8 +501,31 @@ def test_offline_split_provider_runs_real_incoming_query(tmp_path, monkeypatch):
     from llm_wiki_cli import api
     from tests.test_pr_ci import commit, git
 
+    # Release qualification runs from an archive without Git history. Commit
+    # the provider inputs found on disk instead of reading this checkout.
+    base = tmp_path / "base"
+    policy_path = ".llm-wiki/source-selection.json"
+    build_files = ("pyproject.toml", "release_build_backend.py", "README.md", "LICENSE", "MANIFEST.in")
+    wanted = {
+        *build_files, *("src/" + name for name in build_files),
+        "docs/standalone-documentation.md", policy_path,
+    }
+    prefixes = tuple(f"src/{name}/" for name in adapter.PACKAGES)
+    if (ROOT / ".git").exists():
+        # A working checkout can hold untracked files inside the packages.
+        present = git(ROOT, "ls-files", "-z").split("\0")
+    else:
+        present = [p.relative_to(ROOT).as_posix() for p in (ROOT / "src").rglob("*") if p.is_file()]
+        present += [name for name in wanted if (ROOT / name).is_file()]
+    for name in present:
+        if name in wanted or name.startswith(prefixes):
+            (base / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, base / name)
+    git(base, "init", "-q")
+    git(base, "config", "core.longpaths", "true")
+    git(base, "config", "core.autocrlf", "false")
     frozen = tmp_path / "provider"
-    manifest = adapter.freeze_provider(ci, ROOT, git(ROOT, "rev-parse", "HEAD"), frozen)
+    manifest = adapter.freeze_provider(ci, base, commit(base, "provider inputs"), frozen)
     environment = tmp_path / "worker-env"
     venv.EnvBuilder(with_pip=False).create(environment)
     interpreter = environment / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
@@ -525,9 +548,8 @@ def test_offline_split_provider_runs_real_incoming_query(tmp_path, monkeypatch):
     child = modules / "child.py"
     child.write_text("def value(): return 1\n")
     (modules / "consumer.py").write_text("from .child import value\n")
-    policy_path = ".llm-wiki/source-selection.json"
     (root / policy_path).parent.mkdir()
-    (root / policy_path).write_bytes(ci.git(ROOT, "show", manifest["base_sha"] + ":" + policy_path))
+    (root / policy_path).write_bytes(ci.git(base, "show", manifest["base_sha"] + ":" + policy_path))
     api.bootstrap_wiki("source", "wiki")
     (root / "docs").mkdir()
     (tmp_path / "wiki").rename(root / "docs/llm_wiki")

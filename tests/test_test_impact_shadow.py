@@ -274,6 +274,28 @@ def test_junit_refuses_doctype_encoded_in_another_character_set():
         impact.junit_observations(raw.encode("utf-16"), set())
 
 
+def test_process_family_reads_the_command_when_no_executable_is_reported():
+    def family(*args):
+        return impact.process_family("subprocess.Popen", (*args, None, None))
+
+    assert family("python3.13", ["ignored"]) == "python"
+    assert family(None, ["python.exe", "-c", ""]) == "python"
+    assert family(None, ["git", "status"]) == "git"
+    assert family(None, "python -c pass") == "python"
+    assert (
+        family(None, r'"C:\Program Files\Python313\python.exe" -I -c pass') == "python"
+    )
+    assert (
+        family(None, r"C:\hostedtoolcache\Python\3.13.17\x64\python.exe -c pass")
+        == "python"
+    )
+    assert family(None, "C:/Git/cmd/git.exe status") == "git"
+    assert family(None, "") == "unknown"
+    assert family(None, []) == "unknown"
+    assert family(None, [None]) == "unknown"
+    assert family(None, None) == "unknown"
+
+
 @pytest.mark.parametrize("control", [False, True])
 def test_opaque_worker_stops_before_launch_and_controls_finish(tmp_path, control):
     root = tmp_path / "repo"
