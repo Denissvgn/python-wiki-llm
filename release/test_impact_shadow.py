@@ -118,6 +118,8 @@ def recorder_environment() -> dict:
 
 
 OPAQUE_STOP = 78
+BUDGET_STOP = 79
+DISCOVERY_BUDGET = 30
 # Unknown program names and arguments are deliberately omitted from the map.
 PROGRAM_FAMILIES = {
     "git",
@@ -506,7 +508,8 @@ def _private_nonrepository(target: Path, scratch: Path, root: Path) -> bool:
 class GitDiscovery:
     """Verify real negative results only for the four reviewed product calls."""
 
-    def __init__(self, fixture_git: FixtureGit, opaque):
+    def __init__(self, fixture_git: FixtureGit, opaque, first_permit):
+        self.first_permit = first_permit
         self.git = fixture_git
         self.original_run = subprocess.run
         self.opaque = opaque
@@ -578,6 +581,8 @@ class GitDiscovery:
         }
         permit = (str(self.git.git), list(command), str(cwd), env.copy())
         with self.lock:
+            if not self.started:
+                self.first_permit()
             self.started += 1
         self.git.pending.event = permit
         verified = False
@@ -618,10 +623,31 @@ def record_worker(
     *,
     control: bool = False,
     git_defaults: str = "",
+    worker_start: float | None = None,
 ) -> None:
     """Measure one test module in its own interpreter, including collection."""
     import coverage
     import pytest
+
+    launch = time.monotonic() if worker_start is None else worker_start
+    first_discovery = None
+
+    def first_permit():
+        nonlocal first_discovery
+        first_discovery = time.monotonic() - launch
+        if not control and worker_start is not None:
+            # Publish once and atomically, before launching the verified child.
+            marker = output.with_suffix(".admission")
+            temp = marker.with_suffix(".tmp")
+            try:
+                temp.write_text(str(first_discovery), encoding="ascii")
+                temp.replace(marker)
+            except OSError:
+                # Product callers can catch I/O errors as an ordinary non-repository
+                # result. A failed notification cannot supply complete evidence.
+                os._exit(1)
+            if time.monotonic() - launch >= DISCOVERY_BUDGET:
+                os._exit(BUDGET_STOP)
 
     fixture_git = FixtureGit(root, git_defaults)
 
@@ -687,6 +713,7 @@ def record_worker(
                 "verified_fixture_git": dict(fixture_git.completed),
                 "verified_git_discovery": dict(discovery.completed),
                 "git_discovery_started": discovery.started,
+                "first_git_discovery_seconds": first_discovery,
                 "git_sha256": fixture_git.identity
                 if fixture_git.completed or discovery.started
                 else None,
@@ -741,7 +768,7 @@ def record_worker(
                 self.outcomes[report.nodeid] = report.outcome
 
     observer = Observer()
-    discovery = GitDiscovery(fixture_git, observer.opaque)
+    discovery = GitDiscovery(fixture_git, observer.opaque, first_permit)
     trace = coverage.Coverage(
         data_file=None,
         config_file=False,
@@ -820,6 +847,45 @@ def record_worker(
     )
 
 
+def wait_for_file(
+    process, marker: Path, started: float, timeout: int, control: bool
+) -> int:
+    """Enforce file age only once discovery is admitted, including a stalled child."""
+    hard_deadline = started + timeout
+    budget_deadline = started + DISCOVERY_BUDGET
+    while True:
+        now = time.monotonic()
+        if now >= hard_deadline:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        if control or sys.platform != "linux":
+            wait = hard_deadline - now
+        elif now < budget_deadline:
+            wait = min(budget_deadline, hard_deadline) - now
+        elif marker.exists():
+            return BUDGET_STOP
+        else:
+            # A late first admission also exits synchronously in the worker.
+            wait = min(0.25, hard_deadline - now)
+        try:
+            status = process.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            continue
+        if not control and time.monotonic() >= budget_deadline and marker.exists():
+            return BUDGET_STOP
+        return status
+
+
+def stop_file(process):
+    try:
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        pass
+    process.wait()
+
+
 def record(
     root: Path,
     output: Path,
@@ -895,6 +961,8 @@ def record(
                         str(root),
                         path,
                         str(raw),
+                        "--worker-start",
+                        str(worker_started),
                         *(["--control"] if control else []),
                         *(["--git-defaults", git_defaults] if git_defaults else []),
                     ],
@@ -904,25 +972,33 @@ def record(
                     stderr=subprocess.STDOUT,
                     start_new_session=os.name == "posix",
                 ) as process:
+                    marker = raw.with_suffix(".admission")
                     try:
-                        status = process.wait(timeout=timeout)
+                        status = wait_for_file(
+                            process, marker, worker_started, timeout, control
+                        )
                     except subprocess.TimeoutExpired:
-                        try:
-                            if os.name == "posix":
-                                os.killpg(process.pid, signal.SIGKILL)
-                            else:
-                                process.kill()
-                        except ProcessLookupError:
-                            pass
-                        process.wait()
+                        stop_file(process)
                         return {"status": "timeout", "seconds": timeout, "files": {}}
-                if status == OPAQUE_STOP and os.name == "posix":
-                    # The worker owns this session. Clean up any descendants
-                    # still in its process group before deleting its scratch.
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    if status in {OPAQUE_STOP, BUDGET_STOP}:
+                        stop_file(process)
+                    if status == BUDGET_STOP and not control and marker.is_file():
+                        elapsed = round(time.monotonic() - worker_started, 3)
+                        return {
+                            "status": "budget-exhausted",
+                            "seconds": None,
+                            "files": {},
+                            "documents": [],
+                            "early_stopped": True,
+                            "worker_wall_seconds": elapsed,
+                            "diagnostics": {
+                                "full_control": False,
+                                "first_git_discovery_seconds": float(
+                                    marker.read_text()
+                                ),
+                                "elapsed_seconds": elapsed,
+                            },
+                        }
                 if status in {0, OPAQUE_STOP} and raw.is_file():
                     entry = ci.read_json(raw)
                     if status == OPAQUE_STOP:
@@ -991,6 +1067,7 @@ def record(
         "test_files": tests,
         "records": rows,
         "worker_count": jobs,
+        "discovery_budget_seconds": DISCOVERY_BUDGET,
         "aggregation_seconds": round(aggregation_seconds, 3),
         "wall_seconds": round(time.monotonic() - started, 3),
         "files": {path: format(mask, "x") for path, mask in sorted(observed.items())},
@@ -1157,17 +1234,6 @@ def shadow(
         reason = "full-closure-requested" if full_closure else "no-ubuntu-pr-selection"
     else:
         symbols, reason = changed_symbols(root, plan)
-    if not reason:
-        if execution:
-            reason = map_inputs(
-                root,
-                execution,
-                plan["base_sha"],
-                ubuntu["profile"],
-                int(time.time()) if now is None else now,
-            )
-        else:
-            reason = "execution-map-unavailable"
     if not reason and "test_ownership" not in plan:
         if historical:
             try:
@@ -1179,9 +1245,28 @@ def shadow(
             reason = "test-ownership-unavailable"
     if not reason and changed_test_helpers(root, plan):
         reason = "shared-test-module-changed"
+    protected = protected_tests(plan, selected)
+    if not reason:
+        possible = (files - protected).intersection(
+            plan["test_ownership"]["import_chains"]
+        )
+        before = ci.tree(root, plan["base_sha"])
+        after = ci.tree(root, plan["candidate_tree"])
+        if not any(p in before and before[p] == after.get(p) for p in possible):
+            reason = "no-deferrable-tests"
+    if not reason:
+        if execution:
+            reason = map_inputs(
+                root,
+                execution,
+                plan["base_sha"],
+                ubuntu["profile"],
+                int(time.time()) if now is None else now,
+            )
+        else:
+            reason = "execution-map-unavailable"
     retain = {path: reason for path in files} if reason else {}
     if not reason and execution is not None:
-        protected = protected_tests(plan, selected)
         positions = {p: i for i, p in enumerate(execution["test_files"])}
         observed_sources = {symbol.rpartition(":")[0] for symbol in symbols}
         if observed_sources - execution["files"].keys():
@@ -1331,6 +1416,7 @@ def main() -> int:
     worker.add_argument("output", type=Path)
     worker.add_argument("--control", action="store_true")
     worker.add_argument("--git-defaults", default="")
+    worker.add_argument("--worker-start", type=float)
     recording = commands.add_parser("record")
     recording.add_argument("--root", type=Path, default=Path.cwd())
     recording.add_argument("--output", type=Path, required=True)
@@ -1355,6 +1441,7 @@ def main() -> int:
             args.output,
             control=args.control,
             git_defaults=args.git_defaults,
+            worker_start=args.worker_start,
         )
     elif args.command == "record":
         record(
