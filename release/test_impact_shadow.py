@@ -138,15 +138,15 @@ def process_family(event: str, args: tuple) -> str:
     if event not in {"subprocess.Popen", "os.posix_spawn", "os.exec"} or not args:
         return "unknown"
     program = args[0]
-    # Windows reports no executable unless the caller names one; the program
-    # is then the first item of an argument list.
-    if (
-        program is None
-        and len(args) > 1
-        and isinstance(args[1], (list, tuple))
-        and args[1]
-    ):
-        program = args[1][0]
+    if program is None and len(args) > 1:
+        # Windows reports no executable unless the caller names one, and its
+        # arguments are already one command line. Read only the program token.
+        command = args[1]
+        if isinstance(command, str):
+            token = re.match(r'\s*(?:"([^"]+)"|(\S+))', command)
+            program = token and re.split(r"[\\/]", token[1] or token[2])[-1]
+        elif isinstance(command, (list, tuple)) and command:
+            program = command[0]
     if not isinstance(program, (str, bytes)):
         return "unknown"
     name = os.path.basename(os.fsdecode(program)).lower().removesuffix(".exe")

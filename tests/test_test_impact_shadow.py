@@ -274,22 +274,26 @@ def test_junit_refuses_doctype_encoded_in_another_character_set():
         impact.junit_observations(raw.encode("utf-16"), set())
 
 
-def test_process_family_reads_argument_list_when_no_executable_is_reported():
-    popen = "subprocess.Popen"
+def test_process_family_reads_the_command_when_no_executable_is_reported():
+    def family(*args):
+        return impact.process_family("subprocess.Popen", (*args, None, None))
+
+    assert family("python3.13", ["ignored"]) == "python"
+    assert family(None, ["python.exe", "-c", ""]) == "python"
+    assert family(None, ["git", "status"]) == "git"
+    assert family(None, "python -c pass") == "python"
     assert (
-        impact.process_family(popen, ("python3.13", ["ignored"], None, None))
+        family(None, r'"C:\Program Files\Python313\python.exe" -I -c pass') == "python"
+    )
+    assert (
+        family(None, r"C:\hostedtoolcache\Python\3.13.17\x64\python.exe -c pass")
         == "python"
     )
-    assert (
-        impact.process_family(popen, (None, ["python.exe", "-c", ""], None, None))
-        == "python"
-    )
-    assert impact.process_family(popen, (None, ["git", "status"], None, None)) == "git"
-    assert (
-        impact.process_family(popen, (None, "python -c pass", None, None)) == "unknown"
-    )
-    assert impact.process_family(popen, (None, [], None, None)) == "unknown"
-    assert impact.process_family(popen, (None, [None], None, None)) == "unknown"
+    assert family(None, "C:/Git/cmd/git.exe status") == "git"
+    assert family(None, "") == "unknown"
+    assert family(None, []) == "unknown"
+    assert family(None, [None]) == "unknown"
+    assert family(None, None) == "unknown"
 
 
 @pytest.mark.parametrize("control", [False, True])
