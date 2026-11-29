@@ -137,9 +137,19 @@ PROGRAM_FAMILIES = {
 def process_family(event: str, args: tuple) -> str:
     if event not in {"subprocess.Popen", "os.posix_spawn", "os.exec"} or not args:
         return "unknown"
-    if not isinstance(args[0], (str, bytes)):
+    program = args[0]
+    # Windows reports no executable unless the caller names one; the program
+    # is then the first item of an argument list.
+    if (
+        program is None
+        and len(args) > 1
+        and isinstance(args[1], (list, tuple))
+        and args[1]
+    ):
+        program = args[1][0]
+    if not isinstance(program, (str, bytes)):
         return "unknown"
-    name = os.path.basename(os.fsdecode(args[0])).lower().removesuffix(".exe")
+    name = os.path.basename(os.fsdecode(program)).lower().removesuffix(".exe")
     if re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", name):
         return "python"
     return name if name in PROGRAM_FAMILIES else "other"
