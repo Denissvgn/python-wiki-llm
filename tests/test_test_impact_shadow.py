@@ -502,6 +502,9 @@ def test_probes(tmp_path):
     monkeypatch.setenv("LC_ALL", "C")
     scratch = tmp_path / "test-impact-worker"
     scratch.mkdir(mode=0o700)
+    # On a separate mount Git reports the filesystem boundary instead of the
+    # reviewed negative result, so the recorder keeps those probes opaque.
+    one_filesystem = len({p.stat().st_dev for p in (scratch, *scratch.parents)}) == 1
     monkeypatch.setenv("TMPDIR", str(scratch))
     for name, extra in (
         ("verified", ""),
@@ -535,6 +538,7 @@ def test_probes(tmp_path):
             sys.platform == "linux"
             and shutil.which("git") == "/usr/bin/git"
             and not impact._custom_git_environment()
+            and one_filesystem
         ):
             assert d["verified_git_discovery"] == dict.fromkeys(
                 impact.DISCOVERY_CALLERS, 1
