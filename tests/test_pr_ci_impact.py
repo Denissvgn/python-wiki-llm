@@ -521,6 +521,9 @@ def test_offline_split_provider_runs_real_incoming_query(tmp_path, monkeypatch):
         if name in wanted or name.startswith(prefixes):
             (base / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, base / name)
+    # An archive run leaves bytecode and similar generated files in the
+    # packages. The project's own ignore rules keep them out of the commit.
+    shutil.copyfile(ROOT / ".gitignore", base / ".gitignore")
     git(base, "init", "-q")
     git(base, "config", "core.longpaths", "true")
     git(base, "config", "core.autocrlf", "false")
@@ -567,6 +570,7 @@ def test_offline_split_provider_runs_real_incoming_query(tmp_path, monkeypatch):
         "--request", str(tmp_path / "request.json"), "--output", str(tmp_path / "response.json"),
     ], cwd=root, check=True)
     result = json.loads((tmp_path / "response.json").read_bytes())
+    assert result.get("reason") != "worker-validation-failed", result.get("gaps")
     assert result["excluded_paths"] == ["tests/outside.py"]
     assert "src/llm_wiki_cli/consumer.py" in result["affected_sources"]
     assert set(result["provider"]["packages"]) == set(adapter.PACKAGES)
