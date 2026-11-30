@@ -557,6 +557,9 @@ def test_offline_split_provider_runs_real_incoming_query(tmp_path, monkeypatch):
     (root / "docs").mkdir()
     (tmp_path / "wiki").rename(root / "docs/llm_wiki")
     git(root, "init", "-q")
+    # Generated wiki pack names exceed the Windows path limit under pytest's
+    # temporary directory.
+    git(root, "config", "core.longpaths", "true")
     sha = commit(root, "example graph")
     request = {
         "schema": adapter.SCHEMA, "provider": manifest,
