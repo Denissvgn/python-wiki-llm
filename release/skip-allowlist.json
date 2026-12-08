@@ -1322,6 +1322,12 @@
     },
     {
       "lane": "core-macos-3.14",
+      "node_id": "tests/test_ts_extract.py::test_adopted_stale_modules_retire_after_source_diff_is_consumed",
+      "owner_lane": "toolchains",
+      "reason": "Prepared typescript helper required; owned by toolchains"
+    },
+    {
+      "lane": "core-macos-3.14",
       "node_id": "tests/test_ts_extract.py::test_dynamic_import_gap_survives_bootstrap_sync_and_strict_gates",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
@@ -2783,6 +2789,12 @@
       "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractorFixes::test_tsconfig_walk_up",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
+    },
+    {
+      "lane": "core-ubuntu-3.11",
+      "node_id": "tests/test_ts_extract.py::test_adopted_stale_modules_retire_after_source_diff_is_consumed",
+      "owner_lane": "toolchains",
+      "reason": "Prepared typescript helper required; owned by toolchains"
     },
     {
       "lane": "core-ubuntu-3.11",
@@ -4739,6 +4751,12 @@
       "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractorFixes::test_tsconfig_walk_up",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_ts_extract.py::test_adopted_stale_modules_retire_after_source_diff_is_consumed",
+      "owner_lane": "toolchains",
+      "reason": "Prepared typescript helper required; owned by toolchains"
     },
     {
       "lane": "core-windows-3.13",

@@ -153,6 +153,7 @@ class RuntimeKnowledgeInputs:
     unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED
     force_unknown_evidence: bool = False
     untrusted_evidence_page_paths: AbstractSet[str] = frozenset()
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     regenerated_evidence_page_paths: AbstractSet[str] = frozenset()
     analysis_components: Mapping[str, Any] | None = None
     maintenance_page_transitions: PageTransitionPlan | None = None
@@ -540,6 +541,7 @@ def build_runtime_knowledge_plan(
             unknown_evidence_reason=inputs.unknown_evidence_reason,
             force_unknown_evidence=inputs.force_unknown_evidence,
             untrusted_evidence_page_paths=(inputs.untrusted_evidence_page_paths),
+            rendered_module_hashes=inputs.rendered_module_hashes,
             regenerated_evidence_page_paths=(inputs.regenerated_evidence_page_paths),
             call_edges=inputs.call_edges,
             dependency_observations=inputs.dependency_observations,

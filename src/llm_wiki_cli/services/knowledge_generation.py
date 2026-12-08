@@ -150,6 +150,7 @@ class KnowledgeGenerationInputs:
     unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED
     force_unknown_evidence: bool = False
     untrusted_evidence_page_paths: AbstractSet[str] = frozenset()
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     regenerated_evidence_page_paths: AbstractSet[str] = frozenset()
     bundle_extensions: Mapping[str, Any] = field(default_factory=dict)
     snapshot_extensions: Mapping[str, Any] = field(default_factory=dict)
@@ -397,6 +398,11 @@ def _build_knowledge_generation_plan(
         occurrence_page_map=occurrence_page_map,
         envelope=envelope,
     )
+    from . import module_retirement
+
+    records = module_retirement.body_records(manifest, inputs.rendered_module_hashes, inputs.prior_artifacts)
+    if records:
+        knowledge_extensions[module_retirement.EXTENSION] = records
     from .knowledge_reuse import (
         REUSE_EXTENSION_KEY,
         REUSE_INPUT_KEY,
@@ -582,7 +588,9 @@ def _application_knowledge_extensions(
     """Build reserved extensions from the exact final evaluated snapshot."""
 
     extensions = dict(inputs.knowledge_extensions)
+    from .module_retirement import EXTENSION as MODULE_BODIES
     for key in (
+        MODULE_BODIES,
         TYPED_GRAPH_EXTENSION_KEY,
         SECTION_OWNERSHIP_EXTENSION_KEY,
     ):

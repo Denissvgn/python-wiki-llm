@@ -184,6 +184,7 @@
     "services/migrate_service.py",
     "services/module_coverage.py",
     "services/module_maps.py",
+    "services/module_retirement.py",
     "services/native_inspection.py",
     "services/obsidian.py",
     "services/packages.py",
@@ -496,6 +497,7 @@
     "services/implementation_evidence.py",
     "services/knowledge_orchestration.py",
     "services/maintenance_service.py",
+    "services/module_retirement.py",
     "services/python_observations.py",
     "services/source_snapshot.py",
     "services/sync_generated_sections.py"

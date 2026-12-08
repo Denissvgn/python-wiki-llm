@@ -427,6 +427,18 @@ roots and selection. A subsequent sync with unchanged inputs should be a no-op.
 If publication is rejected, follow its explicit recovery diagnostic before
 retrying; do not delete authority files or reinitialize an established wiki.
 
+After deleting a source file, run `llm-wiki sync --dry-run` to see which
+module pages can be removed. Apply the preview with `llm-wiki sync --force`.
+Sync checks the former owner, compares the entire page with the recorded
+generator output, and keeps pages that still have incoming wiki links.
+Ordinary sync marks missing-source pages stale. A later forced sync can
+remove eligible modules even when the source diff is empty.
+
+If an older wiki reports missing generated-body evidence, start from a copy
+of the matching pre-deletion source and wiki. Run
+`llm-wiki sync --rebuild-knowledge` there to record the generator output, then replay the
+source deletion and preview again.
+
 Use `--retire-missing-source` when the original documentation for a deliberately
 removed source file should remain accessible at its established module and
 entity URLs. Start with the intact wiki that still records that source. Preview

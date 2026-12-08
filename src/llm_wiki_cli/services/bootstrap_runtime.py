@@ -4843,6 +4843,7 @@ class _BootstrapRunState:
     skipped_files: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     unsupported_sources: dict[str, dict[str, object]] = field(default_factory=dict)
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     written_structural_page_paths: set[str] = field(default_factory=set)
     summary: dict[str, Any] | None = None
     completion_message: str | None = None
@@ -5321,26 +5322,26 @@ def _write_bootstrap_module_page(
         return False
 
     plugin_root, plugin_fallback = _bootstrap_plugin_roots(state)
-    _write_bootstrap_file(
-        state,
-        module_path,
-        _generate_module_md(
-            filepath,
-            file_data,
-            file_entity_page_map,
-            module_dependency_map=module_dependency_map,
-            module_page_map=module_page_map,
-            entity_occurrence_page_map=entity_occurrence_page_map,
-            diagram_style=_generated_diagram_style(
-                "module_dependency",
-                root=plugin_root,
-                fallback_root=plugin_fallback,
-                file=filepath,
-            )
-            if module_dependency_map is not None
-            else None,
-        ),
+    from .module_retirement import rendered_hash
+
+    generated = _generate_module_md(
+        filepath,
+        file_data,
+        file_entity_page_map,
+        module_dependency_map=module_dependency_map,
+        module_page_map=module_page_map,
+        entity_occurrence_page_map=entity_occurrence_page_map,
+        diagram_style=_generated_diagram_style(
+            "module_dependency",
+            root=plugin_root,
+            fallback_root=plugin_fallback,
+            file=filepath,
+        )
+        if module_dependency_map is not None
+        else None,
     )
+    _write_bootstrap_file(state, module_path, generated)
+    state.rendered_module_hashes[f"modules/{mod_page_name}.md"] = rendered_hash(generated)
     state.written_structural_page_paths.add(f"modules/{mod_page_name}.md")
     _emit_bootstrap(state, f"  CREATE module: {mod_page_name}")
     return True
@@ -6368,6 +6369,7 @@ def _finalize_bootstrap_artifacts(
                 if page.kind in {PageKind.ENTITIES, PageKind.MODULES}
                 and page.relative_path not in state.written_structural_page_paths
             },
+            rendered_module_hashes=state.rendered_module_hashes,
             regenerated_evidence_page_paths=frozenset(
                 state.written_structural_page_paths
             ),

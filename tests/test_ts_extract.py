@@ -72,6 +72,62 @@ def use_prepared_helper():
         yield
 
 
+def test_adopted_stale_modules_retire_after_source_diff_is_consumed(
+    tmp_path, monkeypatch, capsys, require_prepared_diagnostics_helper,
+):
+    from llm_wiki_cli import api
+    from tests.test_sync_page_transitions import _wiki_bytes
+
+    cache = require_prepared_diagnostics_helper("typescript")
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    removed = ("red", "green", "blue")
+    for name in (*removed, "one", "two", "three", "four", "five", "six", "seven"):
+        (src / f"{name}.ts").write_text(f"export function {name}() {{ return '{name}'; }}\n")
+    with api.helper_preparation("never"):
+        api.bootstrap_wiki("src", "wiki", helper_cache_dir=cache, skip_workflows=True, skip_flows=True)
+        api.adopt_maintenance("src", "wiki", recovery_dir="adopt", helper_cache_dir=cache)
+
+    def run(command, *args):
+        monkeypatch.setattr(sys, "argv", ["llm-wiki", command, "--src-dir", "src", "--wiki-dir", "wiki",
+                            "--jobs", "1", "--no-cache", "--helper-cache-dir", cache, "--helper-preparation", "never", *args])
+        capsys.readouterr()
+        cli.main()
+        return capsys.readouterr().out
+
+    run("lint", "--strict")
+    for name in removed:
+        (src / f"{name}.ts").unlink()
+    files = _wiki_bytes(wiki)
+    preview = run("sync", "--dry-run")
+    for name in removed:
+        assert f"RETIRE generated module: modules/{name}.md" in preview
+    assert _wiki_bytes(wiki) == files
+    run("sync")
+    with pytest.raises(SystemExit) as failure:
+        run("lint", "--strict")
+    assert failure.value.code == 1
+    assert "Lint found 6 issue(s)" in capsys.readouterr().out
+
+    files = _wiki_bytes(wiki)
+    preview = run("sync", "--dry-run")
+    assert "0 removed" in preview and _wiki_bytes(wiki) == files
+    applied = run("sync", "--force")
+    manifest = SyncManifest.load(wiki)
+    for name in removed:
+        path = f"modules/{name}.md"
+        action = f"RETIRE generated module: {path}"
+        assert action in preview and action in applied
+        assert not (wiki / path).exists()
+        assert path not in manifest.tombstones and path not in manifest.page_source_mappings
+        assert path not in (wiki / "index.md").read_text()
+    run("lint", "--strict")
+    files = _wiki_bytes(wiki)
+    assert "RETIRE generated module:" not in run("sync", "--force")
+    assert _wiki_bytes(wiki) == files
+
+
 def test_same_name_alias_sync_preserves_python_maintenance_record(
     tmp_path, monkeypatch, capsys, require_prepared_diagnostics_helper,
 ):

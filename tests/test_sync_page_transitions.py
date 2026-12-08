@@ -351,7 +351,7 @@ def test_module_moved_to_another_directory_keeps_its_page(
     before = {p.relative_to(wiki_dir): p.read_bytes() for p in wiki_dir.rglob("*") if p.is_file()}
     _sync(wiki_dir, dry_run=True)
     assert {p.relative_to(wiki_dir): p.read_bytes() for p in wiki_dir.rglob("*") if p.is_file()} == before
-    _sync(wiki_dir)
+    _sync(wiki_dir, force=True)
 
     _assert_module_page(wiki_dir, "model", "engine/model.py")
     module = read_md(wiki_dir / "modules/model.md")

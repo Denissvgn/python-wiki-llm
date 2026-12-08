@@ -5546,3 +5546,136 @@ class TestSyncGeneratedRelationshipSections:
 
         updated = module_path.read_text(encoding="utf-8")
         assert "## Local dependency map" not in updated
+
+
+def test_forced_module_retirement_preserves_authored_referenced_and_unowned_pages(tmp_path, monkeypatch, capsys):
+    from llm_wiki_cli import api
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    for name in ("former", "linked", "edited", "current"):
+        (src / f"{name}.py").write_text(f"def {name}():\n    return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    edited = wiki / "modules/edited.md"
+    edited.write_text(edited.read_text().replace("_Auto-generated from `edited.py`._", "An operator wrote this explanation."))
+    other = wiki / "modules/unowned.md"
+    other.write_text("# Unowned\n\nRead [linked](linked.md) or [missing](never-existed.md).\n")
+    for name in ("former", "linked", "edited"):
+        (src / f"{name}.py").unlink()
+    capsys.readouterr()
+    sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+    output = capsys.readouterr().out
+    assert "RETIRE generated module: modules/former.md" in output
+    assert not (wiki / "modules/former.md").exists()
+    assert "KEEP module: modules/linked.md (referenced" in output
+    assert "KEEP module: modules/edited.md (page differs" in output
+    assert "An operator wrote this explanation." in edited.read_text()
+    assert (wiki / "modules/linked.md").is_file() and other.is_file()
+    report = api.lint_wiki("src", "wiki", strict=True)
+    assert any("never-existed.md" in str(issue) for issue in report["issues"])
+
+
+def test_old_wiki_without_module_body_evidence_has_a_verified_recovery_route(tmp_path, monkeypatch, capsys):
+    import shutil
+    from llm_wiki_cli import api
+    from llm_wiki_cli.services import module_retirement
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    old = src / "former.py"
+    source = b"def former():\n    return 1\n"
+    old.write_bytes(source)
+    (src / "keep.py").write_text("def keep():\n    return 2\n")
+    with monkeypatch.context() as legacy:
+        legacy.setattr(module_retirement, "body_records", lambda *args: {})
+        api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    shutil.copytree(wiki, "saved-wiki")
+    old.unlink()
+
+    def sync(**kwargs):
+        sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True, **kwargs))
+        return capsys.readouterr().out
+
+    assert "missing generated-body evidence" in sync()
+    assert (wiki / "modules/former.md").is_file()
+    assert "sync --rebuild-knowledge" in sync(dry_run=True)
+    # Replay from the intact pre-deletion state using the remedy in the diagnostic.
+    wiki.rename("stale-wiki")
+    shutil.copytree("saved-wiki", wiki)
+    old.write_bytes(source)
+    sync(rebuild_knowledge=True)
+    old.unlink()
+    assert "RETIRE generated module: modules/former.md" in sync()
+    assert not (wiki / "modules/former.md").exists()
+    assert api.lint_wiki("src", "wiki", strict=True)["issues"] == []
+
+
+def test_module_retirement_requires_a_full_source_scan(tmp_path, monkeypatch, capsys):
+    from dataclasses import replace
+    from llm_wiki_cli import api
+    from llm_wiki_cli.services import module_retirement
+
+    monkeypatch.chdir(tmp_path)
+    src = Path("src")
+    src.mkdir()
+    for name in ("former", "current"):
+        (src / f"{name}.py").write_text(f"def {name}(): pass\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    (src / "former.py").unlink()
+    plan = module_retirement.plan
+
+    def partial_plan(options, manifest, committed, snapshot, *args):
+        limited = replace(snapshot, only_files=frozenset({"current.py"}))
+        return plan(options, manifest, committed, limited, *args)
+
+    with monkeypatch.context() as partial:
+        partial.setattr(module_retirement, "plan", partial_plan)
+        sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+    assert Path("wiki/modules/former.md").is_file()
+    assert "RETIRE generated module" not in capsys.readouterr().out
+    sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+    assert "RETIRE generated module: modules/former.md" in capsys.readouterr().out
+
+
+def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monkeypatch, capsys):
+    from llm_wiki_cli import api
+    from llm_wiki_cli.services import module_retirement
+    from llm_wiki_cli.services.sync_runtime import SyncAborted
+    from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    old = src / "former.py"
+    old.write_text("def former():\n    return 1\n")
+    (src / "current.py").write_text("def current():\n    return 2\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    old.unlink()
+    page = wiki / "modules/former.md"
+    original = page.read_bytes()
+    retire = module_retirement.retire
+    for change in ("page", "source"):
+        def edit_then_retire(*args):
+            if change == "page":
+                page.write_bytes(original + b"\nEditor was here.\n")
+            else:
+                old.write_text("def returned(): pass\n")
+            return retire(*args)
+
+        with monkeypatch.context() as edit:
+            edit.setattr(module_retirement, "retire", edit_then_retire)
+            expected = (pytest.raises(KnowledgeStorageError, match="prior page changed during preview")
+                        if change == "page" else pytest.raises(SyncAborted))
+            with expected:
+                sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+        assert page.exists()
+        if change == "page":
+            assert page.read_bytes().endswith(b"Editor was here.\n")
+            page.write_bytes(original)
+        else:
+            assert old.is_file()
+            old.unlink()
+    sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+    assert not page.exists()

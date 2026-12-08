@@ -1012,3 +1012,20 @@ def test_invalid_explicit_page_selection_does_not_partially_enroll_a_source(mixe
     refusal = _call(capsys, *args, success=False)
     assert "historical" in refusal.lower() or "retire-missing-source" in refusal
     assert _snapshot(src.parent) == before
+
+
+def test_force_keeps_explicitly_archived_generated_module(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    Path("src").mkdir()
+    Path("src/current.py").write_text("def current(): pass\n")
+    former = Path("src/former.py")
+    former.write_text("def former(): pass\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    former.unlink()
+    _call(capsys, "sync", "--force", "--retire-missing-source", "former.py")
+    wiki = Path("wiki")
+    archived = (wiki / MODULE).read_bytes()
+    assert MODULE in _input(SyncManifest.load(wiki), REGISTRY)["pages"]
+    assert "RETIRE generated module" not in _call(capsys, "sync", "--force")
+    assert (wiki / MODULE).read_bytes() == archived
+    _call(capsys, "lint", "--strict")
