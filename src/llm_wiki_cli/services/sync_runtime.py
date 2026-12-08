@@ -5287,7 +5287,9 @@ def _finalize_prepared_sync(
                 else EVIDENCE_NOT_RECORDED
             ),
             force_unknown_evidence=(prepared.seed_manifest or prepared.repair_only),
-            rendered_module_hashes=result.rendered_module_hashes,
+            # Scoped repairs may update the selected evidence, but cannot enroll
+            # pages for future retirement. Keep the existing renderer commitments.
+            rendered_module_hashes={} if prepared.repair_boundary is not None else result.rendered_module_hashes,
             regenerated_evidence_page_paths=frozenset(
                 result.regenerated_evidence_page_paths
             ),
