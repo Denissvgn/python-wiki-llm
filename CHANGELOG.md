@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The `tokens` extra now requires filelock 4.3.0 or later. That release fixes
+  security advisories in its file-locking code, including lock recovery,
+  read-write locks and async locks. Installs that add `agent-wiki-cli[tokens]`
+  no longer resolve to an affected filelock version.
+- The TypeScript extractor helper now installs minimatch 11.0.10, which fixes
+  GHSA-3924-r96c-gp9w. Because the helper's locked dependencies changed, an
+  existing managed helper cache is prepared again on first use.
+
 ## [6.2.0] - 2026-11-29
 
 ### Added

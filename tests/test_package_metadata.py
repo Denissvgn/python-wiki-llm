@@ -114,7 +114,8 @@ def test_exact_tokenizer_extra_uses_secure_dependencies_on_every_supported_runti
         assert set(active) == {"tokenizers", "filelock"}
         assert "0.22.2" in active["tokenizers"].specifier
         assert "4.1.0" not in active["filelock"].specifier
-        assert "4.2.1" in active["filelock"].specifier
+        assert "4.2.12" not in active["filelock"].specifier
+        assert "4.3.0" in active["filelock"].specifier
 
 
 def test_build_backend_requirement_is_a_dev_only_dependency():
