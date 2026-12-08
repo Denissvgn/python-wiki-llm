@@ -128,6 +128,23 @@ class _PageRegistry:
     locators: Mapping[str, tuple[WikiSurfacePage, ...]]
 
 
+def iter_retained_page_links(pages, documents):
+    """Resolve links from any retained Markdown file against the canonical registry."""
+    from .wiki_media import reference_definitions, normalize_markdown_link_target
+
+    registry, _ = _build_page_registry(pages)
+    for path, content in documents:
+        prose = mask_fenced_code_blocks(content)
+        targets = [link.target for link in iter_markdown_link_targets(prose)]
+        targets.extend(link.target for link in iter_mermaid_click_targets(content))
+        targets.extend(normalize_markdown_link_target(raw) for raw in reference_definitions(prose).values())
+        for target in targets:
+            outcome = _classify_target(source_path=path, normalized_target=target, is_image=False,
+                                       registry=registry, existing_assets=frozenset())
+            if outcome.canonical_path is not None:
+                yield path, outcome.canonical_path
+
+
 def collect_link_observations(
     pages: Sequence[WikiSurfacePage],
     content_by_page: Mapping[str, str],

@@ -7,7 +7,9 @@ from llm_wiki_engine.filesystem_guard import unlink_guarded_bytes
 from llm_wiki_engine.historical_sources import STALE_HEADER, read_records, latest_released_pages
 from llm_wiki_engine.host import emit
 from llm_wiki_engine.knowledge_evidence import is_valid_sha256, sha256_bytes
-from llm_wiki_engine.knowledge_links import collect_link_observations
+from llm_wiki_engine.knowledge_links import iter_retained_page_links
+from llm_wiki_engine.io import decode_markdown_bytes
+from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.markdown_sections import normalize_markdown
@@ -103,16 +105,27 @@ def confirm_absence(snapshot, sources):
         raise SourceRetirementError("A module source returned during retirement. Preview sync again.")
 
 
+def _retained_documents(surface, reader):
+    yield from surface.content_by_path.items()
+    for page in reader.root.rglob("*.md"):
+        relative = page.relative_to(reader.root)
+        if (relative.parts[0] == "legacy" or relative.parts[0].startswith(DEFAULT_LAYOUT.page_move_recovery_prefix)
+                or relative.as_posix() in surface.content_by_path):
+            continue
+        path = relative.as_posix()
+        yield path, decode_markdown_bytes(reader.read(path, MAX_EXPANDED_BYTES), page=str(page))
+
+
 def retire(wiki_dir, candidates, snapshot, surface):
     """Check links in the final projected pages, then unlink against the planned bytes."""
     links = defaultdict(set)
     protected = set()
-    for link in collect_link_observations(surface.pages, surface.content_by_path):
-        target = link.resolved_canonical_path
-        if target in candidates:
-            links[link.source_canonical_path].add(target)
-            if link.source_canonical_path not in candidates:
-                protected.add(target)
+    with StorageReadSession(wiki_dir).phase() as reader:
+        for origin, target in iter_retained_page_links(surface.pages, _retained_documents(surface, reader)):
+            if target in candidates:
+                links[origin].add(target)
+                if origin not in candidates:
+                    protected.add(target)
     queue = deque(protected)
     while queue:
         for target in links[queue.popleft()] - protected:

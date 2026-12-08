@@ -765,8 +765,7 @@ def unresolved_transfer_message(issues, wiki_dir):
         lines.append(line)
     if len(issues) > len(shown):
         lines.append(f"{len(issues) - len(shown)} more unresolved transfers.")
-    record = next((issue["record_id"] for issue in shown if "record_id" in issue), None)
-    if record:
+    for record in dict.fromkeys(issue["record_id"] for issue in shown if "record_id" in issue):
         command = render_shell_command(
             ["llm-wiki", "maintenance", "status", "--snapshot", "--wiki-dir", str(wiki_dir), "--record-id", record],
             windows=os.name == "nt",
@@ -920,9 +919,12 @@ def maintenance_transfers_from_page_plan(
                     }
                 )
             else:
+                # A source move can also change the heading ancestry. A page-only
+                # rename cannot turn unrelated sections into candidate owners.
+                possible = candidates if old_coordinate != new_coordinate and not matches else matches
                 references = [
                     {"coordinate": value["coordinate"], "target": value["target"]}
-                    for value in candidates
+                    for value in possible
                 ]
                 if 2 <= len(references) <= 8:
                     evidence = _unavailable(

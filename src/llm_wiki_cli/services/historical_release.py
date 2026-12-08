@@ -16,7 +16,7 @@ from llm_wiki_engine.knowledge_links import collect_link_observations
 from llm_wiki_engine.knowledge_model import is_line_relative_link
 from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession, read_guarded
-from llm_wiki_engine.maintenance_protocol import guard_maintenance_owner
+from llm_wiki_engine.maintenance_protocol import check_planned_recovery, guard_maintenance_owner
 from llm_wiki_engine.section_ownership import observe_page_sections
 from llm_wiki_engine.source_retirement import SourceRetirementError
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest
@@ -155,6 +155,7 @@ def run_release(options, write_basis):
                 raise SourceRetirementError(f"Wiki page {path!r} changed during historical release; restore it and preview again")
 
     planned_index = index.encode("utf-8")
+    check_planned_recovery(root, plan, write_basis, {"index.md": planned_index})
     state.assert_current()
     check_markdown(files["index.md"])
     if not options.dry_run:

@@ -512,7 +512,7 @@ def collect_media_references(
             )
         )
 
-    definitions = _reference_definitions(content)
+    definitions = reference_definitions(content)
     for match in _REFERENCE_IMAGE_RE.finditer(content):
         alt_text = match.group(1).strip()
         label = match.group(2).strip() or alt_text
@@ -562,7 +562,7 @@ def collect_media_references(
     return references
 
 
-def _reference_definitions(content: str) -> dict[str, str]:
+def reference_definitions(content: str) -> dict[str, str]:
     definitions: dict[str, str] = {}
     for line in content.splitlines():
         match = _REFERENCE_DEFINITION_RE.match(line)

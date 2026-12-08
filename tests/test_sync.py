@@ -5679,3 +5679,39 @@ def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monk
             old.unlink()
     sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
     assert not page.exists()
+
+
+@pytest.mark.parametrize("already_stale", [False, True])
+def test_module_retirement_logs_actual_removals_and_keeps_runbook_targets(tmp_path, monkeypatch, already_stale):
+    from llm_wiki_cli import api
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    for name in ("former", "linked", "other", "current", "one", "two", "three", "four", "five", "six"):
+        (src / f"{name}.py").write_text(f"def {name}(): pass\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True)
+    (wiki / "handbook").mkdir()
+    guide = wiki / "handbook/operations.md"
+    guide.write_text("# Operations\n\nRead [linked](../modules/linked.md) and [other][ref].\n\n[ref]: ../modules/other.md\n")
+    with (wiki / "index.md").open("a") as stream:
+        stream.write("\n## Team guides\n\n[Operations](handbook/operations.md)\n")
+    api.sync_wiki("src", "wiki", rebuild_knowledge=True)
+    api.adopt_maintenance("src", "wiki", recovery_dir="adopt")
+    assert api.lint_wiki("src", "wiki", strict=True)["issues"] == []
+    for name in ("former", "linked", "other"):
+        (src / f"{name}.py").unlink()
+    if already_stale:
+        api.sync_wiki("src", "wiki")
+    log = wiki / "log.md"
+    prior = log.read_text()
+    api.sync_wiki("src", "wiki", dry_run=True)
+    assert log.read_text() == prior and (wiki / "modules/former.md").is_file()
+    api.sync_wiki("src", "wiki", force=True)
+    entry = log.read_text().removeprefix(prior)
+    assert "- Generated modules retired: 1 (`modules/former.md`)" in entry
+    assert not (wiki / "modules/former.md").exists()
+    assert all((wiki / f"modules/{name}.md").is_file() for name in ("linked", "other"))
+    stable = log.read_bytes()
+    api.sync_wiki("src", "wiki", force=True)
+    assert log.read_bytes() == stable

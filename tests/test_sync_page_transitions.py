@@ -584,8 +584,9 @@ def test_moved_module_whose_page_was_removed_is_refused(tmp_path, monkeypatch, c
     assert _wiki_bytes(wiki_dir) == before
 
 
+@pytest.mark.parametrize("nested", [False, True])
 @pytest.mark.parametrize("edit", ["source", "section"])
-def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(tmp_path, monkeypatch, capsys, edit):
+def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(tmp_path, monkeypatch, capsys, edit, nested):
     import json
     import os
     import sys
@@ -598,17 +599,22 @@ def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"model.py": alias})
     page = wiki / "entities/ItemState.md"
     authored = "This state is visible to operators."
+    if nested:
+        authored += "\n\n### Operator note\n\nKeep this note."
     _author_description(page, _description(read_md(page)), authored)
     _sync(wiki)
     api.adopt_maintenance(".", str(wiki), recovery_dir=tmp_path / "adoption")
     state = SyncManifest.load(wiki).maintenance_state
     assert state is not None
-    rid, = [rid for rid, row in state["observations"].items() if row["target"]["canonical_path"] == "entities/ItemState.md"]
+    sections = {row["target"]["section_locator"]: rid for rid, row in state["observations"].items()
+                if row["target"]["canonical_path"] == "entities/ItemState.md"}
+    assert len(sections) == (2 if nested else 1)
+    rid, = [rid for locator, rid in sections.items() if locator.endswith("/Description~1")]
     if edit == "source":
         (project / "pkg/model.py").write_text(alias.replace("'active'", "'retired'"), encoding="utf-8")
         gap = "source bytes changed"
     else:
-        updated = "Only operators can see a retired state."
+        updated = authored.replace("This state is visible to operators.", "Only operators can see a retired state.")
         _author_description(page, authored, updated)
         authored = updated
         gap = "prior page section differs from its recorded bytes"
@@ -625,6 +631,9 @@ def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(
                        "implementation unavailable", gap, render_shell_command(lookup, windows=os.name == "nt"),
                        "Sync outstanding source and section edits"):
             assert detail in diagnostic
+        if edit == "source":
+            for record_id in sections.values():
+                assert render_shell_command([*lookup[:-1], record_id], windows=os.name == "nt") in diagnostic
         assert _wiki_bytes(wiki) == before
 
     capsys.readouterr()
@@ -641,7 +650,8 @@ def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(
     assert authored not in read_md(wiki / "entities/web_ItemState.md")
     after = SyncManifest.load(wiki).maintenance_state
     assert after is not None
-    assert after["observations"][rid]["target"]["canonical_path"] == "entities/model_ItemState.md"
+    for record_id in sections.values():
+        assert after["observations"][record_id]["target"]["canonical_path"] == "entities/model_ItemState.md"
 
 
 def test_unverifiable_transfer_is_still_refused_when_planning_knowledge(tmp_path, monkeypatch):
