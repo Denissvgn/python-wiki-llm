@@ -116,12 +116,41 @@ def _retained_documents(surface, reader):
         yield path, decode_markdown_bytes(reader.read(path, MAX_EXPANDED_BYTES), page=str(page))
 
 
-def retire(wiki_dir, candidates, snapshot, surface):
+def retire(wiki_dir, candidates, snapshot, surface, live_wiki_dir):
     """Check links in the final projected pages, then unlink against the planned bytes."""
+    from markdown_it import MarkdownIt
+
+    # Only the block rules are needed for reference definitions. They resolve
+    # continuations, container prefixes and duplicate labels as CommonMark does.
+    parser = MarkdownIt("commonmark", {"maxNesting": 64}).disable("inline")
+
+    def reference_destinations(content):
+        if "]:" in content:
+            environment = {}
+            parser.parse(content, environment)
+            for record in environment.get("references", {}).values():
+                yield record["href"]
+
+    candidate_spellings = {portable_path_key(path): path for path in candidates}
+
+    def resolve_local_alias(path):
+        canonical = candidate_spellings.get(portable_path_key(path))
+        if canonical is not None:
+            # A staged preview can be on a volume with different casing rules.
+            try:
+                if (live_wiki_dir / path).samefile(live_wiki_dir / canonical):
+                    return canonical
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+        return None
+
     links = defaultdict(set)
     protected = set()
     with StorageReadSession(wiki_dir).phase() as reader:
-        for origin, target in iter_retained_page_links(surface.pages, _retained_documents(surface, reader)):
+        for origin, target in iter_retained_page_links(
+            surface.pages, _retained_documents(surface, reader),
+            reference_destinations=reference_destinations, resolve_local_alias=resolve_local_alias,
+        ):
             if target in candidates:
                 links[origin].add(target)
                 if origin not in candidates:

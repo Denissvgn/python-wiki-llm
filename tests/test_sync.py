@@ -5715,3 +5715,47 @@ def test_module_retirement_logs_actual_removals_and_keeps_runbook_targets(tmp_pa
     stable = log.read_bytes()
     api.sync_wiki("src", "wiki", force=True)
     assert log.read_bytes() == stable
+
+
+@pytest.mark.parametrize("reference", [
+    "[Read more][ref]\n\n[ref]:\n  <../modules/former.md#overview>",
+    "> > [Read more][ref]\n\n> > [ref]:\n> >   ../modules/former.md \"Former module\"",
+    "- [Read more][ref]\n\n  [ref]:\n    ../modules/former.md",
+    "[Read more](../MODULES/FORMER.md#overview)",
+], ids=["continuation", "nested-quote", "list", "filesystem-case"])
+def test_module_retirement_respects_runbook_link_syntax(tmp_path, monkeypatch, capsys, reference):
+    from llm_wiki_cli import api
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    for name in ("former", "obsolete", "current", "one", "two", "three", "four", "five"):
+        (src / f"{name}.py").write_text(f"def {name}(): pass\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True)
+    (wiki / "handbook").mkdir()
+    guide = wiki / "handbook/operations.md"
+    runbook = f"# Operations\n\n{reference}\n\n> ```md\n> [example]:\n>   ../modules/obsolete.md\n> ```\n"
+    guide.write_text(runbook)
+    with (wiki / "index.md").open("a") as stream:
+        stream.write("\n## Team guides\n\n[Operations](handbook/operations.md)\n")
+    api.sync_wiki("src", "wiki", rebuild_knowledge=True)
+    api.adopt_maintenance("src", "wiki", recovery_dir="adopt")
+    linked = wiki / "modules/former.md"
+    unlinked = wiki / "modules/obsolete.md"
+    resolves = "FORMER" not in reference or (wiki / "MODULES/FORMER.md").is_file()
+    (src / "former.py").unlink()
+    (src / "obsolete.py").unlink()
+
+    for mode in ("dry_run", "force"):
+        capsys.readouterr()
+        sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", **{mode: True}))
+        output = capsys.readouterr().out
+        expected = "KEEP module" if resolves else "RETIRE generated module"
+        assert f"{expected}: modules/former.md" in output
+        assert "RETIRE generated module: modules/obsolete.md" in output
+        assert linked.is_file() == (mode == "dry_run" or resolves)
+        assert unlinked.is_file() == (mode == "dry_run")
+    assert guide.read_text() == runbook
+    if resolves:
+        issues = api.lint_wiki("src", "wiki", strict=True)["issues"]
+        assert not any(issue["category"] == "broken_links" for issue in issues)

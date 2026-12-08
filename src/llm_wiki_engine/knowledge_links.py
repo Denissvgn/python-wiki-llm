@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from enum import Enum
@@ -128,7 +128,7 @@ class _PageRegistry:
     locators: Mapping[str, tuple[WikiSurfacePage, ...]]
 
 
-def iter_retained_page_links(pages, documents):
+def iter_retained_page_links(pages, documents, *, reference_destinations=None, resolve_local_alias=None):
     """Resolve links from any retained Markdown file against the canonical registry."""
     from .wiki_media import reference_definitions, normalize_markdown_link_target
 
@@ -137,10 +137,14 @@ def iter_retained_page_links(pages, documents):
         prose = mask_fenced_code_blocks(content)
         targets = [link.target for link in iter_markdown_link_targets(prose)]
         targets.extend(link.target for link in iter_mermaid_click_targets(content))
-        targets.extend(normalize_markdown_link_target(raw) for raw in reference_definitions(prose).values())
+        if reference_destinations is None:
+            targets.extend(normalize_markdown_link_target(raw) for raw in reference_definitions(prose).values())
+        else:
+            targets.extend(reference_destinations(content))
         for target in targets:
             outcome = _classify_target(source_path=path, normalized_target=target, is_image=False,
-                                       registry=registry, existing_assets=frozenset())
+                                       registry=registry, existing_assets=frozenset(),
+                                       resolve_local_alias=resolve_local_alias)
             if outcome.canonical_path is not None:
                 yield path, outcome.canonical_path
 
@@ -389,6 +393,7 @@ def _classify_target(
     is_image: bool,
     registry: _PageRegistry,
     existing_assets: frozenset[str],
+    resolve_local_alias: Callable[[str], str | None] | None = None,
 ) -> _TargetOutcome:
     if (
         not normalized_target
@@ -461,6 +466,10 @@ def _classify_target(
         return _TargetOutcome(TargetClass.ASSET, resolution)
 
     candidates = registry.routes.get(candidate, ())
+    if not candidates and resolve_local_alias is not None:
+        canonical = resolve_local_alias(candidate)
+        if canonical is not None:
+            candidates = registry.routes.get(canonical, ())
     if candidates:
         return _concept_candidates(candidates)
     if posixpath.splitext(candidate)[1].casefold() == ".md":

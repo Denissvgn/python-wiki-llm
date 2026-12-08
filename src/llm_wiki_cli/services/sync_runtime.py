@@ -5179,7 +5179,9 @@ def _finalize_prepared_sync(
     candidates = prepared.diff.module_retirements
     retired_sources = set()
     if candidates:
-        removed = module_retirement.retire(options.wiki_dir, candidates, prepared.source_snapshot, evaluate_surface())
+        removed = module_retirement.retire(
+            options.wiki_dir, candidates, prepared.source_snapshot, evaluate_surface(), target
+        )
         result.retired_module_paths = sorted(removed)
         retired_sources = {candidates[path][0] for path in removed}
         result.deprecated += len(removed)

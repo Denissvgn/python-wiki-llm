@@ -694,6 +694,8 @@ def _prune_storage(wiki_dir, *, dry_run, plan, recovery_dir, safe, cancelled):
     elif budget_exhausted:
         next_action = ("No candidates validated within this byte budget. An identical preview cannot advance cleanup. "
                        "Use a larger permitted budget if available, or inspect the retained entries.")
+    elif plan is not None:
+        next_action = "This saved plan contains no candidates. Preview without --plan to inspect the current namespace."
     else:
         next_action = "No eligible objects. Keep the referenced and unrecognized files."
     return {"dry_run": dry_run, "unreferenced_objects": sorted(safe), "removed": removed,

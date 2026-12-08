@@ -232,9 +232,14 @@ def test_packed_storage_doctor_and_successive_recoverable_batches(tmp_path, monk
         recoveries.append(applied["recovery_manifest"])
     assert len(recoveries) >= 2 and removed == set(eligible)
     assert snapshot(root) == {path: raw for path, raw in initial.items() if path not in removed}
-    exhausted = cli("knowledge", "prune-storage")
+    exhausted = cli("knowledge", "prune-storage", "--save-plan", "empty.json")
     assert not exhausted["budget_exhausted"] and not exhausted["unreferenced_objects"]
     assert "No eligible objects" in exhausted["next_action"]
     for manifest in reversed(recoveries):
         cli("knowledge", "restore-pruned", "--recovery-manifest", manifest, "--apply")
+    saved = cli("knowledge", "prune-storage", "--plan", "empty.json")
+    assert saved["scan_scope"] == "saved-plan-candidates" and not saved["unreferenced_objects"]
+    assert "saved plan" in saved["next_action"] and "without --plan" in saved["next_action"]
+    fresh = cli("knowledge", "prune-storage")
+    assert fresh["scan_scope"] == "owned-namespace" and set(fresh["unreferenced_objects"]) == removed
     assert snapshot(root) == initial
