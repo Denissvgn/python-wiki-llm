@@ -330,6 +330,11 @@ llm-wiki knowledge storage-check --wiki-dir docs/llm_wiki
 llm-wiki knowledge storage-check --wiki-dir docs/llm_wiki --full
 ```
 
+For a readable retention summary, run `llm-wiki doctor --storage --wiki-dir docs/llm_wiki`.
+It shows whether namespace and size inspection completed, the known reachability
+counts and the next cleanup action when available. `--format json` returns the
+full storage report. An incomplete audit exits with a failure status.
+
 Quick reporting inspects sizes and identifies pointer-only LFS files. It does
 not claim that the complete snapshot is valid. `--full` validates all referenced
 objects, native records, routing and current Markdown; it also identifies
@@ -492,13 +497,20 @@ To apply exactly the reviewed candidates, save a bounded plan outside the wiki:
 
 ```sh
 llm-wiki knowledge prune-storage --wiki-dir wiki --save-plan cleanup.json
-llm-wiki knowledge prune-storage --wiki-dir wiki --plan cleanup.json --apply
+llm-wiki knowledge prune-storage --wiki-dir wiki --plan cleanup.json --apply --recovery-dir ../wiki-recovery
 ```
 
 Plans bind the current generation, wiki location and candidate bytes. Apply
 rechecks reachability and preimages; changed candidates or a moved wiki require a
 new plan. `--max-bytes` bounds orphan bytes inspected and reports retained work
 when the budget is exhausted. Applying a saved plan inspects its named candidates.
+
+After applying a batch, preview again and save the next plan under a new
+filename. Each plan binds the current generation. Retain the recovery manifest
+from each batch. When a preview returns no candidates, inspect
+`budget_exhausted` and `next_action`. An exhausted budget leaves eligibility
+unknown for the remaining files. A complete preview with zero candidates ends
+cleanup. Repeat `storage-check --full` to see the resulting inventory.
 
 Cleanup verifies recovery copies before deleting anything. `--recovery-dir`
 selects their location outside the wiki. Otherwise recovery uses Git metadata,

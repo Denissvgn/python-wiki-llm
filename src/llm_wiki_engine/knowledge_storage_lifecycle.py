@@ -445,7 +445,8 @@ def finalize_knowledge_storage(
     ):
         raise KnowledgeStorageError(
             "storage",
-            "a valid complete storage audit is required before automatic cleanup",
+            "a valid complete storage audit is required before automatic cleanup. "
+            "Run llm-wiki doctor --storage with the same --wiki-dir for inspection completeness and next steps.",
         )
     preview = prune_knowledge_storage(root)
     if preview["budget_exhausted"] or preview["retained"]:
@@ -608,10 +609,14 @@ def _prune_storage(wiki_dir, *, dry_run, plan, recovery_dir, safe, cancelled):
             raise KnowledgeStorageError("prune", "cleanup cancelled", code="storage-cancelled")
         try:
             remaining = safe.maximum - inspected_bytes
-            if remaining <= 0 or _absolute_path(root / name).stat().st_size > remaining:
+            if remaining <= 0:
                 retained.extend(unused[index:])
                 budget_exhausted = True
                 break
+            if _absolute_path(root / name).stat().st_size > remaining:
+                retained.append(name)
+                budget_exhausted = True
+                continue
             raw = read_guarded(root / name, min(MAX_OBJECT_BYTES, remaining)).content
             inspected_bytes += len(raw)
             if PACK_NAME.fullmatch(name):
@@ -682,12 +687,22 @@ def _prune_storage(wiki_dir, *, dry_run, plan, recovery_dir, safe, cancelled):
                 if recovery is not None:
                     error.add_note("Recovery manifest " + recovery)
                 raise
+    if not dry_run:
+        next_action = "Preview the remaining namespace again before applying another batch."
+    elif safe:
+        next_action = "Review and save this batch, then apply its plan with a recovery directory outside the wiki."
+    elif budget_exhausted:
+        next_action = ("No candidates validated within this byte budget. An identical preview cannot advance cleanup. "
+                       "Use a larger permitted budget if available, or inspect the retained entries.")
+    else:
+        next_action = "No eligible objects. Keep the referenced and unrecognized files."
     return {"dry_run": dry_run, "unreferenced_objects": sorted(safe), "removed": removed,
             "retained": sorted(set(retained)), "bytes": sum(map(len, safe.values())), "git_history_changed": False,
             "plan": prepared, "recovery_manifest": recovery,
             "recovery_source": "git-head" if in_git else "copy" if recovery is not None else None,
             "inspection_bytes": inspected_bytes,
             "budget_exhausted": budget_exhausted,
+            "next_action": next_action,
             "scan_scope": "owned-namespace" if plan is None else "saved-plan-candidates"}
 
 

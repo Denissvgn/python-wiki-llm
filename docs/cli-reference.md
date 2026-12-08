@@ -1301,7 +1301,11 @@ llm-wiki doctor --wiki-dir docs/llm_wiki --src-dir . --format json
 llm-wiki doctor --wiki-dir docs/llm_wiki --src-dir . --strict
 ```
 
-The report composes the existing availability, live freshness, snapshot parity,
+For storage growth, run `llm-wiki doctor --storage --wiki-dir docs/llm_wiki`.
+It reports inspection completeness, referenced objects, and a cleanup preview
+command when available. `--format json` returns the full storage audit.
+
+The default report composes the existing availability, live freshness, snapshot parity,
 governance and review, drift, and verification-receipt checks. It does not
 define a separate source analyzer. Human output is a compact screen summary.
 It states the health classification mode; `--strict` does not by itself prove

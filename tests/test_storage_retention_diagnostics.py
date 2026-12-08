@@ -165,3 +165,76 @@ def test_real_generations_classify_and_recover_retention_without_changing_anchor
     assert set(recovered["restored"]) == set(applied["removed"])
     assert snapshot(root) == before
     assert git(tmp_path, "rev-parse", "HEAD") == head
+
+
+def test_packed_storage_doctor_and_successive_recoverable_batches(tmp_path, monkeypatch, capsys):
+    from llm_wiki_cli import api
+    from llm_wiki_engine.knowledge_packs import index_page_path
+    from llm_wiki_engine.knowledge_storage_lifecycle import finalize_knowledge_storage
+
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "wiki"
+    source = tmp_path / "src"
+    source.mkdir()
+    module = source / "app.py"
+    module.write_text("def calculate(): return 0\n")
+    api.bootstrap_wiki("src", "wiki", knowledge_format="packed-v4-deflate", skip_flows=True, skip_workflows=True)
+    for value in (1, 2, 3):
+        module.write_text(f"def calculate(): return {value}\n")
+        api.sync_wiki("src", "wiki")
+    eligible = prune_knowledge_storage(root)["unreferenced_objects"]
+    batch_budget = max((root / p).stat().st_size for p in eligible)
+    # This entry sorts before any eligible batch and exceeds its inspection budget.
+    retained = root / index_page_path("sha256:" + "0" * 64)
+    retained.parent.mkdir(parents=True, exist_ok=True)
+    retained.write_bytes(b"z" * (batch_budget + 1))
+    unknown = retained.with_name("notes.txt")
+    unknown.write_text("keep")
+    initial = snapshot(root)
+    monkeypatch.setattr(diagnostics, "MAX_EXPANDED_BYTES", batch_budget)
+
+    def cli(*args, expected=0, json_result=True):
+        monkeypatch.setattr(sys, "argv", ["llm-wiki", *args, "--wiki-dir", "wiki"])
+        if expected:
+            with pytest.raises(SystemExit) as exc:
+                main()
+            assert exc.value.code == expected
+        else:
+            main()
+        output = capsys.readouterr().out
+        return json.loads(output) if json_result else output
+
+    full = cli("knowledge", "storage-check", "--full", expected=1)
+    doctor = cli("doctor", "--storage", "--format", "json", expected=2)
+    assert doctor == full
+    assert doctor["error"]["code"] == "storage-limit"
+    assert not doctor["retention"]["size_inspection_complete"]
+    text = cli("doctor", "--storage", expected=2, json_result=False)
+    assert "Size inspection: incomplete" in text and "prune-storage" in text
+    stream = cli("knowledge", "storage-check", "--stream")
+    assert stream["validation_scope"] == "complete-storage-and-routing" and not stream["whole_snapshot_validated"]
+    with pytest.raises(KnowledgeStorageError, match="doctor --storage"):
+        finalize_knowledge_storage(root)
+    assert snapshot(root) == initial
+
+    recoveries, removed = [], set()
+    for batch in range(1, len(eligible) + 2):
+        plan = f"batch-{batch}.json"
+        preview = cli("knowledge", "prune-storage", "--max-bytes", str(batch_budget), "--save-plan", plan)
+        if not preview["unreferenced_objects"]:
+            assert preview["budget_exhausted"] and "cannot advance" in preview["next_action"]
+            break
+        assert preview["budget_exhausted"]
+        applied = cli("knowledge", "prune-storage", "--plan", plan, "--apply", "--recovery-dir", "recovery")
+        assert applied["removed"] == preview["unreferenced_objects"]
+        assert removed.isdisjoint(applied["removed"])
+        removed.update(applied["removed"])
+        recoveries.append(applied["recovery_manifest"])
+    assert len(recoveries) >= 2 and removed == set(eligible)
+    assert snapshot(root) == {path: raw for path, raw in initial.items() if path not in removed}
+    exhausted = cli("knowledge", "prune-storage")
+    assert not exhausted["budget_exhausted"] and not exhausted["unreferenced_objects"]
+    assert "No eligible objects" in exhausted["next_action"]
+    for manifest in reversed(recoveries):
+        cli("knowledge", "restore-pruned", "--recovery-manifest", manifest, "--apply")
+    assert snapshot(root) == initial
