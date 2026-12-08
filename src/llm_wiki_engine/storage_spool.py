@@ -92,6 +92,11 @@ class ByteSpool(MutableMapping[str, bytes]):
         """Return commitments captured while writing; reads still verify bytes."""
         return {key: "sha256:" + value[2].hex() for key, value in self._index.items()}
 
+    def file_commitments(self) -> dict[str, dict]:
+        """Return captured hashes and sizes without rereading the spooled payloads."""
+        return {key: {"hash": "sha256:" + commitment.hex(), "bytes": size}
+                for key, (_, size, commitment) in self._index.items()}
+
     def __enter__(self):
         return self
 

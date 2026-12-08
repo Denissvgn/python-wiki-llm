@@ -1812,6 +1812,7 @@ class _SyncRunOptions:
     retire_missing_pages: tuple[str, ...] = ()
     release_historical_pages: tuple[str, ...] = ()
     expected_historical_release: str | None = None
+    log_date: str = field(default_factory=lambda: current_host().today().isoformat())
 
 
 @dataclass(frozen=True)
@@ -1924,6 +1925,7 @@ class _PreparedSyncRun:
     page_transitions: PageTransitionPlan | None = None
     transition_execution: PageTransitionExecution | None = None
     repair_boundary: ScopedRepairBoundary | None = None
+    planned_record_ids: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -3245,6 +3247,7 @@ def _apply_sync_changes(
         options.src_dir,
         log_diff or diff,
         result,
+        log_date=options.log_date,
         source_snapshot=source_snapshot,
         generation_inputs=surface_plan.generation_inputs,
         plugin_lock_path=inventory_result.plugin_lock_path,
@@ -5136,6 +5139,7 @@ def _apply_prepared_sync(
             options.src_dir,
             prepared.diff,
             result,
+            log_date=options.log_date,
             source_snapshot=prepared.source_snapshot,
             generation_inputs=prepared.surface_plan.generation_inputs,
             plugin_lock_path=prepared.inventory_result.plugin_lock_path,
@@ -5147,6 +5151,33 @@ def _apply_prepared_sync(
             infrastructure_changes_applied=not bool(options.initialize_surfaces),
         )
     return result
+
+
+def _check_preview_recovery(target, plan, governance):
+    """Size both live catalogs using the staged pages and unpublished artifact writes."""
+    from llm_wiki_engine.knowledge_storage import digest
+    from llm_wiki_engine.maintenance_protocol import WikiWriteBasis
+    from llm_wiki_engine.maintenance_recovery import check_managed_recovery_catalog
+    from llm_wiki_engine.storage_spool import ByteSpool
+    from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
+
+    basis = ACTIVE_WRITE_BASIS.get()
+    assert isinstance(basis, WikiWriteBasis)
+    assert isinstance(basis.preimages, ByteSpool) and isinstance(basis.expected, ByteSpool)
+    marker = json.loads(plan.maintenance_adoption.content)
+    ledger = governance.to_bytes() if governance is not None else None
+    ledger_changed = ledger is not None and ledger != basis.expected.get(GOVERNANCE_FILENAME)
+    if not (basis.changed or plan.changed or ledger_changed):
+        return  # Unchanged sync does not create recovery data.
+    check_managed_recovery_catalog(basis.preimages.file_commitments(), marker=marker,
+                                   kind="captured-preimage", owner_root=target)
+    projected = basis.expected.file_commitments()
+    for write in (plan.surface_index, plan.knowledge_index, plan.manifest, *plan.storage_objects):
+        if write.needs_write:
+            projected[write.relative_path] = {"hash": write.content_hash, "bytes": len(write.content)}
+    if ledger is not None:
+        projected[GOVERNANCE_FILENAME] = {"hash": digest(ledger), "bytes": len(ledger)}
+    check_managed_recovery_catalog(projected, marker=marker, kind="committed", owner_root=target)
 
 
 def _finalize_prepared_sync(
@@ -5222,11 +5253,19 @@ def _finalize_prepared_sync(
         if analysis_payload is not None:
             sync_analysis_cache.report_capture(options, "skipped", "unchanged-snapshot")
         analysis_payload = None  # Never change an established no-op just to seed a cache.
+
+    def check_plan(plan, governance):
+        if prepared.repair_boundary is not None:
+            prepared.repair_boundary.validate_plan(plan)
+        if dry_run and plan.maintenance_adoption is not None:
+            _check_preview_recovery(target, plan, governance)
+
     artifact_result = finalize_runtime_knowledge(
         RuntimeKnowledgeInputs(
             target_wiki_dir=target,
             knowledge_format=options.knowledge_format,
-            _plan_check=prepared.repair_boundary.validate_plan if prepared.repair_boundary is not None else None,
+            _plan_check=check_plan,
+            planned_record_ids=prepared.planned_record_ids,
             _publication_check=prepared.repair_boundary.assert_analysis_current if prepared.repair_boundary is not None else None,
             maintenance_page_transitions=prepared.page_transitions,
             inventory=prepared.inventory,
@@ -5720,6 +5759,10 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
             # untouched instead of after some pages were rewritten.
             emit("Preflighting the sync on an isolated wiki copy.")
             _preflight_on_staged_copy(options, prepared)
+        from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
+        basis = ACTIVE_WRITE_BASIS.get()
+        if basis is not None:
+            basis.assert_current()
         with capture_new_sync_pages(options.wiki_dir, prepared.source_snapshot, prepared.manifest):
             _execute_prepared_sync(options, prepared)
     except (GeneratedSurfacePruneError, SyncOwnershipError, SourceRetirementError, sync_analysis_cache.SyncAnalysisMutationError, SyncRecoveryError, ScopedRepairError, MarkdownEncodingError) as exc:
@@ -5930,7 +5973,6 @@ def _run_sync_options(options, write_basis=None) -> None:
         return
     if write_basis is not None:
         write_basis.source_snapshot = prepared.inventory_result.source_snapshot
-        write_basis.assert_current()
         write_basis.bind_committed_state(prepared.committed_state)
     _run_prepared_sync(options, prepared)
 
@@ -6731,6 +6773,7 @@ def _append_log(
     diff: SyncDiff,
     result: SyncResult,
     *,
+    log_date: str,
     source_snapshot: SourceSnapshot,
     generation_inputs: Mapping[str, object],
     plugin_lock_path: str | None,
@@ -6742,7 +6785,6 @@ def _append_log(
     infrastructure_changes_applied: bool = True,
 ) -> None:
     log_path = wiki_dir / "log.md"
-    today = current_host().today().isoformat()
     moved_str = (
         ", ".join(
             f"`{cls}` ({old} → {new})"
@@ -6823,7 +6865,7 @@ def _append_log(
         plugin_lock_hash=plugin_lock_hash,
     )
     entry = (
-        f"\n## {today}\n\n"
+        f"\n## {log_date}\n\n"
         f"### {operation}\n"
         f"- Source: `{portable_source_root_label(src_dir)}`\n"
         f"{provenance_lines}"

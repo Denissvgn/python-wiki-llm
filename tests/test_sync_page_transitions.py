@@ -397,7 +397,8 @@ def test_qualified_peer_pages_preserve_only_their_own_maintenance_records(tmp_pa
     # The dry run, the writing sync's preflight and the write itself.
     preview, preflight, written = projected
     assert written == committed
-    # New records get fresh identifiers in each run; everything else matches.
+    # A standalone preview is independent. The writing sync reuses its own preflight IDs.
+    assert preflight == written
     for planned in (preview, preflight):
         for rid in original_ids:
             assert planned["records"][rid] == written["records"][rid]
@@ -486,6 +487,77 @@ def _wiki_bytes(wiki_dir: Path) -> dict[Path, bytes]:
         for path in sorted(wiki_dir.rglob("*"))
         if path.is_symlink() or path.is_file()
     }
+
+
+@pytest.mark.parametrize("kind", ["captured-preimage", "committed"])
+def test_oversized_recovery_catalog_refuses_before_page_move(tmp_path, monkeypatch, capsys, kind):
+    import json
+
+    from llm_wiki_cli import api, cli
+    from llm_wiki_cli.commands import knowledge_cmd
+    from llm_wiki_cli.services.sync_runtime import SyncAborted
+    from llm_wiki_engine import maintenance_recovery as recovery
+    from llm_wiki_engine.maintenance_protocol import _recovery_directory, load_adoption_marker, snapshot_wiki
+
+    monkeypatch.chdir(tmp_path)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "alpha.py").write_text(_draft_source("Original description."), encoding="utf-8")
+    wiki = tmp_path / "wiki"
+    api.bootstrap_wiki(src, wiki, knowledge_format="packed-v4-deflate", skip_flows=True, skip_workflows=True)
+    if kind == "committed":
+        knowledge_cmd.run(cli._build_parser().parse_args(["knowledge", "init", "--wiki-dir", "wiki"]))
+    api.adopt_maintenance("src", "wiki", recovery_dir=tmp_path / "adoption")
+    (src / "beta.py").write_text(_draft_source("Second description."), encoding="utf-8")
+
+    # Disposable fixture files let the retry fit under the same limit.
+    extras = [wiki / f"fixture-padding-{index:03d}.txt" for index in range(64)]
+    for path in extras:
+        path.write_bytes(b"fixture")
+    files = snapshot_wiki(wiki)
+    marker = load_adoption_marker(wiki)
+    directory = tmp_path / "reference" / "maintenance-preimages" / _recovery_directory(wiki, files, marker).name
+    recovery.save_recovery_catalog(directory, files, marker=marker, kind="captured-preimage", owner_root=wiki)
+    preimage_size = (directory / recovery.CATALOG_FILENAME).stat().st_size
+    limit = preimage_size - 1 if kind == "captured-preimage" else preimage_size
+    before = _wiki_bytes(wiki)
+    paths_before = set(wiki.rglob("*"))
+    recovery_store = tmp_path / ".llm-wiki-maintenance-recovery"
+    recovery_before = set(recovery_store.rglob("*"))
+    monkeypatch.setattr(recovery, "_MAX_CATALOG_BYTES", limit)
+    for dry_run in (False, True):
+        with pytest.raises(SyncAborted) as error:
+            _sync(wiki, src_dir=str(src), dry_run=dry_run, force=not dry_run)
+        assert error.value.code == 2
+        assert _wiki_bytes(wiki) == before
+        assert set(wiki.rglob("*")) == paths_before
+        assert set(recovery_store.rglob("*")) == recovery_before
+        message = capsys.readouterr().err
+        for detail in (kind, str(wiki), str(limit), "prune-storage"):
+            assert detail in message
+
+    for path in extras:
+        path.unlink()
+    retry_preimage = snapshot_wiki(wiki)
+    preimage_dir = _recovery_directory(wiki, retry_preimage, marker)
+    projected = {}
+    check = recovery.check_managed_recovery_catalog
+
+    def record_projection(commitments, **options):
+        check(commitments, **options)
+        projected[options["kind"]] = commitments
+
+    monkeypatch.setattr(recovery, "check_managed_recovery_catalog", record_projection)
+    _sync(wiki, src_dir=str(src), force=True)
+    assert not (wiki / "entities/Draft.md").exists()
+    assert (wiki / "entities/alpha_Draft.md").is_file()
+    assert (wiki / "entities/beta_Draft.md").is_file()
+    committed = snapshot_wiki(wiki)
+    committed_dir = _recovery_directory(wiki, committed, marker) / "committed"
+    for catalog_dir, expected in ((preimage_dir, retry_preimage), (committed_dir, committed)):
+        metadata = json.loads((catalog_dir / recovery.CATALOG_FILENAME).read_bytes())
+        assert metadata["files"] == projected[metadata["kind"]]
+        assert recovery.load_recovery_catalog(catalog_dir, metadata) == expected
 
 
 @pytest.mark.parametrize("dry_run", [True, False])

@@ -530,6 +530,7 @@ def reconcile_pending_maintenance(
     confirmed_transfers=(),
     ambiguous_transfers=(),
     allocate_id: Callable[[], str] = new_identity,
+    planned_record_ids: dict[str, str] | None = None,
 ) -> dict:
     """Preserve history, apply explicit transfer proofs, and reopen captured work.
 
@@ -540,11 +541,20 @@ def reconcile_pending_maintenance(
     core = maintenance_core()
     if not isinstance(capture, MaintenanceCapture):
         raise TypeError("capture must be an owned MaintenanceCapture")
+
+    def id_for_owner(key):
+        # A sync's preview and write must pack the same new record bytes.
+        if planned_record_ids is None:
+            return allocate_id()
+        if key not in planned_record_ids:
+            planned_record_ids[key] = allocate_id()
+        return planned_record_ids[key]
+
     if previous_state is None:
         initial = {}
         for key, observed in capture.by_owner.items():
             if capture.can_register(key, observed):
-                record_id = allocate_id()
+                record_id = id_for_owner(key)
                 if record_id in initial:
                     raise MaintenanceError(
                         "record-collision", "record allocator reused an opaque identity"
@@ -557,11 +567,11 @@ def reconcile_pending_maintenance(
         # borrow the outer invocation's validation or private mutable state.
         operation = _StrictMaintenanceReconciliation(previous_state, core)
         return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
         )
     with _maintenance_reconciliation(previous_state, core) as operation:
         return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
         )
 
 
@@ -585,7 +595,7 @@ class _StrictMaintenanceReconciliation:
 
 
 def _reconcile_existing_maintenance(
-    operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+    operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
 ):
     current = operation._state
     core = operation._core
@@ -660,7 +670,7 @@ def _reconcile_existing_maintenance(
             continue
         if record_id is None:
             if capture.can_register(key, observed):
-                record_id = allocate_id()
+                record_id = id_for_owner(key)
                 current = operation._apply_owned(
                     current,
                     operation._event_owned(current, record_id, "register", observation=observed),

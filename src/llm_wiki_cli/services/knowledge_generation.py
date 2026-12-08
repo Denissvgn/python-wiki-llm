@@ -179,6 +179,7 @@ class KnowledgeGenerationInputs:
     maintenance_missing_source_paths: AbstractSet[str] = frozenset()
     maintenance_known_absent_pages: AbstractSet[str] = frozenset()
     maintenance_raw_content_by_page: Mapping[str, bytes] | None = None
+    planned_record_ids: dict[str, str] | None = None
 
 
 @observed_phase("knowledge_plan")
@@ -525,6 +526,7 @@ def _build_knowledge_generation_plan(
                 "Unresolved maintenance transfer prevents publication: " + "; ".join(details),
             )
         state = reconcile_pending_maintenance(manifest.maintenance_state, inputs.maintenance_adoption, capture,
+            planned_record_ids=inputs.planned_record_ids,
             confirmed_transfers=transfers.confirmed, ambiguous_transfers=transfers.ambiguous)
         manifest = manifest.with_maintenance_state(state)
         knowledge = project_maintenance_knowledge(knowledge, state, inputs.maintenance_adoption)
