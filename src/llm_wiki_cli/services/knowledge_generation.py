@@ -506,24 +506,15 @@ def _build_knowledge_generation_plan(
             known_absent_pages=inputs.maintenance_known_absent_pages,
             raw_content_by_page=inputs.maintenance_raw_content_by_page,
         )
-        from llm_wiki_engine.maintenance_evidence import maintenance_transfers_from_page_plan
+        from llm_wiki_engine.maintenance_evidence import maintenance_transfers_from_page_plan, unresolved_transfer_message
 
         transfers = maintenance_transfers_from_page_plan(
             manifest.maintenance_state, capture, inputs.maintenance_page_transitions,
             previous_raw_content_by_page=inputs.maintenance_previous_raw_content_by_page,
         )
         if transfers.issues:
-            pages_by_reason: dict[str, list[str]] = {}
-            for issue in transfers.issues:
-                pages_by_reason.setdefault(issue["reason"], []).append(issue["canonical_path"])
-            details = []
-            for reason, pages in sorted(pages_by_reason.items()):
-                shown = sorted(set(pages))
-                listed = ", ".join(shown[:5]) + (f" and {len(shown) - 5} more" if len(shown) > 5 else "")
-                details.append(f"{reason} ({listed})")
             raise KnowledgeGenerationError(
-                "maintenance.moves",
-                "Unresolved maintenance transfer prevents publication: " + "; ".join(details),
+                "maintenance.moves", unresolved_transfer_message(transfers.issues, inputs.wiki_dir),
             )
         state = reconcile_pending_maintenance(manifest.maintenance_state, inputs.maintenance_adoption, capture,
             planned_record_ids=inputs.planned_record_ids,

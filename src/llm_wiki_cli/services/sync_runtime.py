@@ -5694,6 +5694,7 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
     # edit invalidates the preview.
     prior_pages = (
         preview_maintenance_preimages(target_wiki_dir, options.wiki_dir, prepared.page_transitions,
+                                      maintenance_state=prepared.manifest.maintenance_state,
                                       guarded_pages=frozenset(historical_pages))
         if dry_run and target_wiki_dir is not None and prepared.page_transitions is not None
         and (prepared.manifest.maintenance_state is not None or historical_pages) else nullcontext(None)

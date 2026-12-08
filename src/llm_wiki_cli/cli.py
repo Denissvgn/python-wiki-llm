@@ -114,9 +114,12 @@ def _helper_preparation_policy(args):
 
 
 def _dispatch_command(args):
-    if args.command in {"sync", "lint", "ci-check"}:
+    command = args.command
+    if command == "maintenance" and args.maintenance_action == "status":
+        command = "maintenance-status"
+    if command in {"sync", "lint", "ci-check", "maintenance-status"}:
         with Progress(
-            args.command,
+            command,
             mode=args.progress,
             output_format=args.progress_format,
         ).run():

@@ -572,9 +572,76 @@ def test_moved_module_whose_page_was_removed_is_refused(tmp_path, monkeypatch, c
     with pytest.raises(SyncAborted):
         _sync(wiki_dir, dry_run=dry_run)
 
-    assert "Missing prior page 'modules/model.md' for 'pkg/model.py'" in capsys.readouterr().err
+    diagnostic = capsys.readouterr().err
+    assert "Missing prior page 'modules/model.md' for 'pkg/model.py'" in diagnostic
+    state = SyncManifest.load(wiki_dir).maintenance_state
+    assert state is not None
+    record_id = next(rid for rid, row in state["observations"].items()
+                     if row["target"]["canonical_path"] == "modules/model.md")
+    assert record_id in diagnostic and "--snapshot" in diagnostic
+    assert "Restore the prior page" in diagnostic
     # A writing sync preflights on a staged copy, so a refusal writes nothing.
     assert _wiki_bytes(wiki_dir) == before
+
+
+@pytest.mark.parametrize("edit", ["source", "section"])
+def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(tmp_path, monkeypatch, capsys, edit):
+    import json
+    import os
+    import sys
+
+    from llm_wiki_cli import api, cli
+    from llm_wiki_cli.services.knowledge_generation import KnowledgeGenerationError
+    from llm_wiki_engine.paths import render_shell_command
+
+    alias = "from typing import Literal\nItemState = Literal['active']\n"
+    project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"model.py": alias})
+    page = wiki / "entities/ItemState.md"
+    authored = "This state is visible to operators."
+    _author_description(page, _description(read_md(page)), authored)
+    _sync(wiki)
+    api.adopt_maintenance(".", str(wiki), recovery_dir=tmp_path / "adoption")
+    state = SyncManifest.load(wiki).maintenance_state
+    assert state is not None
+    rid, = [rid for rid, row in state["observations"].items() if row["target"]["canonical_path"] == "entities/ItemState.md"]
+    if edit == "source":
+        (project / "pkg/model.py").write_text(alias.replace("'active'", "'retired'"), encoding="utf-8")
+        gap = "source bytes changed"
+    else:
+        updated = "Only operators can see a retired state."
+        _author_description(page, authored, updated)
+        authored = updated
+        gap = "prior page section differs from its recorded bytes"
+    twin = project / "pkg/web.py"
+    twin.write_text(alias, encoding="utf-8")
+    before = _wiki_bytes(wiki)
+    lookup = ["llm-wiki", "maintenance", "status", "--snapshot", "--wiki-dir", str(wiki), "--record-id", rid]
+    for mode in ({"dry_run": True}, {"force": True}):
+        with pytest.raises(KnowledgeGenerationError) as raised:
+            _sync(wiki, **mode)
+        diagnostic = str(raised.value)
+        for detail in (rid, state["observations"][rid]["target"]["section_locator"],
+                       "entities/ItemState.md", "-> entities/model_ItemState.md",
+                       "implementation unavailable", gap, render_shell_command(lookup, windows=os.name == "nt"),
+                       "Sync outstanding source and section edits"):
+            assert detail in diagnostic
+        assert _wiki_bytes(wiki) == before
+
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", [*lookup, "--format", "json"])
+    cli.main()
+    snapshot = json.loads(capsys.readouterr().out)
+    assert snapshot["records"][0]["qualification"] == "snapshot"
+    twin.unlink()
+    _sync(wiki, force=True)
+    twin.write_text(alias, encoding="utf-8")
+    _sync(wiki, dry_run=True)
+    _sync(wiki, force=True)
+    assert _description(read_md(wiki / "entities/model_ItemState.md")) == authored
+    assert authored not in read_md(wiki / "entities/web_ItemState.md")
+    after = SyncManifest.load(wiki).maintenance_state
+    assert after is not None
+    assert after["observations"][rid]["target"]["canonical_path"] == "entities/model_ItemState.md"
 
 
 def test_unverifiable_transfer_is_still_refused_when_planning_knowledge(tmp_path, monkeypatch):

@@ -376,7 +376,7 @@ producer/runtime, settings and trust boundaries. Assess archive size, transfer,
 validation and required fresh work together; local warm timings do not establish
 a hosted net saving.
 
-`sync`, `lint`, and `ci-check` accept `--progress auto|always|never` and
+`sync`, `lint`, `ci-check` and `maintenance status` accept `--progress auto|always|never` and
 `--progress-format text|json`. Progress events are flushed to stderr. `auto`
 shows phases in an interactive terminal and heartbeats for long phases in
 automation; `always` shows every phase. JSON result output stays on stdout.
@@ -2888,6 +2888,10 @@ llm-wiki maintenance adopt --src-dir src --wiki-dir wiki --recovery-dir maintena
 llm-wiki maintenance status --src-dir src --wiki-dir wiki --format json
 llm-wiki maintenance status --src-dir src --wiki-dir wiki --snapshot --record-id RECORD_UUID
 ```
+
+Live status scans the selected sources. To inspect the record named in a
+blocked sync, use `--snapshot --record-id RECORD_UUID` to read its recorded
+owner and section directly from the wiki.
 
 Adoption makes existing tracked prose unreviewed and preserves authored content.
 The marker, maintenance manifest owner and knowledge projections belong to one

@@ -197,6 +197,7 @@ def _add_maintenance_command(subparsers):
         if name == "adopt":
             action.add_argument("--manifest-format", choices=("v7", "indexed-v8"))
         elif name == "status":
+            _add_progress_arguments(action)
             action.add_argument("--record-id")
             action.add_argument("--limit", type=_queue_limit, default=30)
             mode = action.add_mutually_exclusive_group()

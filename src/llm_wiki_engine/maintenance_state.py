@@ -54,6 +54,31 @@ def new_identity() -> str:
     return str(uuid4())
 
 
+def section_rename_gap(record, previous, incoming) -> str | None:
+    """Return the missing proof, if any, for a page-only semantic section rename."""
+    if record["mapping"]["state"] != "resolved":
+        return "prior owner is unresolved"
+    if previous["presence"] != "present" or incoming["presence"] != "present":
+        return "declaration presence is unverified"
+    if previous["target_presence"] != "present" or incoming["target_presence"] != "present":
+        return "section presence is unverified"
+    before, after = previous["basis"], incoming["basis"]
+    if previous["coordinate"] != incoming["coordinate"] or before["scope"] != after["scope"]:
+        return "source owner changed"
+    for field, label in (("source_hash", "source"), ("prose_hash", "section")):
+        if before[field] is None or after[field] is None:
+            return f"{label} bytes are unverified"
+        if before[field] != after[field]:
+            return f"{label} bytes changed"
+    old, new = previous["target"], incoming["target"]
+    old_path, new_path = old["canonical_path"], new["canonical_path"]
+    if old_path == new_path or old_path.partition("/")[0] != new_path.partition("/")[0]:
+        return "target is not a page rename within the same page kind"
+    if old["section_locator"].partition("#section/")[2] != new["section_locator"].partition("#section/")[2]:
+        return "section heading or occurrence changed"
+    return None
+
+
 def _identity(value: str) -> None:
     try:
         parsed = UUID(value)
@@ -809,7 +834,8 @@ class MaintenanceCore:
                 confirmation = event["confirmation"]
                 require(
                     incoming["presence"] == "present"
-                    and incoming["implementation"]["status"] == "available"
+                    and (incoming["implementation"]["status"] == "available"
+                         or section_rename_gap(target, current, incoming) is None)
                     and (confirmation["from_coordinate"] == current["coordinate"])
                     and (confirmation["to_coordinate"] == incoming["coordinate"])
                     and (confirmation["from_target"] == current["target"])
@@ -846,9 +872,10 @@ class MaintenanceCore:
                     )
                 if incoming["target"] not in target["target_history"]:
                     target["target_history"].append(deepcopy(incoming["target"]))
-                target["reasons"] = sorted(
-                    set(target["reasons"] + ["confirmed-move-basis-changed"])
-                )
+                reasons = set(target["reasons"]) | {"confirmed-move-basis-changed"}
+                if incoming["implementation"]["status"] == "unavailable":
+                    reasons.add("implementation-unavailable")
+                target["reasons"] = sorted(reasons)
             result["observations"][record_id] = deepcopy(incoming)
             if incoming["presence"] == "present":
                 target["last_present_basis"] = deepcopy(current_basis)
