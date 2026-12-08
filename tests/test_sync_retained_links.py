@@ -250,7 +250,8 @@ def test_plan_without_path_changes_does_not_read_retained_content(tmp_path, monk
 def test_previously_retired_page_follows_a_later_collision_and_sync_converges(tmp_path, monkeypatch):
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"alpha.py": _draft_source("Original.")})
     (project / "pkg/alpha.py").rename(project / "pkg/beta.py")
-    _sync(wiki, force=True)
+    # Ordinary sync deprecates the page so its generated links can be repaired later.
+    _sync(wiki)
     old_manifest = SyncManifest.load(wiki)
     old_tombstone = old_manifest.tombstones["modules/alpha.md"]
     retired = wiki / "modules/alpha.md"
@@ -278,7 +279,8 @@ def test_previously_retired_page_follows_a_later_collision_and_sync_converges(tm
 def test_command_metadata_failure_retains_historical_page_originals(tmp_path, monkeypatch):
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"alpha.py": _draft_source("Original.")})
     (project / "pkg/alpha.py").rename(project / "pkg/beta.py")
-    _sync(wiki, force=True)
+    # Ordinary sync deprecates the page so its generated links can be repaired later.
+    _sync(wiki)
     (project / "pkg/composer.py").write_text(_draft_source("Added."), encoding="utf-8")
     before = _snapshot(wiki)
 
