@@ -15,12 +15,10 @@ supplying a preimage. No file handle is held while the preview runs.
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `knowledge_storage_io.StorageReadSession`
-2. `sync_ownership.PageTransitionError`
-3. `validation.portable_path_key`
-4. `sync_ownership.PageTransitionError`
-5. `sync_ownership.PageTransitionError`
-6. `knowledge_storage.KnowledgeStorageError`
-7. `knowledge_storage.KnowledgeStorageError`
+2. `validation.portable_path_key`
+3. `sync_ownership.PageTransitionError`
+4. `knowledge_storage.KnowledgeStorageError`
+5. `knowledge_storage.KnowledgeStorageError`
 
 ## Touches
 

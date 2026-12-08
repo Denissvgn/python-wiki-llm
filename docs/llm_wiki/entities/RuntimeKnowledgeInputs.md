@@ -36,6 +36,7 @@ callbacks cannot acknowledge review or replace recovery authority.
 | `unknown_evidence_reason` | `str` | `EVIDENCE_NOT_RECORDED` | — |
 | `force_unknown_evidence` | `bool` | `False` | — |
 | `untrusted_evidence_page_paths` | `AbstractSet[str]` | `frozenset()` | — |
+| `rendered_module_hashes` | `dict[str, str]` | `field(default_factory=dict)` | — |
 | `regenerated_evidence_page_paths` | `AbstractSet[str]` | `frozenset()` | — |
 | `analysis_components` | `Mapping[str, Any] \| None` | `None` | — |
 | `maintenance_page_transitions` | `PageTransitionPlan \| None` | `None` | — |
@@ -63,10 +64,11 @@ callbacks cannot acknowledge review or replace recovery authority.
 | `reuse_input_basis` | `Mapping[str, object] \| None` | `None` | — |
 | `allow_maintenance_reuse_migration` | `bool` | `False` | — |
 | `sync_analysis_commitment` | `Mapping[str, object] \| None` | `None` | — |
-| `_plan_check` | `Callable[[KnowledgeCommitPlan], None] \| None` | `field(default=None, repr=False, compare=False)` | — |
+| `_plan_check` | `Callable[[KnowledgeCommitPlan, GovernanceLedger \| None], None] \| None` | `field(default=None, repr=False, compare=False)` | — |
 | `_publication_check` | `Callable[[], None] \| None` | `field(default=None, repr=False, compare=False)` | — |
 | `reuse_typed_graph` | `bool` | `False` | — |
 | `knowledge_format` | `str \| None` | `None` | — |
+| `planned_record_ids` | `dict[str, str] \| None` | `None` | — |
 
 ## Methods
 

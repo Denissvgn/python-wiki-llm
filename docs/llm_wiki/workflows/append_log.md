@@ -6,13 +6,12 @@
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `host.current_host`
-2. `bootstrap_runtime._source_snapshot_log_lines`
-3. `paths.portable_source_root_label`
-4. `io.read_md`
+1. `bootstrap_runtime._source_snapshot_log_lines`
+2. `paths.portable_source_root_label`
+3. `io.read_md`
+4. `io.write_md`
 5. `io.write_md`
-6. `io.write_md`
-7. `host.emit`
+6. `host.emit`
 
 ## Touches
 

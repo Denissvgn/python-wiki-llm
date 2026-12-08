@@ -1,6 +1,6 @@
 # JsonSpool
 
-**Location:** `src/llm_wiki_engine/storage_spool.py:139`
+**Location:** `src/llm_wiki_engine/storage_spool.py:144`
 **Kind:** Class
 **Bases:** `MutableMapping`
 **Module:** [storage_spool](../modules/storage_spool.md)

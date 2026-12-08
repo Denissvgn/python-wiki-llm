@@ -1,6 +1,6 @@
 # _PreparedSyncRun
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1897`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1886`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -66,6 +66,7 @@ validated against the complete prior snapshot before publication.
 | `page_transitions` | `PageTransitionPlan \| None` | `None` | — |
 | `transition_execution` | `PageTransitionExecution \| None` | `None` | — |
 | `repair_boundary` | `ScopedRepairBoundary \| None` | `None` | — |
+| `planned_record_ids` | `dict[str, str]` | `field(default_factory=dict, compare=False, repr=False)` | — |
 
 ## Methods
 

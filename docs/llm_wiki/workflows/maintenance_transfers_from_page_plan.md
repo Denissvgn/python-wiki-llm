@@ -1,7 +1,7 @@
 # maintenance_transfers_from_page_plan
 
 **Entry point:** `maintenance_evidence.maintenance_transfers_from_page_plan`
-**Modules involved:** [integrations](../modules/integrations.md), [maintenance_evidence](../modules/maintenance_evidence.md), [maintenance_shapes](../modules/maintenance_shapes.md), [maintenance_state](../modules/maintenance_state.md)
+**Modules involved:** [integrations](../modules/integrations.md), [io](../modules/io.md), [maintenance_evidence](../modules/maintenance_evidence.md), [maintenance_shapes](../modules/maintenance_shapes.md), [maintenance_state](../modules/maintenance_state.md)
 
 > Use verified page owners and captured semantic sections, never names/hashes.
 
@@ -11,14 +11,17 @@
 1. `integrations.attributes`
 2. `maintenance_state.validate_maintenance_state`
 3. `maintenance_shapes.MaintenanceError`
-4. `maintenance_state.canonical_hash`
-5. `maintenance_state.canonical_hash`
-6. `maintenance_state.maintenance_core`
-7. `maintenance_state.maintenance_core`
+4. `io.decode_markdown_bytes`
+5. `maintenance_state.section_rename_gap`
+6. `maintenance_state.canonical_hash`
+7. `maintenance_state.canonical_hash`
+8. `maintenance_state.maintenance_core`
+9. `maintenance_state.maintenance_core`
 
 ## Touches
 
 - [integrations](../modules/integrations.md)
+- [io](../modules/io.md)
 - [maintenance_evidence](../modules/maintenance_evidence.md)
 - [maintenance_shapes](../modules/maintenance_shapes.md)
 - [maintenance_state](../modules/maintenance_state.md)

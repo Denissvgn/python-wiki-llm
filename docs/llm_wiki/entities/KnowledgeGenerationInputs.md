@@ -54,6 +54,7 @@ inventory source.
 | `unknown_evidence_reason` | `str` | `EVIDENCE_NOT_RECORDED` | — |
 | `force_unknown_evidence` | `bool` | `False` | — |
 | `untrusted_evidence_page_paths` | `AbstractSet[str]` | `frozenset()` | — |
+| `rendered_module_hashes` | `dict[str, str]` | `field(default_factory=dict)` | — |
 | `regenerated_evidence_page_paths` | `AbstractSet[str]` | `frozenset()` | — |
 | `bundle_extensions` | `Mapping[str, Any]` | `field(default_factory=dict)` | — |
 | `snapshot_extensions` | `Mapping[str, Any]` | `field(default_factory=dict)` | — |
@@ -81,6 +82,7 @@ inventory source.
 | `maintenance_missing_source_paths` | `AbstractSet[str]` | `frozenset()` | — |
 | `maintenance_known_absent_pages` | `AbstractSet[str]` | `frozenset()` | — |
 | `maintenance_raw_content_by_page` | `Mapping[str, bytes] \| None` | `None` | — |
+| `planned_record_ids` | `dict[str, str] \| None` | `None` | — |
 
 ## Methods
 

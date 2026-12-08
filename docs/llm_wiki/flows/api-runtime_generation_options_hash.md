@@ -173,16 +173,16 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| runtime_generation_options_hash | prepare_runtime_generation_options | 1337 | `prepare_runtime_generation_options(generation_options, generation_option_defaults=RUNTIME_GENERATION_OPTION_DEFAULTS, generation_option_allowlist=tuple(...), inventory_complete=inventory_complete)` |
-| prepare_runtime_generation_options | isinstance (src/llm_wiki_cli/services…runtime_generation_options) | 365 | `isinstance(inventory_complete, bool)` |
-| prepare_runtime_generation_options | TypeError | 366 | `TypeError('inventory_complete must be a boolean')` |
-| prepare_runtime_generation_options | dict | 367 | `dict(generation_options)` |
-| prepare_runtime_generation_options | dict | 369 | `dict(generation_option_defaults)` |
-| prepare_runtime_generation_options | tuple (src/llm_wiki_cli/services…runtime_generation_options) | 371 | `tuple(dict.fromkeys(...))` |
-| prepare_runtime_generation_options | dict.fromkeys | 372 | `dict.fromkeys((...))` |
-| prepare_runtime_generation_options | PreparedRuntimeGenerationOptions | 374 | `PreparedRuntimeGenerationOptions(values=values, defaults=defaults, allowlist=allowlist)` |
-| runtime_generation_options_hash | tuple (src/llm_wiki_cli/services…me_generation_options_hash) | 1340 | `tuple(RUNTIME_GENERATION_OPTION_DEFAULTS)` |
-| runtime_generation_options_hash | hash_generation_options | 1343 | `hash_generation_options(prepared.values, defaults=prepared.defaults, allowlist=prepared.allowlist)` |
+| runtime_generation_options_hash | prepare_runtime_generation_options | 1344 | `prepare_runtime_generation_options(generation_options, generation_option_defaults=RUNTIME_GENERATION_OPTION_DEFAULTS, generation_option_allowlist=tuple(...), inventory_complete=inventory_complete)` |
+| prepare_runtime_generation_options | isinstance (src/llm_wiki_cli/services…runtime_generation_options) | 369 | `isinstance(inventory_complete, bool)` |
+| prepare_runtime_generation_options | TypeError | 370 | `TypeError('inventory_complete must be a boolean')` |
+| prepare_runtime_generation_options | dict | 371 | `dict(generation_options)` |
+| prepare_runtime_generation_options | dict | 373 | `dict(generation_option_defaults)` |
+| prepare_runtime_generation_options | tuple (src/llm_wiki_cli/services…runtime_generation_options) | 375 | `tuple(dict.fromkeys(...))` |
+| prepare_runtime_generation_options | dict.fromkeys | 376 | `dict.fromkeys((...))` |
+| prepare_runtime_generation_options | PreparedRuntimeGenerationOptions | 378 | `PreparedRuntimeGenerationOptions(values=values, defaults=defaults, allowlist=allowlist)` |
+| runtime_generation_options_hash | tuple (src/llm_wiki_cli/services…me_generation_options_hash) | 1347 | `tuple(RUNTIME_GENERATION_OPTION_DEFAULTS)` |
+| runtime_generation_options_hash | hash_generation_options | 1350 | `hash_generation_options(prepared.values, defaults=prepared.defaults, allowlist=prepared.allowlist)` |
 | hash_generation_options | isinstance (src/llm_wiki_engine/knowl…py:hash_generation_options) | 828 | `isinstance(values, Mapping)` |
 
 ### Boundary effects
@@ -193,9 +193,9 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `prepare_runtime_generation_options` | `isinstance` | 365 |
-| external_call | `prepare_runtime_generation_options` | `TypeError` | 366 |
-| external_call | `prepare_runtime_generation_options` | `dict.fromkeys` | 372 |
+| external_call | `prepare_runtime_generation_options` | `isinstance` | 369 |
+| external_call | `prepare_runtime_generation_options` | `TypeError` | 370 |
+| external_call | `prepare_runtime_generation_options` | `dict.fromkeys` | 376 |
 | external_call | `hash_generation_options` | `isinstance` | 828 |
 | step_limit | `runtime_generation_options_hash` | `first 12 steps` | 0 |
 

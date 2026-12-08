@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [maintenance_cmd](../modules/maintenance_cmd.md)
-**Modules touched:** [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), [context_packet](../modules/context_packet.md), and 60 more
+**Modules touched:** [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), [context_packet](../modules/context_packet.md), and 61 more
 
 **Complete modules touched:**
 
@@ -53,6 +53,7 @@
 - [manifest_storage](../modules/manifest_storage.md)
 - [markdown_sections](../modules/markdown_sections.md)
 - [path_policy](../modules/path_policy.md)
+- [paths](../modules/paths.md)
 - [plugins](../modules/plugins.md)
 - [python_implementation](../modules/python_implementation.md)
 - [query_request_format](../modules/query_request_format.md)
@@ -141,9 +142,9 @@ sequenceDiagram
     p9-->>p30: result.get('requires_sync')
 ```
 
-> Call sequence diagram shows 30 of 2640 interactions; 2610 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2563 interactions; 2533 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 808 (807 omitted); unresolved 1 of 588 (587 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 746 (745 omitted); unresolved 1 of 577 (576 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -170,9 +171,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1245; effect analysis evaluated: 853, partial: 58, unavailable: 334. Counts include steps omitted from the displayed trace.
+Source steps: 1241; effect analysis evaluated: 853, partial: 56, unavailable: 332. Counts include steps omitted from the displayed trace.
 
-Collector observations for 911 source steps with known totals: observed: 5494, emitted: 5236, omitted: 258. Unavailable totals are excluded.
+Collector observations for 909 source steps with known totals: observed: 5495, emitted: 5241, omitted: 254. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

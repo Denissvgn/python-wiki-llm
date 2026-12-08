@@ -15,7 +15,7 @@ Immutable adoption detection and guarded maintenance publication basis.
 | `.knowledge_storage` | `canonical_bytes`, `digest`, `MAX_EXPANDED_BYTES`, `object_path` |
 | `.knowledge_storage_io` | `read_guarded`, `_absolute_path` |
 | `.layout` | `DEFAULT_LAYOUT` |
-| `.maintenance_recovery` | `save_recovery_catalog`, `recovery_catalog_key`, `mark_recovery_complete`, `retain_recovery_catalogs` |
+| `.maintenance_recovery` | `check_managed_recovery_catalog`, `save_recovery_catalog`, `recovery_catalog_key`, `mark_recovery_complete`, `retain_recovery_catalogs` |
 | `.maintenance_state` | `validate_maintenance_adoption`, `maintenance_state_hash`, `validate_maintenance_state` |
 | `.manifest_storage` | `object_path` |
 | `.storage_spool` | `ByteSpool` |
@@ -66,8 +66,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [MaintenanceProtocolError](../entities/MaintenanceProtocolError.md) | 40 | `ValueError` | — |
-| [_StorageStagingAuthority](../entities/StorageStagingAuthority.md) | 181 | — | — |
-| [WikiWriteBasis](../entities/WikiWriteBasis.md) | 203 | — | — |
+| [_StorageStagingAuthority](../entities/StorageStagingAuthority.md) | 215 | — | — |
+| [WikiWriteBasis](../entities/WikiWriteBasis.md) | 237 | — | — |
 
 ## Functions
 
@@ -81,6 +81,8 @@ flowchart LR
 | `_wiki_files` | `(wiki_dir: str \| Path, *, include_transient = False)` | — | — |
 | `snapshot_wiki` | `(wiki_dir: str \| Path, *, include_transient: bool = False) -> dict[str, bytes]` | — | — |
 | `_capture_spooled_wiki` | `(root: Path, spool: ByteSpool) -> None` | `@observed_phase('maintenance_snapshot')` | — |
+| `captured_wiki_files` | `(root: Path)` | `@contextmanager` | — |
+| `check_planned_recovery` | `(root, plan, basis, additional_writes)` | — | Size the live preimage and proposed final catalog before any live write. |
 | `_hash_addressed_storage` | `(relative: str, content: bytes) -> bool` | — | — |
 | `save_recovery_snapshot` | `(directory: Path, files: Mapping[str, bytes], *, marker: dict \| None, kind = 'committed', owner_root: Path \| None = None)` | `@observed_phase('maintenance_recovery')` | — |
 | `_recovery_parent` | `(root: Path) -> Path` | — | Resolve regular Git metadata and linked-worktree common dirs guardedly. |

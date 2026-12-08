@@ -14,16 +14,19 @@ capture; omitted declarations and unselected inputs cannot prove deletion.
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_storage` | `digest` |
-| `.maintenance_state` | `MaintenanceError`, `canonical_hash`, `maintenance_core`, `new_identity`, `validate_maintenance_adoption`, `validate_maintenance_state`, `_maintenance_reconciliation`, `_has_reconciliation_owner` |
+| `.maintenance_state` | `MaintenanceError`, `canonical_hash`, `maintenance_core`, `new_identity`, `section_rename_gap`, `validate_maintenance_adoption`, `validate_maintenance_state`, `_maintenance_reconciliation`, `_has_reconciliation_owner` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Mapping` |
 | `copy` | `deepcopy` |
 | `dataclasses` | `dataclass` |
 | `llm_wiki_engine.immutable` | `freeze` |
 | `llm_wiki_engine.integrations` | `attributes`, `provider` |
+| `llm_wiki_engine.io` | `MarkdownEncodingError`, `decode_markdown_bytes` |
 | `llm_wiki_engine.knowledge_evidence` | `DECLARATIONS_KEY`, `IMPLEMENTATION_KEY` |
 | `llm_wiki_engine.markdown_sections` | `parse_markdown_document` |
+| `llm_wiki_engine.paths` | `render_shell_command` |
 | `llm_wiki_engine.section_ownership` | `SectionOwnership`, `observe_page_sections` |
+| `os` | `os` |
 | `typing` | `Any`, `Callable` |
 | `urllib.parse` | `quote` |
 
@@ -45,18 +48,18 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (5) |
-| Outbound | `src` (7) |
+| Inbound | `src` (6) |
+| Outbound | `src` (9) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [MaintenanceCapture](../entities/MaintenanceCapture.md) | 119 | — | — |
-| [_StrictMaintenanceReconciliation](../entities/StrictMaintenanceReconciliation.md) | 568 | — | — |
-| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 729 | — | — |
+| [MaintenanceCapture](../entities/MaintenanceCapture.md) | 122 | — | — |
+| [_StrictMaintenanceReconciliation](../entities/StrictMaintenanceReconciliation.md) | 581 | — | — |
+| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 742 | — | — |
 
 ## Functions
 
@@ -73,6 +76,10 @@ flowchart LR
 | `_current_evidence` | `(concept, mapping, captures, hashes, selected, analysis_hash)` | — | — |
 | `captured_observations_from_knowledge` | `(knowledge, *, content_by_page, page_source_mappings, captures = None, source_content_hashes = None, captured_paths = None, missing_source_paths = (), analysis_compatibility_hash = None, section_ownership = None, previous_state = None, known_absent_pages = (), raw_content_by_page = None) -> MaintenanceCapture` | — | Join actual current captures; unavailable old owners retain honest gaps. |
 | `_event` | `(state, record_id, kind, **fields)` | — | — |
-| `reconcile_pending_maintenance` | `(previous_state, marker, capture: MaintenanceCapture, *, confirmed_transfers = (), ambiguous_transfers = (), allocate_id: Callable[[], str] = new_identity) -> dict` | — | Preserve history, apply explicit transfer proofs, and reopen captured work. |
-| `_reconcile_existing_maintenance` | `(operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id)` | — | — |
+| `reconcile_pending_maintenance` | `(previous_state, marker, capture: MaintenanceCapture, *, confirmed_transfers = (), ambiguous_transfers = (), allocate_id: Callable[[], str] = new_identity, planned_record_ids: dict[str, str] \| None = None) -> dict` | — | Preserve history, apply explicit transfer proofs, and reopen captured work. |
+| `_reconcile_existing_maintenance` | `(operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner)` | — | — |
+| `unresolved_transfer_message` | `(issues, wiki_dir)` | — | — |
+| `_prior_records` | `(state, transition, coordinate)` | — | — |
+| `_preimage_issues` | `(transition, prior_records, reason)` | — | — |
+| `missing_preimage_message` | `(state, transition, wiki_dir)` | — | — |
 | `maintenance_transfers_from_page_plan` | `(previous_state, capture: MaintenanceCapture, page_plan, *, previous_raw_content_by_page) -> MaintenanceTransfers` | — | Use verified page owners and captured semantic sections, never names/hashes. |

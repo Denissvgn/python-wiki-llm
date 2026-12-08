@@ -2,7 +2,7 @@
 
 **Entry point:** `acknowledge_maintenance` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 68 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 69 more
 
 **Complete modules touched:**
 
@@ -59,6 +59,7 @@
 - [manifest_storage](../modules/manifest_storage.md)
 - [markdown_sections](../modules/markdown_sections.md)
 - [path_policy](../modules/path_policy.md)
+- [paths](../modules/paths.md)
 - [plugins](../modules/plugins.md)
 - [python_calls](../modules/python_calls.md)
 - [python_implementation](../modules/python_implementation.md)
@@ -149,9 +150,9 @@ sequenceDiagram
     p0-->>p30: core.validate_schema (src/llm_wiki_cli/api.py:acknowledge_maintenance)('maintenance-event-v1', {...})
 ```
 
-> Call sequence diagram shows 30 of 3270 interactions; 3240 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3197 interactions; 3167 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1073 (1072 omitted); unresolved 1 of 856 (855 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1012 (1011 omitted); unresolved 1 of 845 (844 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -165,7 +166,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/integrations.py:provider` | 13 | [src/llm_wiki_engine/integrations.py](../modules/integrations.md) | internal | 2 |
 | `src/llm_wiki_engine/integrations.py:_resolve` | 15 | - | unresolved | 3 |
 | `src/llm_wiki_engine/integrations.py:attributes` | 12 | - | external | 2 |
-> Omission summary shows 8 of 789 groups; 781 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 793 groups; 785 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -178,9 +179,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1342; effect analysis evaluated: 940, partial: 55, unavailable: 347. Counts include steps omitted from the displayed trace.
+Source steps: 1341; effect analysis evaluated: 943, partial: 53, unavailable: 345. Counts include steps omitted from the displayed trace.
 
-Collector observations for 995 source steps with known totals: observed: 5877, emitted: 5609, omitted: 268. Unavailable totals are excluded.
+Collector observations for 996 source steps with known totals: observed: 5884, emitted: 5620, omitted: 264. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -259,14 +260,14 @@ flowchart LR
 | acknowledge_maintenance | type (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1916 | `type(allow_external_src)` |
 | acknowledge_maintenance | ValueError (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1917 | `ValueError('allow_external_src must be a boolean')` |
 | acknowledge_maintenance | _detached | 1918 | `_detached(expected_basis)` |
-| _detached | deepcopy (src/llm_wiki_engine/maintenance_state.py:_detached) | 966 | `deepcopy(value)` |
-| _detached | MaintenanceError | 968 | `MaintenanceError('schema-invalid', 'maintenance owner must contain strict JSON')` |
-| _detached | require | 971 | `require(..., 'schema-invalid', 'maintenance owner must be an object')` |
+| _detached | deepcopy (src/llm_wiki_engine/maintenance_state.py:_detached) | 993 | `deepcopy(value)` |
+| _detached | MaintenanceError | 995 | `MaintenanceError('schema-invalid', 'maintenance owner must contain strict JSON')` |
+| _detached | require | 998 | `require(..., 'schema-invalid', 'maintenance owner must be an object')` |
 | require | MaintenanceError | 27 | `MaintenanceError(code, message)` |
-| _detached | type (src/llm_wiki_engine/maintenance_state.py:_detached) | 972 | `type(result)` |
-| _detached | isinstance (src/llm_wiki_engine/maintenance_state.py:_detached) | 974 | `isinstance(result, dict)` |
+| _detached | type (src/llm_wiki_engine/maintenance_state.py:_detached) | 999 | `type(result)` |
+| _detached | isinstance (src/llm_wiki_engine/maintenance_state.py:_detached) | 1001 | `isinstance(result, dict)` |
 | acknowledge_maintenance | maintenance_core | 1919 | `maintenance_core(data not statically known)` |
-| maintenance_core | attributes | 958 | `attributes('implementation_evidence', 'validate_implementation_evidence')` |
+| maintenance_core | attributes | 985 | `attributes('implementation_evidence', 'validate_implementation_evidence')` |
 
 ### Boundary effects
 
@@ -278,9 +279,9 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `acknowledge_maintenance` | `type` | 1916 |
 | external_call | `acknowledge_maintenance` | `ValueError` | 1917 |
-| external_call | `_detached` | `deepcopy` | 966 |
-| external_call | `_detached` | `type` | 972 |
-| external_call | `_detached` | `isinstance` | 974 |
+| external_call | `_detached` | `deepcopy` | 993 |
+| external_call | `_detached` | `type` | 999 |
+| external_call | `_detached` | `isinstance` | 1001 |
 | step_limit | `acknowledge_maintenance` | `first 12 steps` | 0 |
 | truncated_flow | `acknowledge_maintenance` | `depth limit` | 0 |
 

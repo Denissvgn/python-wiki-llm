@@ -2,12 +2,11 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [doctor_cmd](../modules/doctor_cmd.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [analysis_targets](../modules/analysis_targets.md), [api](../modules/api.md), and 71 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_targets](../modules/analysis_targets.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), and 75 more
 
 **Complete modules touched:**
 
 - [analysis_capture](../modules/analysis_capture.md)
-- [analysis_compatibility](../modules/analysis_compatibility.md)
 - [analysis_targets](../modules/analysis_targets.md)
 - [api](../modules/api.md)
 - [canonical_json](../modules/canonical_json.md)
@@ -38,10 +37,12 @@
 - [inventory_cache](../modules/inventory_cache.md)
 - [io](../modules/io.md)
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
+- [knowledge_cmd](../modules/knowledge_cmd.md)
 - [knowledge_consumption](../modules/knowledge_consumption.md)
 - [knowledge_envelope](../modules/knowledge_envelope.md)
 - [knowledge_evidence](../modules/knowledge_evidence.md)
 - [knowledge_freshness](../modules/knowledge_freshness.md)
+- [knowledge_governance](../modules/knowledge_governance.md)
 - [knowledge_graph](../modules/knowledge_graph.md)
 - [knowledge_kinds](../modules/knowledge_kinds.md)
 - [knowledge_loader](../modules/knowledge_loader.md)
@@ -51,10 +52,13 @@
 - [knowledge_packs](../modules/knowledge_packs.md)
 - [knowledge_reuse_format](../modules/knowledge_reuse_format.md)
 - [knowledge_storage](../modules/knowledge_storage.md)
+- [knowledge_storage_diagnostics](../modules/knowledge_storage_diagnostics.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
+- [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md)
 - [knowledge_validators](../modules/knowledge_validators.md)
 - [knowledge_verification](../modules/knowledge_verification.md)
 - [lint_service](../modules/lint_service.md)
+- [maintenance_protocol](../modules/maintenance_protocol.md)
 - [maintenance_state](../modules/maintenance_state.md)
 - [manifest_storage](../modules/manifest_storage.md)
 - [markdown_sections](../modules/markdown_sections.md)
@@ -90,23 +94,23 @@
 ```mermaid
 sequenceDiagram
     participant p0 as run
-    participant p1 as validate_path
-    participant p2 as inspect_targets
-    participant p3 as load_targets
-    participant p4 as get_analysis_input_status
-    participant p5 as build_capability_doctor
-    participant p6 as extraction_job_request_from_args
-    participant p7 as render_capability_doctor
-    participant p8 as render_doctor_text
-    participant p9 as _render_analysis_input_text
-    participant p10 as build_doctor_report
-    participant p11 as analysis_input_status
-    participant p12 as build_capability_diagnostics
-    participant p13 as extraction_job_request_for
-    participant p14 as read_guarded
-    participant p15 as StorageReadSession.read
-    participant p16 as _parse_bundle
-    participant p17 as parse_packed_root
+    participant p1 as _report_storage
+    participant p2 as validate_path
+    participant p3 as inspect_targets
+    participant p4 as load_targets
+    participant p5 as get_analysis_input_status
+    participant p6 as build_capability_doctor
+    participant p7 as extraction_job_request_from_args
+    participant p8 as render_capability_doctor
+    participant p9 as render_doctor_text
+    participant p10 as _render_analysis_input_text
+    participant p11 as build_doctor_report
+    participant p12 as storage_report
+    participant p13 as analysis_input_status
+    participant p14 as build_capability_diagnostics
+    participant p15 as extraction_job_request_for
+    participant p16 as _wiki_root
+    participant p17 as StorageReadSession.read
     participant p18 as parse_knowledge_index
     participant p19 as SyncManifest.load
     participant p20 as render_capability_doctor.<locals>.command
@@ -114,61 +118,61 @@ sequenceDiagram
     participant p22 as compare_targets
     participant p23 as _require_relative_name
     participant p24 as _record
-    participant p25 as decode_bytes
-    participant p26 as validate_source_root
-    participant p27 as _fields
+    participant p25 as validate_source_root
+    participant p26 as _string
+    participant p27 as build_source_snapshot
     participant p28 as _absolute_path
     participant p29 as getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)
     participant p30 as report.to_payload (src/llm_wiki_cli/commands/doctor_cmd.py:run)
-    p0->>p1: validate_path
-    p0->>p2: inspect_targets
-    p0->>p3: load_targets
-    p0->>p4: get_analysis_input_status
-    p0->>p5: build_capability_doctor
-    p0->>p6: extraction_job_request_from_args
-    p0->>p7: render_capability_doctor
-    p0->>p8: render_doctor_text
-    p0->>p9: _render_analysis_input_text
-    p0->>p10: build_doctor_report
-    p4->>p11: analysis_input_status
-    p5->>p12: build_capability_diagnostics
-    p6->>p13: extraction_job_request_for
-    p3->>p14: read_guarded
-    p2->>p15: StorageReadSession.read
-    p2->>p16: _parse_bundle
-    p2->>p17: parse_packed_root
-    p2->>p18: parse_knowledge_index
-    p2->>p19: SyncManifest.load
-    p7->>p20: render_capability_doctor.<locals>.command
-    p7->>p21: _render_doctor_payload
-    p2->>p22: compare_targets
-    p15->>p23: _require_relative_name
-    p16->>p24: _record
-    p17->>p25: decode_bytes
-    p12->>p26: validate_source_root
-    p17->>p27: _fields
-    p14->>p28: _absolute_path
+    p0->>p1: _report_storage
+    p0->>p2: validate_path
+    p0->>p3: inspect_targets
+    p0->>p4: load_targets
+    p0->>p5: get_analysis_input_status
+    p0->>p6: build_capability_doctor
+    p0->>p7: extraction_job_request_from_args
+    p0->>p8: render_capability_doctor
+    p0->>p9: render_doctor_text
+    p0->>p10: _render_analysis_input_text
+    p0->>p11: build_doctor_report
+    p1->>p12: storage_report
+    p5->>p13: analysis_input_status
+    p6->>p14: build_capability_diagnostics
+    p7->>p15: extraction_job_request_for
+    p1->>p16: _wiki_root
+    p3->>p17: StorageReadSession.read
+    p3->>p18: parse_knowledge_index
+    p3->>p19: SyncManifest.load
+    p8->>p20: render_capability_doctor.<locals>.command
+    p8->>p21: _render_doctor_payload
+    p3->>p22: compare_targets
+    p17->>p23: _require_relative_name
+    p18->>p24: _record
+    p14->>p25: validate_source_root
+    p18->>p26: _string
+    p14->>p27: build_source_snapshot
+    p12->>p28: _absolute_path
     p0-->>p29: getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'report_schema', 'auto')
     p0-->>p30: report.to_payload (src/llm_wiki_cli/commands/doctor_cmd.py:run)(report_schema=report_schema)
 ```
 
-> Call sequence diagram shows 30 of 3133 interactions; 3103 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2993 interactions; 2963 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 947 (946 omitted); unresolved 1 of 782 (781 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 879 (878 omitted); unresolved 1 of 811 (810 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
-| `src/llm_wiki_cli/commands/doctor_cmd.py:run` | 1 | - | external | 40 |
-| `src/llm_wiki_engine/path_policy.py:validate_path` | 7 | [src/llm_wiki_engine/path_policy.py](../modules/path_policy.md) | internal | 2 |
-| `src/llm_wiki_engine/path_policy.py:validate_path` | 7 | - | unresolved | 5 |
-| `src/llm_wiki_engine/path_policy.py:validate_path` | 7 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 2 |
-| `src/llm_wiki_engine/host.py:current_host` | 11 | - | unresolved | 1 |
-| `src/llm_wiki_cli/commands/doctor_cmd.py:run` | 1 | [src/llm_wiki_engine/path_policy.py](../modules/path_policy.md) | internal | 1 |
-| `src/llm_wiki_cli/services/analysis_targets.py:inspect_targets` | 19 | [src/llm_wiki_engine/knowledge_storage_io.py](../modules/knowledge_storage_io.md) | internal | 4 |
-| `src/llm_wiki_cli/services/analysis_targets.py:inspect_targets` | 19 | - | external | 7 |
-> Omission summary shows 8 of 783 groups; 775 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/commands/doctor_cmd.py:run` | 1 | - | external | 41 |
+| `src/llm_wiki_engine/knowledge_storage_diagnostics.py:storage_report` | 5 | - | external | 4 |
+| `src/llm_wiki_engine/knowledge_storage_diagnostics.py:storage_report` | 5 | [src/llm_wiki_engine/knowledge_storage.py](../modules/knowledge_storage.md) | internal | 1 |
+| `src/llm_wiki_engine/knowledge_storage_io.py:_absolute_path` | 9 | - | external | 4 |
+| `src/llm_wiki_engine/knowledge_storage_io.py:_absolute_path` | 9 | [src/llm_wiki_engine/io.py](../modules/io.md) | internal | 1 |
+| `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | - | external | 19 |
+| `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | - | unresolved | 6 |
+| `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 1 |
+> Omission summary shows 8 of 751 groups; 743 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -181,9 +185,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1405; effect analysis evaluated: 987, partial: 48, unavailable: 370. Counts include steps omitted from the displayed trace.
+Source steps: 1304; effect analysis evaluated: 926, partial: 45, unavailable: 333. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1035 source steps with known totals: observed: 5710, emitted: 5453, omitted: 257. Unavailable totals are excluded.
+Collector observations for 971 source steps with known totals: observed: 5588, emitted: 5216, omitted: 372. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -191,44 +195,44 @@ Collector observations for 1035 source steps with known totals: observed: 5710, 
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `run` | `available` | `partial` | `available` | `14` | `13` | `1` |
+| `run` | `available` | `partial` | `available` | `15` | `14` | `1` |
 | `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `ValueError (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `validate_path` | `available` | `evaluated` | `available` | `3` | `3` | `0` |
-| `PathValidationError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
-| `(…).resolve (src/llm_wiki_engine/path_policy.py:validate_path)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `current_host` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
-| `_ACTIVE.get` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `_report_storage` | `available` | `evaluated` | `available` | `9` | `9` | `0` |
+| `storage_report` | `available` | `evaluated` | `available` | `14` | `14` | `0` |
+| `type (src/llm_wiki_engine/knowl…nostics.py:storage_report)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `type (src/llm_wiki_engine/knowl…nostics.py:storage_report)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `KnowledgeStorageError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `_absolute_path` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
+| `Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `first_unsafe_path_component` | `available` | `evaluated` | `available` | `14` | `14` | `0` |
 
 ```mermaid
 flowchart LR
     s1["1. run"]
     s2["2. getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)"]
     s3["3. getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)"]
-    s4["4. getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)"]
-    s5["5. getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)"]
-    s6["6. ValueError (src/llm_wiki_cli/commands/doctor_cmd.py:run)"]
-    s7["7. validate_path"]
-    s8["8. PathValidationError"]
-    s9["9. (…).resolve (src/llm_wiki_engine/path_policy.py:validate_path)"]
-    s10["10. current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path)"]
-    s11["11. current_host"]
-    s12["12. _ACTIVE.get"]
+    s4["4. _report_storage"]
+    s5["5. storage_report"]
+    s6["6. type (src/llm_wiki_engine/knowl…nostics.py:storage_report)"]
+    s7["7. type (src/llm_wiki_engine/knowl…nostics.py:storage_report)"]
+    s8["8. KnowledgeStorageError"]
+    s9["9. _absolute_path"]
+    s10["10. Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)"]
+    s11["11. os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)"]
+    s12["12. first_unsafe_path_component"]
     s1 -. "getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'report_schema', 'auto')" .-> s2
-    s1 -. "getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'target_runtime', None)" .-> s3
-    s1 -. "getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'strict', False)" .-> s4
-    s1 -. "getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'comparison_policy', 'auto')" .-> s5
-    s1 -. "ValueError (src/llm_wiki_cli/commands/doctor_cmd.py:run)(…)" .-> s6
-    s1 -->|"validate_path(args.wiki_dir, '--wiki-dir')"| s7
-    s7 -->|"PathValidationError(...)"| s8
-    s7 -. "(…).resolve (src/llm_wiki_engine/path_policy.py:validate_path)(data not statically known)" .-> s9
-    s7 -. "current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path)(data not statically known)" .-> s10
-    s7 -->|"current_host(data not statically known)"| s11
-    s11 -. "_ACTIVE.get(data not statically known)" .-> s12
+    s1 -. "getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)(args, 'storage', False)" .-> s3
+    s1 -->|"_report_storage(args)"| s4
+    s4 -->|"storage_report(_wiki_root(...), full=True)"| s5
+    s5 -. "type (src/llm_wiki_engine/knowl…nostics.py:storage_report)(full)" .-> s6
+    s5 -. "type (src/llm_wiki_engine/knowl…nostics.py:storage_report)(require_referenced)" .-> s7
+    s5 -->|"KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')"| s8
+    s5 -->|"_absolute_path(Path(...))"| s9
+    s9 -. "Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)(os.path.abspath(...))" .-> s10
+    s9 -. "os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)(path)" .-> s11
+    s9 -->|"first_unsafe_path_component(path)"| s12
     b0["output print"]
     s1 -. "output print" .-> b0
     b1["output print"]
@@ -246,9 +250,11 @@ flowchart LR
     b7["output print"]
     s1 -. "output print" .-> b7
     click s1 "../modules/doctor_cmd.md"
-    click s7 "../modules/path_policy.md"
-    click s8 "../modules/path_policy.md"
-    click s11 "../modules/host.md"
+    click s4 "../modules/doctor_cmd.md"
+    click s5 "../modules/knowledge_storage_diagnostics.md"
+    click s8 "../modules/knowledge_storage.md"
+    click s9 "../modules/knowledge_storage_io.md"
+    click s12 "../modules/io.md"
     classDef boundary stroke:#b45309,stroke-dasharray: 4 2
     class b0 boundary
     class b1 boundary
@@ -264,60 +270,57 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `run` | `args` | `DEFAULT_WIKI_DIR` | - | `none`, `none`, `none` |
+| `run` | `args` | `DEFAULT_WIKI_DIR` | - | `none`, `none`, `none`, `none` |
 | `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | - | - | - | - |
 | `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | - | - | - | - |
-| `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | - | - | - | - |
-| `getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | - | - | - | - |
-| `ValueError (src/llm_wiki_cli/commands/doctor_cmd.py:run)` | - | - | - | - |
-| `validate_path` | `path: str`, `label: str` | - | - | `resolved` |
-| `PathValidationError` | - | - | - | - |
-| `(…).resolve (src/llm_wiki_engine/path_policy.py:validate_path)` | - | - | - | - |
-| `current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path)` | - | - | - | - |
-| `current_host` | - | `_DEFAULT` | - | `...` |
-| `_ACTIVE.get` | - | - | - | - |
+| `_report_storage` | `args` | `os` | - | - |
+| `storage_report` | `wiki_dir: str \| Path`, `full: bool`, `git_base: str \| None`, `git_head: str \| None`, `require_referenced: bool` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` | `report[...]`, `report[...]`, `report[...]`, `report[...]` | `_referenced_storage_report(...)`, `_storage_report(...)`, `report` |
+| `type (src/llm_wiki_engine/knowl…nostics.py:storage_report)` | - | - | - | - |
+| `type (src/llm_wiki_engine/knowl…nostics.py:storage_report)` | - | - | - | - |
+| `KnowledgeStorageError` | - | - | - | - |
+| `_absolute_path` | `path: Path` | - | - | `path` |
+| `Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)` | - | - | - | - |
+| `os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path)` | - | - | - | - |
+| `first_unsafe_path_component` | `path: str \| Path`, `trusted_symlink_uids: Set[int] \| None`, `trusted_symlink_owner: Callable[[Path], bool] \| None` | `stat`, `os` | - | `lexical`, `None`, `current`, `current`, `current`, `current`, `current`, `None` |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 34 | `getattr(args, 'report_schema', 'auto')` |
-| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 35 | `getattr(args, 'target_runtime', None)` |
-| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 37 | `getattr(args, 'strict', False)` |
-| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 38 | `getattr(args, 'comparison_policy', 'auto')` |
-| run | ValueError (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 40 | `ValueError('--target-runtime checks declared prerequisites only; run strict health and comparison-policy checks separately')` |
-| run | validate_path | 46 | `validate_path(args.wiki_dir, '--wiki-dir')` |
-| validate_path | PathValidationError | 102 | `PathValidationError(...)` |
-| validate_path | (…).resolve (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `(current_host().cwd() / path).resolve(data not statically known)` |
-| validate_path | current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `current_host().cwd(data not statically known)` |
-| validate_path | current_host | 103 | `current_host(data not statically known)` |
-| current_host | _ACTIVE.get | 167 | `_ACTIVE.get(data not statically known)` |
+| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 65 | `getattr(args, 'report_schema', 'auto')` |
+| run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 66 | `getattr(args, 'storage', False)` |
+| run | _report_storage | 67 | `_report_storage(args)` |
+| _report_storage | storage_report | 40 | `storage_report(_wiki_root(...), full=True)` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 159 | `type(full)` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 160 | `type(require_referenced)` |
+| storage_report | KnowledgeStorageError | 163 | `KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')` |
+| storage_report | _absolute_path | 166 | `_absolute_path(Path(...))` |
+| _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
+| _absolute_path | os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `os.path.abspath(path)` |
+| _absolute_path | first_unsafe_path_component | 50 | `first_unsafe_path_component(path)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| output | `print` | `run` | 50 |
-| output | `print` | `run` | 52 |
-| output | `print` | `run` | 54 |
-| output | `print` | `run` | 60 |
-| output | `print` | `run` | 61 |
-| output | `print` | `run` | 73 |
-| output | `print` | `run` | 104 |
-| output | `print` | `run` | 127 |
+| output | `print` | `run` | 84 |
+| output | `print` | `run` | 86 |
+| output | `print` | `run` | 88 |
+| output | `print` | `run` | 94 |
+| output | `print` | `run` | 95 |
+| output | `print` | `run` | 107 |
+| output | `print` | `run` | 138 |
+| output | `print` | `run` | 161 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 34 |
-| external_call | `run` | `getattr` | 35 |
-| external_call | `run` | `getattr` | 37 |
-| external_call | `run` | `getattr` | 38 |
-| external_call | `run` | `ValueError` | 40 |
-| unresolved_call | `validate_path` | `(current_host().cwd() / path).resolve` | 103 |
-| unresolved_call | `validate_path` | `current_host().cwd` | 103 |
-| unresolved_call | `current_host` | `_ACTIVE.get` | 167 |
+| external_call | `run` | `getattr` | 65 |
+| external_call | `run` | `getattr` | 66 |
+| external_call | `storage_report` | `type` | 159 |
+| external_call | `storage_report` | `type` | 160 |
+| external_call | `_absolute_path` | `os.path.abspath` | 49 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |
 

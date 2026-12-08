@@ -56,8 +56,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [MaintenanceCore](../entities/MaintenanceCore.md) | 114 | — | Pure transitions with the installed implementation contract as authority. |
-| [_MaintenanceReconciliation](../entities/MaintenanceReconciliation.md) | 1033 | — | One detached reconciliation; only membership-preserving observes are local. |
+| [MaintenanceCore](../entities/MaintenanceCore.md) | 139 | — | Pure transitions with the installed implementation contract as authority. |
+| [_MaintenanceReconciliation](../entities/MaintenanceReconciliation.md) | 1060 | — | One detached reconciliation; only membership-preserving observes are local. |
 
 ## Functions
 
@@ -65,6 +65,7 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `canonical_hash` | `(value: object) -> str` | — | Canonical maintenance commitments include the storage protocol LF. |
 | `new_identity` | `() -> str` | — | Allocate once in the operation owner; persist and replay this identity. |
+| `section_rename_gap` | `(record, previous, incoming) -> str \| None` | — | Return the missing proof, if any, for a page-only semantic section rename. |
 | `_identity` | `(value: str) -> None` | — | — |
 | `_portable` | `(value: Any, field: str) -> str` | — | — |
 | `_finite` | `(value: Any, depth: int = 0, active: set[int] \| None = None) -> None` | — | — |

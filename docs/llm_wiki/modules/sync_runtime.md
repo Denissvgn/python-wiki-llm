@@ -104,7 +104,7 @@ still stop the operation.
 
 | Source | Symbols |
 |--------|---------|
-| `.` | `historical_retirement`, `knowledge_reuse`, `sync_analysis_cache` |
+| `.` | `historical_retirement`, `module_retirement`, `knowledge_reuse`, `sync_analysis_cache` |
 | `..` | `__version__` |
 | `..config` | `PathValidationError`, `validate_path`, `validate_source_root`, `EXTRACTOR_REGISTRY` |
 | `.api_contracts` | `ApiContractError`, `attach_routes_to_entry_points`, `build_api_contracts`, `link_entry_point_flows`, `load_openapi_document` |
@@ -146,25 +146,24 @@ still stop the operation.
 | `llm_wiki_engine.knowledge_evidence` | `hash_file`, `is_valid_sha256`, `semantic_hash_for_file`, `sha256_bytes`, `module_observation_hash`, `UNKNOWN_INVALID_INVENTORY`, `entity_observation_hash`, `module_observation_hash` |
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `GOVERNANCE_LOCK_FILENAME`, `GovernanceError`, `load_governance`, `ConceptGovernanceReference`, `natural_key_for`, `reconcile_concepts` |
 | `llm_wiki_engine.knowledge_model` | `PAGE_KIND_TO_CONCEPT_KIND` |
-| `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `MAX_EXPANDED_BYTES` |
+| `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `_absolute_path`, `StorageReadSession`, `_absolute_path` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `_outside_tree`, `finalize_knowledge_storage` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
-| `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `WikiWriteBasis`, `_capture_spooled_wiki`, `maintenance_write_operation`, `MaintenanceProtocolError` |
+| `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `check_planned_recovery`, `WikiWriteBasis`, `captured_wiki_files`, `maintenance_write_operation`, `MaintenanceProtocolError` |
 | `llm_wiki_engine.markdown_sections` | `format_table_row`, `is_placeholder_description`, `is_table_separator`, `normalize_markdown`, `preserve_index_custom_sections`, `preserve_level_two_section_exact`, `preserve_table_description_cells`, `replace_section_body`, `section_body`, `section_bounds`, `semantic_table_key`, `should_preserve_semantic_value`, `split_table_row`, `table_description_cells`, `trim_blank_lines`, `parse_markdown_document` |
 | `llm_wiki_engine.paths` | `render_shell_command`, `is_test_source_path`, `portable_source_root_label` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.section_ownership` | `SemanticMergeResult`, `merge_entity_semantics`, `merge_module_semantics`, `merge_semantic_markdown`, `replace_generated_section` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `SourceRetirementError`, `discover_retired_entities`, `read_entity_retirement_state`, `historical_entity_semantics`, `with_entity_retirement_state` |
 | `llm_wiki_engine.source_selection` | `SourceSelectionError`, `SourceSelectionPolicy`, `path_is_selected`, `resolve_source_selection`, `validate_persisted_source_selection_identity` |
-| `llm_wiki_engine.storage_spool` | `ByteSpool` |
 | `llm_wiki_engine.sync_manifest` | `EVIDENCE_NOT_RECORDED`, `LEGACY_EVIDENCE_UNAVAILABLE`, `MANIFEST_FILENAME`, `MANIFEST_REPAIR_UNAVAILABLE`, `MANIFEST_STATE_UNAVAILABLE`, `MANIFEST_VERSION`, `SourceSelectionPruneResult`, `SyncManifest`, `prune_manifest_for_source_selection`, `retained_concept_page_paths`, `unrecognised_generation_input_records` |
 | `llm_wiki_engine.sync_recovery` | `capture_new_sync_pages`, `SyncRecoveryError` |
 | `llm_wiki_engine.sync_transition_execution` | `PageTransitionExecution`, `assert_no_pending_page_moves`, `preview_maintenance_preimages` |
 | `llm_wiki_engine.validation` | `portable_path_key`, `resolve_portable_workspace_path` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `WikiSurfaceError`, `canonical_path`, `collect_wiki_pages`, `mcp_uri` |
 | `llm_wiki_engine.wiki_surface_index` | `SURFACE_INDEX_FILENAME`, `WIKI_SURFACE_INDEX_SCHEMA_VERSION`, `evaluate_surface_index` |
-| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS` |
+| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS` |
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `re` | `re` |
@@ -199,23 +198,23 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 270 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 280 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 285 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 344 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 348 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 680 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 719 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 741 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1786 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1818 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1825 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1831 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1837 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1853 | — | — |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1897 | — | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1930 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1936 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 271 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 281 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 286 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 345 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 349 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 681 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 722 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 744 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1774 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1807 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1814 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1820 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1826 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1842 | — | — |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1886 | — | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1920 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1926 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -267,6 +266,7 @@ flowchart LR
 | `_merge_entity_page` | `(ctx: _ApplyDiffContext, entity_path: Path, generated: str, result: SyncResult) -> SemanticMergeResult` | — | — |
 | `_merge_module_page` | `(ctx: _ApplyDiffContext, module_path: Path, generated: str, old_generated_semantics: dict, result: SyncResult) -> SemanticMergeResult` | — | — |
 | `_apply_entity_page` | `(ctx: _ApplyDiffContext, diff: SyncDiff, result: SyncResult, filepath: str, cls: dict, mod_page_name: str, entity_page_name: str) -> None` | — | — |
+| `_render_sync_module` | `(filepath, file_data, file_entity_page_map, module_pages, occurrences, dependencies, src_dir, selection_configured, include_plugins)` | — | — |
 | `_apply_module_page` | `(ctx: _ApplyDiffContext, diff: SyncDiff, result: SyncResult, filepath: str, file_data: dict, mod_page_name: str, old_generated_semantics: dict, file_entity_page_map: dict[str, str]) -> None` | — | — |
 | `_apply_refreshed_file_pages` | `(ctx: _ApplyDiffContext, diff: SyncDiff, result: SyncResult, refresh_files: list[str], *, only_pages: frozenset[str] \| None = None) -> None` | — | — |
 | `_record_unchanged_file_skips` | `(ctx: _ApplyDiffContext, diff: SyncDiff, result: SyncResult, refresh_files: list[str]) -> None` | — | — |
@@ -322,7 +322,7 @@ flowchart LR
 | `_sync_preview_argv` | `(options: _SyncRunOptions) -> list[str]` | — | Retain the caller's planning bindings without granting write approval. |
 | `_sync_preview_hint` | `(options: _SyncRunOptions) -> str` | — | — |
 | `_exit_if_large_unforced_diff` | `(options: _SyncRunOptions, diff: 'SyncDiff', manifest: 'SyncManifest', inventory_result: InventoryResult, infrastructure_plan: InfrastructureSyncPlan, *, include_infrastructure: bool = True, source_diff: SyncDiff \| None = None, generator_refresh_required: bool = False, prior_generator_version: str \| None = None, evidence_refresh_sources: tuple[str, ...] = (), source_selection_prune: SourceSelectionPruneResult \| None = None) -> None` | — | — |
-| `_apply_sync_changes` | `(options: _SyncRunOptions, manifest: 'SyncManifest', inventory: dict, diff: 'SyncDiff', page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, graph_observations: _RuntimeGraphObservations, infrastructure_plan: InfrastructureSyncPlan, source_snapshot: SourceSnapshot, inventory_result: InventoryResult, source_selection_prune: SourceSelectionPruneResult, *, log_diff: SyncDiff \| None = None, apply_infrastructure: bool = True, transition_execution: PageTransitionExecution \| None = None, refresh_unchanged_sections: bool = True) -> 'SyncResult'` | `@observed_phase('page_application')` | — |
+| `_apply_sync_changes` | `(options: _SyncRunOptions, manifest: 'SyncManifest', inventory: dict, diff: 'SyncDiff', page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, graph_observations: _RuntimeGraphObservations, infrastructure_plan: InfrastructureSyncPlan, source_snapshot: SourceSnapshot, source_selection_prune: SourceSelectionPruneResult, *, apply_infrastructure: bool = True, transition_execution: PageTransitionExecution \| None = None, refresh_unchanged_sections: bool = True) -> 'SyncResult'` | `@observed_phase('page_application')` | — |
 | `_apply_source_selection_prune` | `(wiki_dir: Path, prune: SourceSelectionPruneResult, page_maps: _SyncPageMaps, result: SyncResult) -> None` | — | — |
 | `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
 | `_generated_surface_pages_without_index` | `(wiki_dir: Path) -> tuple[str, ...]` | — | Return recognizable generated flow/workflow pages lacking ownership state. |
@@ -355,6 +355,7 @@ flowchart LR
 | `_apply_deselected_infrastructure_pages` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, result: SyncResult) -> None` | — | — |
 | `_apply_current_infrastructure_plan` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, result: SyncResult, *, page_maps: _SyncPageMaps, source_snapshot: SourceSnapshot) -> None` | — | — |
 | `_apply_prepared_sync` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> SyncResult` | — | — |
+| `_rebuild_module_hashes` | `(options, prepared)` | — | Re-establish renderer evidence from live sources during an explicit knowledge rebuild. |
 | `_finalize_prepared_sync` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, result: SyncResult, *, target_wiki_dir: Path \| None = None, dry_run: bool = False) -> KnowledgeCommitResult` | — | — |
 | `_print_selection_prune_summary` | `(prepared: _PreparedSyncRun) -> None` | — | — |
 | `_print_sync_artifact_actions` | `(result: KnowledgeCommitResult) -> None` | — | — |
@@ -398,4 +399,4 @@ flowchart LR
 | `_regenerate_api_contracts_page` | `(options: _SyncRunOptions, page_maps: _SyncPageMaps, plan: _SurfaceInitializationPlan, *, result: SyncResult \| None = None) -> int` | — | Regenerate the canonical mixed API surface while preserving Notes. |
 | `_preserve_notes` | `(old_md: str, new_md: str) -> str` | — | Carry a human-edited ``## Notes`` section into regenerated architecture md. |
 | `_regenerate_dependency_pages` | `(options: _SyncRunOptions, inventory: dict, module_page_map: dict[str, str], *, dependency_analysis: dict \| None = None, source_snapshot: SourceSnapshot \| None = None, target_pages: Iterable[str] \| None = None, detail: str = 'auto', result: SyncResult \| None = None) -> int` | — | Regenerate dependencies.md / load-order.md, preserving ``## Notes``. |
-| `_append_log` | `(wiki_dir: Path, src_dir: str, diff: SyncDiff, result: SyncResult, *, source_snapshot: SourceSnapshot, generation_inputs: Mapping[str, object], plugin_lock_path: str \| None, plugin_lock_hash: str \| None, surface_plan: _SurfaceInitializationPlan \| None = None, infrastructure_plan: InfrastructureSyncPlan \| None = None, source_selection_prune: SourceSelectionPruneResult \| None = None, source_changes_applied: bool = True, infrastructure_changes_applied: bool = True) -> None` | — | — |
+| `_append_log` | `(wiki_dir: Path, src_dir: str, diff: SyncDiff, result: SyncResult, *, log_date: str, source_snapshot: SourceSnapshot, generation_inputs: Mapping[str, object], plugin_lock_path: str \| None, plugin_lock_hash: str \| None, surface_plan: _SurfaceInitializationPlan \| None = None, infrastructure_plan: InfrastructureSyncPlan \| None = None, source_selection_prune: SourceSelectionPruneResult \| None = None, source_changes_applied: bool = True, infrastructure_changes_applied: bool = True) -> None` | — | — |

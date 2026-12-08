@@ -32,12 +32,15 @@ flowchart LR
     n1["UnicodeDecodeError"]
     n2["_live_page_error (src/llm_wiki_cli/services/sync_runtime.py)"]
     n3["decode_markdown_bytes (src/llm_wiki_engine/io.py)"]
+    n4["src/llm_wiki_engine/maintenance_evidence.py"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
+    n4 --> n0
     click n0 "../modules/io.md"
     click n2 "../modules/sync_runtime.md"
     click n3 "../modules/io.md"
+    click n4 "../modules/maintenance_evidence.md"
 ```
 
 ### Summary
@@ -59,3 +62,4 @@ flowchart LR
 | `_live_page_error` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_live_page_error` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `decode_markdown_bytes` | call | [io](../modules/io.md) | 1 |
+| `maintenance_evidence` | import | [maintenance_evidence](../modules/maintenance_evidence.md) | — |

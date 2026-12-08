@@ -209,8 +209,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| compute_sync_diff | SyncDiff | 188 | `SyncDiff(data not statically known)` |
-| compute_sync_diff | _recorded_entity_pages | 189 | `_recorded_entity_pages(manifest)` |
+| compute_sync_diff | SyncDiff | 189 | `SyncDiff(data not statically known)` |
+| compute_sync_diff | _recorded_entity_pages | 190 | `_recorded_entity_pages(manifest)` |
 | _recorded_entity_pages | _RecordedEntityPages | 73 | `_RecordedEntityPages(data not statically known)` |
 | _recorded_entity_pages | Counter (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 75 | `Counter(info.get(...))` |
 | _recorded_entity_pages | info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 75 | `info.get('entities', [...])` |
@@ -225,12 +225,12 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `old_cls_counts.update` | `compute_sync_diff` | 194 |
-| mutation | `diff.new_files.append` | `compute_sync_diff` | 222 |
-| mutation | `diff.unchanged_files.append` | `compute_sync_diff` | 230 |
-| mutation | `diff.metadata_only_files.append` | `compute_sync_diff` | 234 |
-| mutation | `diff.changed_files.append` | `compute_sync_diff` | 236 |
-| mutation | `diff.removed_files.append` | `compute_sync_diff` | 240 |
+| mutation | `old_cls_counts.update` | `compute_sync_diff` | 195 |
+| mutation | `diff.new_files.append` | `compute_sync_diff` | 223 |
+| mutation | `diff.unchanged_files.append` | `compute_sync_diff` | 231 |
+| mutation | `diff.metadata_only_files.append` | `compute_sync_diff` | 235 |
+| mutation | `diff.changed_files.append` | `compute_sync_diff` | 237 |
+| mutation | `diff.removed_files.append` | `compute_sync_diff` | 241 |
 | mutation | `recorded.add` | `_recorded_entity_pages` | 130 |
 
 ### Static analysis gaps

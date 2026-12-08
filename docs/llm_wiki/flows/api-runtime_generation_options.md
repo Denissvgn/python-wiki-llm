@@ -144,17 +144,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| runtime_generation_options | surface_value | 1291 | `surface_value('flows', 'categories', None)` |
-| runtime_generation_options | isinstance (src/llm_wiki_cli/services…runtime_generation_options) | 1294 | `isinstance(raw_categories, (...))` |
-| runtime_generation_options | sorted (src/llm_wiki_cli/services…runtime_generation_options) | 1293 | `sorted(...)` |
-| runtime_generation_options | str | 1293 | `str(value)` |
-| runtime_generation_options | _runtime_policy_from_generation_inputs | 1297 | `_runtime_policy_from_generation_inputs(generation_inputs)` |
-| _runtime_policy_from_generation_inputs | isinstance (src/llm_wiki_cli/services…icy_from_generation_inputs) | 1379 | `isinstance(raw_policy, Mapping)` |
-| _runtime_policy_from_generation_inputs | KnowledgeGenerationError | 1380 | `KnowledgeGenerationError(..., 'must be an object')` |
-| _runtime_policy_from_generation_inputs | dict | 1384 | `dict(raw_policy)` |
-| _runtime_policy_from_generation_inputs | _validate_runtime_policy | 1385 | `_validate_runtime_policy(policy)` |
-| _validate_runtime_policy | set | 1390 | `set(policy)` |
-| _validate_runtime_policy | sorted (src/llm_wiki_cli/services…y:_validate_runtime_policy) | 1392 | `sorted(...)` |
+| runtime_generation_options | surface_value | 1298 | `surface_value('flows', 'categories', None)` |
+| runtime_generation_options | isinstance (src/llm_wiki_cli/services…runtime_generation_options) | 1301 | `isinstance(raw_categories, (...))` |
+| runtime_generation_options | sorted (src/llm_wiki_cli/services…runtime_generation_options) | 1300 | `sorted(...)` |
+| runtime_generation_options | str | 1300 | `str(value)` |
+| runtime_generation_options | _runtime_policy_from_generation_inputs | 1304 | `_runtime_policy_from_generation_inputs(generation_inputs)` |
+| _runtime_policy_from_generation_inputs | isinstance (src/llm_wiki_cli/services…icy_from_generation_inputs) | 1386 | `isinstance(raw_policy, Mapping)` |
+| _runtime_policy_from_generation_inputs | KnowledgeGenerationError | 1387 | `KnowledgeGenerationError(..., 'must be an object')` |
+| _runtime_policy_from_generation_inputs | dict | 1391 | `dict(raw_policy)` |
+| _runtime_policy_from_generation_inputs | _validate_runtime_policy | 1392 | `_validate_runtime_policy(policy)` |
+| _validate_runtime_policy | set | 1397 | `set(policy)` |
+| _validate_runtime_policy | sorted (src/llm_wiki_cli/services…y:_validate_runtime_policy) | 1399 | `sorted(...)` |
 
 ### Boundary effects
 
@@ -164,11 +164,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `runtime_generation_options` | `surface_value` | 1291 |
-| external_call | `runtime_generation_options` | `isinstance` | 1294 |
-| external_call | `runtime_generation_options` | `sorted` | 1293 |
-| external_call | `_runtime_policy_from_generation_inputs` | `isinstance` | 1379 |
-| external_call | `_validate_runtime_policy` | `sorted` | 1392 |
+| unresolved_call | `runtime_generation_options` | `surface_value` | 1298 |
+| external_call | `runtime_generation_options` | `isinstance` | 1301 |
+| external_call | `runtime_generation_options` | `sorted` | 1300 |
+| external_call | `_runtime_policy_from_generation_inputs` | `isinstance` | 1386 |
+| external_call | `_validate_runtime_policy` | `sorted` | 1399 |
 | step_limit | `runtime_generation_options` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -74,7 +74,7 @@ flowchart LR
 | `media_type_for_path` | `(path: str) -> Optional[str]` | — | — |
 | `is_media_target` | `(raw_target: str) -> bool` | — | — |
 | `collect_media_references` | `(page_path: Union[str, Path], page_rel: str, content: str) -> list[MediaReference]` | — | — |
-| `_reference_definitions` | `(content: str) -> dict[str, str]` | — | — |
+| `reference_definitions` | `(content: str) -> dict[str, str]` | — | — |
 | `_reference_label` | `(label: str) -> str` | — | — |
 | `collect_media_references_by_page` | `(wiki_dir: Union[str, Path], content_by_page: Mapping[str, str]) -> dict[str, list[MediaReference]]` | — | — |
 | `build_asset_index` | `(wiki_dir: Union[str, Path], content_by_page: Optional[Mapping[str, str]] = None, references_by_page: Optional[Mapping[str, list[MediaReference]]] = None) -> AssetIndex` | — | — |

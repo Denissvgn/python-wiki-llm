@@ -22,14 +22,15 @@
 12. `knowledge_artifacts.build_knowledge_commit_plan`
 13. `maintenance_protocol.guard_maintenance_owner`
 14. `source_retirement.SourceRetirementError`
-15. `io.write_bytes_atomic`
-16. `knowledge_artifacts.commit_knowledge_artifacts`
-17. `knowledge_storage_io.read_guarded`
+15. `maintenance_protocol.check_planned_recovery`
+16. `io.write_bytes_atomic`
+17. `knowledge_artifacts.commit_knowledge_artifacts`
 18. `knowledge_storage_io.read_guarded`
-19. `io.write_bytes_atomic`
-20. `knowledge_storage_io.read_guarded`
-21. `io.write_bytes_atomic`
-22. `knowledge_artifacts.commit_knowledge_artifacts`
+19. `knowledge_storage_io.read_guarded`
+20. `io.write_bytes_atomic`
+21. `knowledge_storage_io.read_guarded`
+22. `io.write_bytes_atomic`
+23. `knowledge_artifacts.commit_knowledge_artifacts`
 
 ## Touches
 
