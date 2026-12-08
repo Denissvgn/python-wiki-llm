@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from llm_wiki_cli.commands import bootstrap_cmd, sync_cmd
-from llm_wiki_cli.services import knowledge_orchestration, lint_service
+from llm_wiki_cli.services import knowledge_orchestration, lint_service, module_retirement
 from llm_wiki_engine.host import Host
 from llm_wiki_engine.knowledge_artifacts import (
     KNOWLEDGE_INDEX_FILENAME,
@@ -33,6 +33,7 @@ from llm_wiki_engine.knowledge_loader import (
     KnowledgeStateLoadError,
     load_knowledge_state,
 )
+from llm_wiki_engine.knowledge_evidence import sha256_bytes
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
 from llm_wiki_engine.knowledge_model import (
     KnowledgeLoadState,
@@ -818,6 +819,17 @@ def test_changed_source_sync_commits_only_expected_modeled_changes(
     capsys.readouterr()
     before = load_knowledge_state(wiki_dir)
     assert before.knowledge is not None
+
+    def expected_module_record():
+        return {
+            "modules/models.md": {
+                "source": "models.py",
+                "source_hash": sha256_bytes((project / "models.py").read_bytes()),
+                "body_hash": sha256_bytes((wiki_dir / "modules/models.md").read_bytes()),
+            }
+        }
+
+    assert before.knowledge.extensions[module_retirement.EXTENSION] == expected_module_record()
     _write_changed_source(project)
 
     sync_cmd.run(_sync_args(project, wiki_dir))
@@ -826,7 +838,9 @@ def test_changed_source_sync_commits_only_expected_modeled_changes(
     assert after.status is KnowledgeLoadState.VALID
     assert after.knowledge is not None
     assert after.knowledge.schema_version == before.knowledge.schema_version
+    assert after.knowledge.extensions[module_retirement.EXTENSION] == expected_module_record()
     modeled_extension_keys = {
+        module_retirement.EXTENSION,
         TYPED_GRAPH_EXTENSION_KEY,
         SECTION_OWNERSHIP_EXTENSION_KEY,
         "llm-wiki/knowledge-reuse-v1",

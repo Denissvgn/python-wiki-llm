@@ -376,7 +376,7 @@ producer/runtime, settings and trust boundaries. Assess archive size, transfer,
 validation and required fresh work together; local warm timings do not establish
 a hosted net saving.
 
-`sync`, `lint`, and `ci-check` accept `--progress auto|always|never` and
+`sync`, `lint`, `ci-check` and `maintenance status` accept `--progress auto|always|never` and
 `--progress-format text|json`. Progress events are flushed to stderr. `auto`
 shows phases in an interactive terminal and heartbeats for long phases in
 automation; `always` shows every phase. JSON result output stays on stdout.
@@ -426,6 +426,18 @@ ordinary sync, then run strict lint and CI integrity validation using the same
 roots and selection. A subsequent sync with unchanged inputs should be a no-op.
 If publication is rejected, follow its explicit recovery diagnostic before
 retrying; do not delete authority files or reinitialize an established wiki.
+
+After deleting a source file, run `llm-wiki sync --dry-run` to see which
+module pages can be removed. Apply the preview with `llm-wiki sync --force`.
+Sync checks the former owner, compares the entire page with the recorded
+generator output, and keeps pages that still have incoming wiki links.
+Ordinary sync marks missing-source pages stale. A later forced sync can
+remove eligible modules even when the source diff is empty.
+
+If an older wiki reports missing generated-body evidence, start from a copy
+of the matching pre-deletion source and wiki. Run
+`llm-wiki sync --rebuild-knowledge` there to record the generator output, then replay the
+source deletion and preview again.
 
 Use `--retire-missing-source` when the original documentation for a deliberately
 removed source file should remain accessible at its established module and
@@ -1289,7 +1301,11 @@ llm-wiki doctor --wiki-dir docs/llm_wiki --src-dir . --format json
 llm-wiki doctor --wiki-dir docs/llm_wiki --src-dir . --strict
 ```
 
-The report composes the existing availability, live freshness, snapshot parity,
+For storage growth, run `llm-wiki doctor --storage --wiki-dir docs/llm_wiki`.
+It reports inspection completeness, referenced objects, and a cleanup preview
+command when available. `--format json` returns the full storage audit.
+
+The default report composes the existing availability, live freshness, snapshot parity,
 governance and review, drift, and verification-receipt checks. It does not
 define a separate source analyzer. Human output is a compact screen summary.
 It states the health classification mode; `--strict` does not by itself prove
@@ -2888,6 +2904,10 @@ llm-wiki maintenance adopt --src-dir src --wiki-dir wiki --recovery-dir maintena
 llm-wiki maintenance status --src-dir src --wiki-dir wiki --format json
 llm-wiki maintenance status --src-dir src --wiki-dir wiki --snapshot --record-id RECORD_UUID
 ```
+
+Live status scans the selected sources. To inspect the record named in a
+blocked sync, use `--snapshot --record-id RECORD_UUID` to read its recorded
+owner and section directly from the wiki.
 
 Adoption makes existing tracked prose unreviewed and preserves authored content.
 The marker, maintenance manifest owner and knowledge projections belong to one

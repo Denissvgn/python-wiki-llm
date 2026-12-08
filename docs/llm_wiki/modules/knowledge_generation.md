@@ -30,9 +30,11 @@ producer incompatibility can still downgrade historical provenance explicitly.
 
 | Source | Symbols |
 |--------|---------|
+| `.` | `module_retirement` |
 | `.implementation_evidence` | `project_concept_implementations`, `analysis_hash_from_producer` |
 | `.infrastructure_sync` | `InfrastructureSyncError`, `infrastructure_evidence_by_page` |
 | `.knowledge_reuse` | `REUSE_EXTENSION_KEY`, `REUSE_INPUT_KEY`, `bind_reuse_commitment` |
+| `.module_retirement` | `EXTENSION` |
 | `.sync_analysis_cache` | `EXTENSION` |
 | `.sync_transitions` | `PageTransitionPlan` |
 | `__future__` | `annotations` |
@@ -50,7 +52,7 @@ producer incompatibility can still downgrade historical provenance explicitly.
 | `llm_wiki_engine.knowledge_links` | `KnowledgeLinkError`, `collect_link_observations` |
 | `llm_wiki_engine.knowledge_model` | `KnowledgeModelError`, `ProducerRecord`, `concept_kind_for_page_kind` |
 | `llm_wiki_engine.knowledge_packs` | `FINE_FORMATS` |
-| `llm_wiki_engine.maintenance_evidence` | `captured_observations_from_knowledge`, `reconcile_pending_maintenance`, `maintenance_transfers_from_page_plan` |
+| `llm_wiki_engine.maintenance_evidence` | `captured_observations_from_knowledge`, `reconcile_pending_maintenance`, `maintenance_transfers_from_page_plan`, `unresolved_transfer_message` |
 | `llm_wiki_engine.maintenance_projection` | `project_maintenance_knowledge` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.section_ownership` | `observe_page_sections`, `section_ownership_extension` |
@@ -79,9 +81,9 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (2) |
-| Outbound | `src` (23) |
+| Outbound | `src` (24) |
 
-> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

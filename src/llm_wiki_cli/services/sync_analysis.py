@@ -149,6 +149,7 @@ class SyncDiff:
     # Apply-only output work; it does not reclassify unchanged source files.
     missing_pages: dict[str, ManifestPageSource] = field(default_factory=dict)
     generated_page_repairs: dict[str, ManifestPageSource] = field(default_factory=dict)
+    module_retirements: dict[str, tuple[str, str]] = field(default_factory=dict)
     retirement_repairs: bool = False
 
     @property

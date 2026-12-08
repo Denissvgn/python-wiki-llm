@@ -93,6 +93,7 @@ from .scoped_sync_repair import ScopedRepairBoundary, ScopedRepairError, prepare
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine import historical_sources as historical
 from . import historical_retirement as historical_plan
+from . import module_retirement
 from llm_wiki_engine.source_retirement import (
     SOURCE_MEMBER_REMOVED_HEADER,
     SourceRetirementError,
@@ -684,6 +685,8 @@ class SyncResult:
     skipped: int = 0
     deprecated: int = 0
     preserved_semantic: int = 0
+    retired_module_paths: list[str] = field(default_factory=list)
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     regenerated_evidence_page_paths: set[str] = field(default_factory=set)
 
 
@@ -1083,6 +1086,35 @@ def _apply_entity_page(
     result.regenerated_evidence_page_paths.add(relative_path)
 
 
+def _render_sync_module(filepath, file_data, file_entity_page_map, module_pages, occurrences,
+                        dependencies, src_dir, selection_configured, include_plugins):
+    module_dependency_map = (dependencies.get(filepath) or {}) if dependencies is not None else None
+    return _generate_module_md(
+        filepath,
+        file_data,
+        file_entity_page_map,
+        module_dependency_map=module_dependency_map,
+        module_page_map=module_pages,
+        entity_occurrence_page_map=occurrences,
+        diagram_style=_generated_diagram_style(
+            "module_dependency",
+            root=src_dir,
+            fallback_root=runtime_plugin_fallback_root(
+                src_dir,
+                source_selection_configured=selection_configured,
+            ),
+            include_plugins=runtime_project_plugins_enabled(
+                src_dir,
+                source_selection_configured=selection_configured,
+                include_plugins=include_plugins,
+            ),
+            file=filepath,
+        )
+        if module_dependency_map is not None
+        else None,
+    )
+
+
 def _apply_module_page(
     ctx: _ApplyDiffContext,
     diff: SyncDiff,
@@ -1096,35 +1128,12 @@ def _apply_module_page(
     relative_path = canonical_path(PageKind.MODULES, mod_page_name)
     module_path = ctx.wiki_dir / relative_path
 
-    module_dependency_map = None
-    if ctx.generated_sections.module_dependency_maps is not None:
-        module_dependency_map = (
-            ctx.generated_sections.module_dependency_maps.get(filepath) or {}
-        )
-    generated = _generate_module_md(
-        filepath,
-        file_data,
-        file_entity_page_map,
-        module_dependency_map=module_dependency_map,
-        module_page_map=ctx.module_page_map,
-        entity_occurrence_page_map=ctx.entity_occurrence_page_cache,
-        diagram_style=_generated_diagram_style(
-            "module_dependency",
-            root=ctx.src_dir,
-            fallback_root=runtime_plugin_fallback_root(
-                ctx.src_dir,
-                source_selection_configured=(ctx.source_selection_policy is not None),
-            ),
-            include_plugins=runtime_project_plugins_enabled(
-                ctx.src_dir,
-                source_selection_configured=(ctx.source_selection_policy is not None),
-                include_plugins=ctx.include_plugins,
-            ),
-            file=filepath,
-        )
-        if module_dependency_map is not None
-        else None,
+    generated = _render_sync_module(
+        filepath, file_data, file_entity_page_map, ctx.module_page_map, ctx.entity_occurrence_page_cache,
+        ctx.generated_sections.module_dependency_maps, ctx.src_dir, ctx.source_selection_policy is not None,
+        ctx.include_plugins,
     )
+    result.rendered_module_hashes[relative_path] = module_retirement.rendered_hash(generated)
     merge_result = _merge_module_page(
         ctx, module_path, generated, old_generated_semantics, result
     )
@@ -1320,7 +1329,8 @@ def _deprecate_removed_files(
             execution=ctx.transition_execution,
         )
         old_module = str(old_info.get("module_page") or _module_name_from_path(filepath))
-        if portable_path_key(old_module) not in ctx.current_module_page_keys:
+        if (portable_path_key(old_module) not in ctx.current_module_page_keys
+                and f"modules/{old_module}.md" not in diff.module_retirements):
             _deprecate_removed_module(ctx.wiki_dir, filepath, old_info, result, execution=ctx.transition_execution)
 
 
@@ -1532,37 +1542,15 @@ def _refresh_module_dependency_sections(
         module_path = ctx.wiki_dir / "modules" / f"{mod_page_name}.md"
         if not module_path.exists():
             continue
-        generated = _generate_module_md(
-            filepath,
-            file_data,
-            _file_entity_page_map(
-                filepath,
-                file_data,
-                ctx.entity_page_cache,
-                ctx.entity_occurrence_page_cache,
-            ),
-            module_dependency_map=module_dependency_maps.get(filepath) or {},
-            module_page_map=ctx.module_page_map,
-            entity_occurrence_page_map=ctx.entity_occurrence_page_cache,
-            diagram_style=_generated_diagram_style(
-                "module_dependency",
-                root=ctx.src_dir,
-                fallback_root=runtime_plugin_fallback_root(
-                    ctx.src_dir,
-                    source_selection_configured=(
-                        ctx.source_selection_policy is not None
-                    ),
-                ),
-                include_plugins=runtime_project_plugins_enabled(
-                    ctx.src_dir,
-                    source_selection_configured=(
-                        ctx.source_selection_policy is not None
-                    ),
-                    include_plugins=ctx.include_plugins,
-                ),
-                file=filepath,
-            ),
+        file_entity_page_map = _file_entity_page_map(
+            filepath, file_data, ctx.entity_page_cache, ctx.entity_occurrence_page_cache,
         )
+        generated = _render_sync_module(
+            filepath, file_data, file_entity_page_map, ctx.module_page_map, ctx.entity_occurrence_page_cache,
+            ctx.generated_sections.module_dependency_maps, ctx.src_dir, ctx.source_selection_policy is not None,
+            ctx.include_plugins,
+        )
+        result.rendered_module_hashes[f"modules/{mod_page_name}.md"] = module_retirement.rendered_hash(generated)
         existing = _read_transition_page(ctx, module_path)
         if existing is None:
             continue
@@ -1812,6 +1800,7 @@ class _SyncRunOptions:
     retire_missing_pages: tuple[str, ...] = ()
     release_historical_pages: tuple[str, ...] = ()
     expected_historical_release: str | None = None
+    log_date: str = field(default_factory=lambda: current_host().today().isoformat())
 
 
 @dataclass(frozen=True)
@@ -1924,6 +1913,7 @@ class _PreparedSyncRun:
     page_transitions: PageTransitionPlan | None = None
     transition_execution: PageTransitionExecution | None = None
     repair_boundary: ScopedRepairBoundary | None = None
+    planned_record_ids: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -2300,6 +2290,8 @@ def _print_dry_run_plan(
         f"{len(source_selection_prune.deselected_surface_page_paths)} "
         "generated surface page(s)"
     )
+    if diff.module_retirements:
+        emit(f"  missing-source module retirement: {len(diff.module_retirements)} candidate(s), subject to retained links")
     if plan.protected_retirement_paths:
         emit(
             "  protected generated surface retirement: "
@@ -2417,7 +2409,7 @@ def _print_dry_run_plan(
         )
         is not None
     )
-    requires_force = source_requires_force or surface_requires_force or bool(plan.protected_retirement_paths)
+    requires_force = source_requires_force or surface_requires_force or bool(plan.protected_retirement_paths or diff.module_retirements)
     emit(f"  requires --force: {'yes' if requires_force else 'no'}")
     emit("DRY-RUN: no files modified.")
     return requires_force
@@ -3141,10 +3133,8 @@ def _apply_sync_changes(
     graph_observations: _RuntimeGraphObservations,
     infrastructure_plan: InfrastructureSyncPlan,
     source_snapshot: SourceSnapshot,
-    inventory_result: InventoryResult,
     source_selection_prune: SourceSelectionPruneResult,
     *,
-    log_diff: SyncDiff | None = None,
     apply_infrastructure: bool = True,
     transition_execution: PageTransitionExecution | None = None,
     refresh_unchanged_sections: bool = True,
@@ -3240,21 +3230,6 @@ def _apply_sync_changes(
     )
     _record_page_write_state(result, index_state)
 
-    _append_log(
-        options.wiki_dir,
-        options.src_dir,
-        log_diff or diff,
-        result,
-        source_snapshot=source_snapshot,
-        generation_inputs=surface_plan.generation_inputs,
-        plugin_lock_path=inventory_result.plugin_lock_path,
-        plugin_lock_hash=inventory_result.plugin_lock_hash,
-        surface_plan=surface_plan,
-        infrastructure_plan=infrastructure_plan,
-        source_selection_prune=source_selection_prune,
-        source_changes_applied=True,
-        infrastructure_changes_applied=apply_infrastructure,
-    )
     return result
 
 
@@ -3866,10 +3841,12 @@ def _print_sync_summary(
     diff: "SyncDiff",
     infrastructure_plan: InfrastructureSyncPlan | None = None,
 ) -> None:
+    retired = len(result.retired_module_paths)
+    retirements = f", {retired} retired" if retired else ""
     emit(
         f"\nSync complete: {result.created} created, {result.updated} updated, "
         f"{result.metadata_only} metadata-only, {result.skipped} skipped, "
-        f"{result.deprecated} deprecated."
+        f"{result.deprecated - retired} deprecated{retirements}."
     )
     if result.preserved_semantic:
         emit(f"Preserved semantic fields: {result.preserved_semantic}")
@@ -4388,6 +4365,9 @@ def _prepare_sync_run(
     generation_inputs = historical_plan.plan_retirement(
         options, manifest, committed_state, source_snapshot, inventory, generated_plan, generation_inputs
     )
+    diff.module_retirements = module_retirement.plan(
+        options, manifest, committed_state, source_snapshot, inventory, generated_plan, generation_inputs,
+    )
     surface_plan = _build_surface_initialization_plan(
         options,
         manifest,
@@ -4505,6 +4485,7 @@ def _prepare_sync_run(
         and not runtime_provenance_changed
         and not evidence_refresh_sources
         and not diff.has_changes
+        and not diff.module_retirements
         and not surface_plan.has_work
         and not missing_pages
         and not diff.generated_page_repairs
@@ -4652,7 +4633,7 @@ def _prepare_sync_run(
         not seed_manifest
         and not repair_only
         and (not options.initialize_surfaces or runtime_basis_refresh)
-        and (application_diff.has_changes or runtime_provenance_changed or runtime_basis_refresh)
+        and (application_diff.has_changes or diff.module_retirements or runtime_provenance_changed or runtime_basis_refresh)
     ):
         page_transitions = _plan_source_page_transitions(
             options.wiki_dir, manifest, inventory, application_diff,
@@ -5029,9 +5010,7 @@ def _apply_prepared_sync(
             prepared.graph_observations,
             prepared.infrastructure_plan,
             prepared.source_snapshot,
-            prepared.inventory_result,
             prepared.source_selection_prune,
-            log_diff=prepared.diff,
             transition_execution=prepared.transition_execution,
             refresh_unchanged_sections=(prepared.diff.has_changes or prepared.runtime_provenance_changed),
         )
@@ -5047,9 +5026,7 @@ def _apply_prepared_sync(
             prepared.graph_observations,
             prepared.infrastructure_plan,
             prepared.source_snapshot,
-            prepared.inventory_result,
             prepared.source_selection_prune,
-            log_diff=prepared.diff,
             apply_infrastructure=False,
             transition_execution=prepared.transition_execution,
         )
@@ -5130,23 +5107,23 @@ def _apply_prepared_sync(
             file_history=historical.read_records(prepared.surface_plan.generation_inputs),
         )
     _record_page_write_state(result, index_state)
-    if _applied_sync_has_changes(options, prepared, result):
-        _append_log(
-            options.wiki_dir,
-            options.src_dir,
-            prepared.diff,
-            result,
-            source_snapshot=prepared.source_snapshot,
-            generation_inputs=prepared.surface_plan.generation_inputs,
-            plugin_lock_path=prepared.inventory_result.plugin_lock_path,
-            plugin_lock_hash=prepared.inventory_result.plugin_lock_hash,
-            surface_plan=prepared.surface_plan,
-            infrastructure_plan=prepared.infrastructure_plan,
-            source_selection_prune=prepared.source_selection_prune,
-            source_changes_applied=not bool(options.initialize_surfaces),
-            infrastructure_changes_applied=not bool(options.initialize_surfaces),
-        )
     return result
+
+
+def _rebuild_module_hashes(options, prepared):
+    """Re-establish renderer evidence from live sources during an explicit knowledge rebuild."""
+    maps = prepared.page_maps
+    deps = (build_module_dependency_maps(prepared.graph_observations.dependency_analysis or {})
+            if _has_existing_module_dependency_sections(options.wiki_dir) else None)
+    hashes = {}
+    for source, data in prepared.inventory.items():
+        entity_pages = _file_entity_page_map(source, data, maps.entity_page_cache, maps.entity_occurrence_page_cache)
+        generated = _render_sync_module(
+            source, data, entity_pages, maps.module_page_map, maps.entity_occurrence_page_cache,
+            deps, options.src_dir, prepared.source_snapshot.source_selection_policy is not None, options.include_plugins,
+        )
+        hashes[f"modules/{maps.module_page_map[source]}.md"] = module_retirement.rendered_hash(generated)
+    return hashes
 
 
 def _finalize_prepared_sync(
@@ -5180,22 +5157,59 @@ def _finalize_prepared_sync(
             prepared.graph_observations,
             prepared.surface_plan,
         )
-    surface = evaluate_surface_index(
-        options.wiki_dir,
-        prepared.inventory,
-        src_dir=options.src_dir,
-        entity_page_cache=prepared.page_maps.entity_page_cache,
-        entity_occurrence_page_cache=(prepared.page_maps.entity_occurrence_page_cache),
-        module_page_map=prepared.page_maps.module_page_map,
-        entry_points=surface_entry_points,
-        workflow_entries=_sync_workflow_index_entries(
+
+    def evaluate_surface():
+        return evaluate_surface_index(
             options.wiki_dir,
             prepared.inventory,
+            src_dir=options.src_dir,
+            entity_page_cache=prepared.page_maps.entity_page_cache,
+            entity_occurrence_page_cache=(prepared.page_maps.entity_occurrence_page_cache),
+            module_page_map=prepared.page_maps.module_page_map,
+            entry_points=surface_entry_points,
+            workflow_entries=_sync_workflow_index_entries(
+                options.wiki_dir,
+                prepared.inventory,
+            )
+            if not source_deferred_initialization
+            else _list_existing_workflow_pages(options.wiki_dir / PageKind.WORKFLOWS.value),
+            page_source_overrides=page_source_overrides,
         )
-        if not source_deferred_initialization
-        else _list_existing_workflow_pages(options.wiki_dir / PageKind.WORKFLOWS.value),
-        page_source_overrides=page_source_overrides,
-    )
+
+    candidates = prepared.diff.module_retirements
+    retired_sources = set()
+    if candidates:
+        removed = module_retirement.retire(
+            options.wiki_dir, candidates, prepared.source_snapshot, evaluate_surface(), target
+        )
+        result.retired_module_paths = sorted(removed)
+        retired_sources = {candidates[path][0] for path in removed}
+        result.deprecated += len(removed)
+        for path in sorted(candidates.keys() - removed):
+            page = options.wiki_dir / path
+            _deprecate_existing_page(page, result, "module", page.stem)
+    applies_source_changes = prepared.application_diff.has_changes and not options.initialize_surfaces
+    if (not prepared.repair_only and (not prepared.seed_manifest or options.initialize_surfaces)
+            and (applies_source_changes or prepared.runtime_basis_refresh or _applied_sync_has_changes(options, prepared, result))):
+        _append_log(
+            options.wiki_dir,
+            options.src_dir,
+            prepared.diff,
+            result,
+            log_date=options.log_date,
+            source_snapshot=prepared.source_snapshot,
+            generation_inputs=prepared.surface_plan.generation_inputs,
+            plugin_lock_path=prepared.inventory_result.plugin_lock_path,
+            plugin_lock_hash=prepared.inventory_result.plugin_lock_hash,
+            surface_plan=prepared.surface_plan,
+            infrastructure_plan=prepared.infrastructure_plan,
+            source_selection_prune=prepared.source_selection_prune,
+            source_changes_applied=not source_deferred_initialization,
+            infrastructure_changes_applied=not bool(options.initialize_surfaces),
+        )
+    surface = evaluate_surface()
+    if options.rebuild_knowledge and not (prepared.seed_manifest or prepared.repair_only or options.initialize_surfaces):
+        result.rendered_module_hashes.update(_rebuild_module_hashes(options, prepared))
     next_manifest = None
     if source_deferred_initialization and not prepared.repair_only:
         next_manifest = prepared.manifest.with_generation_state(
@@ -5222,12 +5236,30 @@ def _finalize_prepared_sync(
         if analysis_payload is not None:
             sync_analysis_cache.report_capture(options, "skipped", "unchanged-snapshot")
         analysis_payload = None  # Never change an established no-op just to seed a cache.
+
+    def check_plan(plan, governance):
+        if prepared.repair_boundary is not None:
+            prepared.repair_boundary.validate_plan(plan)
+        if dry_run and plan.maintenance_adoption is not None:
+            from llm_wiki_engine.maintenance_protocol import check_planned_recovery
+            from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
+
+            ledger = {GOVERNANCE_FILENAME: governance.to_bytes()} if governance is not None else {}
+            check_planned_recovery(target, plan, ACTIVE_WRITE_BASIS.get(), ledger)
+
+    def check_publication():
+        if retired_sources:
+            module_retirement.confirm_absence(prepared.source_snapshot, retired_sources)
+        if prepared.repair_boundary is not None:
+            prepared.repair_boundary.assert_analysis_current()
+
     artifact_result = finalize_runtime_knowledge(
         RuntimeKnowledgeInputs(
             target_wiki_dir=target,
             knowledge_format=options.knowledge_format,
-            _plan_check=prepared.repair_boundary.validate_plan if prepared.repair_boundary is not None else None,
-            _publication_check=prepared.repair_boundary.assert_analysis_current if prepared.repair_boundary is not None else None,
+            _plan_check=check_plan,
+            planned_record_ids=prepared.planned_record_ids,
+            _publication_check=check_publication,
             maintenance_page_transitions=prepared.page_transitions,
             inventory=prepared.inventory,
             surface=surface,
@@ -5255,6 +5287,9 @@ def _finalize_prepared_sync(
                 else EVIDENCE_NOT_RECORDED
             ),
             force_unknown_evidence=(prepared.seed_manifest or prepared.repair_only),
+            # Scoped repairs may update the selected evidence, but cannot enroll
+            # pages for future retirement. Keep the existing renderer commitments.
+            rendered_module_hashes={} if prepared.repair_boundary is not None else result.rendered_module_hashes,
             regenerated_evidence_page_paths=frozenset(
                 result.regenerated_evidence_page_paths
             ),
@@ -5536,16 +5571,12 @@ def _staged_write_basis(staged_wiki: Path, *, adopted: bool):
     if not adopted:
         yield None
         return
-    from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES
     from llm_wiki_engine.knowledge_storage_io import _absolute_path
-    from llm_wiki_engine.maintenance_protocol import WikiWriteBasis, _capture_spooled_wiki
-    from llm_wiki_engine.storage_spool import ByteSpool
+    from llm_wiki_engine.maintenance_protocol import WikiWriteBasis, captured_wiki_files
     from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
 
     root = _absolute_path(staged_wiki)
-    with ByteSpool(max_bytes=8_589_934_592, max_index_bytes=67_108_864,
-                   max_entry_bytes=MAX_EXPANDED_BYTES) as files:
-        _capture_spooled_wiki(root, files)
+    with captured_wiki_files(root) as files:
         basis = WikiWriteBasis(root, files.fork())
         token = ACTIVE_WRITE_BASIS.set(basis)
         try:
@@ -5650,14 +5681,16 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
     historical_pages = previous_history.keys() | file_history.keys()
     if historical_pages:
         historical_pages.add("index.md")
+    guarded_pages = historical_pages | prepared.diff.module_retirements.keys()
     # The staged write basis supplies the prior pages' bytes; this guard checks
     # their live originals, and the retained historical pages, so a concurrent
     # edit invalidates the preview.
     prior_pages = (
         preview_maintenance_preimages(target_wiki_dir, options.wiki_dir, prepared.page_transitions,
-                                      guarded_pages=frozenset(historical_pages))
+                                      maintenance_state=prepared.manifest.maintenance_state,
+                                      guarded_pages=frozenset(guarded_pages))
         if dry_run and target_wiki_dir is not None and prepared.page_transitions is not None
-        and (prepared.manifest.maintenance_state is not None or historical_pages) else nullcontext(None)
+        and (prepared.manifest.maintenance_state is not None or guarded_pages) else nullcontext(None)
     )
     with prior_pages, boundary as execution:
         active = replace(prepared, transition_execution=execution)
@@ -5720,6 +5753,10 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
             # untouched instead of after some pages were rewritten.
             emit("Preflighting the sync on an isolated wiki copy.")
             _preflight_on_staged_copy(options, prepared)
+        from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
+        basis = ACTIVE_WRITE_BASIS.get()
+        if basis is not None:
+            basis.assert_current()
         with capture_new_sync_pages(options.wiki_dir, prepared.source_snapshot, prepared.manifest):
             _execute_prepared_sync(options, prepared)
     except (GeneratedSurfacePruneError, SyncOwnershipError, SourceRetirementError, sync_analysis_cache.SyncAnalysisMutationError, SyncRecoveryError, ScopedRepairError, MarkdownEncodingError) as exc:
@@ -5800,6 +5837,8 @@ def run_request(request: SyncRequest) -> None:
                 from .historical_release import run_release
                 try:
                     release = run_release(options, basis)
+                except MaintenanceProtocolError:
+                    raise
                 except (OSError, ValueError) as exc:
                     emit(f"Error: {exc}. Restore the verified historical files and retry the release preview.", stream="stderr")
                     raise SyncAborted(2) from exc
@@ -5930,7 +5969,6 @@ def _run_sync_options(options, write_basis=None) -> None:
         return
     if write_basis is not None:
         write_basis.source_snapshot = prepared.inventory_result.source_snapshot
-        write_basis.assert_current()
         write_basis.bind_committed_state(prepared.committed_state)
     _run_prepared_sync(options, prepared)
 
@@ -6731,6 +6769,7 @@ def _append_log(
     diff: SyncDiff,
     result: SyncResult,
     *,
+    log_date: str,
     source_snapshot: SourceSnapshot,
     generation_inputs: Mapping[str, object],
     plugin_lock_path: str | None,
@@ -6742,7 +6781,6 @@ def _append_log(
     infrastructure_changes_applied: bool = True,
 ) -> None:
     log_path = wiki_dir / "log.md"
-    today = current_host().today().isoformat()
     moved_str = (
         ", ".join(
             f"`{cls}` ({old} → {new})"
@@ -6822,8 +6860,12 @@ def _append_log(
         plugin_lock_path=plugin_lock_path,
         plugin_lock_hash=plugin_lock_hash,
     )
+    retirement_line = ""
+    if result.retired_module_paths:
+        paths = ", ".join(f"`{path}`" for path in result.retired_module_paths)
+        retirement_line = f"- Generated modules retired: {len(result.retired_module_paths)} ({paths})\n"
     entry = (
-        f"\n## {today}\n\n"
+        f"\n## {log_date}\n\n"
         f"### {operation}\n"
         f"- Source: `{portable_source_root_label(src_dir)}`\n"
         f"{provenance_lines}"
@@ -6831,7 +6873,8 @@ def _append_log(
         f"- Pages updated: {result.updated}\n"
         f"- Pages metadata-only: {result.metadata_only}\n"
         f"- Pages skipped (unchanged): {result.skipped}\n"
-        f"- Pages deprecated: {result.deprecated}\n"
+        f"- Pages deprecated: {result.deprecated - len(result.retired_module_paths)}\n"
+        f"{retirement_line}"
         f"- Semantic fields preserved: {result.preserved_semantic}\n"
         f"- Moved entities: {moved_str}\n"
         f"{surface_lines}"

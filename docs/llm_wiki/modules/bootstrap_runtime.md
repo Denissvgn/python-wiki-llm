@@ -43,6 +43,7 @@ Python reference rendering distinguishes captured module-level type uses from le
 | `.infrastructure_sync` | `INFRASTRUCTURE_GENERATION_INPUT_KEY`, `INFRASTRUCTURE_SYNC_SCHEMA_VERSION`, `InfrastructureSyncError`, `build_infrastructure_page_map`, `build_infrastructure_sync_plan`, `validate_infrastructure_generation_input`, `with_infrastructure_generation_input` |
 | `.knowledge_orchestration` | `RUNTIME_GENERATION_OPTION_DEFAULTS`, `RuntimeKnowledgeInputs`, `collect_runtime_repository_evidence`, `committed_governance_bundle_id`, `finalize_runtime_knowledge`, `persist_runtime_generation_policy`, `runtime_generation_options`, `runtime_graph_analyzer_limitations`, `runtime_source_snapshot_hash` |
 | `.module_maps` | `build_module_dependency_maps` |
+| `.module_retirement` | `rendered_hash` |
 | `.python_imports` | `is_python_source`, `module_binding_imports` |
 | `.relationships` | `build_entity_page_relationship_summaries` |
 | `.schema` | `ALL_SCHEMA_FILES`, `CONSTRAINT_END`, `CONSTRAINT_START`, `decode_managed_document_bytes`, `encode_managed_document_text`, `pin_source_selection_command_recipes` |
@@ -98,9 +99,9 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (19) |
-| Outbound | `src` (42) |
+| Outbound | `src` (43) |
 
-> All 61 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 62 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -111,14 +112,14 @@ flowchart LR
 | [_RootDependencyDiagram](../entities/RootDependencyDiagram.md) | 3422 | — | — |
 | [_BootstrapRunOptions](../entities/BootstrapRunOptions.md) | 4811 | — | — |
 | [_BootstrapRunState](../entities/BootstrapRunState.md) | 4838 | — | — |
-| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4852 | — | — |
-| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4859 | — | — |
-| [_WorkflowResult](../entities/WorkflowResult.md) | 4867 | — | — |
-| [_FlowResult](../entities/FlowResult.md) | 4873 | — | — |
-| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4884 | — | — |
-| [_DependencyResult](../entities/DependencyResult.md) | 4895 | — | — |
-| [_ApiContractResult](../entities/ApiContractResult.md) | 4903 | — | — |
-| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4910 | — | — |
+| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4853 | — | — |
+| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4860 | — | — |
+| [_WorkflowResult](../entities/WorkflowResult.md) | 4868 | — | — |
+| [_FlowResult](../entities/FlowResult.md) | 4874 | — | — |
+| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4885 | — | — |
+| [_DependencyResult](../entities/DependencyResult.md) | 4896 | — | — |
+| [_ApiContractResult](../entities/ApiContractResult.md) | 4904 | — | — |
+| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4911 | — | — |
 
 ## Functions
 

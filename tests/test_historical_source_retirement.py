@@ -1012,3 +1012,52 @@ def test_invalid_explicit_page_selection_does_not_partially_enroll_a_source(mixe
     refusal = _call(capsys, *args, success=False)
     assert "historical" in refusal.lower() or "retire-missing-source" in refusal
     assert _snapshot(src.parent) == before
+
+
+def test_force_keeps_explicitly_archived_generated_module(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    Path("src").mkdir()
+    Path("src/current.py").write_text("def current(): pass\n")
+    former = Path("src/former.py")
+    former.write_text("def former(): pass\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    former.unlink()
+    _call(capsys, "sync", "--force", "--retire-missing-source", "former.py")
+    wiki = Path("wiki")
+    archived = (wiki / MODULE).read_bytes()
+    assert MODULE in _input(SyncManifest.load(wiki), REGISTRY)["pages"]
+    assert "RETIRE generated module" not in _call(capsys, "sync", "--force")
+    assert (wiki / MODULE).read_bytes() == archived
+    _call(capsys, "lint", "--strict")
+
+
+def test_historical_release_checks_both_recovery_catalogs_before_writing(tmp_path, monkeypatch, capsys):
+    from llm_wiki_engine import maintenance_recovery as recovery
+    from llm_wiki_engine.maintenance_protocol import _recovery_directory, load_adoption_marker, snapshot_wiki
+
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), tmp_path / "wiki"
+    src.mkdir()
+    for name in ("former", "current"):
+        (src / f"{name}.py").write_text(f"def {name}(): pass\n")
+    api.bootstrap_wiki("src", "wiki", knowledge_format="packed-v4-deflate", skip_flows=True, skip_workflows=True)
+    api.adopt_maintenance("src", "wiki", recovery_dir="adopt")
+    (src / SOURCE_PATH).unlink()
+    _call(capsys, "sync", "--force", "--retire-missing-source", SOURCE_PATH)
+    digest = _preview_release(capsys, wiki, [MODULE])
+    files = snapshot_wiki(wiki)
+    marker = load_adoption_marker(wiki)
+    preimage = _recovery_directory(wiki, files, marker)
+    reference = tmp_path / "reference/maintenance-preimages" / preimage.name
+    recovery.save_recovery_catalog(reference, files, marker=marker, kind="captured-preimage", owner_root=wiki)
+    size = (reference / recovery.CATALOG_FILENAME).stat().st_size
+    before = _snapshot(tmp_path)
+    for limit, kind in ((size - 1, "captured-preimage"), (size, "committed")):
+        with monkeypatch.context() as cap:
+            cap.setattr(recovery, "_MAX_CATALOG_BYTES", limit)
+            for args in (["--dry-run"], [f"--expected-historical-release={digest}"]):
+                error = _call(capsys, "sync", *_release_args([MODULE]), *args, success=False)
+                assert f"The {kind} recovery catalog" in error
+                assert _snapshot(tmp_path) == before
+    _release(capsys, [MODULE], digest)
+    assert digest in _release_events(wiki)

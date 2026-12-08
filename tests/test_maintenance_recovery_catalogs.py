@@ -56,6 +56,24 @@ def test_managed_catalogs_deduplicate_complete_file_bytes(tmp_path, marker):
     assert all(path.stat().st_nlink == 1 for path in blobs)
 
 
+@pytest.mark.parametrize("headroom", [-1, 0, 1])
+def test_catalog_byte_boundary_precedes_blob_publication(tmp_path, monkeypatch, marker, headroom):
+    files = {"módulo.md": b"original\r\n"}
+    owner = tmp_path / "wiki"
+    reference, _ = _managed(tmp_path / "reference" / "maintenance-preimages", owner, marker, files)
+    size = (reference / recovery.CATALOG_FILENAME).stat().st_size
+    store = tmp_path / "candidate" / "maintenance-preimages"
+    monkeypatch.setattr(recovery, "_MAX_CATALOG_BYTES", size + headroom)
+    if headroom < 0:
+        with pytest.raises(MaintenanceProtocolError, match=rf"requires {size} bytes"):
+            _managed(store, owner, marker, files)
+        assert not store.exists()
+    else:
+        directory, metadata = _managed(store, owner, marker, files)
+        assert (directory / recovery.CATALOG_FILENAME).stat().st_size == size
+        assert recovery.load_recovery_catalog(directory, metadata) == files
+
+
 @pytest.mark.parametrize("damage", ["changed", "missing", "redirected"])
 def test_catalog_blob_corruption_cannot_be_loaded(tmp_path, marker, damage):
     files = {"page.md": b"exact bytes"}

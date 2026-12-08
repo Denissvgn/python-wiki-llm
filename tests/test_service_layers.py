@@ -265,6 +265,7 @@ PRODUCT_SERVICES = frozenset(
         "metrics",
         "migrate_runtime",
         "migrate_service",
+        "module_retirement",
         "native_inspection",
         "obsidian",
         "plugin_samples",

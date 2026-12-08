@@ -1,12 +1,12 @@
 # finalize_prepared_sync
 
 **Entry point:** `sync_runtime._finalize_prepared_sync`
-**Modules involved:** [host](../modules/host.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_runtime](../modules/sync_runtime.md), [wiki_surface_index](../modules/wiki_surface_index.md)
+**Modules involved:** [host](../modules/host.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [module_retirement](../modules/module_retirement.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_runtime](../modules/sync_runtime.md)
 
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `wiki_surface_index.evaluate_surface_index`
+1. `module_retirement.retire`
 2. `sync_analysis_cache.build_payload`
 3. `sync_analysis_cache.report_capture`
 4. `knowledge_orchestration.finalize_runtime_knowledge`
@@ -32,9 +32,9 @@
 
 - [host](../modules/host.md)
 - [knowledge_orchestration](../modules/knowledge_orchestration.md)
+- [module_retirement](../modules/module_retirement.md)
 - [sync_analysis_cache](../modules/sync_analysis_cache.md)
 - [sync_runtime](../modules/sync_runtime.md)
-- [wiki_surface_index](../modules/wiki_surface_index.md)
 
 ## Behavior
 

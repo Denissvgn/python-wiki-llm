@@ -292,15 +292,8 @@ def test_registration_cas_collision_and_history_preservation(core):
         )
 
 
-def test_confirmed_move_retains_identity_targets_and_ack_history(core):
-    state, first, _ = adopt(core)
-    state = acknowledge(core, state, first)
+def _confirm_move(core, state, first, incoming):
     current = state["observations"][first]
-    incoming = core.observation(
-        evidence(path="moved.py"),
-        hash_json("prose"),
-        target=target(page="entities/Moved.md"),
-    )
     confirmation = {
         "actor": {
             "kind": "agent",
@@ -315,7 +308,7 @@ def test_confirmed_move_retains_identity_targets_and_ack_history(core):
         "to_target": incoming["target"],
         "governance_effect": "none",
     }
-    result = core.transition(
+    return core.transition(
         state,
         event(
             state,
@@ -326,9 +319,40 @@ def test_confirmed_move_retains_identity_targets_and_ack_history(core):
         ),
         incoming["basis"],
     )
+
+
+@pytest.mark.parametrize("page_only", [False, True])
+def test_confirmed_move_retains_identity_targets_and_ack_history(core, page_only):
+    state, first, _ = adopt(core)
+    state = acknowledge(core, state, first)
+    implementation = evidence(reason="ambiguous-owner") if page_only else evidence(path="moved.py")
+    incoming = core.observation(implementation, hash_json("prose"), target=target(page="entities/Moved.md"))
+    result = _confirm_move(core, state, first, incoming)
+    row = result["records"][first]
+    assert row["status"] == "pending" and row["current_acknowledgment_id"] is None
+    assert row["acknowledgment_history"] == state["records"][first]["acknowledgment_history"]
+    if page_only:
+        assert row["coordinate_history"] == state["records"][first]["coordinate_history"]
+        assert "implementation-unavailable" in row["reasons"]
+        assert result["observations"][first]["implementation"]["executable_hash"] is None
     assert result["records"][first]["record_id"] == first
     assert len(result["records"][first]["target_history"]) == 2
     assert len(result["records"][first]["acknowledgment_history"]) == 1
+
+
+@pytest.mark.parametrize(("evidence_changes", "prose", "section"), [
+    ({"source": "changed"}, "prose", "Description"),
+    ({"path": "different.py"}, "prose", "Description"),
+    ({"reason": "missing-source"}, "prose", "Description"),
+    ({}, "edited", "Description"),
+    ({}, "prose", "Details"),
+])
+def test_unavailable_implementation_requires_exact_page_only_move(core, evidence_changes, prose, section):
+    state, first, _ = adopt(core)
+    implementation = evidence(**({"reason": "ambiguous-owner"} | evidence_changes))
+    incoming = core.observation(implementation, hash_json(prose), target=target(section, page="entities/Moved.md"))
+    with pytest.raises(MaintenanceError, match="move-unconfirmed"):
+        _confirm_move(core, state, first, incoming)
 
 
 @pytest.mark.parametrize(

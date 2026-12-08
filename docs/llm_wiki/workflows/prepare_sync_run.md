@@ -1,7 +1,7 @@
 # prepare_sync_run
 
 **Entry point:** `sync_runtime._prepare_sync_run`
-**Modules involved:** [api_contracts](../modules/api_contracts.md), [extraction_service](../modules/extraction_service.md), [historical_retirement](../modules/historical_retirement.md), [host](../modules/host.md), [inventory_cache](../modules/inventory_cache.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [knowledge_reuse](../modules/knowledge_reuse.md), [source_retirement](../modules/source_retirement.md), [source_snapshot](../modules/source_snapshot.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_generated_sections](../modules/sync_generated_sections.md), [sync_manifest](../modules/sync_manifest.md), [sync_ownership](../modules/sync_ownership.md), [sync_runtime](../modules/sync_runtime.md), [sync_transition_execution](../modules/sync_transition_execution.md), [sync_transitions](../modules/sync_transitions.md), [validation](../modules/validation.md), [wiki_surface](../modules/wiki_surface.md)
+**Modules involved:** [api_contracts](../modules/api_contracts.md), [extraction_service](../modules/extraction_service.md), [historical_retirement](../modules/historical_retirement.md), [host](../modules/host.md), [inventory_cache](../modules/inventory_cache.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [knowledge_reuse](../modules/knowledge_reuse.md), [module_retirement](../modules/module_retirement.md), [source_retirement](../modules/source_retirement.md), [source_snapshot](../modules/source_snapshot.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_generated_sections](../modules/sync_generated_sections.md), [sync_manifest](../modules/sync_manifest.md), [sync_ownership](../modules/sync_ownership.md), [sync_runtime](../modules/sync_runtime.md), [sync_transition_execution](../modules/sync_transition_execution.md), [sync_transitions](../modules/sync_transitions.md), [validation](../modules/validation.md), [wiki_surface](../modules/wiki_surface.md)
 
 ## Sequence
 
@@ -38,23 +38,24 @@
 30. `sync_transitions.find_missing_source_pages`
 31. `sync_generated_sections.plan_generated_source_repairs`
 32. `historical_retirement.plan_retirement`
-33. `knowledge_orchestration.runtime_generation_options`
-34. `knowledge_orchestration.runtime_source_snapshot_hash`
-35. `knowledge_orchestration.runtime_generation_options_hash`
-36. `knowledge_reuse.observation_inputs_hash`
-37. `knowledge_orchestration.retain_recorded_repository_identity`
-38. `knowledge_orchestration.collect_runtime_repository_evidence`
-39. `host.emit`
-40. `knowledge_reuse.wiki_input_hashes`
-41. `sync_analysis_cache.SyncAnalysisMutationError`
-42. `sync_analysis_cache.input_key`
-43. `sync_analysis_cache.SyncAnalysisMutationError`
-44. `knowledge_reuse.observation_inputs_hash`
-45. `wiki_surface.canonical_path`
-46. `extraction_service.get_call_graph`
-47. `knowledge_reuse.wiki_input_hashes`
-48. `sync_analysis_cache.SyncAnalysisMutationError`
-49. `wiki_surface.canonical_path`
+33. `module_retirement.plan`
+34. `knowledge_orchestration.runtime_generation_options`
+35. `knowledge_orchestration.runtime_source_snapshot_hash`
+36. `knowledge_orchestration.runtime_generation_options_hash`
+37. `knowledge_reuse.observation_inputs_hash`
+38. `knowledge_orchestration.retain_recorded_repository_identity`
+39. `knowledge_orchestration.collect_runtime_repository_evidence`
+40. `host.emit`
+41. `knowledge_reuse.wiki_input_hashes`
+42. `sync_analysis_cache.SyncAnalysisMutationError`
+43. `sync_analysis_cache.input_key`
+44. `sync_analysis_cache.SyncAnalysisMutationError`
+45. `knowledge_reuse.observation_inputs_hash`
+46. `wiki_surface.canonical_path`
+47. `extraction_service.get_call_graph`
+48. `knowledge_reuse.wiki_input_hashes`
+49. `sync_analysis_cache.SyncAnalysisMutationError`
+50. `wiki_surface.canonical_path`
 
 ## Touches
 
@@ -65,6 +66,7 @@
 - [inventory_cache](../modules/inventory_cache.md)
 - [knowledge_orchestration](../modules/knowledge_orchestration.md)
 - [knowledge_reuse](../modules/knowledge_reuse.md)
+- [module_retirement](../modules/module_retirement.md)
 - [source_retirement](../modules/source_retirement.md)
 - [source_snapshot](../modules/source_snapshot.md)
 - [sync_analysis_cache](../modules/sync_analysis_cache.md)

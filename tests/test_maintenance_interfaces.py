@@ -81,6 +81,24 @@ def test_cli_python_status_parity_and_snapshot_are_read_only(
     assert _bytes(wiki) == before
 
 
+def test_status_progress_distinguishes_live_inventory_from_snapshot(tmp_path, monkeypatch, capsys):
+    _, _, record = _project(tmp_path, monkeypatch, capsys)
+    for mode in ("--live", "--snapshot"):
+        monkeypatch.setattr(sys, "argv", [
+            "llm-wiki", "maintenance", "status", "--src-dir", "src", "--wiki-dir", "wiki",
+            "--record-id", record["record_id"], mode, "--format", "json", "--progress", "always",
+            "--progress-format", "json",
+        ])
+        cli.main()
+        captured = capsys.readouterr()
+        payload = json.loads(captured.out)
+        assert payload["live_evaluation_performed"] == (mode == "--live")
+        events = [json.loads(line) for line in captured.err.splitlines()]
+        assert all(event["command"] == "maintenance-status" for event in events)
+        assert events[0]["event"] == "run_started" and events[-1]["event"] == "run_finished"
+        assert ("source_snapshot" in {event["phase"] for event in events}) == (mode == "--live")
+
+
 def test_public_record_qualification_matches_real_current_snapshot_and_unavailable_values(
     tmp_path, monkeypatch, capsys
 ):

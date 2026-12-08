@@ -298,15 +298,16 @@ def test_action_runtime_lock_matches_the_reviewed_capture_lock(action: str) -> N
     # capture used, or verification reports the wiki as basis-incompatible.
     action_lock = ROOT / "integrations" / action / "requirements.txt"
     capture_lock = ROOT / "release" / "validation-requirements.txt"
-    pinned, hashes = _locked_requirement(action_lock, "pyyaml")
-    assert hashes
-    assert (pinned, hashes) == _locked_requirement(capture_lock, "pyyaml")
     requirements = [
         line.split("==")[0]
         for line in action_lock.read_text(encoding="utf-8").splitlines()
         if line and not line[0].isspace() and not line.startswith("#")
     ]
-    assert requirements == ["pyyaml"]
+    assert requirements == ["markdown-it-py", "mdurl", "pyyaml"]
+    for name in requirements:
+        pinned, hashes = _locked_requirement(action_lock, name)
+        assert hashes
+        assert (pinned, hashes) == _locked_requirement(capture_lock, name)
 
 
 def test_action_couples_to_doctor_json_without_scraping_text() -> None:

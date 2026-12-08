@@ -220,6 +220,7 @@ def test_released_250_dynamic_import_repairs_after_explicit_upgrade(
     assert knowledge_reuse.REUSE_EXTENSION_KEY not in after.knowledge.extensions
     assert knowledge_reuse.REUSE_INPUT_KEY not in after.manifest_basis.generation_inputs
     assert after.manifest_basis.evidence_baselines['modules/dyn.md'].is_known
+    assert 'llm-wiki/generated-module-bodies' not in after.knowledge.extensions
     assert all(baseline == after.manifest_basis.evidence_baselines[page]
                for page, baseline in before.manifest_basis.evidence_baselines.items() if page != 'modules/dyn.md')
     old_state, new_state = before.manifest_basis.maintenance_state, after.manifest_basis.maintenance_state

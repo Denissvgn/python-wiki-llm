@@ -1,6 +1,6 @@
 # DecodeCache
 
-**Location:** `src/llm_wiki_engine/storage_spool.py:162`
+**Location:** `src/llm_wiki_engine/storage_spool.py:167`
 **Kind:** Class
 **Bases:** `MutableMapping`
 **Module:** [storage_spool](../modules/storage_spool.md)

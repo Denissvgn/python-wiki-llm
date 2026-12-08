@@ -153,6 +153,7 @@ class RuntimeKnowledgeInputs:
     unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED
     force_unknown_evidence: bool = False
     untrusted_evidence_page_paths: AbstractSet[str] = frozenset()
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     regenerated_evidence_page_paths: AbstractSet[str] = frozenset()
     analysis_components: Mapping[str, Any] | None = None
     maintenance_page_transitions: PageTransitionPlan | None = None
@@ -184,10 +185,13 @@ class RuntimeKnowledgeInputs:
     reuse_input_basis: Mapping[str, object] | None = None
     allow_maintenance_reuse_migration: bool = False
     sync_analysis_commitment: Mapping[str, object] | None = None
-    _plan_check: Callable[[KnowledgeCommitPlan], None] | None = field(default=None, repr=False, compare=False)
+    _plan_check: Callable[[KnowledgeCommitPlan, GovernanceLedger | None], None] | None = field(
+        default=None, repr=False, compare=False
+    )
     _publication_check: Callable[[], None] | None = field(default=None, repr=False, compare=False)
     reuse_typed_graph: bool = False
     knowledge_format: str | None = None
+    planned_record_ids: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -492,6 +496,7 @@ def build_runtime_knowledge_plan(
         inputs,
         KnowledgeGenerationInputs(
             prior_artifacts=committed_state.artifacts,
+            planned_record_ids=inputs.planned_record_ids,
             wiki_dir=inputs.target_wiki_dir,
             inventory=inputs.inventory,
             pages=inputs.surface.pages,
@@ -536,6 +541,7 @@ def build_runtime_knowledge_plan(
             unknown_evidence_reason=inputs.unknown_evidence_reason,
             force_unknown_evidence=inputs.force_unknown_evidence,
             untrusted_evidence_page_paths=(inputs.untrusted_evidence_page_paths),
+            rendered_module_hashes=inputs.rendered_module_hashes,
             regenerated_evidence_page_paths=(inputs.regenerated_evidence_page_paths),
             call_edges=inputs.call_edges,
             dependency_observations=inputs.dependency_observations,
@@ -886,7 +892,7 @@ def _commit_runtime_knowledge(
     fault_injector: FaultInjector | None,
 ) -> KnowledgeCommitResult:
     if inputs._plan_check is not None:
-        inputs._plan_check(plan)
+        inputs._plan_check(plan, inputs.governance)
     assert inputs.committed_state is not None
     from llm_wiki_engine.historical_sources import read_records
     from .historical_retirement import confirm_absence
@@ -978,9 +984,10 @@ def finalize_runtime_knowledge(
                 GOVERNANCE_FILENAME,
                 "governance was requested without a ledger",
             )
+        prepared_inputs = replace(inputs, governance=effective)
         return _commit_runtime_knowledge(
-            inputs,
-            build_runtime_knowledge_plan(replace(inputs, governance=effective)),
+            prepared_inputs,
+            build_runtime_knowledge_plan(prepared_inputs),
             dry_run=True,
             fault_injector=fault_injector,
         )
@@ -1027,7 +1034,7 @@ def finalize_runtime_knowledge(
             expected_hash=(loaded.content_hash if loaded is not None else None),
         )
         return _commit_runtime_knowledge(
-            inputs,
+            prepared_inputs,
             plan,
             dry_run=False,
             fault_injector=fault_injector,

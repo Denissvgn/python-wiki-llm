@@ -1,6 +1,6 @@
 # MaintenanceCore
 
-**Location:** `src/llm_wiki_engine/maintenance_state.py:114`
+**Location:** `src/llm_wiki_engine/maintenance_state.py:139`
 **Kind:** Class
 **Bases:** —
 **Module:** [maintenance_state](../modules/maintenance_state.md)

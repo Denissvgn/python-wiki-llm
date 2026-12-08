@@ -22,6 +22,7 @@ _Auto-generated from `_BootstrapRunState` in `src/llm_wiki_cli/services/bootstra
 | `skipped_files` | `list[str]` | `field(default_factory=list)` | — |
 | `warnings` | `list[str]` | `field(default_factory=list)` | — |
 | `unsupported_sources` | `dict[str, dict[str, object]]` | `field(default_factory=dict)` | — |
+| `rendered_module_hashes` | `dict[str, str]` | `field(default_factory=dict)` | — |
 | `written_structural_page_paths` | `set[str]` | `field(default_factory=set)` | — |
 | `summary` | `dict[str, Any] \| None` | `None` | — |
 | `completion_message` | `str \| None` | `None` | — |
@@ -79,7 +80,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [bootstrap_runtime](../modules/bootstrap_runtime.md) | 0 | `completion_message`, `created_files`, `options`, `skipped_files`, `source_snapshot`, `summary`, `unsupported_sources`, `updated_files`, `warnings`, `written_structural_page_paths` |
+| [bootstrap_runtime](../modules/bootstrap_runtime.md) | 0 | `completion_message`, `created_files`, `options`, `rendered_module_hashes`, `skipped_files`, `source_snapshot`, `summary`, `unsupported_sources`, `updated_files`, `warnings`, `written_structural_page_paths` |
 
 ### References
 

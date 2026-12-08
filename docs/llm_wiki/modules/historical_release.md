@@ -26,7 +26,7 @@ Release a verified historical binding without updating or adopting any source.
 | `llm_wiki_engine.knowledge_model` | `is_line_relative_link` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `read_guarded` |
-| `llm_wiki_engine.maintenance_protocol` | `guard_maintenance_owner` |
+| `llm_wiki_engine.maintenance_protocol` | `check_planned_recovery`, `guard_maintenance_owner` |
 | `llm_wiki_engine.section_ownership` | `observe_page_sections` |
 | `llm_wiki_engine.source_retirement` | `SourceRetirementError` |
 | `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `SyncManifest` |

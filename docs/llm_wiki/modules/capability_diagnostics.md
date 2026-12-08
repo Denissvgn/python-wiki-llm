@@ -53,6 +53,7 @@ flowchart LR
     n10["src/llm_wiki_engine/paths.py"]
     n0 --> n2
     n0 --> n3
+    n0 --> n10
     n1 --> n9
     n2 --> n1
     n2 --> n3

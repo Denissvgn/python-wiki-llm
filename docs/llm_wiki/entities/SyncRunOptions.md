@@ -1,6 +1,6 @@
 # _SyncRunOptions
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1786`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1774`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -47,6 +47,7 @@ requires built-in producers and cannot request storage or surface-policy changes
 | `retire_missing_pages` | `tuple[str, ...]` | `()` | — |
 | `release_historical_pages` | `tuple[str, ...]` | `()` | — |
 | `expected_historical_release` | `str \| None` | `None` | — |
+| `log_date` | `str` | `field(default_factory=lambda: current_host().today().isoformat())` | — |
 
 ## Methods
 

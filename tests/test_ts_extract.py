@@ -72,6 +72,121 @@ def use_prepared_helper():
         yield
 
 
+def test_adopted_stale_modules_retire_after_source_diff_is_consumed(
+    tmp_path, monkeypatch, capsys, require_prepared_diagnostics_helper,
+):
+    from llm_wiki_cli import api
+    from tests.test_sync_page_transitions import _wiki_bytes
+
+    cache = require_prepared_diagnostics_helper("typescript")
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    removed = ("red", "green", "blue")
+    for name in (*removed, "one", "two", "three", "four", "five", "six", "seven"):
+        (src / f"{name}.ts").write_text(f"export function {name}() {{ return '{name}'; }}\n")
+    with api.helper_preparation("never"):
+        api.bootstrap_wiki("src", "wiki", helper_cache_dir=cache, skip_workflows=True, skip_flows=True)
+        api.adopt_maintenance("src", "wiki", recovery_dir="adopt", helper_cache_dir=cache)
+
+    def run(command, *args):
+        monkeypatch.setattr(sys, "argv", ["llm-wiki", command, "--src-dir", "src", "--wiki-dir", "wiki",
+                            "--jobs", "1", "--no-cache", "--helper-cache-dir", cache, "--helper-preparation", "never", *args])
+        capsys.readouterr()
+        cli.main()
+        return capsys.readouterr().out
+
+    run("lint", "--strict")
+    for name in removed:
+        (src / f"{name}.ts").unlink()
+    files = _wiki_bytes(wiki)
+    preview = run("sync", "--dry-run")
+    for name in removed:
+        assert f"RETIRE generated module: modules/{name}.md" in preview
+    assert _wiki_bytes(wiki) == files
+    run("sync")
+    with pytest.raises(SystemExit) as failure:
+        run("lint", "--strict")
+    assert failure.value.code == 1
+    assert "Lint found 6 issue(s)" in capsys.readouterr().out
+
+    files = _wiki_bytes(wiki)
+    preview = run("sync", "--dry-run")
+    assert "0 removed" in preview and _wiki_bytes(wiki) == files
+    applied = run("sync", "--force")
+    manifest = SyncManifest.load(wiki)
+    for name in removed:
+        path = f"modules/{name}.md"
+        action = f"RETIRE generated module: {path}"
+        assert action in preview and action in applied
+        assert not (wiki / path).exists()
+        assert path not in manifest.tombstones and path not in manifest.page_source_mappings
+        assert path not in (wiki / "index.md").read_text()
+    run("lint", "--strict")
+    files = _wiki_bytes(wiki)
+    assert "RETIRE generated module:" not in run("sync", "--force")
+    assert _wiki_bytes(wiki) == files
+
+
+def test_same_name_alias_sync_preserves_python_maintenance_record(
+    tmp_path, monkeypatch, capsys, require_prepared_diagnostics_helper,
+):
+    from llm_wiki_cli import api
+    from tests.test_sync_page_transitions import _wiki_bytes
+
+    cache = require_prepared_diagnostics_helper("typescript")
+    monkeypatch.chdir(tmp_path)
+    src, wiki = Path("src"), Path("wiki")
+    src.mkdir()
+    (src / "model.py").write_text("from typing import Literal\nItemState = Literal['active', 'retired']\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True)
+    api.adopt_maintenance("src", "wiki", recovery_dir="adoption")
+    before = SyncManifest.load(wiki).maintenance_state
+    assert before is not None
+    record_id, = [rid for rid, row in before["observations"].items()
+                  if row["target"]["canonical_path"] == "entities/ItemState.md"]
+    old = before["observations"][record_id]
+    assert old["implementation"]["status"] == "unavailable"
+    (src / "web.ts").write_text("export type ItemState = 'active' | 'retired';\n")
+    args = ["llm-wiki", "sync", "--src-dir", "src", "--wiki-dir", "wiki", "--no-cache",
+            "--no-plugins", "--jobs", "1", "--helper-cache-dir", cache, "--helper-preparation", "never"]
+    files = _wiki_bytes(wiki)
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", [*args, "--dry-run"])
+    cli.main()
+    preview = capsys.readouterr().out
+    assert "RENAME entity: ItemState -> model_ItemState" in preview
+    assert "CREATE entity: web_ItemState" in preview
+    assert _wiki_bytes(wiki) == files
+
+    monkeypatch.setattr(sys, "argv", [*args, "--force"])
+    cli.main()
+    manifest = SyncManifest.load(wiki)
+    after = manifest.maintenance_state
+    assert after is not None
+    assert not (wiki / "entities/ItemState.md").exists()
+    for module, source in [("model", "model.py"), ("web", "web.ts")]:
+        page = f"entities/{module}_ItemState.md"
+        assert (wiki / page).is_file()
+        assert manifest.page_source_mappings[page].source_path == source
+        assert f"../{page}" in (wiki / f"modules/{module}.md").read_text()
+        assert page in (wiki / "index.md").read_text()
+    moved = after["observations"][record_id]
+    assert moved["coordinate"] == old["coordinate"]
+    assert moved["target"]["canonical_path"] == "entities/model_ItemState.md"
+    assert moved["basis"]["prose_hash"] == old["basis"]["prose_hash"]
+    assert moved["implementation"] == old["implementation"]
+    record = after["records"][record_id]
+    assert record["target_history"] == [old["target"], moved["target"]]
+    assert record["acknowledgment_history"] == before["records"][record_id]["acknowledgment_history"]
+    for rid, row in after["observations"].items():
+        if row["target"]["canonical_path"] == "entities/web_ItemState.md":
+            assert rid not in before["records"] and not after["records"][rid]["acknowledgment_history"]
+    files = _wiki_bytes(wiki)
+    cli.main()
+    assert _wiki_bytes(wiki) == files
+
+
 @skip_no_node
 @pytest.mark.parametrize("extension", ["js", "jsx", "mjs", "cjs", "ts", "tsx"])
 def test_unresolved_import_producer_consumer_contract(tmp_path, extension):

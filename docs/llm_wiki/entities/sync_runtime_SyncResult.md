@@ -1,6 +1,6 @@
 # SyncResult
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:680`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:681`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -21,6 +21,8 @@ _Auto-generated from `SyncResult` in `src/llm_wiki_cli/services/sync_runtime.py`
 | `skipped` | `int` | `0` | — |
 | `deprecated` | `int` | `0` | — |
 | `preserved_semantic` | `int` | `0` | — |
+| `retired_module_paths` | `list[str]` | `field(default_factory=list)` | — |
+| `rendered_module_hashes` | `dict[str, str]` | `field(default_factory=dict)` | — |
 | `regenerated_evidence_page_paths` | `set[str]` | `field(default_factory=set)` | — |
 
 ## Methods
@@ -70,7 +72,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `created`, `deprecated`, `metadata_only`, `preserved_semantic`, `regenerated_evidence_page_paths`, `skipped`, `updated` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `created`, `deprecated`, `metadata_only`, `preserved_semantic`, `regenerated_evidence_page_paths`, `rendered_module_hashes`, `retired_module_paths`, `skipped`, `updated` |
 
 ### References
 

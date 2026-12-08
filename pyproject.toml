@@ -25,10 +25,12 @@ classifiers = [
 dependencies = [
     "llm-wiki-engine==6.2.0",
     "PyYAML>=6",
+    "markdown-it-py>=4.0,<5",
 ]
 
 [project.optional-dependencies]
-publication = ["markdown-it-py>=4.0,<5"]
+# Keep the existing install extra now that sync also uses the CommonMark parser.
+publication = []
 # Exact counting uses local tokenizer JSON. Its secure dependency line requires 3.11+.
 tokens = [
     "tokenizers>=0.22,<0.23; python_version >= '3.11'",
@@ -39,7 +41,6 @@ dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "jsonschema>=4.18",
-    "markdown-it-py>=4.0,<5",
     "setuptools==84.1.0",
     # Keep legacy fallback-import probes analyzable on supported interpreters.
     "tomli>=2",

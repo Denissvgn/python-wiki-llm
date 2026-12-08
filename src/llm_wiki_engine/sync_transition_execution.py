@@ -37,7 +37,7 @@ from llm_wiki_engine.host import emit
 @contextmanager
 def preview_maintenance_preimages(
     live_wiki: Path, staged_wiki: Path, plan, *, max_bytes: int = MAX_EXPANDED_BYTES,
-    guarded_pages: frozenset[str] = frozenset(),
+    guarded_pages: frozenset[str] = frozenset(), maintenance_state=None,
 ) -> Iterator[dict[str, bytes]]:
     """Verify the prior owners' live Markdown before and after simulating their transfer.
 
@@ -56,7 +56,8 @@ def preview_maintenance_preimages(
                 continue
             if item.old_path is None:
                 if item.previous_owner != item.owner:
-                    raise PageTransitionError(f"No recorded prior page for transfer from {item.previous_owner.source_path!r} to {item.final_path!r}")
+                    raise _missing_page_error(f"No recorded prior page for transfer from {item.previous_owner.source_path!r} to {item.final_path!r}",
+                                             item, maintenance_state, live_wiki)
                 continue
             if item.previous_owner == item.owner and item.old_path == item.final_path:
                 continue
@@ -65,7 +66,8 @@ def preview_maintenance_preimages(
                 raise PageTransitionError(f"Multiple transitions claim the prior page {item.old_path!r}")
             prior_origins.add(origin)
             if item.source_path is None:
-                raise PageTransitionError(f"Missing prior page {item.old_path!r} for {item.previous_owner.source_path!r}")
+                raise _missing_page_error(f"Missing prior page {item.old_path!r} for {item.previous_owner.source_path!r}",
+                                         item, maintenance_state, live_wiki)
             original, commitment = _capture_preview_page(
                 live, staged_wiki, item.source_path, f"{item.old_path!r} for {item.previous_owner.source_path!r}", max_bytes
             )
@@ -83,6 +85,14 @@ def preview_maintenance_preimages(
             raise KnowledgeStorageError(relative, "prior page changed during preview", code="storage-mutation") from exc
         if current != (digest, identity):
             raise KnowledgeStorageError(relative, "prior page changed during preview", code="storage-mutation")
+
+
+def _missing_page_error(message, item, maintenance_state, live_wiki):
+    if maintenance_state is not None:
+        from .maintenance_evidence import missing_preimage_message
+
+        message += "\n" + missing_preimage_message(maintenance_state, item, live_wiki)
+    return PageTransitionError(message)
 
 
 def _capture_preview_page(live, staged_root, relative, description, max_bytes):

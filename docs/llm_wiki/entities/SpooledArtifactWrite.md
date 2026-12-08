@@ -1,6 +1,6 @@
 # SpooledArtifactWrite
 
-**Location:** `src/llm_wiki_engine/storage_spool.py:103`
+**Location:** `src/llm_wiki_engine/storage_spool.py:108`
 **Kind:** Class
 **Bases:** —
 **Module:** [storage_spool](../modules/storage_spool.md)

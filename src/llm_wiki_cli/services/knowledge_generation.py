@@ -150,6 +150,7 @@ class KnowledgeGenerationInputs:
     unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED
     force_unknown_evidence: bool = False
     untrusted_evidence_page_paths: AbstractSet[str] = frozenset()
+    rendered_module_hashes: dict[str, str] = field(default_factory=dict)
     regenerated_evidence_page_paths: AbstractSet[str] = frozenset()
     bundle_extensions: Mapping[str, Any] = field(default_factory=dict)
     snapshot_extensions: Mapping[str, Any] = field(default_factory=dict)
@@ -179,6 +180,7 @@ class KnowledgeGenerationInputs:
     maintenance_missing_source_paths: AbstractSet[str] = frozenset()
     maintenance_known_absent_pages: AbstractSet[str] = frozenset()
     maintenance_raw_content_by_page: Mapping[str, bytes] | None = None
+    planned_record_ids: dict[str, str] | None = None
 
 
 @observed_phase("knowledge_plan")
@@ -396,6 +398,11 @@ def _build_knowledge_generation_plan(
         occurrence_page_map=occurrence_page_map,
         envelope=envelope,
     )
+    from . import module_retirement
+
+    records = module_retirement.body_records(manifest, inputs.rendered_module_hashes, inputs.prior_artifacts)
+    if records:
+        knowledge_extensions[module_retirement.EXTENSION] = records
     from .knowledge_reuse import (
         REUSE_EXTENSION_KEY,
         REUSE_INPUT_KEY,
@@ -505,26 +512,18 @@ def _build_knowledge_generation_plan(
             known_absent_pages=inputs.maintenance_known_absent_pages,
             raw_content_by_page=inputs.maintenance_raw_content_by_page,
         )
-        from llm_wiki_engine.maintenance_evidence import maintenance_transfers_from_page_plan
+        from llm_wiki_engine.maintenance_evidence import maintenance_transfers_from_page_plan, unresolved_transfer_message
 
         transfers = maintenance_transfers_from_page_plan(
             manifest.maintenance_state, capture, inputs.maintenance_page_transitions,
             previous_raw_content_by_page=inputs.maintenance_previous_raw_content_by_page,
         )
         if transfers.issues:
-            pages_by_reason: dict[str, list[str]] = {}
-            for issue in transfers.issues:
-                pages_by_reason.setdefault(issue["reason"], []).append(issue["canonical_path"])
-            details = []
-            for reason, pages in sorted(pages_by_reason.items()):
-                shown = sorted(set(pages))
-                listed = ", ".join(shown[:5]) + (f" and {len(shown) - 5} more" if len(shown) > 5 else "")
-                details.append(f"{reason} ({listed})")
             raise KnowledgeGenerationError(
-                "maintenance.moves",
-                "Unresolved maintenance transfer prevents publication: " + "; ".join(details),
+                "maintenance.moves", unresolved_transfer_message(transfers.issues, inputs.wiki_dir),
             )
         state = reconcile_pending_maintenance(manifest.maintenance_state, inputs.maintenance_adoption, capture,
+            planned_record_ids=inputs.planned_record_ids,
             confirmed_transfers=transfers.confirmed, ambiguous_transfers=transfers.ambiguous)
         manifest = manifest.with_maintenance_state(state)
         knowledge = project_maintenance_knowledge(knowledge, state, inputs.maintenance_adoption)
@@ -589,7 +588,9 @@ def _application_knowledge_extensions(
     """Build reserved extensions from the exact final evaluated snapshot."""
 
     extensions = dict(inputs.knowledge_extensions)
+    from .module_retirement import EXTENSION as MODULE_BODIES
     for key in (
+        MODULE_BODIES,
         TYPED_GRAPH_EXTENSION_KEY,
         SECTION_OWNERSHIP_EXTENSION_KEY,
     ):

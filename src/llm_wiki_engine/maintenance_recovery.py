@@ -13,6 +13,8 @@ import time
 from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes, ensure_guarded_directory, fresh_no_follow_stat, remove_guarded_tree, unlink_guarded_bytes
 from .knowledge_storage import MAX_EXPANDED_BYTES, canonical_bytes, digest
 from .knowledge_storage_io import _absolute_path, read_guarded
+from .paths import render_shell_command
+from .storage_spool import ByteSpool
 from llm_wiki_engine.validation import is_portable_relative_path
 
 CATALOG_SCHEMA = "llm-wiki-maintenance-recovery/v2"
@@ -145,41 +147,63 @@ def _immutable_write(path: Path, raw: bytes) -> None:
             raise
 
 
+def _encode_catalog(commitments, *, marker, kind, owner_root, blob_store):
+    metadata = {
+        "schema_version": CATALOG_SCHEMA, "marker": marker, "kind": kind,
+        "files": commitments, "owner": _owner(owner_root, marker), "blob_store": blob_store,
+    }
+    raw_metadata = canonical_bytes(_validate_catalog(metadata))
+    if len(raw_metadata) > _MAX_CATALOG_BYTES:
+        wiki = metadata["owner"]["wiki_root"]
+        preview = render_shell_command(
+            ["llm-wiki", "knowledge", "prune-storage", "--wiki-dir", wiki, "--save-plan", "PLAN"],
+            windows=os.name == "nt",
+        )
+        raise _invalid(
+            f"The {kind} recovery catalog for {wiki} requires {len(raw_metadata)} bytes "
+            f"and exceeds the {_MAX_CATALOG_BYTES}-byte limit. For indexed storage, "
+            f"preview eligible cleanup with {preview} (use a new plan path outside the wiki). "
+            "Review each bounded batch before applying it. If no objects qualify, pruning "
+            "cannot reduce this catalog. Move unrelated files outside the wiki if applicable, "
+            "then retry when the complete inventory fits."
+        )
+    return metadata, raw_metadata
+
+
+def check_managed_recovery_catalog(commitments, *, marker, kind, owner_root):
+    """Check the exact bytes a managed catalog would occupy without opening its store."""
+    _encode_catalog(commitments, marker=marker, kind=kind, owner_root=owner_root, blob_store=_SHARED_STORE)
+
+
 def save_recovery_catalog(directory, files: Mapping[str, bytes], *, marker, kind="committed", owner_root):
     """Publish complete file commitments after all exact immutable blobs exist."""
     root = _absolute_path(Path(directory))
-    with _store_lock(_managed_store(root) or root):
-        return _save_recovery_catalog(root, files, marker=marker, kind=kind, owner_root=owner_root)
-
-
-def _save_recovery_catalog(root, files, *, marker, kind, owner_root):
-    ensure_guarded_directory(root, mode=0o700)
-    metadata = {
-        "schema_version": CATALOG_SCHEMA, "marker": marker, "kind": kind,
-        "files": {}, "owner": _owner(owner_root, marker),
-        "blob_store": _SHARED_STORE if _managed_store(root) is not None else _LOCAL_STORE,
-    }
+    store = _managed_store(root)
     if len(files) > _MAX_FILES:
         raise _invalid("Recovery file inventory exceeds its bound")
-    for name in sorted(files):
-        raw = files[name]
-        if not _portable_name(name) or not isinstance(raw, bytes) or len(raw) > MAX_EXPANDED_BYTES:
+    if isinstance(files, ByteSpool):
+        files = files.fork()
+        commitments = files.file_commitments()
+    else:
+        files = dict(files)
+        if any(not isinstance(raw, bytes) or len(raw) > MAX_EXPANDED_BYTES for raw in files.values()):
             raise _invalid("Invalid recovery file")
-        logical_hash = digest(raw)
-        metadata["files"][name] = {"hash": logical_hash, "bytes": len(raw)}
-        _immutable_write(_blob_path(root, metadata, logical_hash), raw)
-    raw_metadata = canonical_bytes(_validate_catalog(metadata))
+        commitments = {name: {"hash": digest(raw), "bytes": len(raw)} for name, raw in files.items()}
+    metadata, raw_metadata = _encode_catalog(commitments, marker=marker, kind=kind, owner_root=owner_root,
+                                             blob_store=_SHARED_STORE if store is not None else _LOCAL_STORE)
     _validate_layout(root, metadata)
-    if len(raw_metadata) > _MAX_CATALOG_BYTES:
-        raise _invalid("Recovery catalog exceeds its metadata bound")
-    _immutable_write(root / CATALOG_FILENAME, raw_metadata)
-    if kind == "captured-preimage":
-        # Reusing a previous generation starts a new attempt. A failure must
-        # never inherit the previous attempt's permission for retention.
-        completion = root / COMPLETION_FILENAME
-        if completion.exists() or completion.is_symlink():
-            raw = read_guarded(completion, _MAX_CATALOG_BYTES).content
-            unlink_guarded_bytes(completion, expected=raw)
+    ensure_guarded_directory(store or root, mode=0o700)
+    with _store_lock(store or root):
+        ensure_guarded_directory(root, mode=0o700)
+        for name, info in commitments.items():
+            _immutable_write(_blob_path(root, metadata, info["hash"]), files[name])
+        _immutable_write(root / CATALOG_FILENAME, raw_metadata)
+        if kind == "captured-preimage":
+            # A retried generation must not inherit permission for retention.
+            completion = root / COMPLETION_FILENAME
+            if completion.exists() or completion.is_symlink():
+                raw = read_guarded(completion, _MAX_CATALOG_BYTES).content
+                unlink_guarded_bytes(completion, expected=raw)
     return metadata
 
 

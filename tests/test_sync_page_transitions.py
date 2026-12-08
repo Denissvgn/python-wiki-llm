@@ -351,7 +351,7 @@ def test_module_moved_to_another_directory_keeps_its_page(
     before = {p.relative_to(wiki_dir): p.read_bytes() for p in wiki_dir.rglob("*") if p.is_file()}
     _sync(wiki_dir, dry_run=True)
     assert {p.relative_to(wiki_dir): p.read_bytes() for p in wiki_dir.rglob("*") if p.is_file()} == before
-    _sync(wiki_dir)
+    _sync(wiki_dir, force=True)
 
     _assert_module_page(wiki_dir, "model", "engine/model.py")
     module = read_md(wiki_dir / "modules/model.md")
@@ -397,7 +397,8 @@ def test_qualified_peer_pages_preserve_only_their_own_maintenance_records(tmp_pa
     # The dry run, the writing sync's preflight and the write itself.
     preview, preflight, written = projected
     assert written == committed
-    # New records get fresh identifiers in each run; everything else matches.
+    # A standalone preview is independent. The writing sync reuses its own preflight IDs.
+    assert preflight == written
     for planned in (preview, preflight):
         for rid in original_ids:
             assert planned["records"][rid] == written["records"][rid]
@@ -488,6 +489,77 @@ def _wiki_bytes(wiki_dir: Path) -> dict[Path, bytes]:
     }
 
 
+@pytest.mark.parametrize("kind", ["captured-preimage", "committed"])
+def test_oversized_recovery_catalog_refuses_before_page_move(tmp_path, monkeypatch, capsys, kind):
+    import json
+
+    from llm_wiki_cli import api, cli
+    from llm_wiki_cli.commands import knowledge_cmd
+    from llm_wiki_cli.services.sync_runtime import SyncAborted
+    from llm_wiki_engine import maintenance_recovery as recovery
+    from llm_wiki_engine.maintenance_protocol import _recovery_directory, load_adoption_marker, snapshot_wiki
+
+    monkeypatch.chdir(tmp_path)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "alpha.py").write_text(_draft_source("Original description."), encoding="utf-8")
+    wiki = tmp_path / "wiki"
+    api.bootstrap_wiki(src, wiki, knowledge_format="packed-v4-deflate", skip_flows=True, skip_workflows=True)
+    if kind == "committed":
+        knowledge_cmd.run(cli._build_parser().parse_args(["knowledge", "init", "--wiki-dir", "wiki"]))
+    api.adopt_maintenance("src", "wiki", recovery_dir=tmp_path / "adoption")
+    (src / "beta.py").write_text(_draft_source("Second description."), encoding="utf-8")
+
+    # Disposable fixture files let the retry fit under the same limit.
+    extras = [wiki / f"fixture-padding-{index:03d}.txt" for index in range(64)]
+    for path in extras:
+        path.write_bytes(b"fixture")
+    files = snapshot_wiki(wiki)
+    marker = load_adoption_marker(wiki)
+    directory = tmp_path / "reference" / "maintenance-preimages" / _recovery_directory(wiki, files, marker).name
+    recovery.save_recovery_catalog(directory, files, marker=marker, kind="captured-preimage", owner_root=wiki)
+    preimage_size = (directory / recovery.CATALOG_FILENAME).stat().st_size
+    limit = preimage_size - 1 if kind == "captured-preimage" else preimage_size
+    before = _wiki_bytes(wiki)
+    paths_before = set(wiki.rglob("*"))
+    recovery_store = tmp_path / ".llm-wiki-maintenance-recovery"
+    recovery_before = set(recovery_store.rglob("*"))
+    monkeypatch.setattr(recovery, "_MAX_CATALOG_BYTES", limit)
+    for dry_run in (False, True):
+        with pytest.raises(SyncAborted) as error:
+            _sync(wiki, src_dir=str(src), dry_run=dry_run, force=not dry_run)
+        assert error.value.code == 2
+        assert _wiki_bytes(wiki) == before
+        assert set(wiki.rglob("*")) == paths_before
+        assert set(recovery_store.rglob("*")) == recovery_before
+        message = capsys.readouterr().err
+        for detail in (kind, str(wiki), str(limit), "prune-storage"):
+            assert detail in message
+
+    for path in extras:
+        path.unlink()
+    retry_preimage = snapshot_wiki(wiki)
+    preimage_dir = _recovery_directory(wiki, retry_preimage, marker)
+    projected = {}
+    check = recovery.check_managed_recovery_catalog
+
+    def record_projection(commitments, **options):
+        check(commitments, **options)
+        projected[options["kind"]] = commitments
+
+    monkeypatch.setattr(recovery, "check_managed_recovery_catalog", record_projection)
+    _sync(wiki, src_dir=str(src), force=True)
+    assert not (wiki / "entities/Draft.md").exists()
+    assert (wiki / "entities/alpha_Draft.md").is_file()
+    assert (wiki / "entities/beta_Draft.md").is_file()
+    committed = snapshot_wiki(wiki)
+    committed_dir = _recovery_directory(wiki, committed, marker) / "committed"
+    for catalog_dir, expected in ((preimage_dir, retry_preimage), (committed_dir, committed)):
+        metadata = json.loads((catalog_dir / recovery.CATALOG_FILENAME).read_bytes())
+        assert metadata["files"] == projected[metadata["kind"]]
+        assert recovery.load_recovery_catalog(catalog_dir, metadata) == expected
+
+
 @pytest.mark.parametrize("dry_run", [True, False])
 def test_moved_module_whose_page_was_removed_is_refused(tmp_path, monkeypatch, capsys, dry_run):
     from llm_wiki_cli.services.sync_runtime import SyncAborted
@@ -500,9 +572,86 @@ def test_moved_module_whose_page_was_removed_is_refused(tmp_path, monkeypatch, c
     with pytest.raises(SyncAborted):
         _sync(wiki_dir, dry_run=dry_run)
 
-    assert "Missing prior page 'modules/model.md' for 'pkg/model.py'" in capsys.readouterr().err
+    diagnostic = capsys.readouterr().err
+    assert "Missing prior page 'modules/model.md' for 'pkg/model.py'" in diagnostic
+    state = SyncManifest.load(wiki_dir).maintenance_state
+    assert state is not None
+    record_id = next(rid for rid, row in state["observations"].items()
+                     if row["target"]["canonical_path"] == "modules/model.md")
+    assert record_id in diagnostic and "--snapshot" in diagnostic
+    assert "Restore the prior page" in diagnostic
     # A writing sync preflights on a staged copy, so a refusal writes nothing.
     assert _wiki_bytes(wiki_dir) == before
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("edit", ["source", "section"])
+def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(tmp_path, monkeypatch, capsys, edit, nested):
+    import json
+    import os
+    import sys
+
+    from llm_wiki_cli import api, cli
+    from llm_wiki_cli.services.knowledge_generation import KnowledgeGenerationError
+    from llm_wiki_engine.paths import render_shell_command
+
+    alias = "from typing import Literal\nItemState = Literal['active']\n"
+    project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"model.py": alias})
+    page = wiki / "entities/ItemState.md"
+    authored = "This state is visible to operators."
+    if nested:
+        authored += "\n\n### Operator note\n\nKeep this note."
+    _author_description(page, _description(read_md(page)), authored)
+    _sync(wiki)
+    api.adopt_maintenance(".", str(wiki), recovery_dir=tmp_path / "adoption")
+    state = SyncManifest.load(wiki).maintenance_state
+    assert state is not None
+    sections = {row["target"]["section_locator"]: rid for rid, row in state["observations"].items()
+                if row["target"]["canonical_path"] == "entities/ItemState.md"}
+    assert len(sections) == (2 if nested else 1)
+    rid, = [rid for locator, rid in sections.items() if locator.endswith("/Description~1")]
+    if edit == "source":
+        (project / "pkg/model.py").write_text(alias.replace("'active'", "'retired'"), encoding="utf-8")
+        gap = "source bytes changed"
+    else:
+        updated = authored.replace("This state is visible to operators.", "Only operators can see a retired state.")
+        _author_description(page, authored, updated)
+        authored = updated
+        gap = "prior page section differs from its recorded bytes"
+    twin = project / "pkg/web.py"
+    twin.write_text(alias, encoding="utf-8")
+    before = _wiki_bytes(wiki)
+    lookup = ["llm-wiki", "maintenance", "status", "--snapshot", "--wiki-dir", str(wiki), "--record-id", rid]
+    for mode in ({"dry_run": True}, {"force": True}):
+        with pytest.raises(KnowledgeGenerationError) as raised:
+            _sync(wiki, **mode)
+        diagnostic = str(raised.value)
+        for detail in (rid, state["observations"][rid]["target"]["section_locator"],
+                       "entities/ItemState.md", "-> entities/model_ItemState.md",
+                       "implementation unavailable", gap, render_shell_command(lookup, windows=os.name == "nt"),
+                       "Sync outstanding source and section edits"):
+            assert detail in diagnostic
+        if edit == "source":
+            for record_id in sections.values():
+                assert render_shell_command([*lookup[:-1], record_id], windows=os.name == "nt") in diagnostic
+        assert _wiki_bytes(wiki) == before
+
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", [*lookup, "--format", "json"])
+    cli.main()
+    snapshot = json.loads(capsys.readouterr().out)
+    assert snapshot["records"][0]["qualification"] == "snapshot"
+    twin.unlink()
+    _sync(wiki, force=True)
+    twin.write_text(alias, encoding="utf-8")
+    _sync(wiki, dry_run=True)
+    _sync(wiki, force=True)
+    assert _description(read_md(wiki / "entities/model_ItemState.md")) == authored
+    assert authored not in read_md(wiki / "entities/web_ItemState.md")
+    after = SyncManifest.load(wiki).maintenance_state
+    assert after is not None
+    for record_id in sections.values():
+        assert after["observations"][record_id]["target"]["canonical_path"] == "entities/model_ItemState.md"
 
 
 def test_unverifiable_transfer_is_still_refused_when_planning_knowledge(tmp_path, monkeypatch):

@@ -11,9 +11,11 @@ from llm_wiki_engine.integrations import attributes
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
+import os
 from typing import Any, Callable
 
 from llm_wiki_engine.immutable import freeze
+from llm_wiki_engine.io import MarkdownEncodingError, decode_markdown_bytes
 from llm_wiki_engine.integrations import provider
 from llm_wiki_engine.knowledge_evidence import DECLARATIONS_KEY, IMPLEMENTATION_KEY
 from .maintenance_state import (
@@ -21,6 +23,7 @@ from .maintenance_state import (
     canonical_hash,
     maintenance_core,
     new_identity,
+    section_rename_gap,
     validate_maintenance_adoption,
     validate_maintenance_state,
     _maintenance_reconciliation,
@@ -530,6 +533,7 @@ def reconcile_pending_maintenance(
     confirmed_transfers=(),
     ambiguous_transfers=(),
     allocate_id: Callable[[], str] = new_identity,
+    planned_record_ids: dict[str, str] | None = None,
 ) -> dict:
     """Preserve history, apply explicit transfer proofs, and reopen captured work.
 
@@ -540,11 +544,20 @@ def reconcile_pending_maintenance(
     core = maintenance_core()
     if not isinstance(capture, MaintenanceCapture):
         raise TypeError("capture must be an owned MaintenanceCapture")
+
+    def id_for_owner(key):
+        # A sync's preview and write must pack the same new record bytes.
+        if planned_record_ids is None:
+            return allocate_id()
+        if key not in planned_record_ids:
+            planned_record_ids[key] = allocate_id()
+        return planned_record_ids[key]
+
     if previous_state is None:
         initial = {}
         for key, observed in capture.by_owner.items():
             if capture.can_register(key, observed):
-                record_id = allocate_id()
+                record_id = id_for_owner(key)
                 if record_id in initial:
                     raise MaintenanceError(
                         "record-collision", "record allocator reused an opaque identity"
@@ -557,11 +570,11 @@ def reconcile_pending_maintenance(
         # borrow the outer invocation's validation or private mutable state.
         operation = _StrictMaintenanceReconciliation(previous_state, core)
         return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
         )
     with _maintenance_reconciliation(previous_state, core) as operation:
         return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
         )
 
 
@@ -585,7 +598,7 @@ class _StrictMaintenanceReconciliation:
 
 
 def _reconcile_existing_maintenance(
-    operation, guard, capture, confirmed_transfers, ambiguous_transfers, allocate_id,
+    operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
 ):
     current = operation._state
     core = operation._core
@@ -660,7 +673,7 @@ def _reconcile_existing_maintenance(
             continue
         if record_id is None:
             if capture.can_register(key, observed):
-                record_id = allocate_id()
+                record_id = id_for_owner(key)
                 current = operation._apply_owned(
                     current,
                     operation._event_owned(current, record_id, "register", observation=observed),
@@ -736,6 +749,68 @@ class MaintenanceTransfers:
             object.__setattr__(self, name, freeze(tuple(getattr(self, name))))
 
 
+def unresolved_transfer_message(issues, wiki_dir):
+    from llm_wiki_engine.paths import render_shell_command
+
+    lines = ["Unresolved maintenance transfer prevents publication."]
+    shown = issues[:5]
+    for issue in shown:
+        line = f"{issue['reason']} ({issue['canonical_path']})"
+        if "planned_path" in issue:
+            line += f" -> {issue['planned_path']}"
+        if "record_id" in issue:
+            line += f"  record {issue['record_id']}  {issue['section_locator']}"
+        if "detail" in issue:
+            line += f"  {issue['detail']}"
+        lines.append(line)
+    if len(issues) > len(shown):
+        lines.append(f"{len(issues) - len(shown)} more unresolved transfers.")
+    for record in dict.fromkeys(issue["record_id"] for issue in shown if "record_id" in issue):
+        command = render_shell_command(
+            ["llm-wiki", "maintenance", "status", "--snapshot", "--wiki-dir", str(wiki_dir), "--record-id", record],
+            windows=os.name == "nt",
+        )
+        lines.append(f"Inspect the recorded source and section with {command}")
+    preimage_errors = {"previous-semantic-preimage-unavailable", "prose-encoding-unavailable"}
+    if any(issue["reason"] in preimage_errors for issue in shown):
+        lines.append("Restore the prior page from its matching wiki snapshot and repeat the preview.")
+    elif any(issue["reason"] == "source-owner-transfer-unconfirmed" for issue in shown):
+        lines.append("Preview the source move separately so its destination owner can be identified.")
+    else:
+        lines.append("Sync outstanding source and section edits at their original paths, then preview the rename separately.")
+    return "\n".join(lines)
+
+
+def _prior_records(state, transition, coordinate):
+    return [
+        (rid, row) for rid, row in state["observations"].items()
+        if row["coordinate"] == coordinate
+        and (transition.old_path is None or row["target"]["canonical_path"] == transition.old_path)
+    ]
+
+
+def _preimage_issues(transition, prior_records, reason):
+    issue = {
+        "canonical_path": transition.old_path or transition.final_path,
+        "planned_path": transition.final_path,
+        "source_path": transition.previous_owner.source_path,
+        "reason": reason,
+    }
+    return [
+        {**issue, "record_id": rid, "canonical_path": row["target"]["canonical_path"],
+         "section_locator": row["target"]["section_locator"]}
+        for rid, row in prior_records
+    ] or [issue]
+
+
+def missing_preimage_message(state, transition, wiki_dir):
+    coordinate, _ = _mapping_values(transition.previous_owner)
+    issues = _preimage_issues(
+        transition, _prior_records(state, transition, coordinate), "previous-semantic-preimage-unavailable",
+    )
+    return unresolved_transfer_message(issues, wiki_dir)
+
+
 def maintenance_transfers_from_page_plan(
     previous_state,
     capture: MaintenanceCapture,
@@ -761,43 +836,26 @@ def maintenance_transfers_from_page_plan(
         new_coordinate, new_scope = _mapping_values(transition.owner)
         if old_scope != new_scope:
             continue
-        if transition.old_path is None:
-            if old_coordinate != new_coordinate:
-                issues.append({"canonical_path": transition.final_path, "source_path": old_coordinate["source_path"],
-                               "reason": "previous-semantic-preimage-unavailable"})
+        if old_coordinate == new_coordinate and transition.old_path in (None, transition.final_path):
             continue
-        if (
-            old_coordinate == new_coordinate
-            and transition.old_path == transition.final_path
-        ):
-            continue
+        prior_records = _prior_records(state, transition, old_coordinate)
+        record_ids = {rid for rid, _ in prior_records}
+        if selected & record_ids:
+            raise MaintenanceError("move-unconfirmed", "one durable owner has multiple page-transition claims")
+        selected.update(record_ids)
         raw = (
             previous_raw_content_by_page.get(transition.old_path)
-            if previous_raw_content_by_page is not None
+            if previous_raw_content_by_page is not None and transition.old_path is not None
             else None
         )
-        if raw is None or transition.source_path is None:
-            issues.append(
-                {
-                    "canonical_path": transition.old_path,
-                    "source_path": old_coordinate["source_path"],
-                    "reason": "previous-semantic-preimage-unavailable",
-                }
-            )
+        if raw is None or transition.source_path is None or transition.old_path is None:
+            issues.extend(_preimage_issues(transition, prior_records, "previous-semantic-preimage-unavailable"))
             continue
         try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            try:
-                text = raw.decode("cp1252")
-            except UnicodeDecodeError:
-                issues.append(
-                    {
-                        "canonical_path": transition.old_path,
-                        "reason": "prose-encoding-unavailable",
-                    }
-                )
-                continue
+            text = decode_markdown_bytes(raw)
+        except MarkdownEncodingError:
+            issues.extend(_preimage_issues(transition, prior_records, "prose-encoding-unavailable"))
+            continue
         locator = "llm-wiki://" + quote(transition.old_path[:-3], safe="/-._~")
         old_sections = captured_semantic_sections(
             text,
@@ -807,23 +865,12 @@ def maintenance_transfers_from_page_plan(
         )
         candidates = [
             deepcopy(value)
-            for value in capture.by_owner.values()
-            if value["coordinate"] == new_coordinate
+            for key, value in capture.by_owner.items()
+            if key not in capture.retained_owner_keys and value["coordinate"] == new_coordinate
             and value["target"]["canonical_path"] == transition.final_path
             and value["target_presence"] == "present"
         ]
-        for record_id, old in state["observations"].items():
-            if (
-                old["coordinate"] != old_coordinate
-                or old["target"]["canonical_path"] != transition.old_path
-            ):
-                continue
-            if record_id in selected:
-                raise MaintenanceError(
-                    "move-unconfirmed",
-                    "one durable owner has multiple page-transition claims",
-                )
-            selected.add(record_id)
+        for record_id, old in prior_records:
             suffix = old["target"]["section_locator"].partition("#section/")[2]
             matches = [
                 value
@@ -831,12 +878,22 @@ def maintenance_transfers_from_page_plan(
                 if value["target"]["section_locator"].partition("#section/")[2]
                 == suffix
             ]
-            old_exists = old["target"]["section_locator"] in old_sections
-            if (
-                old_exists
-                and len(matches) == 1
-                and matches[0]["implementation"]["status"] == "available"
-            ):
+            previous_section = old_sections.get(old["target"]["section_locator"])
+            if previous_section is None:
+                gap = "previous section absent"
+            elif len(matches) != 1:
+                gap = f"{len(matches)} matching destination sections"
+            elif matches[0]["implementation"]["status"] == "available":
+                gap = None
+            else:
+                incoming = matches[0]
+                gap = section_rename_gap(state["records"][record_id], old, incoming)
+                if previous_section["prose_hash"] != old["basis"]["prose_hash"]:
+                    gap = "prior page section differs from its recorded bytes"
+                if gap is not None:
+                    reason = incoming["implementation"]["unavailable_reason"]
+                    gap = f"implementation unavailable ({reason}), {gap}"
+            if gap is None:
                 incoming = matches[0]
                 confirmation = {
                     "actor": {
@@ -862,9 +919,12 @@ def maintenance_transfers_from_page_plan(
                     }
                 )
             else:
+                # A source move can also change the heading ancestry. A page-only
+                # rename cannot turn unrelated sections into candidate owners.
+                possible = candidates if old_coordinate != new_coordinate and not matches else matches
                 references = [
                     {"coordinate": value["coordinate"], "target": value["target"]}
-                    for value in candidates
+                    for value in possible
                 ]
                 if 2 <= len(references) <= 8:
                     evidence = _unavailable(
@@ -891,6 +951,9 @@ def maintenance_transfers_from_page_plan(
                         {
                             "record_id": record_id,
                             "canonical_path": transition.old_path,
+                            "planned_path": transition.final_path,
+                            "section_locator": old["target"]["section_locator"],
+                            "detail": gap,
                             "reason": "semantic-section-transfer-unconfirmed",
                         }
                     )
@@ -950,6 +1013,7 @@ def maintenance_transfers_from_page_plan(
                 {
                     "record_id": record_id,
                     "canonical_path": old["target"]["canonical_path"],
+                    "section_locator": old["target"]["section_locator"],
                     "reason": "source-owner-transfer-unconfirmed",
                 }
             )

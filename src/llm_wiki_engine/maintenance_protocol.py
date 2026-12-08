@@ -177,6 +177,40 @@ def _capture_spooled_wiki(root: Path, spool: ByteSpool) -> None:
         spool[relative] = read_guarded(path, MAX_EXPANDED_BYTES).content
 
 
+@contextmanager
+def captured_wiki_files(root: Path):
+    with ByteSpool(max_bytes=8_589_934_592, max_index_bytes=67_108_864,
+                   max_entry_bytes=MAX_EXPANDED_BYTES) as files:
+        _capture_spooled_wiki(root, files)
+        yield files
+
+
+def check_planned_recovery(root, plan, basis, additional_writes):
+    """Size the live preimage and proposed final catalog before any live write."""
+    from .maintenance_recovery import check_managed_recovery_catalog
+
+    if plan.maintenance_adoption is None:
+        return
+    if basis is None:
+        # A standalone historical release preview has no active writer.
+        with captured_wiki_files(root) as files:
+            check_planned_recovery(root, plan, WikiWriteBasis(root, files), additional_writes)
+        return
+    changes = {name: raw for name, raw in additional_writes.items() if raw != basis.expected.get(name)}
+    if not (basis.changed or plan.changed or changes):
+        return
+    marker = json.loads(plan.maintenance_adoption.content)
+    check_managed_recovery_catalog(basis.preimages.file_commitments(), marker=marker,
+                                   kind="captured-preimage", owner_root=root)
+    projected = basis.expected.file_commitments()
+    for name, raw in changes.items():
+        projected[name] = {"hash": digest(raw), "bytes": len(raw)}
+    for write in (plan.surface_index, plan.knowledge_index, plan.manifest, *plan.storage_objects):
+        if write.needs_write:
+            projected[write.relative_path] = {"hash": write.content_hash, "bytes": len(write.content)}
+    check_managed_recovery_catalog(projected, marker=marker, kind="committed", owner_root=root)
+
+
 @dataclass(frozen=True)
 class _StorageStagingAuthority:
     basis: object
@@ -421,9 +455,7 @@ def maintenance_write_operation(wiki_dir: str | Path, *, dry_run=False, recovery
         if marker is None:
             yield None
             return
-        with ByteSpool(max_bytes=8_589_934_592, max_index_bytes=67_108_864,
-                       max_entry_bytes=MAX_EXPANDED_BYTES) as files:
-            _capture_spooled_wiki(root, files)
+        with captured_wiki_files(root) as files:
             directory = _absolute_path(Path(recovery_dir)) if recovery_dir is not None else _recovery_directory(root, files, marker)
             if directory == root or directory.is_relative_to(root):
                 raise MaintenanceProtocolError("recovery-path", "Recovery preimages must be outside the managed wiki")

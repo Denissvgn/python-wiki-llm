@@ -123,8 +123,24 @@ def test_missing_prior_capture_never_guesses_section_transfer_from_names_or_hash
         state, capture, plan, previous_raw_content_by_page=None
     )
     assert result.confirmed == () and result.ambiguous == ()
-    assert result.issues
-    assert any(issue["canonical_path"] == "entities/Batch.md" and issue["source_path"] == "policy.py" for issue in result.issues)
+    entity_issues = [issue for issue in result.issues if issue["canonical_path"] == "entities/Batch.md"]
+    assert {issue["record_id"] for issue in entity_issues} == state["records"].keys()
+    for issue in entity_issues:
+        assert issue["source_path"] == "policy.py" and issue["planned_path"] == "entities/Moved.md"
+        assert issue["section_locator"] == state["observations"][issue["record_id"]]["target"]["section_locator"]
+
+
+def test_retained_destination_cannot_verify_a_section_transfer(project):
+    _, state = adopted(project)
+    updated, collected, plan, pages = moved(project)
+    capture = current_capture(updated, collected, plan, pages, state)
+    historical = replace(capture, retained_owner_keys=frozenset(capture.by_owner))
+    result = maintenance_transfers_from_page_plan(
+        state, historical, plan, previous_raw_content_by_page={"entities/Batch.md": MARKDOWN.encode()}
+    )
+    assert result.confirmed == result.ambiguous == ()
+    assert {issue["record_id"] for issue in result.issues if "record_id" in issue} == state["records"].keys()
+    assert all(issue["detail"] == "0 matching destination sections" for issue in result.issues if "record_id" in issue)
 
 
 def test_retained_owner_observations_cannot_allocate_after_verified_transfer(project):

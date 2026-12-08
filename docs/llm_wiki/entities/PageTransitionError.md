@@ -94,4 +94,4 @@ flowchart LR
 | `_retained_page_repairs` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
 | `find_missing_source_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
 
-> References: showing 12 of 23 logical references; 11 omitted by the 12-row generated summary limit.
+> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.

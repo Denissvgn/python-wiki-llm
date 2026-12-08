@@ -7,7 +7,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 | Surface | Count | Start here |
 |---|---:|---|
 | Entities | 791 | [Open section](#entities) |
-| Modules | 324 | [Open section](#modules) |
+| Modules | 325 | [Open section](#modules) |
 | Workflows | 329 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 512 | [Open section](#entry-point-flows) |
@@ -996,6 +996,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [migrate_service](modules/migrate_service.md) - Typed migrate inputs and results shared by the CLI, the Python API and engines.
 - [module_coverage](modules/module_coverage.md) - Static coverage explanations over selected, content-bound Python sources.
 - [module_maps](modules/module_maps.md) - Pure per-module dependency mini-map summaries.
+- [module_retirement](modules/module_retirement.md) - Retire missing-source modules only when their complete renderer output is known.
 - [native_diagnostics](modules/native_diagnostics.md) - Owned per-file diagnostics for the bundled Go, Rust and Haskell helpers.
 - [native_inspection](modules/native_inspection.md) - One bounded concept inspection over one captured native read view.
 - [normalization_diagnostics](modules/normalization_diagnostics.md) - Bounded fresh-normalization diagnostics, separate from evidence/hash contracts.
@@ -1171,7 +1172,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [application_knowledge_extensions](workflows/application_knowledge_extensions.md) - entry: `knowledge_generation._application_knowledge_extensions`
 - [apply_current_infrastructure_plan](workflows/apply_current_infrastructure_plan.md) - entry: `sync_runtime._apply_current_infrastructure_plan`
 - [apply_entity_page](workflows/apply_entity_page.md) - entry: `sync_runtime._apply_entity_page`
-- [apply_module_page](workflows/apply_module_page.md) - entry: `sync_runtime._apply_module_page`
 - [apply_task_delta](workflows/apply_task_delta.md) - entry: `context_session.apply_task_delta`
 - [assert_bootstrap_output_excluded](workflows/assert_bootstrap_output_excluded.md) - entry: `publication_snapshot.assert_bootstrap_output_excluded`
 - [audit_knowledge_stream](workflows/audit_knowledge_stream.md) - entry: `knowledge_stream_audit.audit_knowledge_stream`
@@ -1314,7 +1314,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [maintenance_report_from_captured](workflows/maintenance_report_from_captured.md) - entry: `maintenance_service.maintenance_report_from_captured`
 - [maintenance_reuse_check](workflows/maintenance_reuse_check.md) - entry: `knowledge_reuse.maintenance_reuse_check`
 - [maintenance_transfers_from_page_plan](workflows/maintenance_transfers_from_page_plan.md) - entry: `maintenance_evidence.maintenance_transfers_from_page_plan`
-- [maintenance_write_operation](workflows/maintenance_write_operation.md) - entry: `maintenance_protocol.maintenance_write_operation`
 - [manifest_content](workflows/manifest_content.md) - entry: `team._manifest_content`
 - [mark_recovery_complete](workflows/mark_recovery_complete.md) - entry: `maintenance_recovery._mark_recovery_complete`
 - [merge_explicit_consumed_input](workflows/merge_explicit_consumed_input.md) - entry: `knowledge_orchestration._merge_explicit_consumed_input`
@@ -1328,6 +1327,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [native_prose_coherent](workflows/native_prose_coherent.md) - entry: `maintenance_service._native_prose_coherent`
 - [normalize_task_request](workflows/normalize_task_request.md) - entry: `task_contract.normalize_task_request`
 - [observe_requirement](workflows/observe_requirement.md) - entry: `task_evidence.observe_requirement`
+- [plan](workflows/plan.md) - entry: `module_retirement.plan`
 - [plan_generated_source_repairs](workflows/plan_generated_source_repairs.md) - entry: `sync_generated_sections.plan_generated_source_repairs`
 - [plan_page_transitions](workflows/plan_page_transitions.md) - entry: `sync_transitions.plan_page_transitions`
 - [plan_retirement](workflows/plan_retirement.md) - entry: `historical_retirement.plan_retirement`
@@ -1393,6 +1393,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [released_inputs](workflows/released_inputs.md) - entry: `historical_retirement.released_inputs`
 - [released_revivals](workflows/released_revivals.md) - entry: `sync_transitions._released_revivals`
 - [remove_deselected_file_pages](workflows/remove_deselected_file_pages.md) - entry: `sync_runtime._remove_deselected_file_pages`
+- [report_storage](workflows/report_storage.md) - entry: `doctor_cmd._report_storage`
 - [resolve_call](workflows/resolve_call.md) - entry: `extraction_service._resolve_call`
 - [resolve_call_observation](workflows/resolve_call_observation.md) - entry: `extraction_service._resolve_call_observation`
 - [resolve_conflicts](workflows/resolve_conflicts.md) - entry: `team.resolve_conflicts`
@@ -1400,6 +1401,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [restore_pruned_storage](workflows/restore_pruned_storage.md) - entry: `knowledge_storage_lifecycle.restore_pruned_storage`
 - [retain_recovery_catalogs](workflows/retain_recovery_catalogs.md) - entry: `maintenance_recovery._retain_recovery_catalogs`
 - [retained_page_repairs](workflows/retained_page_repairs.md) - entry: `sync_transitions._retained_page_repairs`
+- [retire](workflows/retire.md) - entry: `module_retirement.retire`
 - [review_cmd_flow](workflows/review_cmd_flow.md) - entry: `review_cmd.run`
 - [review_records](workflows/review_records.md) - entry: `knowledge_storage_diagnostics._review_records`
 - [review_storage](workflows/review_storage.md) - entry: `knowledge_storage_diagnostics.review_storage`
@@ -1418,7 +1420,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [save_governance](workflows/save_governance.md) - entry: `knowledge_governance.save_governance`
 - [save_migration_progress](workflows/save_migration_progress.md) - entry: `migrate_runtime._save_migration_progress`
 - [save_record](workflows/save_record.md) - entry: `bootstrap_recovery._save_record`
-- [save_recovery_catalog](workflows/save_recovery_catalog.md) - entry: `maintenance_recovery._save_recovery_catalog`
+- [save_recovery_catalog](workflows/save_recovery_catalog.md) - entry: `maintenance_recovery.save_recovery_catalog`
 - [save_recovery_snapshot](workflows/save_recovery_snapshot.md) - entry: `maintenance_protocol.save_recovery_snapshot`
 - [scan_python_files](workflows/scan_python_files.md) - entry: `python_extractor._scan_python_files`
 - [search_prevalidated_roots](workflows/search_prevalidated_roots.md) - entry: `search_service.search_prevalidated_roots`
@@ -1429,7 +1431,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [source_path_diagnostics](workflows/source_path_diagnostics.md) - entry: `source_path_diagnostics.source_path_diagnostics`
 - [stabilize_revision_only_noop](workflows/stabilize_revision_only_noop.md) - entry: `knowledge_orchestration._stabilize_revision_only_noop`
 - [stage_publication_documents](workflows/stage_publication_documents.md) - entry: `publication._stage_publication_documents`
-- [staged_write_basis](workflows/staged_write_basis.md) - entry: `sync_runtime._staged_write_basis`
 - [status_cmd_flow](workflows/status_cmd_flow.md) - entry: `status_cmd.run`
 - [storage_report](workflows/storage_report.md) - entry: `knowledge_storage_diagnostics._storage_report`
 - [sync_run_options_from_request](workflows/sync_run_options_from_request.md) - entry: `sync_runtime._sync_run_options_from_request`

@@ -108,21 +108,21 @@ sequenceDiagram
     participant p9 as read_guarded (src/llm_wiki_engine/knowledge_storage_io.py)
     participant p10 as storage_writer_lock
     participant p11 as validate_maintenance_adoption
-    participant p12 as canonical_bytes
-    participant p13 as _capture_spooled_wiki
+    participant p12 as captured_wiki_files
+    participant p13 as canonical_bytes
     participant p14 as _validate_refresh_artifact_basis
     participant p15 as _native_source_snapshot_preflight
-    participant p16 as _generation_input_paths
-    participant p17 as _recovery_directory
+    participant p16 as _recovery_directory
+    participant p17 as _generation_input_paths
     participant p18 as _collect_runtime
     participant p19 as _retained_empty_paths
     participant p20 as _page_maps
     participant p21 as _runtime_generation_options
     participant p22 as _evaluate_runtime_surface
-    participant p23 as _markdown_hashes
-    participant p24 as save_recovery_snapshot
-    participant p25 as finalize_runtime_knowledge
-    participant p26 as mark_recovery_complete
+    participant p23 as save_recovery_snapshot
+    participant p24 as _markdown_hashes
+    participant p25 as mark_recovery_complete
+    participant p26 as finalize_runtime_knowledge
     participant p27 as retain_recovery_catalogs
     participant p28 as collect_runtime_repository_evidence
     participant p29 as nullcontext
@@ -138,30 +138,30 @@ sequenceDiagram
     p1->>p9: read_guarded (src/llm_wiki_engine/knowledge_storage_io.py)
     p2->>p10: storage_writer_lock
     p1->>p11: validate_maintenance_adoption
-    p1->>p12: canonical_bytes
-    p2->>p13: _capture_spooled_wiki
+    p2->>p12: captured_wiki_files
+    p1->>p13: canonical_bytes
     p3->>p14: _validate_refresh_artifact_basis
     p3->>p15: _native_source_snapshot_preflight
-    p3->>p16: _generation_input_paths
-    p2->>p17: _recovery_directory
+    p2->>p16: _recovery_directory
+    p3->>p17: _generation_input_paths
     p3->>p18: _collect_runtime
     p3->>p19: _retained_empty_paths
     p3->>p20: _page_maps
     p3->>p21: _runtime_generation_options
     p3->>p22: _evaluate_runtime_surface
-    p3->>p23: _markdown_hashes
-    p2->>p24: save_recovery_snapshot
-    p3->>p25: finalize_runtime_knowledge
-    p2->>p26: mark_recovery_complete
+    p2->>p23: save_recovery_snapshot
+    p3->>p24: _markdown_hashes
+    p2->>p25: mark_recovery_complete
+    p3->>p26: finalize_runtime_knowledge
     p2->>p27: retain_recovery_catalogs
     p3->>p28: collect_runtime_repository_evidence
     p0-->>p29: nullcontext
     p1-->>p30: path.exists (src/llm_wiki_engine/maint…l.py:load_adoption_marker)
 ```
 
-> Call sequence diagram shows 30 of 4692 interactions; 4662 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 4755 interactions; 4725 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1573 (1572 omitted); unresolved 1 of 1208 (1207 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1611 (1610 omitted); unresolved 1 of 1222 (1221 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -175,7 +175,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/host.py:current_host` | 13 | - | unresolved | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_absolute_path` | 3 | [src/llm_wiki_engine/knowledge_storage.py](../modules/knowledge_storage.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_absolute_path` | 3 | - | unresolved | 3 |
-> Omission summary shows 8 of 1184 groups; 1176 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 1193 groups; 1185 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -188,9 +188,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1912; effect analysis evaluated: 1217, partial: 81, unavailable: 614. Counts include steps omitted from the displayed trace.
+Source steps: 1923; effect analysis evaluated: 1226, partial: 81, unavailable: 616. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1298 source steps with known totals: observed: 7597, emitted: 7270, omitted: 327. Unavailable totals are excluded.
+Collector observations for 1307 source steps with known totals: observed: 7674, emitted: 7345, omitted: 329. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

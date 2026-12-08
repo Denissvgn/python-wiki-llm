@@ -1,6 +1,6 @@
 # _BootstrapGenerationResult
 
-**Location:** `src/llm_wiki_cli/services/bootstrap_runtime.py:4910`
+**Location:** `src/llm_wiki_cli/services/bootstrap_runtime.py:4911`
 **Kind:** Class
 **Bases:** —
 **Module:** [bootstrap_runtime](../modules/bootstrap_runtime.md)
