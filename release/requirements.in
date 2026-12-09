@@ -14,5 +14,5 @@ urllib3==2.8.0
 # Retain the patched CA bundle used by release tooling.
 certifi==2026.10.19
 # Patched dependencies for the Python 3.13 release-tooling profile.
-filelock==4.2.1
+filelock==4.3.3
 msgpack==1.2.3

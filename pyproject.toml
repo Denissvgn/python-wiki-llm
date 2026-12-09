@@ -34,7 +34,7 @@ publication = []
 # Exact counting uses local tokenizer JSON. Its secure dependency line requires 3.11+.
 tokens = [
     "tokenizers>=0.22,<0.23; python_version >= '3.11'",
-    "filelock>=4.2.1; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
 ]
 dev = [
     "pip==26.2.2",
