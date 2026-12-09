@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-09
+
+### Added
+
+- `llm-wiki doctor --storage` reports native storage retention, whether the
+  storage audit inspected everything, and the cleanup actions available.
+
+### Fixed
+
+- A forced `sync` removes the generated module pages of deleted source files,
+  including pages it had already marked stale. Before, it only deprecated
+  them, so `lint --strict` failed and no further sync cleared the failure.
+  Authored pages and pages still linked from runbooks are kept, including
+  links written over several lines or with different letter case. The log
+  lists each removed page.
+- `sync` checks the size of the recovery catalog before it writes any wiki
+  data. When a large wiki would exceed the catalog's limit, the error names
+  the catalog and how to preview cleanup, and the wiki is left unchanged.
+  Before, the sync failed with "Recovery catalog exceeds its metadata bound"
+  part way through and left page-move data behind.
+- A new symbol with the same name as a renamed one no longer blocks `sync`
+  with `semantic-section-transfer-unconfirmed`. When the rename is proven,
+  the page keeps its maintenance record and review history. When the source
+  or authored evidence is ambiguous, the error names the affected record and
+  how to retry.
+- `knowledge prune-storage` can run in several recoverable batches. A saved
+  plan with nothing to remove now directs you to preview the namespace again.
+- Both GitHub Action runtime locks include the Markdown parser.
+
 ### Security
 
 - The `tokens` extra now requires filelock 4.3.0 or later. That release fixes
@@ -2306,7 +2335,8 @@ surface backfill](https://github.com/Denissvgn/python-wiki-llm/issues/10).
 - **Cross-platform locking** — fcntl on POSIX, msvcrt on Windows
 - **CI** — GitHub Actions matrix (Python 3.9–3.13, Linux/macOS/Windows) + PyPI publish on tag
 
-[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.2.0...HEAD
+[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.3.0...HEAD
+[6.3.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.1.1...v6.2.0
 [6.1.1]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.0.0...v6.1.0
