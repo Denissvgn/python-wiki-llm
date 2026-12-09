@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TypeScript extractor helper now installs minimatch 11.0.10, which fixes
   GHSA-3924-r96c-gp9w. Because the helper's locked dependencies changed, an
   existing managed helper cache is prepared again on first use.
+- The Rust extractor helper now builds with serde_json 1.0.157, which fixes
+  RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Because the
+  helper's locked dependencies changed, an existing managed Rust helper is
+  built again on first use.
 
 ## [6.2.0] - 2026-11-29
 

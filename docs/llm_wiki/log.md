@@ -5451,3 +5451,19 @@ Existing permissions, validation bounds and native authority remain separate.
 - Pages deprecated: 0
 - Semantic fields preserved: 189
 - Moved entities: none
+
+## 2026-12-09
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.3.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:111851499693e1770c25ea1ffe6b03cfaa317493321bfe734635cc82c0613390`
+- Pages created: 0
+- Pages updated: 0
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 1959
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
