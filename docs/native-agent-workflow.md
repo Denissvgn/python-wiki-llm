@@ -177,7 +177,11 @@ The next two steps are optional and independent of each other.
    generated wiki files and run `knowledge git-check --base origin/main` and
    `lint` instead. Refresh the wiki on the trunk after each merge with
    `sync --prune-storage --verify`, and add `--require-fresh` to the checks
-   of that job. See [Wiki ownership](cli-reference.md#wiki-ownership).
+   of that job. Refreshing after each merge keeps each refresh under the
+   sync's 50-file safety limit. A refresh that still exceeds it stops and
+   needs a reviewed `--force` run, so don't save refreshes up for a release
+   cut. See [Wiki ownership](cli-reference.md#wiki-ownership) and
+   [Broad refreshes](cli-reference.md#broad-refreshes).
 
 5. **Adopt the fine storage profile** to make each refresh small. Do this
    only after step 1 is complete everywhere, because earlier releases refuse

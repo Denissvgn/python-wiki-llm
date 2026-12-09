@@ -2095,8 +2095,10 @@ Under trunk ownership:
 - `knowledge git-check --base REF` fails when such a branch changed a
   generated wiki path.
 
-Refresh the wiki from the trunk after merging. One refresh covers every
-change merged since the previous one:
+Refresh the wiki from the trunk after each merge, for example from a job
+that runs on every push to the trunk. A refresh covers every change merged
+since the previous one, so the longer refreshes wait, the larger each one
+becomes:
 
 ```bash
 git switch -C llm-wiki/refresh origin/main
@@ -2106,12 +2108,56 @@ llm-wiki knowledge git-check --wiki-dir docs/llm_wiki --staged
 ```
 
 `--verify` runs the strict checks on the written wiki in the same run, with
-`--require-fresh` applied, and reuses the sync's cached extraction. A sync
-that would change an unusually large share of the wiki still stops and asks
-for `--force`, so no separate preview is needed. Commit the wiki directory on
-its own and deliver it through the project's usual review. Until it lands, the wiki on the trunk
-describes an earlier commit; freshness reports name the sources that changed
-since then.
+`--require-fresh` applied, and reuses the sync's cached extraction. No
+separate preview is needed: a refresh that is too broad stops on its own (see
+[Broad refreshes](#broad-refreshes)). Commit the wiki directory on its own and
+deliver it through the project's usual review. Until it lands, the wiki on the
+trunk describes an earlier commit; freshness reports name the sources that
+changed since then.
+
+#### Broad refreshes
+
+A writing sync stops before it changes anything when it would affect more
+than 50 source files. Once the manifest records at least 10 source files, it
+also stops when it would affect more than 30% of them. Infrastructure sources
+and newly created surface pages have the same limits. The limits are fixed
+and team policy cannot change them. The sync exits with status 1, counts the
+affected files by reason (new, changed, metadata-only, removed, moved,
+page-renamed, and files that a newer llm-wiki release regenerates), and
+prints a preview command.
+
+Refreshing after each merge keeps most refreshes under these limits. A
+refresh can still be broad in three cases: after a merge that touched many
+files, after upgrading llm-wiki, or when several merges are refreshed
+together, for example at a release cut. Run a broad refresh as a separate,
+approved step:
+
+1. Preview it with the command the refusal printed. That is the same sync
+   with `--dry-run` and without `--prune-storage`, `--verify` and `--force`.
+   For the refresh above:
+
+   ```bash
+   llm-wiki sync --dry-run --src-dir . --wiki-dir docs/llm_wiki
+   ```
+
+   It lists the planned changes and ends with `requires --force: yes`.
+   Nothing is written.
+2. Have whoever approves broad writes in your project review that preview.
+   llm-wiki never applies `--force` on its own. The preview is not an approval
+   token either, because the forced run plans again from the checkout it runs
+   in. Run it from the commit that was reviewed.
+3. Run the refresh with `--force` added:
+
+   ```bash
+   llm-wiki sync --prune-storage --verify --force --src-dir . --wiki-dir docs/llm_wiki
+   ```
+
+4. Stage the wiki directory and run `knowledge git-check --staged` as above,
+   then commit the result on its own.
+
+The approval can hold up a release, so don't leave the refresh for the
+release's closing step. Refresh after each merge, or run the broad refresh
+and get its approval before the cut.
 
 Every reader and writer must run a release that knows the `ownership` key.
 Older releases reject the policy file.
