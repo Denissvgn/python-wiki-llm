@@ -134,6 +134,12 @@ options. It writes the wiki, removes unreferenced storage and runs the strict
 checks once. Skip the separate preview and the repeat preview. Then stage the
 wiki directory alone and require `git-check --staged` to succeed.
 
+If the refresh stops at the broad-change safety limit (exit status 1, more
+than 50 affected source files or more than 30% of the manifest), do not add
+`--force` on your own. Report the affected counts and the preview command the
+refusal printed, and ask the owner to approve. Only after that approval, rerun
+the same refresh with `--force` from the same commit.
+
 ## Governance and external-workspace boundaries
 
 An ignored `.llm-wiki-governance.json` is not protected by version control.
