@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v4.schema.json",
   "title": "Budgeted context response with compact source metadata",
-  "description": "A response to an llm-wiki-context/v4 request. It is a packet success, an invalid request, or a cannot-fit refusal. Resolve referenced schemas from the published schema set. Digest bindings, request and counter agreement, change evidence, accounting inequalities, and semantic packet validation require additional checks.",
+  "description": "A response to an llm-wiki-context/v4 request. It is a packet success, a request error, or a cannot-fit refusal. Resolve referenced schemas from the published schema set. Digest bindings, request and counter agreement, change evidence, accounting inequalities, and semantic packet validation require additional checks.",
   "type": "object",
   "properties": {
     "protocol": {
@@ -29,7 +29,7 @@
   "else": {
     "oneOf": [
       {
-        "$ref": "#/$defs/invalid_request"
+        "$ref": "#/$defs/request_error"
       },
       {
         "$ref": "#/$defs/cannot_fit"
@@ -162,7 +162,7 @@
       ],
       "additionalProperties": false
     },
-    "invalid_request": {
+    "request_error": {
       "type": "object",
       "properties": {
         "protocol": {
@@ -172,7 +172,49 @@
           "const": false
         },
         "error": {
-          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/invalid_request/properties/error"
+          "oneOf": [
+            {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/invalid_request/properties/error"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "const": "knowledge-required-unavailable"
+                },
+                "field": {
+                  "const": "knowledge_mode"
+                },
+                "mode": {
+                  "const": "required"
+                },
+                "availability": {
+                  "enum": [
+                    "ready",
+                    "absent",
+                    "degraded",
+                    "unsupported"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "mutation_permitted": {
+                  "const": false
+                }
+              },
+              "required": [
+                "availability",
+                "code",
+                "field",
+                "mode",
+                "mutation_permitted",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "required": [

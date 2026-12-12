@@ -110,7 +110,10 @@ def export_context_metadata(
         raise ValueError("output must not be a source selection profile")
     details = recover_source_metadata(packet, captured_source_priorities(captured, request))
     data = compact_line_bytes(details)
-    assert_bootstrap_output_excluded(captured.source_root, destination.parent, {destination.name: data})
+    assert_bootstrap_output_excluded(
+        captured.source_root, destination.parent, {destination.name: data},
+        source_snapshot=captured.source_snapshot,
+    )
     assert_budget_read_unchanged(captured)
     atomic_write_private_bytes(destination, data, expected_existing=None)
     return cast(ContextMetadataDetails, details)

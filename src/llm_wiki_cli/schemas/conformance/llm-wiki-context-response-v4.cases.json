@@ -329,6 +329,39 @@
       }
     },
     {
+      "name": "required-knowledge-unavailable",
+      "valid": true,
+      "document": {
+        "protocol": "llm-wiki-context/v4",
+        "ok": false,
+        "error": {
+          "code": "knowledge-required-unavailable",
+          "field": "knowledge_mode",
+          "mode": "required",
+          "availability": "absent",
+          "reason": "knowledge-projection-not-present",
+          "mutation_permitted": false
+        }
+      }
+    },
+    {
+      "name": "required-knowledge-with-recovery-command",
+      "valid": false,
+      "document": {
+        "protocol": "llm-wiki-context/v4",
+        "ok": false,
+        "error": {
+          "code": "knowledge-required-unavailable",
+          "field": "knowledge_mode",
+          "mode": "required",
+          "availability": "absent",
+          "reason": "knowledge-projection-not-present",
+          "mutation_permitted": false,
+          "recovery_command": "llm-wiki sync --src-dir ."
+        }
+      }
+    },
+    {
       "name": "legacy-packet-version",
       "valid": false,
       "document": {

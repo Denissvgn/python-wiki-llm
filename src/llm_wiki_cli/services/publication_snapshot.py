@@ -7,7 +7,7 @@ from copy import deepcopy
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from llm_wiki_engine.contracts import GOVERNANCE_EXTENSION_KEY, SECTION_OWNERSHIP_EXTENSION_KEY
 from llm_wiki_engine.io import decode_markdown_bytes
@@ -22,6 +22,9 @@ from llm_wiki_engine.maintenance_protocol import guard_maintenance_owner
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from llm_wiki_engine.wiki_surface import collect_wiki_pages
 from llm_wiki_engine.validation import require_portable_relative_path
+
+if TYPE_CHECKING:
+    from .source_snapshot import SourceSnapshot
 
 
 PUBLICATION_SNAPSHOT_SCHEMA_VERSION = "llm-wiki-publication-snapshot/v1"
@@ -40,14 +43,18 @@ def _output_payload_path(value: object) -> str:
 
 
 def assert_bootstrap_output_excluded(
-    source_root: Path, destination: Path, files: Mapping[str, bytes]
+    source_root: Path,
+    destination: Path,
+    files: Mapping[str, bytes],
+    *,
+    source_snapshot: SourceSnapshot | None = None,
 ) -> None:
     """Reject future output files that would become bootstrap producer inputs.
 
     Only prospective source, infrastructure, package or selection inputs need
     an exclusion. Ordinary Markdown and public media remain usable beneath a
-    source root. This reads the consumer's current selection; it never edits
-    ignore rules or silently adds an exclusion.
+    source root. Use the selection captured by the caller when supplied.
+    Otherwise read the consumer's current default selection.
     """
     from ..config import EXCLUDED_DIRS, GitIgnoreMatcher, is_agent_worktree_path
     from .source_snapshot import (
@@ -101,9 +108,13 @@ def assert_bootstrap_output_excluded(
             prospective.append((relative, language))
     if not prospective:
         return
-    snapshot = build_source_snapshot(
-        source, respect_ignores=True, respect_discovery=True, coherent=True
-    )
+    snapshot = source_snapshot
+    if snapshot is None:
+        snapshot = build_source_snapshot(
+            source, respect_ignores=True, respect_discovery=True, coherent=True
+        )
+    elif snapshot.root != source:
+        raise ValueError("Bootstrap output requires a source snapshot of the same root")
     ignored = GitIgnoreMatcher(list(snapshot.gitignore_rules))
     for relative, language in prospective:
         name = relative.as_posix()

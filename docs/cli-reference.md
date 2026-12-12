@@ -1714,6 +1714,8 @@ v3 packet and final newline. Exact mode requires `--budget-mode exact`,
 `--tokenizer FILE` and the optional `agent-wiki-cli[tokens]` dependency.
 If required evidence cannot fit, the command exits `3` with empty stdout,
 leaves the output untouched and reports refusal v2 on stderr.
+If `--knowledge-mode required` cannot obtain qualified knowledge, the command
+exits `1` and reports `knowledge-required-unavailable` on stderr.
 
 The second command accepts a canonical successful envelope up to 16 MiB.
 Use the same source, wiki, selection and comparison settings as the original
@@ -1725,6 +1727,7 @@ This separate read needs no token counter and spends none of the packet budget.
 
 For `--request`, Python `api.build_budgeted_context` and MCP
 `build_budgeted_context`, supply all semantic options in the request object.
+Use unique JSON keys and keep the v4 request within 1 MiB.
 
 ```json
 {

@@ -112,6 +112,12 @@ _MAX_KNOWLEDGE_CONCEPTS = context_request_format.CONTEXT_KNOWLEDGE_CONCEPT_LIMIT
 _MAX_KNOWLEDGE_PAGES = context_request_format.CONTEXT_KNOWLEDGE_PAGE_LIMIT
 _MAX_KNOWLEDGE_RELATIONSHIPS = context_request_format.CONTEXT_KNOWLEDGE_RELATIONSHIP_LIMIT
 _MAX_KNOWLEDGE_PACKET_BYTES = 2 * 1024 * 1024
+#: Preferred detail first, followed by the allowed reductions for each tier.
+SOURCE_DETAIL_LEVELS = MappingProxyType({
+    "high": ("deep", "slim", "summary"),
+    "medium": ("slim", "summary"),
+    "low": ("summary",),
+})
 _LIMITATION_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _COVERAGE_LIMITATION_RE = re.compile(r"^[a-z][a-z0-9]*(?:[/-][a-z0-9]+)*$")
 _PORTABLE_URI_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20]*$")
@@ -881,6 +887,7 @@ def _validate_response(
             priorities = validate_source_metadata(data, basis=basis)
         except SourceMetadataError as exc:
             raise ContextPacketMalformedError(exc.field, exc.message) from exc
+        _validate_compact_downgrades(data)
         # Filters and control inputs can leave some snapshot paths unclassified.
         if data["bounds"]["files"]["total"] > basis["source_snapshot"]["input_count"]:
             raise ContextPacketMalformedError(
@@ -916,6 +923,24 @@ def _validate_response(
     if priorities is not None:
         _validate_explicit_knowledge_response(
             data["knowledge"], request, source_priorities=priorities,
+        )
+
+
+def _validate_compact_downgrades(response: Mapping[str, Any]) -> None:
+    """Tie the declared reductions to each source's preferred detail level."""
+    expected: dict[str, str] = {}
+    for path, row in response["files"].items():
+        levels = SOURCE_DETAIL_LEVELS[row["priority"]]
+        detail = row.get("detail")
+        if detail not in levels:
+            raise ContextPacketMalformedError(
+                f"response.files.{path}.detail", "must name a supported detail level for this priority",
+            )
+        if detail != levels[0]:
+            expected[path] = detail
+    if response["downgraded_files"] != expected:
+        raise ContextPacketMalformedError(
+            "response.downgraded_files", "must disclose exactly the reduced source detail levels",
         )
 
 

@@ -1,5 +1,6 @@
 """Compact CLI/Python/MCP parity and the explicit detail export boundary."""
 
+import io
 import json
 import sys
 from typing import TypedDict
@@ -151,6 +152,94 @@ def test_compact_request_conflicts_fail_before_capture(tmp_path, monkeypatch, ca
     validate_budgeted_context_response(response)
 
 
+@pytest.mark.parametrize("old,new", [
+    ('"budget_tokens": 8000', '"budget_tokens": 1, "budget_tokens": 8000'),
+    ('"budget_mode": "estimated"', '"budget_mode": "exact", "budget_mode": "estimated"'),
+    ('"paths": [', '"paths": ["private/path.py"], "paths": ['),
+    ('"protocol": "llm-wiki-context/v4"', '"protocol": "llm-wiki-context/v3", "protocol": "llm-wiki-context/v4"'),
+    ('"protocol": "llm-wiki-context/v4"', '"protocol": "llm-wiki-context/v4", "protocol": "llm-wiki-context/v3"'),
+])
+def test_compact_request_rejects_duplicate_members_before_capture(tmp_path, monkeypatch, capsys, old, new):
+    monkeypatch.chdir(tmp_path)
+    fixture = build_metadata_fixture(tmp_path, 1)
+    raw = json.dumps(fixture.request(**_COMPACT))
+    assert old in raw
+    monkeypatch.setattr(sys, "stdin", io.StringIO(raw.replace(old, new, 1)))
+    monkeypatch.setattr(context_budget, "capture_budget_read", lambda *_a, **_kw: pytest.fail("capture started"))
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli(monkeypatch, "context", *_ROOT_FLAGS, "--request", "-")
+
+    assert stopped.value.code == 1
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    response = json.loads(streams.err)
+    assert response == {
+        "protocol": _COMPACT["protocol"],
+        "ok": False,
+        "error": {"code": "invalid_request", "message": "Duplicate JSON field", "field": "request"},
+    }
+    validate_budgeted_context_response(response)
+
+
+def test_compact_request_does_not_echo_invalid_field_name(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    fixture = build_metadata_fixture(tmp_path, 1)
+    private = str(tmp_path / "private-config.json")
+    request = fixture.request(**_COMPACT, **{private: True})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request)))
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli(monkeypatch, "context", *_ROOT_FLAGS, "--request", "-")
+
+    assert stopped.value.code == 1
+    streams = capsys.readouterr()
+    assert streams.out == "" and private not in streams.err
+    response = json.loads(streams.err)
+    assert response["error"]["code"] == "invalid_request"
+    validate_budgeted_context_response(response)
+
+
+@pytest.mark.parametrize("request_input", [False, True])
+def test_compact_required_knowledge_reports_sanitized_stderr_only(
+    tmp_path, monkeypatch, capsys, request_input,
+):
+    monkeypatch.chdir(tmp_path)
+    fixture = build_metadata_fixture(tmp_path, 1)
+    output = tmp_path / "packet.json"
+    output.write_bytes(b"existing output")
+    if request_input:
+        request = fixture.request(**_COMPACT, knowledge_mode="required")
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request)))
+        args = ["--request", "-"]
+    else:
+        args = ["--source-metadata", "compact", "--format", "packet", "--budget-mode",
+                "estimated", "--budget", "8000", "--knowledge-mode", "required"]
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli(
+            monkeypatch, "context", *args, "--src-dir", str(fixture.source_root),
+            "--wiki-dir", str(fixture.wiki_root), "--output", str(output),
+        )
+
+    assert stopped.value.code == 1
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    assert json.loads(streams.err) == {
+        "protocol": _COMPACT["protocol"],
+        "ok": False,
+        "error": {
+            "code": "knowledge-required-unavailable",
+            "field": "knowledge_mode",
+            "mode": "required",
+            "availability": "absent",
+            "reason": "knowledge-projection-not-present",
+            "mutation_permitted": False,
+        },
+    }
+    assert output.read_bytes() == b"existing output"
+
+
 @pytest.mark.parametrize("flags", [[], ["--format", "packet"], ["--budget-mode", "estimated"]])
 def test_compact_flag_requires_complete_explicit_options(tmp_path, monkeypatch, capsys, flags):
     monkeypatch.chdir(tmp_path)
@@ -265,6 +354,38 @@ def test_export_protects_live_input_directories(tmp_path, monkeypatch, destinati
     with pytest.raises(api.InvalidRequestError, match="output"):
         api.export_context_metadata(input_path, destination, **_ROOTS)
     assert not (tmp_path / destination).exists()
+
+
+def test_export_protects_sources_from_the_active_selection_override(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "src"
+    for folder in ("api", "lib"):
+        root = source / folder
+        root.mkdir(parents=True)
+        (root / "app.py").write_text("class Example: pass\n", encoding="utf-8")
+    (source / ".llm-wiki").mkdir()
+    for profile, folder in ((".llm-wiki/source-selection.json", "lib"), ("custom.json", "api")):
+        (source / profile).write_bytes(compact_line_bytes({
+            "schema_version": "llm-wiki-source-selection/v1",
+            "include": [folder],
+            "exclude": [],
+        }))
+    request = {
+        **_COMPACT, "format": "packet", "budget_mode": "estimated", "budget_tokens": 8_000,
+        "changes": {"mode": "paths", "paths": ["api/app.py"]},
+    }
+    packet = api.build_budgeted_context(request=request, source_selection="custom.json", **_ROOTS)
+    assert packet.ok
+    input_path = tmp_path / "packet.json"
+    input_path.write_bytes(packet.rendered.encode("utf-8"))
+    rejected = source / "api/details.py"
+    with pytest.raises(api.InvalidRequestError, match="would become a bootstrap source input"):
+        api.export_context_metadata(input_path, rejected, source_selection="custom.json", **_ROOTS)
+    assert not rejected.exists()
+    output = source / "api/details.json"
+    details = api.export_context_metadata(input_path, output, source_selection="custom.json", **_ROOTS)
+    assert details["source_priorities"] == {"api/app.py": "high"}
+    assert output.read_bytes() == compact_line_bytes(details)
 
 
 def test_export_rechecks_live_anchors_after_encoding(tmp_path, monkeypatch):

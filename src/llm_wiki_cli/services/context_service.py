@@ -32,6 +32,7 @@ from llm_wiki_engine.host import current_host
 from llm_wiki_engine.path_policy import DEFAULT_WIKI_DIR, PathValidationError, validate_path, validate_source_root
 from llm_wiki_engine import wiki_surface
 from llm_wiki_engine.contracts import CONTEXT_BUDGET_PROTOCOL_VERSION, CONTEXT_COMPACT_PROTOCOL_VERSION
+from llm_wiki_engine.context_packet import SOURCE_DETAIL_LEVELS
 from llm_wiki_engine.context_request_format import (  # re-exported: format checks live there
     _CONCEPT_FILTER_KEYS as _CONCEPT_FILTER_KEYS,
     _CONTEXT_QUERY_LIMIT as _CONTEXT_QUERY_LIMIT,
@@ -388,19 +389,6 @@ _DETAIL_SERIALIZERS = {
     "summary": _summary_entry,
 }
 
-_PREFERRED_DETAILS = {
-    "high": "deep",
-    "medium": "slim",
-    "low": "summary",
-}
-
-_DETAIL_FALLBACKS = {
-    "high": ("deep", "slim", "summary"),
-    "medium": ("slim", "summary"),
-    "low": ("summary",),
-}
-
-
 # ── Budgeting ─────────────────────────────────────────────────────────
 
 
@@ -457,7 +445,7 @@ def _build_context_payload(
             selected_tokens = 0
             selected_detail = ""
 
-            for detail in _DETAIL_FALLBACKS[tier]:
+            for detail in SOURCE_DETAIL_LEVELS[tier]:
                 entry = _build_entry(file_data, tier, detail)
                 entry_tokens = _entry_tokens(fp, entry)
                 if used + entry_tokens <= budget:
@@ -472,7 +460,7 @@ def _build_context_payload(
 
             files_out[fp] = selected_entry
             used += selected_tokens
-            if selected_detail != _PREFERRED_DETAILS[tier]:
+            if selected_detail != SOURCE_DETAIL_LEVELS[tier][0]:
                 downgraded_files[fp] = selected_detail
 
     return {
@@ -968,6 +956,23 @@ def _graph_status(result: object, collection_key: str) -> str:
 # ── Wiki-as-Context protocol ──────────────────────────────────────────
 
 
+def _read_compact_protocol_request(raw: str) -> dict:
+    from llm_wiki_engine.request_json import parse_request
+    from .context_packet_builder import describe_context_packet_error
+
+    try:
+        data = parse_request(raw)
+    except ValueError as exc:
+        raise ProtocolRequestError(str(exc), "request", protocol=CONTEXT_COMPACT_PROTOCOL_VERSION) from exc
+    try:
+        return _validate_protocol_request(data)
+    except ProtocolRequestError as exc:
+        failure = describe_context_packet_error(exc)
+        raise ProtocolRequestError(
+            failure["message"], failure["details"]["field"], protocol=CONTEXT_COMPACT_PROTOCOL_VERSION,
+        ) from exc
+
+
 def _read_protocol_request(source: str, *, packet_defaults: bool = False) -> dict:
     """Read and validate a Wiki-as-Context protocol request."""
     try:
@@ -979,11 +984,26 @@ def _read_protocol_request(source: str, *, packet_defaults: bool = False) -> dic
     except OSError as exc:
         raise ProtocolRequestError(f"Could not read request: {exc}", "request") from exc
 
+    compact_request: dict[str, Any] | None = None
+
+    def recognize_protocol(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        nonlocal compact_request
+        data = dict(pairs)
+        # JSON objects are decoded inside out. Match only the root, but inspect
+        # every protocol declaration so duplicates cannot bypass strict parsing.
+        if any(key == "protocol" and value == CONTEXT_COMPACT_PROTOCOL_VERSION for key, value in pairs):
+            compact_request = data
+        return data
+
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=recognize_protocol)
     except json.JSONDecodeError as exc:
         raise ProtocolRequestError(f"Invalid JSON: {exc.msg}", "request") from exc
+    except (RecursionError, ValueError) as exc:
+        raise ProtocolRequestError("Invalid JSON request.", "request") from exc
 
+    if compact_request is not None and data is compact_request:
+        return _read_compact_protocol_request(raw)
     if packet_defaults and isinstance(data, dict) and "protocol" not in data:
         from .context_packet_builder import _normalized_request
 
@@ -3213,7 +3233,20 @@ def _emit_packet_error(error: BaseException, *, protocol: str = PROTOCOL_VERSION
     """Keep stdout empty on packet failure and emit bounded structured details."""
     from .context_packet_builder import describe_context_packet_error
 
-    if isinstance(error, KnowledgeRequiredUnavailableError):
+    if isinstance(error, KnowledgeRequiredUnavailableError) and protocol == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        payload = {
+            "protocol": protocol,
+            "ok": False,
+            "error": {
+                "code": error.code,
+                "field": "knowledge_mode",
+                "mode": "required",
+                "availability": error.availability,
+                "reason": error.reason,
+                "mutation_permitted": False,
+            },
+        }
+    elif isinstance(error, KnowledgeRequiredUnavailableError):
         payload = error.details
     else:
         failure = describe_context_packet_error(error)
@@ -3240,6 +3273,10 @@ def _packet_helper_diagnostics(protocol):
         try:
             yield
         except HelperPreparationError as exc:
+            _emit_packet_error(exc, protocol=protocol)
+        except KnowledgeRequiredUnavailableError as exc:
+            if protocol != CONTEXT_COMPACT_PROTOCOL_VERSION:
+                raise
             _emit_packet_error(exc, protocol=protocol)
 
 

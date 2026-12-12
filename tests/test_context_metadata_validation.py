@@ -170,6 +170,55 @@ def test_classified_total_is_bounded_by_snapshot_inputs_after_filtering(envelope
         packets.validate_context_packet(_seal(packet))
 
 
+def _detail_packet(envelope, priority, detail, reduced):
+    """Make all counts, commitments and truncation agree with the claimed downgrade."""
+    packet = envelope["packet"]
+    response = packet["response"]
+    path = "z_changed.py"
+    response["files"][path].update(priority=priority, detail=detail)
+    response["downgraded_files"] = {path: detail} if reduced else {}
+    response["bounds"]["files"].update(total=1, truncated=False)
+    response["truncated"] = reduced
+    response["source_metadata"] = SourceMetadataProjection({path: priority}, packet["basis"]).project(
+        response["files"], response["knowledge"],
+    )
+    packet["delivery"].update(
+        bounds=deepcopy(response["bounds"]), truncated=reduced,
+        limitations=packets._packet_limitations(response, packet["basis"]),
+    )
+    return _seal(packet)
+
+
+@pytest.mark.parametrize(("priority", "detail", "reduced"), [
+    ("high", "deep", False), ("high", "slim", True), ("high", "summary", True),
+    ("medium", "slim", False), ("medium", "summary", True), ("low", "summary", False),
+])
+def test_preferred_and_reduced_details_require_exact_disclosure(envelope, priority, detail, reduced):
+    assert packets.validate_context_packet(_detail_packet(envelope, priority, detail, reduced)).valid
+    forged = _detail_packet(envelope, priority, detail, not reduced)
+    with pytest.raises(packets.ContextPacketMalformedError, match="downgraded_files"):
+        packets.validate_context_packet(forged)
+    with pytest.raises(BudgetedContextResponseError, match="downgraded_files"):
+        validate_budgeted_context_response(envelope)
+
+
+@pytest.mark.parametrize(("priority", "detail"), [
+    ("medium", "deep"), ("low", "slim"), ("low", "deep"), ("high", None), ("high", []),
+])
+def test_unsupported_detail_or_upgrade_is_rejected(envelope, priority, detail):
+    with pytest.raises(packets.ContextPacketMalformedError, match="detail"):
+        packets.validate_context_packet(_detail_packet(envelope, priority, detail, False))
+
+
+@pytest.mark.parametrize("reduced", [True, False])
+def test_compact_file_requires_detail_even_if_downgrade_is_removed(envelope, reduced):
+    _detail_packet(envelope, "high", "slim", reduced)
+    packet = envelope["packet"]
+    del packet["response"]["files"]["z_changed.py"]["detail"]
+    with pytest.raises(packets.ContextPacketMalformedError, match="detail"):
+        packets.validate_context_packet(_seal(packet))
+
+
 def test_cross_version_digest_and_missing_canonical_defaults(envelope):
     packet = envelope["packet"]
     other = b"llm-wiki-qualified-context-packet/v2\0"
@@ -358,3 +407,42 @@ def test_cannot_fit_never_claims_output_or_legacy_diagnostics(path, value):
     parent[field] = value
     with pytest.raises(BudgetedContextResponseError):
         validate_budgeted_context_response(envelope)
+
+
+@pytest.fixture
+def unavailable():
+    return {
+        "protocol": CONTEXT_COMPACT_RESPONSE_PROTOCOL, "ok": False,
+        "error": {
+            "code": "knowledge-required-unavailable", "field": "knowledge_mode",
+            "mode": "required", "availability": "absent", "reason": "knowledge-projection-not-present",
+            "mutation_permitted": False,
+        },
+    }
+
+
+@pytest.mark.parametrize("availability", ["absent", "ready", "degraded", "unsupported"])
+def test_required_knowledge_unavailable_is_a_closed_v4_error(unavailable, availability):
+    unavailable["error"]["availability"] = availability
+    validate_budgeted_context_response(unavailable)
+    with pytest.raises(BudgetedContextResponseError, match="code"):
+        validate_budgeted_context_response({**unavailable, "protocol": CONTEXT_BUDGET_RESPONSE_PROTOCOL})
+    with pytest.raises(BudgetedContextResponseError, match="accounting"):
+        validate_budgeted_context_response({**unavailable, "accounting": {}})
+    for key in unavailable["error"]:
+        incomplete = deepcopy(unavailable)
+        del incomplete["error"][key]
+        with pytest.raises(BudgetedContextResponseError):
+            validate_budgeted_context_response(incomplete)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("field", "knowledge"), ("mode", "auto"), ("availability", "not-evaluated"),
+    ("availability", []), ("mutation_permitted", 0), ("mutation_permitted", True),
+    ("reason", "some prose"), ("reason", "not-canonical-"), ("reason", ""),
+    ("recovery_command", "example"), ("fallback_evidence", []), ("message", "unavailable"),
+])
+def test_invalid_required_knowledge_error_is_rejected(unavailable, field, value):
+    unavailable["error"][field] = value
+    with pytest.raises(BudgetedContextResponseError):
+        validate_budgeted_context_response(unavailable)

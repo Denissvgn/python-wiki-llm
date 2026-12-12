@@ -130,7 +130,15 @@
       "type": "object",
       "properties": {
         "files": {
-          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/files"
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/files",
+          "additionalProperties": {
+            "properties": {
+              "detail": {
+                "enum": ["deep", "slim", "summary"]
+              }
+            },
+            "required": ["detail"]
+          }
         },
         "bounds": {
           "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/bounds"

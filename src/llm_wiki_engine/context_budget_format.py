@@ -1,7 +1,7 @@
 """Offline format checks for v3 and v4 budgeted context responses.
 
-A response is a budgeted context envelope, an invalid-request envelope or a
-cannot-fit refusal. These checks read no repository, wiki, knowledge state or
+A response is a budgeted context envelope, a request or knowledge error, or
+a cannot-fit refusal. These checks read no repository, wiki, knowledge state or
 token counter. A compact envelope additionally binds its changes and
 accounting to the normalized request and basis in its v3 packet. Comparing
 with the caller's request and recounting emitted text require the caller's
@@ -112,7 +112,7 @@ def _validate(document: object) -> None:
         _validate_success(data)
     elif ok is False:
         if isinstance(data.get("error"), Mapping):
-            _validate_invalid_request(data)
+            _validate_error(data)
         else:
             _validate_refusal(data)
     else:
@@ -332,9 +332,26 @@ def _validate_metadata(value: object) -> None:
         )
 
 
-def _validate_invalid_request(data: Mapping[str, Any]) -> None:
+def _validate_error(data: Mapping[str, Any]) -> None:
     _exact(data, {"protocol", "ok", "error"}, frozenset(), "response")
     error = _object(data["error"], "response.error")
+    if (
+        data["protocol"] == CONTEXT_COMPACT_PROTOCOL_VERSION
+        and error.get("code") == context_response_format._KNOWLEDGE_REQUIRED_UNAVAILABLE
+    ):
+        _exact(
+            error, {"code", "field", "mode", "availability", "reason", "mutation_permitted"},
+            frozenset(), "response.error",
+        )
+        if error["field"] != "knowledge_mode" or error["mode"] != "required":
+            raise BudgetedContextResponseError("response.error: only required knowledge can be unavailable")
+        availability = error["availability"]
+        if not isinstance(availability, str) or availability not in context_response_format._AVAILABILITY:
+            raise BudgetedContextResponseError("response.error.availability: unsupported availability")
+        context_packet._stable_code(error["reason"], "response.error.reason")
+        if error["mutation_permitted"] is not False:
+            raise BudgetedContextResponseError("response.error.mutation_permitted: must be false")
+        return
     if error.get("code") != "invalid_request":
         raise BudgetedContextResponseError(
             f"response.error.code: unsupported error code {error.get('code')!r}"
