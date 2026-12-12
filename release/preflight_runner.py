@@ -605,7 +605,8 @@ def stage_commands(
         environment = scratch / "contract-environment"
         env_python = str(_python(environment))
         command("create-contract-environment", (py, "-I", qualification, "create-venv", "--path", environment))
-        command("install-contract-source", (env_python, "-m", "pip", "install", "--no-cache-dir", str(candidate) + "[dev,tokens]"),
+        command("install-contract-source", (env_python, "-m", "pip", "install", "--no-cache-dir",
+                                            candidate / "src", str(candidate) + "[dev,tokens]"),
                 expected_prefix=environment, timeout=1200)
         contract_check(candidate, environment)
         return commands
@@ -626,6 +627,7 @@ def stage_commands(
                 "pip",
                 "install",
                 "--no-cache-dir",
+                candidate / "src",
                 str(candidate) + "[dev,tokens]",
             ),
             expected_prefix=environment,
