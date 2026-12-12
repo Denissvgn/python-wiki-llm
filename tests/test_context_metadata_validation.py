@@ -159,6 +159,17 @@ def test_resealed_mutations_still_fail(envelope, path, value):
         packets.validate_context_packet(_seal(packet, receipt=False))
 
 
+def test_classified_total_is_bounded_by_snapshot_inputs_after_filtering(envelope):
+    packet = envelope["packet"]
+    snapshot = packet["basis"]["source_snapshot"]
+    total = packet["response"]["bounds"]["files"]["total"]
+    snapshot["input_count"] = total + 1
+    assert packets.validate_context_packet(_seal(packet)).valid
+    snapshot["input_count"] = total - 1
+    with pytest.raises(packets.ContextPacketMalformedError, match="response.bounds.files.total"):
+        packets.validate_context_packet(_seal(packet))
+
+
 def test_cross_version_digest_and_missing_canonical_defaults(envelope):
     packet = envelope["packet"]
     other = b"llm-wiki-qualified-context-packet/v2\0"

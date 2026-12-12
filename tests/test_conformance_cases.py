@@ -29,6 +29,7 @@ from llm_wiki_engine.context_packet import (
 )
 from llm_wiki_cli.engine import (
     CONTEXT_BUDGET_RESPONSE_PROTOCOL,
+    CONTEXT_BUDGET_RESPONSE_PROTOCOLS,
     CONTEXT_RESPONSE_PROTOCOLS,
     ENGINE_CAPABILITIES_SCHEMA_VERSION,
     ENGINE_EVENT_SCHEMA_VERSION,
@@ -102,7 +103,7 @@ PYTHON_VALIDATORS: dict[str, Callable[[object], object]] = {
     CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION: _validate_packet_document,
     contracts.QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION: _validate_packet_document,
     **{protocol: validate_context_response for protocol in CONTEXT_RESPONSE_PROTOCOLS},
-    CONTEXT_BUDGET_RESPONSE_PROTOCOL: validate_budgeted_context_response,
+    **{protocol: validate_budgeted_context_response for protocol in CONTEXT_BUDGET_RESPONSE_PROTOCOLS},
     contracts.CONTEXT_METADATA_DETAILS_SCHEMA_VERSION: _validate_metadata_details,
     query_result_format.DOCUMENTATION_QUERY_SCHEMA_VERSION: (
         query_result_format.validate_documentation_query_result

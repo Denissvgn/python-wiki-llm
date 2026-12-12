@@ -881,6 +881,11 @@ def _validate_response(
             priorities = validate_source_metadata(data, basis=basis)
         except SourceMetadataError as exc:
             raise ContextPacketMalformedError(exc.field, exc.message) from exc
+        # Filters and control inputs can leave some snapshot paths unclassified.
+        if data["bounds"]["files"]["total"] > basis["source_snapshot"]["input_count"]:
+            raise ContextPacketMalformedError(
+                "response.bounds.files.total", "must not exceed the captured snapshot input count",
+            )
     else:
         _validate_full_response(data, request, packet_contract)
         if packet_contract.knowledge_mode_required:

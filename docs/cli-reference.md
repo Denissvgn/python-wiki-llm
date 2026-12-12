@@ -1690,6 +1690,60 @@ counter. Python callers use `llm_wiki_cli.api.build_budgeted_context(...)` with
 a trusted counter implementing `identity`, `exact`, and `count(text)`; the
 result contains the emitted `rendered` text, `accounting`, and `ok` status.
 
+### Compact source metadata and `context-metadata`
+
+If a large repository's path lists consume the budget, add
+`--source-metadata compact` to a packet request with an explicit budget mode.
+The packet keeps selected sources and native evidence. It summarizes source
+priorities and omissions in at most 1,024 UTF-8 bytes. Existing commands
+continue to return full metadata.
+
+From the source root, save the packet for a changed file named `app.py`.
+Use a fresh filename for the optional details export.
+
+```bash
+llm-wiki context --src-dir . --wiki-dir wiki --budget 8000 \
+  --budget-mode estimated --source-metadata compact --format packet \
+  --knowledge-mode auto --changed-path app.py --read-only --output packet.json
+llm-wiki context-metadata --input packet.json --output details.json \
+  --src-dir . --wiki-dir wiki
+```
+
+The first command counts the complete v4 envelope, including its qualified
+v3 packet and final newline. Exact mode requires `--budget-mode exact`,
+`--tokenizer FILE` and the optional `agent-wiki-cli[tokens]` dependency.
+If required evidence cannot fit, the command exits `3` with empty stdout,
+leaves the output untouched and reports refusal v2 on stderr.
+
+The second command accepts a canonical successful envelope up to 16 MiB.
+Use the same source, wiki, selection and comparison settings as the original
+read. The default wiki directory is `docs/llm_wiki`. Export verifies the
+current inputs and digest before writing the full priority map and sorted
+omitted paths to a new file in an existing directory. Choose a location
+outside the wiki and Git metadata that will not become a source input.
+This separate read needs no token counter and spends none of the packet budget.
+
+For `--request`, Python `api.build_budgeted_context` and MCP
+`build_budgeted_context`, supply all semantic options in the request object.
+
+```json
+{
+  "protocol": "llm-wiki-context/v4",
+  "format": "packet",
+  "source_metadata": "compact",
+  "budget_tokens": 8000,
+  "budget_mode": "estimated",
+  "knowledge_mode": "auto",
+  "changes": {"mode": "paths", "paths": ["app.py"]}
+}
+```
+
+MCP requires explicit changes and uses the host counter for exact mode.
+Detail export is local to the CLI and Python
+`api.export_context_metadata(input_path, output_path, src_dir=..., wiki_dir=...)`.
+See [compact packet validation](qualified-context-packets.md#budgeted-compact-packets)
+for the digest and freshness guarantees.
+
 ## `task-context`
 
 Gather evidence for explicit task requirements. Prefer task request v2 when
