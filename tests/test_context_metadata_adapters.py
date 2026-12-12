@@ -2,6 +2,7 @@
 
 import json
 import sys
+from typing import TypedDict
 
 import pytest
 
@@ -17,8 +18,18 @@ from tests.test_context_budget import ByteCounter
 from tests.test_context_metadata_validation import _seal
 
 
-_COMPACT = {"protocol": "llm-wiki-context/v4", "source_metadata": "compact"}
-_ROOTS = {"src_dir": "src", "wiki_dir": "wiki"}
+class _CompactOptions(TypedDict):
+    protocol: str
+    source_metadata: str
+
+
+class _WorkspaceRoots(TypedDict):
+    src_dir: str
+    wiki_dir: str
+
+
+_COMPACT: _CompactOptions = {"protocol": "llm-wiki-context/v4", "source_metadata": "compact"}
+_ROOTS: _WorkspaceRoots = {"src_dir": "src", "wiki_dir": "wiki"}
 _ROOT_FLAGS = ["--src-dir", "src", "--wiki-dir", "wiki"]
 
 
