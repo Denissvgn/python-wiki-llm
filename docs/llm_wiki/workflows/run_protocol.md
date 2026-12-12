@@ -12,9 +12,10 @@
 4. `context_request_format.ProtocolRequestError`
 5. `extraction_jobs.ExtractionJobRequest.resolved`
 6. `host.emit`
-7. `io.write_text_output`
-8. `host.emit`
+7. `host.emit`
+8. `io.write_text_output`
 9. `host.emit`
+10. `host.emit`
 
 ## Touches
 

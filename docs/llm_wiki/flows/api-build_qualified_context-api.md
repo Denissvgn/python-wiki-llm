@@ -97,8 +97,8 @@ sequenceDiagram
     participant p15 as _render_markdown
     participant p16 as _build_legacy_context_from_captured_read
     participant p17 as _build_knowledge_context_from_captured_read
-    participant p18 as _validate_protocol_request
-    participant p19 as _assert_selection_unchanged
+    participant p18 as _assert_selection_unchanged
+    participant p19 as _validate_protocol_request
     participant p20 as validate_context_packet
     participant p21 as validate_source_root
     participant p22 as guard_maintenance_owner
@@ -127,8 +127,8 @@ sequenceDiagram
     p10->>p15: _render_markdown
     p9->>p16: _build_legacy_context_from_captured_read
     p9->>p17: _build_knowledge_context_from_captured_read
-    p5->>p18: _validate_protocol_request
-    p12->>p19: _assert_selection_unchanged
+    p12->>p18: _assert_selection_unchanged
+    p5->>p19: _validate_protocol_request
     p12->>p20: validate_context_packet
     p8->>p21: validate_source_root
     p8->>p22: guard_maintenance_owner
@@ -142,9 +142,9 @@ sequenceDiagram
     p0-->>p30: request.get (src/llm_wiki_cli/api.py:build_qualified_context)('protocol')
 ```
 
-> Call sequence diagram shows 30 of 3623 interactions; 3593 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3622 interactions; 3592 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1209 (1208 omitted); unresolved 1 of 1267 (1266 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1216 (1215 omitted); unresolved 1 of 1261 (1260 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -155,10 +155,10 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/api.py:_normalize_optional_knowledge_mode` | 2 | [src/llm_wiki_cli/api.py](../modules/api.md) | internal | 1 |
 | `src/llm_wiki_cli/api.py:build_qualified_context` | 1 | [src/llm_wiki_cli/api.py](../modules/api.md) | internal | 1 |
 | `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | - | external | 3 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 1 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | - | unresolved | 2 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 20 | - | external | 2 |
-> Omission summary shows 8 of 857 groups; 849 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 2 |
+| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | - | unresolved | 3 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 22 | - | external | 2 |
+> Omission summary shows 8 of 862 groups; 854 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -171,9 +171,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1148; effect analysis evaluated: 805, partial: 48, unavailable: 295. Counts include steps omitted from the displayed trace.
+Source steps: 1146; effect analysis evaluated: 806, partial: 48, unavailable: 292. Counts include steps omitted from the displayed trace.
 
-Collector observations for 853 source steps with known totals: observed: 5329, emitted: 5017, omitted: 312. Unavailable totals are excluded.
+Collector observations for 854 source steps with known totals: observed: 5341, emitted: 5027, omitted: 314. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -248,17 +248,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_qualified_context (src/llm_wiki_cli/api.py) | _normalize_optional_knowledge_mode | 1972 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
-| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 418 | `isinstance(value, str)` |
-| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `', '.join(...)` |
-| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `repr(item)` |
-| _normalize_optional_knowledge_mode | InvalidRequestError | 420 | `InvalidRequestError(..., code='invalid-request', details={...})` |
-| _normalize_optional_knowledge_mode | cast | 425 | `cast(KnowledgeMode, value)` |
-| build_qualified_context (src/llm_wiki_cli/api.py) | InvalidRequestError | 1976 | `InvalidRequestError('knowledge_mode cannot be supplied both as an API parameter and in the packet request', code='invalid-request', details={...})` |
-| build_qualified_context (src/llm_wiki_cli/api.py) | request.get (src/llm_wiki_cli/api.py:build_qualified_context) | 1982 | `request.get('protocol')` |
-| build_qualified_context (src/llm_wiki_cli/api.py) | isinstance (src/llm_wiki_cli/api.py:build_qualified_context) | 1984 | `isinstance(supplied_protocol, str)` |
-| build_qualified_context (src/llm_wiki_cli/api.py) | InvalidRequestError | 1991 | `InvalidRequestError('protocol is not supported', code='invalid-request', details={...})` |
-| build_qualified_context (src/llm_wiki_cli/api.py) | build_qualified_context (src/llm_wiki_cli/services/context_packet_builder.py) | 2014 | `context_packet_builder.build_qualified_context(src_dir, wiki_dir, packet_request, allow_external_src=allow_external_src, read_only=read_only, source_selection=source_selection)` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | _normalize_optional_knowledge_mode | 2001 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
+| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `isinstance(value, str)` |
+| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `', '.join(...)` |
+| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `repr(item)` |
+| _normalize_optional_knowledge_mode | InvalidRequestError | 421 | `InvalidRequestError(..., code='invalid-request', details={...})` |
+| _normalize_optional_knowledge_mode | cast | 426 | `cast(KnowledgeMode, value)` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | InvalidRequestError | 2005 | `InvalidRequestError('knowledge_mode cannot be supplied both as an API parameter and in the packet request', code='invalid-request', details={...})` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | request.get (src/llm_wiki_cli/api.py:build_qualified_context) | 2011 | `request.get('protocol')` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | isinstance (src/llm_wiki_cli/api.py:build_qualified_context) | 2013 | `isinstance(supplied_protocol, str)` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | InvalidRequestError | 2020 | `InvalidRequestError('protocol is not supported', code='invalid-request', details={...})` |
+| build_qualified_context (src/llm_wiki_cli/api.py) | build_qualified_context (src/llm_wiki_cli/services/context_packet_builder.py) | 2043 | `context_packet_builder.build_qualified_context(src_dir, wiki_dir, packet_request, allow_external_src=allow_external_src, read_only=read_only, source_selection=source_selection)` |
 
 ### Boundary effects
 
@@ -268,11 +268,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 418 |
-| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 419 |
-| external_call | `_normalize_optional_knowledge_mode` | `cast` | 425 |
-| unresolved_call | `build_qualified_context` | `request.get` | 1982 |
-| external_call | `build_qualified_context` | `isinstance` | 1984 |
+| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 419 |
+| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 420 |
+| external_call | `_normalize_optional_knowledge_mode` | `cast` | 426 |
+| unresolved_call | `build_qualified_context` | `request.get` | 2011 |
+| external_call | `build_qualified_context` | `isinstance` | 2013 |
 | step_limit | `build_qualified_context` | `first 12 steps` | 0 |
 | truncated_flow | `build_qualified_context` | `depth limit` | 0 |
 

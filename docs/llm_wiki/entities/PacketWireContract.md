@@ -1,6 +1,6 @@
 # _PacketWireContract
 
-**Location:** `src/llm_wiki_engine/context_packet.py:125`
+**Location:** `src/llm_wiki_engine/context_packet.py:141`
 **Kind:** Class
 **Bases:** —
 **Module:** [context_packet](../modules/context_packet.md)
@@ -44,10 +44,10 @@ flowchart LR
     n6["_packet_contract_for_schema (src/llm_wiki_engine/context_packet.py)"]
     n7["_validate_basis (src/llm_wiki_engine/context_packet.py)"]
     n8["_validate_freshness_basis (src/llm_wiki_engine/context_packet.py)"]
-    n9["_validate_knowledge_basis (src/llm_wiki_engine/context_packet.py)"]
-    n10["_validate_packet_request (src/llm_wiki_engine/context_packet.py)"]
-    n11["_validate_packet_shape (src/llm_wiki_engine/context_packet.py)"]
-    n12["_validate_response (src/llm_wiki_engine/context_packet.py)"]
+    n9["_validate_full_response (src/llm_wiki_engine/context_packet.py)"]
+    n10["_validate_knowledge_basis (src/llm_wiki_engine/context_packet.py)"]
+    n11["_validate_packet_request (src/llm_wiki_engine/context_packet.py)"]
+    n12["_validate_packet_shape (src/llm_wiki_engine/context_packet.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -93,9 +93,9 @@ flowchart LR
 | `_packet_contract_for_schema` | type_reference | [context_packet](../modules/context_packet.md) | — |
 | `_validate_basis` | type_reference | [context_packet](../modules/context_packet.md) | — |
 | `_validate_freshness_basis` | type_reference | [context_packet](../modules/context_packet.md) | — |
+| `_validate_full_response` | type_reference | [context_packet](../modules/context_packet.md) | — |
 | `_validate_knowledge_basis` | type_reference | [context_packet](../modules/context_packet.md) | — |
 | `_validate_packet_request` | type_reference | [context_packet](../modules/context_packet.md) | — |
 | `_validate_packet_shape` | type_reference | [context_packet](../modules/context_packet.md) | — |
-| `_validate_response` | type_reference | [context_packet](../modules/context_packet.md) | — |
 
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.

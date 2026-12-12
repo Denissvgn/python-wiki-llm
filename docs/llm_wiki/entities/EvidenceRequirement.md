@@ -1,6 +1,6 @@
 # EvidenceRequirement
 
-**Location:** `src/llm_wiki_cli/api_types.py:26`
+**Location:** `src/llm_wiki_cli/api_types.py:38`
 **Kind:** Class
 **Bases:** `_RequirementOptions`
 **Module:** [api_types](../modules/api_types.md)

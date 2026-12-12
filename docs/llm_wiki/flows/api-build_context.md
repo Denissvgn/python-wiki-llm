@@ -130,9 +130,9 @@ sequenceDiagram
     p0-->>p30: validated.get(KNOWLEDGE_MODE_REQUEST_FIELD)
 ```
 
-> Call sequence diagram shows 30 of 2236 interactions; 2206 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2228 interactions; 2198 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 745 (744 omitted); unresolved 1 of 818 (817 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 737 (736 omitted); unresolved 1 of 814 (813 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -146,7 +146,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 11 | - | unresolved | 1 |
 | `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 14 | - | external | 13 |
 | `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 14 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 10 |
-> Omission summary shows 8 of 506 groups; 498 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 507 groups; 499 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -159,9 +159,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 674; effect analysis evaluated: 457, partial: 34, unavailable: 183. Counts include steps omitted from the displayed trace.
+Source steps: 678; effect analysis evaluated: 458, partial: 34, unavailable: 186. Counts include steps omitted from the displayed trace.
 
-Collector observations for 491 source steps with known totals: observed: 3251, emitted: 2994, omitted: 257. Unavailable totals are excluded.
+Collector observations for 492 source steps with known totals: observed: 3256, emitted: 2999, omitted: 257. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -235,17 +235,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_context | _normalise_focus | 1526 | `_normalise_focus(focus)` |
-| _normalise_focus | isinstance (src/llm_wiki_cli/api.py:_normalise_focus) | 3914 | `isinstance(focus, str)` |
-| _normalise_focus | list (src/llm_wiki_cli/api.py:_normalise_focus) | 3920 | `list(focus)` |
-| build_context | _normalize_optional_knowledge_mode | 1527 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
-| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 418 | `isinstance(value, str)` |
-| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `', '.join(...)` |
-| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `repr(item)` |
-| _normalize_optional_knowledge_mode | InvalidRequestError | 420 | `InvalidRequestError(..., code='invalid-request', details={...})` |
-| _normalize_optional_knowledge_mode | cast (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 425 | `cast(KnowledgeMode, value)` |
-| build_context | _validate_protocol_request | 1543 | `context_cmd._validate_protocol_request(request)` |
-| _validate_protocol_request | isinstance (src/llm_wiki_engine/conte…validate_protocol_request) | 136 | `isinstance(data, dict)` |
+| build_context | _normalise_focus | 1527 | `_normalise_focus(focus)` |
+| _normalise_focus | isinstance (src/llm_wiki_cli/api.py:_normalise_focus) | 3943 | `isinstance(focus, str)` |
+| _normalise_focus | list (src/llm_wiki_cli/api.py:_normalise_focus) | 3949 | `list(focus)` |
+| build_context | _normalize_optional_knowledge_mode | 1528 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
+| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `isinstance(value, str)` |
+| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `', '.join(...)` |
+| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `repr(item)` |
+| _normalize_optional_knowledge_mode | InvalidRequestError | 421 | `InvalidRequestError(..., code='invalid-request', details={...})` |
+| _normalize_optional_knowledge_mode | cast (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 426 | `cast(KnowledgeMode, value)` |
+| build_context | _validate_protocol_request | 1544 | `context_cmd._validate_protocol_request(request)` |
+| _validate_protocol_request | isinstance (src/llm_wiki_engine/conte…validate_protocol_request) | 144 | `isinstance(data, dict)` |
 
 ### Boundary effects
 
@@ -255,11 +255,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_normalise_focus` | `isinstance` | 3914 |
-| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 418 |
-| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 419 |
-| external_call | `_normalize_optional_knowledge_mode` | `cast` | 425 |
-| external_call | `_validate_protocol_request` | `isinstance` | 136 |
+| external_call | `_normalise_focus` | `isinstance` | 3943 |
+| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 419 |
+| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 420 |
+| external_call | `_normalize_optional_knowledge_mode` | `cast` | 426 |
+| external_call | `_validate_protocol_request` | `isinstance` | 144 |
 | step_limit | `build_context` | `first 12 steps` | 0 |
 | truncated_flow | `build_context` | `depth limit` | 0 |
 

@@ -2,7 +2,7 @@
 
 **Entry point:** `build_qualified_context` (`api`)
 **Source:** [context_packet_builder](../modules/context_packet_builder.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [canonical_json](../modules/canonical_json.md), and 70 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [canonical_json](../modules/canonical_json.md), and 71 more
 
 **Complete modules touched:**
 
@@ -68,6 +68,7 @@
 - [python_imports](../modules/python_imports.md)
 - [query_request_format](../modules/query_request_format.md)
 - [services_dependencies](../modules/services_dependencies.md)
+- [source_metadata](../modules/source_metadata.md)
 - [source_retirement](../modules/source_retirement.md)
 - [source_selection](../modules/source_selection.md)
 - [source_snapshot](../modules/source_snapshot.md)
@@ -100,8 +101,8 @@ sequenceDiagram
     participant p10 as _render_markdown
     participant p11 as _build_legacy_context_from_captured_read
     participant p12 as _build_knowledge_context_from_captured_read
-    participant p13 as _validate_protocol_request
-    participant p14 as _assert_selection_unchanged
+    participant p13 as _assert_selection_unchanged
+    participant p14 as _validate_protocol_request
     participant p15 as validate_context_packet
     participant p16 as validate_source_root
     participant p17 as guard_maintenance_owner
@@ -130,8 +131,8 @@ sequenceDiagram
     p5->>p10: _render_markdown
     p4->>p11: _build_legacy_context_from_captured_read
     p4->>p12: _build_knowledge_context_from_captured_read
-    p1->>p13: _validate_protocol_request
-    p7->>p14: _assert_selection_unchanged
+    p7->>p13: _assert_selection_unchanged
+    p1->>p14: _validate_protocol_request
     p7->>p15: validate_context_packet
     p3->>p16: validate_source_root
     p3->>p17: guard_maintenance_owner
@@ -150,23 +151,23 @@ sequenceDiagram
     p0-->>p30: normalized.get (src/llm_wiki_cli/services…y:build_qualified_context)('knowledge_mode')
 ```
 
-> Call sequence diagram shows 30 of 5203 interactions; 5173 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 5197 interactions; 5167 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1606 (1605 omitted); unresolved 1 of 1789 (1788 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1596 (1595 omitted); unresolved 1 of 1789 (1788 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 2 | - | external | 3 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 2 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 1 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 2 | - | unresolved | 2 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 9 | - | external | 2 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 9 | - | unresolved | 1 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 9 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 1 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 12 | - | external | 13 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 12 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 13 |
-> Omission summary shows 8 of 1287 groups; 1279 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 2 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 2 |
+| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 2 | - | unresolved | 3 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 11 | - | external | 2 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 11 | - | unresolved | 1 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 11 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 1 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 14 | - | external | 13 |
+| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request_impl` | 14 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 13 |
+> Omission summary shows 8 of 1292 groups; 1284 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -179,9 +180,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1809; effect analysis evaluated: 1242, partial: 63, unavailable: 504. Counts include steps omitted from the displayed trace.
+Source steps: 1813; effect analysis evaluated: 1247, partial: 64, unavailable: 502. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1305 source steps with known totals: observed: 7451, emitted: 7088, omitted: 363. Unavailable totals are excluded.
+Collector observations for 1311 source steps with known totals: observed: 7501, emitted: 7127, omitted: 374. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -190,17 +191,17 @@ Collector observations for 1305 source steps with known totals: observed: 7451, 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
 | `build_qualified_context` | `available` | `evaluated` | `available` | `14` | `14` | `0` |
-| `_normalized_request` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
+| `_normalized_request` | `available` | `evaluated` | `available` | `7` | `7` | `0` |
 | `isinstance (src/llm_wiki_cli/services…er.py:_normalized_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `dict (src/llm_wiki_cli/services…er.py:_normalized_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `candidate.get (src/llm_wiki_cli/services…er.py:_normalized_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `candidate.setdefault` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `candidate.setdefault` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_validate_protocol_request` | `available` | `evaluated` | `available` | `6` | `6` | `0` |
 | `isinstance (src/llm_wiki_engine/conte…validate_protocol_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `data.get (src/llm_wiki_engine/conte…validate_protocol_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `_validate_protocol_request_impl` | `available` | `evaluated` | `available` | `12` | `12` | `0` |
 
 ```mermaid
 flowchart LR
@@ -210,28 +211,28 @@ flowchart LR
     s4["4. ProtocolRequestError"]
     s5["5. deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request)"]
     s6["6. dict (src/llm_wiki_cli/services…er.py:_normalized_request)"]
-    s7["7. candidate.setdefault"]
-    s8["8. candidate.setdefault"]
-    s9["9. _validate_protocol_request"]
-    s10["10. isinstance (src/llm_wiki_engine/conte…validate_protocol_request)"]
-    s11["11. data.get (src/llm_wiki_engine/conte…validate_protocol_request)"]
-    s12["12. _validate_protocol_request_impl"]
+    s7["7. candidate.get (src/llm_wiki_cli/services…er.py:_normalized_request)"]
+    s8["8. ProtocolRequestError"]
+    s9["9. candidate.setdefault"]
+    s10["10. candidate.setdefault"]
+    s11["11. _validate_protocol_request"]
+    s12["12. isinstance (src/llm_wiki_engine/conte…validate_protocol_request)"]
     s1 -->|"_normalized_request(...)"| s2
     s2 -. "isinstance (src/llm_wiki_cli/services…er.py:_normalized_request)(request, Mapping)" .-> s3
     s2 -->|"ProtocolRequestError('Request must be a JSON object.', 'request')"| s4
     s2 -. "deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request)(dict(...))" .-> s5
     s2 -. "dict (src/llm_wiki_cli/services…er.py:_normalized_request)(request)" .-> s6
-    s2 -. "candidate.setdefault('knowledge_mode', 'auto')" .-> s7
-    s2 -. "candidate.setdefault('filters', {...})" .-> s8
-    s2 -->|"_validate_protocol_request(candidate)"| s9
-    s9 -. "isinstance (src/llm_wiki_engine/conte…validate_protocol_request)(data, dict)" .-> s10
-    s9 -. "data.get (src/llm_wiki_engine/conte…validate_protocol_request)('protocol')" .-> s11
-    s9 -->|"_validate_protocol_request_impl(data)"| s12
+    s2 -. "candidate.get (src/llm_wiki_cli/services…er.py:_normalized_request)('protocol')" .-> s7
+    s2 -->|"ProtocolRequestError('Compact source metadata requires the budgeted context operation.', 'protocol', protocol=CONTEXT_COMPACT_PROTOCOL_VERSION)"| s8
+    s2 -. "candidate.setdefault('knowledge_mode', 'auto')" .-> s9
+    s2 -. "candidate.setdefault('filters', {...})" .-> s10
+    s2 -->|"_validate_protocol_request(candidate)"| s11
+    s11 -. "isinstance (src/llm_wiki_engine/conte…validate_protocol_request)(data, dict)" .-> s12
     click s1 "../modules/context_packet_builder.md"
     click s2 "../modules/context_packet_builder.md"
     click s4 "../modules/context_request_format.md"
-    click s9 "../modules/context_request_format.md"
-    click s12 "../modules/context_request_format.md"
+    click s8 "../modules/context_request_format.md"
+    click s11 "../modules/context_request_format.md"
 ```
 
 ### Step data
@@ -239,33 +240,33 @@ flowchart LR
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
 | `build_qualified_context` | `src_dir: str`, `wiki_dir: str`, `request: Mapping[str, Any] \| None`, `allow_external_src: bool`, `read_only: bool`, `job_request: ExtractionJobRequest \| None`, `plan_reporter: Callable[[ExtractionJobPlan], None] \| None`, `source_selection: str \| Path \| None` | `_KNOWLEDGE_PACKET_CONTRACT`, `_KNOWLEDGE_PACKET_CONTRACT`, `context_service`, `_KNOWLEDGE_PACKET_CONTRACT` | `response[...]` | `packet_from_captured_response(...)` |
-| `_normalized_request` | `request: Mapping[str, Any]` | `Mapping`, `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION` | `candidate[...]` | `context_service._validate_protocol_request(...)` |
+| `_normalized_request` | `request: Mapping[str, Any]` | `Mapping`, `CONTEXT_COMPACT_PROTOCOL_VERSION`, `CONTEXT_COMPACT_PROTOCOL_VERSION`, `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION` | `candidate[...]` | `context_service._validate_protocol_request(...)` |
 | `isinstance (src/llm_wiki_cli/services…er.py:_normalized_request)` | - | - | - | - |
 | `ProtocolRequestError` | - | - | - | - |
 | `deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request)` | - | - | - | - |
 | `dict (src/llm_wiki_cli/services…er.py:_normalized_request)` | - | - | - | - |
+| `candidate.get (src/llm_wiki_cli/services…er.py:_normalized_request)` | - | - | - | - |
+| `ProtocolRequestError` | - | - | - | - |
 | `candidate.setdefault` | - | - | - | - |
 | `candidate.setdefault` | - | - | - | - |
 | `_validate_protocol_request` | `data: object` | `PROTOCOL_VERSION`, `ProtocolRequestError`, `_PROTOCOL_REQUEST_KEYS` | `exc.protocol` | `_validate_protocol_request_impl(...)` |
 | `isinstance (src/llm_wiki_engine/conte…validate_protocol_request)` | - | - | - | - |
-| `data.get (src/llm_wiki_engine/conte…validate_protocol_request)` | - | - | - | - |
-| `_validate_protocol_request_impl` | `data: object` | `_PROTOCOL_REQUEST_KEYS`, `_PROTOCOL_REQUEST_KEYS`, `CONTEXT_BUDGET_PROTOCOL_VERSION`, `_PROTOCOL_REQUEST_KEYS`, `_FORMATS`, `KNOWLEDGE_PROTOCOL_VERSION`, `KNOWLEDGE_MODE_VALUES`, `KNOWLEDGE_MODE_VALUES` | `normalized[...]` | `validate_budget_request(...)`, `normalized` |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_qualified_context | _normalized_request | 1257 | `_normalized_request(...)` |
-| _normalized_request | isinstance (src/llm_wiki_cli/services…er.py:_normalized_request) | 1746 | `isinstance(request, Mapping)` |
-| _normalized_request | ProtocolRequestError | 1747 | `context_service.ProtocolRequestError('Request must be a JSON object.', 'request')` |
-| _normalized_request | deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request) | 1751 | `deepcopy(dict(...))` |
-| _normalized_request | dict (src/llm_wiki_cli/services…er.py:_normalized_request) | 1751 | `dict(request)` |
-| _normalized_request | candidate.setdefault | 1754 | `candidate.setdefault('knowledge_mode', 'auto')` |
-| _normalized_request | candidate.setdefault | 1755 | `candidate.setdefault('filters', {...})` |
-| _normalized_request | _validate_protocol_request | 1756 | `context_service._validate_protocol_request(candidate)` |
-| _validate_protocol_request | isinstance (src/llm_wiki_engine/conte…validate_protocol_request) | 136 | `isinstance(data, dict)` |
-| _validate_protocol_request | data.get (src/llm_wiki_engine/conte…validate_protocol_request) | 136 | `data.get('protocol')` |
-| _validate_protocol_request | _validate_protocol_request_impl | 138 | `_validate_protocol_request_impl(data)` |
+| build_qualified_context | _normalized_request | 1271 | `_normalized_request(...)` |
+| _normalized_request | isinstance (src/llm_wiki_cli/services…er.py:_normalized_request) | 1772 | `isinstance(request, Mapping)` |
+| _normalized_request | ProtocolRequestError | 1773 | `context_service.ProtocolRequestError('Request must be a JSON object.', 'request')` |
+| _normalized_request | deepcopy (src/llm_wiki_cli/services…er.py:_normalized_request) | 1777 | `deepcopy(dict(...))` |
+| _normalized_request | dict (src/llm_wiki_cli/services…er.py:_normalized_request) | 1777 | `dict(request)` |
+| _normalized_request | candidate.get (src/llm_wiki_cli/services…er.py:_normalized_request) | 1778 | `candidate.get('protocol')` |
+| _normalized_request | ProtocolRequestError | 1779 | `context_service.ProtocolRequestError('Compact source metadata requires the budgeted context operation.', 'protocol', protocol=CONTEXT_COMPACT_PROTOCOL_VERSION)` |
+| _normalized_request | candidate.setdefault | 1785 | `candidate.setdefault('knowledge_mode', 'auto')` |
+| _normalized_request | candidate.setdefault | 1786 | `candidate.setdefault('filters', {...})` |
+| _normalized_request | _validate_protocol_request | 1787 | `context_service._validate_protocol_request(candidate)` |
+| _validate_protocol_request | isinstance (src/llm_wiki_engine/conte…validate_protocol_request) | 144 | `isinstance(data, dict)` |
 
 ### Boundary effects
 
@@ -275,12 +276,12 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_normalized_request` | `isinstance` | 1746 |
-| external_call | `_normalized_request` | `deepcopy` | 1751 |
-| unresolved_call | `_normalized_request` | `candidate.setdefault` | 1754 |
-| unresolved_call | `_normalized_request` | `candidate.setdefault` | 1755 |
-| external_call | `_validate_protocol_request` | `isinstance` | 136 |
-| unresolved_call | `_validate_protocol_request` | `data.get` | 136 |
+| external_call | `_normalized_request` | `isinstance` | 1772 |
+| external_call | `_normalized_request` | `deepcopy` | 1777 |
+| unresolved_call | `_normalized_request` | `candidate.get` | 1778 |
+| unresolved_call | `_normalized_request` | `candidate.setdefault` | 1785 |
+| unresolved_call | `_normalized_request` | `candidate.setdefault` | 1786 |
+| external_call | `_validate_protocol_request` | `isinstance` | 144 |
 | step_limit | `build_qualified_context` | `first 12 steps` | 0 |
 | truncated_flow | `build_qualified_context` | `depth limit` | 0 |
 

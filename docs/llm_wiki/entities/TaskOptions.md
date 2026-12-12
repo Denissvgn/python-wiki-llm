@@ -1,6 +1,6 @@
 # _TaskOptions
 
-**Location:** `src/llm_wiki_cli/api_types.py:40`
+**Location:** `src/llm_wiki_cli/api_types.py:52`
 **Kind:** Class
 **Bases:** `TypedDict`
 **Module:** [api_types](../modules/api_types.md)

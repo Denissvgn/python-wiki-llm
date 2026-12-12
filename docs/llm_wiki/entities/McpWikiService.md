@@ -36,7 +36,7 @@ Workspace read/check operations with managed helper provisioning.
 | `inspect_concept` | `(locator_or_exact_route: str, *, live: bool = False, limit: int = 20, include_evidence: bool = False) -> dict` | `@_bound_operation` | Inspect one native target from a shared snapshot or explicit live read. |
 | `get_knowledge_coverage` | `(live: bool = False) -> dict` | `@_bound_operation` | Explain eligible observations without treating unmodeled content as drift. |
 | `search_wiki` | `(query: str, kinds: list[str] \| None = None, limit: int = 20, mode: str = 'ranked', include_source: bool = False, discovery: str \| None = None) -> dict` | `@_bound_operation` | — |
-| `build_budgeted_context` | `(request: Mapping[str, Any]) -> str` | `@_bound_operation` | Return precisely the canonical v3 text counted by the host counter. |
+| `build_budgeted_context` | `(request: Mapping[str, Any]) -> str` | `@_bound_operation` | Return the canonical budgeted text with host-controlled counting. |
 | `get_maintenance_queue` | `(limit: int = 30) -> dict` | `@_bound_operation` | — |
 | `get_maintenance_status` | `(record_id: str \| None = None, limit: int = 30, live: bool = True) -> dict` | `@_bound_operation` | Read ordinary review state; mutations remain outside this MCP surface. |
 | `build_task_context` | `(request: Mapping[str, Any]) -> str` | `@_bound_operation` | — |

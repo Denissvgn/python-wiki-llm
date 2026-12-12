@@ -257,16 +257,16 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| acknowledge_maintenance | type (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1916 | `type(allow_external_src)` |
-| acknowledge_maintenance | ValueError (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1917 | `ValueError('allow_external_src must be a boolean')` |
-| acknowledge_maintenance | _detached | 1918 | `_detached(expected_basis)` |
+| acknowledge_maintenance | type (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1945 | `type(allow_external_src)` |
+| acknowledge_maintenance | ValueError (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1946 | `ValueError('allow_external_src must be a boolean')` |
+| acknowledge_maintenance | _detached | 1947 | `_detached(expected_basis)` |
 | _detached | deepcopy (src/llm_wiki_engine/maintenance_state.py:_detached) | 993 | `deepcopy(value)` |
 | _detached | MaintenanceError | 995 | `MaintenanceError('schema-invalid', 'maintenance owner must contain strict JSON')` |
 | _detached | require | 998 | `require(..., 'schema-invalid', 'maintenance owner must be an object')` |
 | require | MaintenanceError | 27 | `MaintenanceError(code, message)` |
 | _detached | type (src/llm_wiki_engine/maintenance_state.py:_detached) | 999 | `type(result)` |
 | _detached | isinstance (src/llm_wiki_engine/maintenance_state.py:_detached) | 1001 | `isinstance(result, dict)` |
-| acknowledge_maintenance | maintenance_core | 1919 | `maintenance_core(data not statically known)` |
+| acknowledge_maintenance | maintenance_core | 1948 | `maintenance_core(data not statically known)` |
 | maintenance_core | attributes | 985 | `attributes('implementation_evidence', 'validate_implementation_evidence')` |
 
 ### Boundary effects
@@ -277,8 +277,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `acknowledge_maintenance` | `type` | 1916 |
-| external_call | `acknowledge_maintenance` | `ValueError` | 1917 |
+| external_call | `acknowledge_maintenance` | `type` | 1945 |
+| external_call | `acknowledge_maintenance` | `ValueError` | 1946 |
 | external_call | `_detached` | `deepcopy` | 993 |
 | external_call | `_detached` | `type` | 999 |
 | external_call | `_detached` | `isinstance` | 1001 |

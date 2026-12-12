@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 791 | [Open section](#entities) |
-| Modules | 325 | [Open section](#modules) |
-| Workflows | 329 | [Open section](#workflows) |
+| Entities | 795 | [Open section](#entities) |
+| Modules | 327 | [Open section](#modules) |
+| Workflows | 334 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 512 | [Open section](#entry-point-flows) |
+| Entry-point flows | 515 | [Open section](#entry-point-flows) |
 | Infrastructure | 5 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -107,6 +107,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ContextKnowledgeRequired](entities/ContextKnowledgeRequired.md)
 - [ContextKnowledgeResult](entities/ContextKnowledgeResult.md)
 - [ContextKnowledgeSelection](entities/ContextKnowledgeSelection.md)
+- [ContextMetadataDetails](entities/ContextMetadataDetails.md)
+- [ContextMetadataDriftError](entities/ContextMetadataDriftError.md)
 - [ContextPacketAuthorityError](entities/ContextPacketAuthorityError.md)
 - [ContextPacketError](entities/ContextPacketError.md)
 - [ContextPacketMalformedError](entities/ContextPacketMalformedError.md)
@@ -653,6 +655,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SourceCleanupOutcome](entities/SourceCleanupOutcome.md)
 - [SourceFile](entities/SourceFile.md)
 - [SourceFileIntegrity](entities/SourceFileIntegrity.md)
+- [SourceMetadataError](entities/SourceMetadataError.md)
+- [SourceMetadataProjection](entities/SourceMetadataProjection.md)
 - [SourceRetirementError](entities/SourceRetirementError.md)
 - [SourceSelectionError](entities/SourceSelectionError.md)
 - [SourceSelectionOptions](entities/SourceSelectionOptions.md)
@@ -845,8 +849,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [concept_identity](modules/concept_identity.md) - Pure stable-identity primitives for knowledge concepts.
 - [config](modules/config.md) - Shared constants and utilities for agent-wiki-cli.
 - [context_budget](modules/context_budget.md) - Opt-in full-render context budgets over the existing captured-read contract.
-- [context_budget_format](modules/context_budget_format.md) - Format checks for ``llm-wiki-context/v3`` budgeted context responses.
+- [context_budget_format](modules/context_budget_format.md) - Offline format checks for v3 and v4 budgeted context responses.
 - [context_knowledge_contract](modules/context_knowledge_contract.md) - Frozen compatibility and failure contracts for context knowledge selection.
+- [context_metadata_export](modules/context_metadata_export.md) - Verify and explicitly export compact context source metadata.
 - [context_packet](modules/context_packet.md) - Qualified Context Packet format: wire contracts and offline validation.
 - [context_packet_builder](modules/context_packet_builder.md) - Build Qualified Context Packets from one captured read.
 - [context_request_format](modules/context_request_format.md) - Format checks for context requests: the context, budget and change shapes.
@@ -1076,6 +1081,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [site_html_check](modules/site_html_check.md) - Built static-site HTML link validation.
 - [skills](modules/skills.md) - Bundled agent skill management for LLM Wiki.
 - [skills_cmd](modules/skills_cmd.md) - Commands for listing, exporting, and installing bundled agent skills.
+- [source_metadata](modules/source_metadata.md) - Bounded source metadata and independently recoverable classification details.
 - [source_path_diagnostics](modules/source_path_diagnostics.md) - Supplied-path facts derived from captured discovery policy and extraction.
 - [source_retirement](modules/source_retirement.md) - Source-owned member retirement, separate from authored concept lifecycle.
 - [source_selection](modules/source_selection.md) - Canonical repository source-selection policy and provenance helpers.
@@ -1215,6 +1221,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [build_task_read](workflows/build_task_read.md) - entry: `task_context.build_task_read`
 - [canonical_generated_pages](workflows/canonical_generated_pages.md) - entry: `canonical_pages.canonical_generated_pages`
 - [capture_analysis](workflows/capture_analysis.md) - entry: `analysis_capture.capture_analysis`
+- [capture_budget_read](workflows/capture_budget_read.md) - entry: `context_budget.capture_budget_read`
 - [capture_committed_knowledge](workflows/capture_committed_knowledge.md) - entry: `knowledge_orchestration.capture_committed_knowledge`
 - [capture_context_read](workflows/capture_context_read.md) - entry: `context_packet_builder.capture_context_read`
 - [capture_discovery](workflows/capture_discovery.md) - entry: `search_discovery_capture.capture_discovery`
@@ -1246,6 +1253,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [commit_sharded](workflows/commit_sharded.md) - entry: `knowledge_artifacts._commit_sharded`
 - [committed_artifact_snapshot](workflows/committed_artifact_snapshot.md) - entry: `knowledge_cmd._committed_artifact_snapshot`
 - [committed_inputs](workflows/committed_inputs.md) - entry: `knowledge_storage_lifecycle._committed_inputs`
+- [compact_packet_basis](workflows/compact_packet_basis.md) - entry: `context_budget.compact_packet_basis`
 - [confirmed_missing_source_paths](workflows/confirmed_missing_source_paths.md) - entry: `source_snapshot.confirmed_missing_source_paths`
 - [context_budget_flow](workflows/context_budget_flow.md) - entry: `context_budget.run`
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
@@ -1264,6 +1272,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [expand_storage_receipt](workflows/expand_storage_receipt.md) - entry: `storage_receipts.expand_storage_receipt`
 - [expected_records](workflows/expected_records.md) - entry: `knowledge_audit.expected_records`
 - [explanation_provenance](workflows/explanation_provenance.md) - entry: `evidence_explanation.explanation_provenance`
+- [export_context_metadata](workflows/export_context_metadata.md) - entry: `context_metadata_export.export_context_metadata`
 - [export_knowledge_v1](workflows/export_knowledge_v1.md) - entry: `knowledge_storage_lifecycle.export_knowledge_v1`
 - [export_publication_candidate](workflows/export_publication_candidate.md) - entry: `publication_candidate.export_publication_candidate`
 - [extract_bootstrap_inventory](workflows/extract_bootstrap_inventory.md) - entry: `bootstrap_runtime._extract_bootstrap_inventory`
@@ -1273,6 +1282,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [finalize_knowledge_storage](workflows/finalize_knowledge_storage.md) - entry: `knowledge_storage_lifecycle.finalize_knowledge_storage`
 - [finalize_prepared_sync](workflows/finalize_prepared_sync.md) - entry: `sync_runtime._finalize_prepared_sync`
 - [first_use_guidance](workflows/first_use_guidance.md) - entry: `bootstrap_runtime._first_use_guidance`
+- [fit_payload](workflows/fit_payload.md) - entry: `context_budget.fit_payload`
 - [fresh_inventory_source_files](workflows/fresh_inventory_source_files.md) - entry: `extraction_service._fresh_inventory_source_files`
 - [generate_bootstrap_content](workflows/generate_bootstrap_content.md) - entry: `bootstrap_runtime._generate_bootstrap_content`
 - [generate_prompt_cmd_flow](workflows/generate_prompt_cmd_flow.md) - entry: `generate_prompt_cmd.run`
@@ -1372,6 +1382,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [qualify_surviving_module_inventory](workflows/qualify_surviving_module_inventory.md) - entry: `sync_runtime._qualify_surviving_module_inventory`
 - [query_cmd_flow](workflows/query_cmd_flow.md) - entry: `query_cmd.run`
 - [query_documentation](workflows/query_documentation.md) - entry: `api.query_documentation`
+- [read_compact_protocol_request](workflows/read_compact_protocol_request.md) - entry: `context_service._read_compact_protocol_request`
 - [read_entity_retirement_state](workflows/read_entity_retirement_state.md) - entry: `source_retirement.read_entity_retirement_state`
 - [read_manifest_header](workflows/read_manifest_header.md) - entry: `manifest_storage.read_manifest_header`
 - [read_once](workflows/read_once.md) - entry: `task_context._read_once`
@@ -1557,6 +1568,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-capture_generated_ownership](flows/api-capture_generated_ownership.md) - entry: `capture_generated_ownership`
 - [api-capture_publication_basis](flows/api-capture_publication_basis.md) - entry: `capture_publication_basis`
 - [api-capture_tree_baseline](flows/api-capture_tree_baseline.md) - entry: `capture_tree_baseline`
+- [api-captured_source_priorities](flows/api-captured_source_priorities.md) - entry: `captured_source_priorities`
 - [api-check_publication_candidate](flows/api-check_publication_candidate.md) - entry: `check_publication_candidate`
 - [api-check_reference_providers](flows/api-check_reference_providers.md) - entry: `check_reference_providers`
 - [api-checker_contract](flows/api-checker_contract.md) - entry: `checker_contract`
@@ -1620,6 +1632,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-expand_compact_task_context](flows/api-expand_compact_task_context.md) - entry: `expand_compact_task_context`
 - [api-expand_task_storage_receipt](flows/api-expand_task_storage_receipt.md) - entry: `expand_task_storage_receipt`
 - [api-explain_evidence](flows/api-explain_evidence.md) - entry: `explain_evidence`
+- [api-export_context_metadata](flows/api-export_context_metadata.md) - entry: `export_context_metadata`
 - [api-export_documentation_run-api](flows/api-export_documentation_run-api.md) - entry: `export_documentation_run`
 - [api-export_documentation_run-export](flows/api-export_documentation_run-export.md) - entry: `export_documentation_run`
 - [api-export_publication_candidate](flows/api-export_publication_candidate.md) - entry: `export_publication_candidate`
@@ -1945,6 +1958,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [cli-bump](flows/cli-bump.md) - entry: `run`
 - [cli-ci-check](flows/cli-ci-check.md) - entry: `run`
 - [cli-context](flows/cli-context.md) - entry: `run`
+- [cli-context-metadata](flows/cli-context-metadata.md) - entry: `run`
 - [cli-docs](flows/cli-docs.md) - entry: `run`
 - [cli-doctor](flows/cli-doctor.md) - entry: `run`
 - [cli-extract](flows/cli-extract.md) - entry: `run`

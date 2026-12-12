@@ -113,6 +113,7 @@ flowchart LR
 | `_add_sync_command` | `(subparsers)` | — | — |
 | `_add_migrate_command` | `(subparsers)` | — | — |
 | `_add_context_command` | `(subparsers)` | — | — |
+| `_add_context_metadata_command` | `(subparsers)` | — | — |
 | `_add_docs_command` | `(subparsers)` | — | — |
 | `_add_reference_command` | `(subparsers)` | — | — |
 | `_add_publication_impact_arguments` | `(parser, *, child = False)` | — | — |

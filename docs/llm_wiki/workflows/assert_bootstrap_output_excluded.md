@@ -7,8 +7,8 @@
 
 Only prospective source, infrastructure, package or selection inputs need
 an exclusion. Ordinary Markdown and public media remain usable beneath a
-source root. This reads the consumer's current selection; it never edits
-ignore rules or silently adds an exclusion.
+source root. Use the selection captured by the caller when supplied.
+Otherwise read the consumer's current default selection.
 
 ## Sequence
 

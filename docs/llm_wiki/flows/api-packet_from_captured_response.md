@@ -2,7 +2,7 @@
 
 **Entry point:** `packet_from_captured_response` (`api`)
 **Source:** [context_packet_builder](../modules/context_packet_builder.md)
-**Modules touched:** [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), [common](../modules/common.md), [context_packet](../modules/context_packet.md), and 20 more
+**Modules touched:** [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), [common](../modules/common.md), [context_packet](../modules/context_packet.md), and 21 more
 
 **Complete modules touched:**
 
@@ -27,6 +27,7 @@
 - [pack_interfaces](../modules/pack_interfaces.md)
 - [packet_field_policy](../modules/packet_field_policy.md)
 - [path_policy](../modules/path_policy.md)
+- [source_metadata](../modules/source_metadata.md)
 - [source_selection](../modules/source_selection.md)
 - [source_snapshot](../modules/source_snapshot.md)
 - [validation](../modules/validation.md)
@@ -101,9 +102,9 @@ sequenceDiagram
     p2-->>p30: request.get (src/llm_wiki_cli/services…cket_contract_for_request)('protocol')
 ```
 
-> Call sequence diagram shows 30 of 1150 interactions; 1120 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1216 interactions; 1186 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 314 (313 omitted); unresolved 1 of 301 (300 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 329 (328 omitted); unresolved 1 of 312 (311 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -117,7 +118,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/knowledge_envelope.py:hash_source_snapshot` | 13 | - | unresolved | 3 |
 | `src/llm_wiki_engine/knowledge_envelope.py:_hash_structured` | 22 | - | unresolved | 1 |
 | `src/llm_wiki_engine/knowledge_envelope.py:_hash_structured` | 22 | [src/llm_wiki_engine/knowledge_envelope.py](../modules/knowledge_envelope.md) | internal | 2 |
-> Omission summary shows 8 of 321 groups; 313 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 332 groups; 324 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -130,9 +131,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 536; effect analysis evaluated: 337, partial: 5, unavailable: 194. Counts include steps omitted from the displayed trace.
+Source steps: 576; effect analysis evaluated: 363, partial: 6, unavailable: 207. Counts include steps omitted from the displayed trace.
 
-Collector observations for 342 source steps with known totals: observed: 1608, emitted: 1582, omitted: 26. Unavailable totals are excluded.
+Collector observations for 369 source steps with known totals: observed: 1734, emitted: 1697, omitted: 37. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -150,8 +151,8 @@ Collector observations for 342 source steps with known totals: observed: 1608, e
 | `_packet_contract_for_request` | `available` | `evaluated` | `available` | `7` | `7` | `0` |
 | `request.get (src/llm_wiki_cli/services…cket_contract_for_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
-| `_packet_body` | `available` | `evaluated` | `available` | `6` | `6` | `0` |
-| `_packet_basis` | `available` | `evaluated` | `available` | `7` | `7` | `0` |
+| `_packet_body` | `available` | `evaluated` | `available` | `7` | `7` | `0` |
+| `_packet_basis` | `available` | `evaluated` | `available` | `6` | `6` | `0` |
 
 ```mermaid
 flowchart LR
@@ -203,24 +204,24 @@ flowchart LR
 | `_packet_contract_for_request` | `request: Mapping[str, Any]` | `_LEGACY_PACKET_CONTRACT`, `_LEGACY_PACKET_CONTRACT`, `_KNOWLEDGE_PACKET_CONTRACT`, `_KNOWLEDGE_PACKET_CONTRACT` | - | `_LEGACY_PACKET_CONTRACT`, `_KNOWLEDGE_PACKET_CONTRACT` |
 | `request.get (src/llm_wiki_cli/services…cket_contract_for_request)` | - | - | - | - |
 | `ProtocolRequestError` | - | - | - | - |
-| `_packet_body` | `captured: CapturedContextRead`, `request: Mapping[str, Any]`, `response: Mapping[str, Any]`, `packet_contract: _PacketWireContract` | `CONTEXT_PACKET_ASSURANCE_LEVEL` | - | `{...}` |
-| `_packet_basis` | `captured: CapturedContextRead`, `packet_contract: _PacketWireContract`, `request: Mapping[str, Any]` | `_KNOWLEDGE_PACKET_CONTRACT`, `__version__` | `knowledge[...]` | `{...}` |
+| `_packet_body` | `captured: CapturedContextRead`, `request: Mapping[str, Any]`, `response: Mapping[str, Any]`, `packet_contract: _PacketWireContract`, `basis: Mapping[str, Any] \| None` | `CONTEXT_PACKET_ASSURANCE_LEVEL` | - | `{...}` |
+| `_packet_basis` | `captured: CapturedContextRead`, `packet_contract: _PacketWireContract`, `request: Mapping[str, Any]` | `__version__` | `knowledge[...]` | `{...}` |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| packet_from_captured_response | uses_builtin_context_source | 1319 | `uses_builtin_context_source(data not statically known)` |
+| packet_from_captured_response | uses_builtin_context_source | 1333 | `uses_builtin_context_source(data not statically known)` |
 | uses_builtin_context_source | type | 231 | `type(...)` |
 | uses_builtin_context_source | current_pack | 231 | `current_pack(data not statically known)` |
 | current_pack | active_pack | 324 | `active_pack(data not statically known)` |
 | active_pack | _ACTIVE_PACK.get | 643 | `_ACTIVE_PACK.get(data not statically known)` |
-| packet_from_captured_response | ContextPacketUnavailableError | 1321 | `ContextPacketUnavailableError('qualified context packets need the built-in context source; the active domain pack replaces it', field='context_source')` |
-| packet_from_captured_response | _packet_contract_for_request | 1326 | `_packet_contract_for_request(normalized)` |
-| _packet_contract_for_request | request.get (src/llm_wiki_cli/services…cket_contract_for_request) | 263 | `request.get('protocol')` |
-| _packet_contract_for_request | ProtocolRequestError | 268 | `context_service.ProtocolRequestError(..., 'protocol')` |
-| packet_from_captured_response | _packet_body | 1327 | `_packet_body(captured, normalized, response, packet_contract)` |
-| _packet_body | _packet_basis | 1765 | `_packet_basis(captured, packet_contract, request)` |
+| packet_from_captured_response | ContextPacketUnavailableError | 1335 | `ContextPacketUnavailableError('qualified context packets need the built-in context source; the active domain pack replaces it', field='context_source')` |
+| packet_from_captured_response | _packet_contract_for_request | 1340 | `_packet_contract_for_request(normalized)` |
+| _packet_contract_for_request | request.get (src/llm_wiki_cli/services…cket_contract_for_request) | 265 | `request.get('protocol')` |
+| _packet_contract_for_request | ProtocolRequestError | 270 | `context_service.ProtocolRequestError(..., 'protocol')` |
+| packet_from_captured_response | _packet_body | 1341 | `_packet_body(captured, normalized, response, packet_contract)` |
+| _packet_body | _packet_basis | 1799 | `_packet_basis(captured, packet_contract, request)` |
 
 ### Boundary effects
 
@@ -232,7 +233,7 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `uses_builtin_context_source` | `type` | 231 |
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
-| unresolved_call | `_packet_contract_for_request` | `request.get` | 263 |
+| unresolved_call | `_packet_contract_for_request` | `request.get` | 265 |
 | step_limit | `packet_from_captured_response` | `first 12 steps` | 0 |
 | truncated_flow | `packet_from_captured_response` | `depth limit` | 0 |
 

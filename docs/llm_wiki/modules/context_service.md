@@ -37,7 +37,7 @@ Loader-selected ordinary-authority failures become typed packet refusals before 
 |--------|---------|
 | `.change_selection` | `changes_from_args`, `changes_from_args` |
 | `.context_budget` | `run`, `run` |
-| `.context_packet_builder` | `_normalized_request`, `ContextPacketAuthorityError`, `describe_context_packet_error`, `build_qualified_context` |
+| `.context_packet_builder` | `describe_context_packet_error`, `_normalized_request`, `ContextPacketAuthorityError`, `describe_context_packet_error`, `build_qualified_context` |
 | `.dependencies` | `analyze_dependencies` |
 | `.documentation_queries` | `DocumentationGraphQueryService`, `DocumentationQueryError`, `knowledge_view_selection_eligible` |
 | `.documentation_query_builder` | `validate_live_query_source_selection` |
@@ -59,9 +59,9 @@ Loader-selected ordinary-authority failures become typed packet refusals before 
 | `json` | `json` |
 | `llm_wiki_engine` | `wiki_surface` |
 | `llm_wiki_engine.context_knowledge_contract` | `KNOWLEDGE_MODE_VALUES` |
-| `llm_wiki_engine.context_packet` | `ContextPacketError` |
+| `llm_wiki_engine.context_packet` | `SOURCE_DETAIL_LEVELS`, `ContextPacketError` |
 | `llm_wiki_engine.context_request_format` | `_CONCEPT_FILTER_KEYS`, `_CONTEXT_QUERY_LIMIT`, `_EVIDENCE_FILTER_VALUES`, `_FILTER_KEYS`, `_FOCUS_VALUES`, `_FORMATS`, `_FRESHNESS_FILTER_VALUES`, `_KNOWLEDGE_REFINEMENT_KEYS`, `_normalise_protocol_filters`, `_normalise_protocol_focus`, `_PROTOCOL_REQUEST_KEYS`, `_QUALIFIED_RELATIONSHIP_KIND_RE`, `_RELATIONSHIP_DIRECTIONS`, `_RELATIONSHIP_REFINEMENT_KEYS`, `_V1_REQUEST_KEYS`, `_V2_REQUEST_KEYS`, `_validate_enum_filter`, `_validate_protocol_request`, `_validate_protocol_request_impl`, `_validate_relationship_kind_filter`, `_validate_surface_filter`, `CONTEXT_KNOWLEDGE_CONCEPT_LIMIT`, `CONTEXT_KNOWLEDGE_PAGE_LIMIT`, `CONTEXT_KNOWLEDGE_RELATIONSHIP_LIMIT`, `KNOWLEDGE_PROTOCOL_VERSION`, `PROTOCOL_VERSION`, `ProtocolRequestError` |
-| `llm_wiki_engine.contracts` | `CONTEXT_BUDGET_PROTOCOL_VERSION` |
+| `llm_wiki_engine.contracts` | `CONTEXT_BUDGET_PROTOCOL_VERSION`, `CONTEXT_COMPACT_PROTOCOL_VERSION` |
 | `llm_wiki_engine.host` | `current_host`, `emit` |
 | `llm_wiki_engine.io` | `write_text_output`, `write_utf8_stdout` |
 | `llm_wiki_engine.knowledge_artifacts` | `KNOWLEDGE_INDEX_FILENAME` |
@@ -74,6 +74,7 @@ Loader-selected ordinary-authority failures become typed packet refusals before 
 | `llm_wiki_engine.maintenance_status` | `compact_maintenance_summary` |
 | `llm_wiki_engine.path_policy` | `DEFAULT_WIKI_DIR`, `PathValidationError`, `validate_path`, `validate_source_root` |
 | `llm_wiki_engine.progress` | `Progress` |
+| `llm_wiki_engine.request_json` | `parse_request` |
 | `llm_wiki_engine.source_retirement` | `retained_empty_module_paths_from_wiki` |
 | `llm_wiki_engine.source_selection` | `SourceSelectionError`, `resolve_source_selection` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest` |
@@ -104,16 +105,16 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (9) |
-| Outbound | `src` (37) |
+| Outbound | `src` (38) |
 
-> All 43 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 44 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [KnowledgeRequiredUnavailableError](../entities/KnowledgeRequiredUnavailableError.md) | 155 | `RuntimeError` | Explicit required mode could not produce ready qualified knowledge. |
-| [_ProtocolEnrichmentSession](../entities/ProtocolEnrichmentSession.md) | 1501 | — | Operation-scoped query state captured from one knowledge read. |
+| [KnowledgeRequiredUnavailableError](../entities/KnowledgeRequiredUnavailableError.md) | 156 | `RuntimeError` | Explicit required mode could not produce ready qualified knowledge. |
+| [_ProtocolEnrichmentSession](../entities/ProtocolEnrichmentSession.md) | 1521 | — | Operation-scoped query state captured from one knowledge read. |
 
 ## Functions
 
@@ -139,6 +140,7 @@ flowchart LR
 | `_typed_graph_page_badge` | `(page: Mapping[str, Any]) -> str` | — | — |
 | `_graph_query` | `(result: object) -> str` | — | — |
 | `_graph_status` | `(result: object, collection_key: str) -> str` | — | — |
+| `_read_compact_protocol_request` | `(raw: str) -> dict` | — | — |
 | `_read_protocol_request` | `(source: str, *, packet_defaults: bool = False) -> dict` | — | Read and validate a Wiki-as-Context protocol request. |
 | `_protocol_error_payload` | `(error: ProtocolRequestError) -> dict` | — | — |
 | `_emit_protocol_error` | `(error: ProtocolRequestError) -> None` | — | — |

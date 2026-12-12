@@ -2,7 +2,7 @@
 
 **Entry point:** `reconcile_context_packet` (`api`)
 **Source:** [context_packet_builder](../modules/context_packet_builder.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [canonical_json](../modules/canonical_json.md), and 61 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [canonical_json](../modules/canonical_json.md), and 62 more
 
 **Complete modules touched:**
 
@@ -59,6 +59,7 @@
 - [python_imports](../modules/python_imports.md)
 - [query_request_format](../modules/query_request_format.md)
 - [services_dependencies](../modules/services_dependencies.md)
+- [source_metadata](../modules/source_metadata.md)
 - [source_retirement](../modules/source_retirement.md)
 - [source_selection](../modules/source_selection.md)
 - [source_snapshot](../modules/source_snapshot.md)
@@ -80,70 +81,70 @@
 sequenceDiagram
     participant p0 as reconcile_context_packet
     participant p1 as validate_context_packet
-    participant p2 as build_qualified_context
-    participant p3 as _reconcile_packet_views
-    participant p4 as _validate_context_packet_bytes
-    participant p5 as _normalized_request
-    participant p6 as _packet_contract_for_request
-    participant p7 as capture_context_read
-    participant p8 as _reconciliation_facets
-    participant p9 as build_context_from_captured_read
-    participant p10 as _protocol_success_payload
-    participant p11 as ContextPacketReconciliation._from_official_read
-    participant p12 as _fit_knowledge_packet_response
-    participant p13 as packet_from_captured_response
-    participant p14 as _coerce_packet_bytes
-    participant p15 as _candidate_packet_size
-    participant p16 as uses_builtin_context_source
-    participant p17 as _strict_json_payload
-    participant p18 as _render_markdown
-    participant p19 as _packet_contract_for_schema
-    participant p20 as _validate_reconciliation_contract
-    participant p21 as _build_legacy_context_from_captured_read
-    participant p22 as _build_knowledge_context_from_captured_read
-    participant p23 as _validate_packet_shape
-    participant p24 as _validate_protocol_request
+    participant p2 as _require_unbudgeted_reconciliation
+    participant p3 as build_qualified_context
+    participant p4 as _reconcile_packet_views
+    participant p5 as _validate_context_packet_bytes
+    participant p6 as _normalized_request
+    participant p7 as _packet_contract_for_request
+    participant p8 as capture_context_read
+    participant p9 as _reconciliation_facets
+    participant p10 as build_context_from_captured_read
+    participant p11 as _protocol_success_payload
+    participant p12 as ContextPacketReconciliation._from_official_read
+    participant p13 as _fit_knowledge_packet_response
+    participant p14 as packet_from_captured_response
+    participant p15 as _coerce_packet_bytes
+    participant p16 as _candidate_packet_size
+    participant p17 as uses_builtin_context_source
+    participant p18 as _strict_json_payload
+    participant p19 as _render_markdown
+    participant p20 as _packet_contract_for_schema
+    participant p21 as _validate_reconciliation_contract
+    participant p22 as _build_legacy_context_from_captured_read
+    participant p23 as _build_knowledge_context_from_captured_read
+    participant p24 as _validate_packet_shape
     participant p25 as _assert_selection_unchanged
     participant p26 as _encode_packet_payload
-    participant p27 as _packet_id
-    participant p28 as validate_source_root
+    participant p27 as _validate_protocol_request
+    participant p28 as _packet_id
     participant p29 as isinstance (src/llm_wiki_engine/conte…y:validate_context_packet)
     participant p30 as validation.packet.to_payload
     p0->>p1: validate_context_packet
-    p0->>p2: build_qualified_context
-    p0->>p3: _reconcile_packet_views
-    p1->>p4: _validate_context_packet_bytes
-    p2->>p5: _normalized_request
-    p2->>p6: _packet_contract_for_request
-    p2->>p7: capture_context_read
-    p3->>p8: _reconciliation_facets
-    p2->>p9: build_context_from_captured_read
-    p2->>p10: _protocol_success_payload
-    p3->>p11: ContextPacketReconciliation._from_official_read
-    p2->>p12: _fit_knowledge_packet_response
-    p2->>p13: packet_from_captured_response
-    p4->>p14: _coerce_packet_bytes
-    p12->>p15: _candidate_packet_size
-    p13->>p16: uses_builtin_context_source
-    p4->>p17: _strict_json_payload
-    p10->>p18: _render_markdown
-    p4->>p19: _packet_contract_for_schema
-    p11->>p20: _validate_reconciliation_contract
-    p9->>p21: _build_legacy_context_from_captured_read
-    p9->>p22: _build_knowledge_context_from_captured_read
-    p4->>p23: _validate_packet_shape
-    p5->>p24: _validate_protocol_request
-    p13->>p25: _assert_selection_unchanged
-    p4->>p26: _encode_packet_payload
-    p4->>p27: _packet_id
-    p7->>p28: validate_source_root
+    p0->>p2: _require_unbudgeted_reconciliation
+    p0->>p3: build_qualified_context
+    p0->>p4: _reconcile_packet_views
+    p1->>p5: _validate_context_packet_bytes
+    p3->>p6: _normalized_request
+    p3->>p7: _packet_contract_for_request
+    p3->>p8: capture_context_read
+    p4->>p9: _reconciliation_facets
+    p3->>p10: build_context_from_captured_read
+    p3->>p11: _protocol_success_payload
+    p4->>p12: ContextPacketReconciliation._from_official_read
+    p3->>p13: _fit_knowledge_packet_response
+    p3->>p14: packet_from_captured_response
+    p5->>p15: _coerce_packet_bytes
+    p13->>p16: _candidate_packet_size
+    p14->>p17: uses_builtin_context_source
+    p5->>p18: _strict_json_payload
+    p11->>p19: _render_markdown
+    p5->>p20: _packet_contract_for_schema
+    p12->>p21: _validate_reconciliation_contract
+    p10->>p22: _build_legacy_context_from_captured_read
+    p10->>p23: _build_knowledge_context_from_captured_read
+    p5->>p24: _validate_packet_shape
+    p14->>p25: _assert_selection_unchanged
+    p5->>p26: _encode_packet_payload
+    p6->>p27: _validate_protocol_request
+    p5->>p28: _packet_id
     p1-->>p29: isinstance (src/llm_wiki_engine/conte…y:validate_context_packet)(accepted_generators, (...))
     p0-->>p30: validation.packet.to_payload
 ```
 
-> Call sequence diagram shows 30 of 3932 interactions; 3902 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 4001 interactions; 3971 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1278 (1277 omitted); unresolved 1 of 1321 (1320 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1300 (1299 omitted); unresolved 1 of 1326 (1325 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -157,7 +158,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/context_packet.py:_strict_json_payload` | 17 | - | external | 2 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 24 | - | external | 1 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 24 | - | unresolved | 1 |
-> Omission summary shows 8 of 920 groups; 912 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 938 groups; 930 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -170,9 +171,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1334; effect analysis evaluated: 898, partial: 48, unavailable: 388. Counts include steps omitted from the displayed trace.
+Source steps: 1376; effect analysis evaluated: 928, partial: 49, unavailable: 399. Counts include steps omitted from the displayed trace.
 
-Collector observations for 946 source steps with known totals: observed: 5706, emitted: 5393, omitted: 313. Unavailable totals are excluded.
+Collector observations for 977 source steps with known totals: observed: 5845, emitted: 5521, omitted: 324. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -247,17 +248,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| reconcile_context_packet | validate_context_packet | 1589 | `validate_context_packet(packet_bytes)` |
-| validate_context_packet | _validate_context_packet_bytes | 319 | `_validate_context_packet_bytes(packet_bytes)` |
-| _validate_context_packet_bytes | _coerce_packet_bytes | 335 | `_coerce_packet_bytes(packet_bytes)` |
-| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 616 | `isinstance(value, bytes)` |
-| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 618 | `isinstance(value, (...))` |
-| _coerce_packet_bytes | bytes (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 619 | `bytes(value)` |
-| _coerce_packet_bytes | TypeError (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 621 | `TypeError('packet_bytes must be bytes-like')` |
-| _coerce_packet_bytes | ContextPacketMalformedError | 623 | `ContextPacketMalformedError('packet_bytes', 'must not be empty')` |
-| _coerce_packet_bytes | len (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 624 | `len(raw)` |
-| _coerce_packet_bytes | ContextPacketMalformedError | 625 | `ContextPacketMalformedError('packet_bytes', ...)` |
-| _coerce_packet_bytes | raw.startswith | 629 | `raw.startswith(b'\xef\xbb\xbf')` |
+| reconcile_context_packet | validate_context_packet | 1603 | `validate_context_packet(packet_bytes)` |
+| validate_context_packet | _validate_context_packet_bytes | 343 | `_validate_context_packet_bytes(packet_bytes)` |
+| _validate_context_packet_bytes | _coerce_packet_bytes | 359 | `_coerce_packet_bytes(packet_bytes)` |
+| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 648 | `isinstance(value, bytes)` |
+| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 650 | `isinstance(value, (...))` |
+| _coerce_packet_bytes | bytes (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 651 | `bytes(value)` |
+| _coerce_packet_bytes | TypeError (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 653 | `TypeError('packet_bytes must be bytes-like')` |
+| _coerce_packet_bytes | ContextPacketMalformedError | 655 | `ContextPacketMalformedError('packet_bytes', 'must not be empty')` |
+| _coerce_packet_bytes | len (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 656 | `len(raw)` |
+| _coerce_packet_bytes | ContextPacketMalformedError | 657 | `ContextPacketMalformedError('packet_bytes', ...)` |
+| _coerce_packet_bytes | raw.startswith | 661 | `raw.startswith(b'\xef\xbb\xbf')` |
 
 ### Boundary effects
 
@@ -267,11 +268,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_coerce_packet_bytes` | `isinstance` | 616 |
-| external_call | `_coerce_packet_bytes` | `isinstance` | 618 |
-| external_call | `_coerce_packet_bytes` | `bytes` | 619 |
-| external_call | `_coerce_packet_bytes` | `TypeError` | 621 |
-| unresolved_call | `_coerce_packet_bytes` | `raw.startswith` | 629 |
+| external_call | `_coerce_packet_bytes` | `isinstance` | 648 |
+| external_call | `_coerce_packet_bytes` | `isinstance` | 650 |
+| external_call | `_coerce_packet_bytes` | `bytes` | 651 |
+| external_call | `_coerce_packet_bytes` | `TypeError` | 653 |
+| unresolved_call | `_coerce_packet_bytes` | `raw.startswith` | 661 |
 | step_limit | `reconcile_context_packet` | `first 12 steps` | 0 |
 | truncated_flow | `reconcile_context_packet` | `depth limit` | 0 |
 

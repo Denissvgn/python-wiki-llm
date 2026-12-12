@@ -90,7 +90,7 @@ sequenceDiagram
     p1-->>p30: skill.to_dict
 ```
 
-> Call sequence diagram shows 30 of 449 interactions; 419 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 450 interactions; 420 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 1 of 162 (161 omitted); unresolved 1 of 112 (111 omitted). These counts cover the captured static trace.
 
@@ -119,9 +119,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 176; effect analysis evaluated: 130, partial: 2, unavailable: 44. Counts include steps omitted from the displayed trace.
+Source steps: 177; effect analysis evaluated: 131, partial: 2, unavailable: 44. Counts include steps omitted from the displayed trace.
 
-Collector observations for 132 source steps with known totals: observed: 585, emitted: 574, omitted: 11. Unavailable totals are excluded.
+Collector observations for 133 source steps with known totals: observed: 587, emitted: 576, omitted: 11. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -198,7 +198,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| get_behavior_facts (src/llm_wiki_cli/api.py) | get_behavior_facts (src/llm_wiki_cli/services/behavior_reference.py) | 4094 | `get_facts(data not statically known)` |
+| get_behavior_facts (src/llm_wiki_cli/api.py) | get_behavior_facts (src/llm_wiki_cli/services/behavior_reference.py) | 4123 | `get_facts(data not statically known)` |
 | get_behavior_facts (src/llm_wiki_cli/services/behavior_reference.py) | get_cli_contract | 90 | `cli_reference.get_cli_contract(data not statically known)` |
 | get_cli_contract | build_cli_contract | 273 | `build_cli_contract(build_cli_parser(...), package=_provider_package_identity(...), program='llm-wiki')` |
 | build_cli_contract | isinstance (src/llm_wiki_cli/services…nce.py:build_cli_contract) | 256 | `isinstance(parser, argparse.ArgumentParser)` |
