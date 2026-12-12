@@ -1,0 +1,95 @@
+{
+  "artifacts": {
+    "candidate-source": {
+      "artifact_digest": "sha256:3deb233c499c6655277952a5085e3a09b3cd9943875b4513b33f0e11f13fed96",
+      "artifact_id": 16624453627,
+      "files": {
+        "SHA256SUMS": "46aff6e542bd0bc6a1b7fceb1f63ba22b49bb327f5d56b57a8c8688b51f7fb3a",
+        "candidate-source.tar": "da4e1605ab669d2c0d14a9130de752ea4a31afa1120a04543523c8b3843174e1",
+        "identity.json": "0f0ee3265a395bcced12db446cb93fada886f560036970238042b89aabe549e2"
+      },
+      "producer": "RD-00 freeze candidate source",
+      "producer_job_id": 150695432887
+    },
+    "evidence-rd-10": {
+      "artifact_digest": "sha256:4a7dd6425219211937301a7e32f27bd8c7d2c351ef5696700c03b36b4254fe85",
+      "artifact_id": 16625504242,
+      "files": {
+        "action-result.json": "99c7930cad1282531e6c535e9467095e9d6c271b5226ab7d66c05d4edc4ad7c7",
+        "full-integrity-action-result.json": "4384470d0b86c634b26aaa152511f7a70760350e6d243f252768eccf9473ac7c",
+        "maintenance/ci-report.json": "8f0793aef36b476d9674a258746541504c33ed01cc94a000e9423ae01cb0e5b5",
+        "maintenance/doctor.json": "070182de11bb760a8f982c20087abee78485b4dcb29e61776fb02b4dc54da45b",
+        "maintenance/policy.json": "11bebcc906a46d67385de61f2a90a2559b2a81d527579b2f042d3ec862a10db2",
+        "maintenance/preflight.json": "d6d2b1022ec7ad88f1e5e1dc21ce7f2988d87abe0ad46ab730098d3a75de504e"
+      },
+      "producer": "RD-10 hosted composite Action",
+      "producer_job_id": 150696429370
+    },
+    "knowledge-maintenance-verification": {
+      "artifact_digest": "sha256:16a0a591f4059dbc63390539151d9d90002081c93805244473c6d4916b78d2be",
+      "artifact_id": 16625781556,
+      "files": {
+        "verification.json": "4b0e4c15b02613d8f1c2656a0adc2da073f448a1d5582c643a5fe943defc0a8d"
+      },
+      "producer": "Repository knowledge maintenance",
+      "producer_job_id": 150700266118
+    },
+    "qualification-decision": {
+      "artifact_digest": "sha256:90eb52a0f6f16e2494dbd1779b0e97bc2a040a3a7949c1d7c831ab36e2a00ea6",
+      "artifact_id": 16626065247,
+      "files": {
+        "decision.json": "8b35ba7d72baa295ba3fbe645980d5649fe8f2de2097e1b073f786f9f407096d"
+      },
+      "producer": "Aggregate RD-00 through RD-13",
+      "producer_job_id": 150700311328
+    },
+    "qualification-harnesses": {
+      "artifact_digest": "sha256:72d253b4718804b5644f2e777c7e528c1d4d2a06fc49af84d82016a78a77c349",
+      "artifact_id": 16625247610,
+      "files": {
+        "qualification-harnesses.tar": "81d341830e10c9d00abb83d59cff36c6eead87d30b8f4b5f7a489143d9b9c104"
+      },
+      "producer": "RD-00 freeze candidate source",
+      "producer_job_id": 150695432887
+    }
+  },
+  "attempt": 1,
+  "candidate_sha": "7f084ea45f0dcbe2620e63dfe660d9d9f3925a80",
+  "candidate_tree": "92734b7d966a217bf5178824eb1cd40302b9e05e",
+  "candidate_version": "6.4.0",
+  "configuration": {
+    "mode": "required",
+    "policy": "strict-repository-health/v2",
+    "schema_version": "agent-wiki-release-knowledge-maintenance/v2",
+    "selection": ".llm-wiki/source-selection.json",
+    "src_dir": ".",
+    "wiki_dir": "docs/llm_wiki"
+  },
+  "implementation_sha256": "2d0d26324e254928f6d191db11869abc4b22fd7abcb2847d8fa084d13e231b53",
+  "receipt": {
+    "activation_proof": {
+      "implementation_sha256": "2d0d26324e254928f6d191db11869abc4b22fd7abcb2847d8fa084d13e231b53",
+      "policy": "strict-repository-health/v2",
+      "qualification": "nonpromoting",
+      "schema_version": "agent-wiki-release-policy-shadow/v1"
+    },
+    "candidate_sha": "7f084ea45f0dcbe2620e63dfe660d9d9f3925a80",
+    "candidate_tree": "92734b7d966a217bf5178824eb1cd40302b9e05e",
+    "candidate_version": "6.4.0",
+    "error": null,
+    "evidence_sha256": {
+      "ci-report.json": "sha256:8f0793aef36b476d9674a258746541504c33ed01cc94a000e9423ae01cb0e5b5",
+      "doctor.json": "sha256:070182de11bb760a8f982c20087abee78485b4dcb29e61776fb02b4dc54da45b",
+      "policy.json": "sha256:11bebcc906a46d67385de61f2a90a2559b2a81d527579b2f042d3ec862a10db2",
+      "preflight.json": "sha256:d6d2b1022ec7ad88f1e5e1dc21ce7f2988d87abe0ad46ab730098d3a75de504e"
+    },
+    "mode": "shadow",
+    "schema_version": "agent-wiki-release-knowledge-verification/v1",
+    "status": "pass"
+  },
+  "repository": "Denissvgn/python-wiki-llm",
+  "request_id": null,
+  "run_id": 48994196636,
+  "schema_version": "agent-wiki-policy-activation-audit/v1",
+  "verification_sha256": "4b0e4c15b02613d8f1c2656a0adc2da073f448a1d5582c643a5fe943defc0a8d"
+}
