@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://llm-wiki.invalid/schemas/llm-wiki-context-metadata-details-v1.schema.json",
+  "title": "Full source metadata details for a compact context packet",
+  "description": "A standalone detail record with the complete filtered source priorities and the omitted paths. Semantic validation checks canonical encoding, path portability and collisions, sorted omissions drawn from the priority map, and the recomputed details digest. Verifying packet identity, bindings, and summary agreement also requires the matching compact packet.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "llm-wiki-context-metadata-details/v1"
+    },
+    "packet_id": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source_snapshot": {
+      "$ref": "#/$defs/sha256"
+    },
+    "request_id": {
+      "$ref": "#/$defs/sha256"
+    },
+    "changes_digest": {
+      "$ref": "#/$defs/sha256"
+    },
+    "policy_digest": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source_priorities": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/path"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/priority"
+      }
+    },
+    "omitted_files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "uniqueItems": true
+    },
+    "details_digest": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "required": [
+    "changes_digest",
+    "details_digest",
+    "omitted_files",
+    "packet_id",
+    "policy_digest",
+    "request_id",
+    "schema_version",
+    "source_priorities",
+    "source_snapshot"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?!~)(?!.*(?:^|/)[.]{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f<>\"|?*]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f<>\"|?*]+)*(?![\\s\\S])"
+    },
+    "priority": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71
+    }
+  }
+}

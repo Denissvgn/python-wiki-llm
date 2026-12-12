@@ -40,6 +40,30 @@ assert schema["properties"]["schema_version"]["const"] == KNOWLEDGE_SCHEMA_VERSI
 diagnostic = json.loads(files("llm_wiki_cli").joinpath("schemas/llm-wiki-normalization-diagnostic-v1.schema.json").read_text(encoding="utf-8"))
 assert diagnostic["properties"]["schema_version"]["const"] == NORMALIZATION_DIAGNOSTIC_SCHEMA_VERSION
 
+# Exercise both installed distributions through a real compact packet.
+from llm_wiki_cli.services.analysis_capture import analysis_input_status
+from llm_wiki_engine.context_budget_format import validate_budgeted_context_response
+from llm_wiki_engine.contracts import CONTEXT_COMPACT_PROTOCOL_VERSION, QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION
+
+inputs = analysis_input_status()
+assert inputs["status"] == "ready", inputs
+source = Path.cwd() / (target.name + "-context")
+source.mkdir()
+(source / "example.py").write_text("class Example:\n    pass\n", encoding="utf-8")
+result = api.build_budgeted_context(
+    str(source), str(source / "wiki"),
+    request={
+        "protocol": CONTEXT_COMPACT_PROTOCOL_VERSION, "format": "packet",
+        "budget_tokens": 8000, "budget_mode": "estimated", "source_metadata": "compact",
+        "changes": {"mode": "paths", "paths": ["example.py"]},
+    },
+)
+assert result.ok, result.error
+envelope = json.loads(result.rendered)
+validate_budgeted_context_response(envelope)
+assert envelope["packet"]["schema_version"] == QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION
+assert envelope["packet"]["response"]["source_metadata"]["omitted_count"] == 0
+
 behavior_schema = json.loads(files("llm_wiki_cli").joinpath("schemas/llm-wiki-behavior-facts-v1.schema.json").read_text(encoding="utf-8"))
 behavior = api.get_behavior_facts()
 assert behavior_schema["properties"]["schema_version"]["const"] == behavior["schema_version"]
@@ -113,8 +137,10 @@ _REQUIRED_HELPERS = {
     "llm_wiki_cli/schemas/llm-wiki-conformance-cases-v1.schema.json",
     "llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v1.schema.json",
     "llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v2.schema.json",
+    "llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v3.schema.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-qualified-context-packet-v1.cases.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-qualified-context-packet-v2.cases.json",
+    "llm_wiki_cli/schemas/conformance/llm-wiki-qualified-context-packet-v3.cases.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-engine-event-v1.cases.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-engine-capabilities-v1.cases.json",
     "llm_wiki_cli/schemas/llm-wiki-context-response-v1.schema.json",
@@ -141,6 +167,10 @@ _REQUIRED_HELPERS = {
     "llm_wiki_cli/schemas/conformance/llm-wiki-maintenance-state-v1.cases.json",
     "llm_wiki_cli/schemas/llm-wiki-context-response-v3.schema.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-context-response-v3.cases.json",
+    "llm_wiki_cli/schemas/llm-wiki-context-response-v4.schema.json",
+    "llm_wiki_cli/schemas/conformance/llm-wiki-context-response-v4.cases.json",
+    "llm_wiki_cli/schemas/llm-wiki-context-metadata-details-v1.schema.json",
+    "llm_wiki_cli/schemas/conformance/llm-wiki-context-metadata-details-v1.cases.json",
     "llm_wiki_cli/extractors/go_scripts/go.mod",
     "llm_wiki_cli/extractors/go_scripts/main.go",
     "llm_wiki_cli/extractors/haskell_scripts/Main.hs",

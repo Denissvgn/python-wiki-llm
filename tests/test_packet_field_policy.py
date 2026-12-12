@@ -18,17 +18,28 @@ def _body(payload):
     return {key: value for key, value in payload.items() if key not in {"schema_version", "packet_id", "path_policy"}}
 
 
-@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("version", [1, 2, 3])
 def test_policy_enumerates_core_fields_and_dynamic_key_spaces(version):
     root = policy.POLICIES[version]
     assert set(root.fields) == packets._PACKET_TOP_LEVEL_FIELDS
     request_keys = context_service._V1_REQUEST_KEYS if version == 1 else context_service._V2_REQUEST_KEYS
+    if version == 3:
+        request_keys = request_keys | {"changes", "budget_mode", "counter_id", "source_metadata"}
     assert set(root.fields["request"].fields) == request_keys
     assert set(policy.FILTERS.fields) == context_service._FILTER_KEYS
     response = root.fields["response"]
-    for name in ("files", "downgraded_files", "source_priorities"):
+    for name in ("files", "downgraded_files"):
         assert response.fields[name].key_policy == "repository-relative-path"
+    if version < 3:
+        assert response.fields["source_priorities"].key_policy == "repository-relative-path"
+    else:
+        assert {"omitted_files", "source_priorities"}.isdisjoint(response.fields)
+        assert response.fields["source_metadata"].kind == "record"
     entries = policy.field_policy_manifest()["versions"][f"llm-wiki-qualified-context-packet/v{version}"]
+    if version == 3:
+        classes = {entry["pointer"]: entry["string_class"] for entry in entries}
+        assert classes["/request/changes/paths/*"] == "repository_relative_paths"
+        assert classes["/response/source_metadata/native_only_priorities/*"] == "opaque_values"
     assert len({entry["pointer"] for entry in entries}) == len(entries)
     assert all(entry["string_class"] in packets._PATH_COUNT_KEYS for entry in entries)
     assert all(entry.get("reason") for entry in entries if entry["kind"] == "open-json")

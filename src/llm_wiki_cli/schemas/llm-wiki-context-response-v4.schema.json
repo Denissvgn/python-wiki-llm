@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v4.schema.json",
+  "title": "Budgeted context response with compact source metadata",
+  "description": "A response to an llm-wiki-context/v4 request. It is a packet success, an invalid request, or a cannot-fit refusal. Resolve referenced schemas from the published schema set. Digest bindings, request and counter agreement, change evidence, accounting inequalities, and semantic packet validation require additional checks.",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "llm-wiki-context/v4"
+    },
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ok",
+    "protocol"
+  ],
+  "if": {
+    "properties": {
+      "ok": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "$ref": "#/$defs/success"
+  },
+  "else": {
+    "oneOf": [
+      {
+        "$ref": "#/$defs/invalid_request"
+      },
+      {
+        "$ref": "#/$defs/cannot_fit"
+      }
+    ]
+  },
+  "$defs": {
+    "accounting": {
+      "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/accounting",
+      "properties": {
+        "budget_tokens": {
+          "minimum": 1
+        }
+      }
+    },
+    "changes": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "legacy-last-commit"
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            "status": {
+              "enum": [
+                "available",
+                "unavailable"
+              ]
+            },
+            "paths_id": {
+              "anyOf": [
+                {
+                  "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json#/$defs/sha256"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "paths_id",
+            "request",
+            "status"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "status": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "paths_id": {
+                "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json#/$defs/sha256"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "paths_id": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/changes/oneOf/1"
+        }
+      ]
+    },
+    "success": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "llm-wiki-context/v4"
+        },
+        "ok": {
+          "const": true
+        },
+        "format": {
+          "const": "packet"
+        },
+        "request_id": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json#/$defs/sha256"
+        },
+        "changes": {
+          "$ref": "#/$defs/changes"
+        },
+        "accounting": {
+          "$ref": "#/$defs/accounting",
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "exact"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "exact_compliance": {
+                "const": true
+              }
+            }
+          }
+        },
+        "packet": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json"
+        }
+      },
+      "required": [
+        "accounting",
+        "changes",
+        "format",
+        "ok",
+        "packet",
+        "protocol",
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "invalid_request": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "llm-wiki-context/v4"
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/invalid_request/properties/error"
+        }
+      },
+      "required": [
+        "error",
+        "ok",
+        "protocol"
+      ],
+      "additionalProperties": false
+    },
+    "cannot_fit": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "llm-wiki-context/v4"
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "const": "cannot-fit"
+        },
+        "accounting": {
+          "$ref": "#/$defs/accounting",
+          "properties": {
+            "exact_compliance": {
+              "const": false
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "properties": {
+            "schema_version": {
+              "const": "llm-wiki-context-budget-refusal/v2"
+            },
+            "request_id": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json#/$defs/sha256"
+            },
+            "selection_policy": {
+              "const": "joint-native-source/v1"
+            },
+            "reason": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/reason"
+            },
+            "accounting_meaning": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/accounting_meaning"
+            },
+            "counter_id": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/counter_id"
+            },
+            "budget_mode": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/budget_mode"
+            },
+            "emitted_context_bytes": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/emitted_context_bytes"
+            },
+            "source": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/source"
+            },
+            "native": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/native",
+              "properties": {
+                "bounds": {
+                  "required": [
+                    "concepts",
+                    "pages",
+                    "relationships"
+                  ],
+                  "properties": {
+                    "concepts": {
+                      "properties": {
+                        "returned": {
+                          "maximum": 20
+                        }
+                      }
+                    },
+                    "pages": {
+                      "properties": {
+                        "returned": {
+                          "maximum": 20
+                        }
+                      }
+                    },
+                    "relationships": {
+                      "properties": {
+                        "returned": {
+                          "maximum": 40
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "recovery": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/refusal/properties/recovery"
+            },
+            "component_bytes": {
+              "type": "object",
+              "properties": {
+                "measurement": {
+                  "const": "canonical-json-fragments-not-additive-token-costs"
+                },
+                "source_entries": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "native_knowledge": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_metadata": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1024
+                }
+              },
+              "required": [
+                "measurement",
+                "native_knowledge",
+                "source_entries",
+                "source_metadata"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "accounting_meaning",
+            "budget_mode",
+            "component_bytes",
+            "counter_id",
+            "emitted_context_bytes",
+            "native",
+            "reason",
+            "recovery",
+            "request_id",
+            "schema_version",
+            "selection_policy",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "accounting",
+        "diagnostics",
+        "error",
+        "ok",
+        "protocol"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

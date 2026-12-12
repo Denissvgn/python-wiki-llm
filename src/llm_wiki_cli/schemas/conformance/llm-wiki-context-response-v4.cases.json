@@ -1,0 +1,1036 @@
+{
+  "schema_version": "llm-wiki-conformance-cases/v1",
+  "format": "llm-wiki-context/v4",
+  "schema": "llm-wiki-context-response-v4.schema.json",
+  "cases": [
+    {
+      "name": "compact-packet-success",
+      "valid": true,
+      "document": {
+        "accounting": {
+          "budget_tokens": 8000,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1017
+        },
+        "changes": {
+          "affected_pages": {
+            "z_changed.py": [
+              "entities/z_changed_Component0.md",
+              "entities/z_changed_Component1.md",
+              "entities/z_changed_Component2.md",
+              "entities/z_changed_Component3.md",
+              "modules/z_changed.md"
+            ]
+          },
+          "path_basis": "source-root",
+          "paths": [
+            "z_changed.py"
+          ],
+          "paths_id": "sha256:5f4a97c728b2e02425d57e9f34610f9989f16129640f8ba9c53fd3a8aad0d331",
+          "request": {
+            "mode": "paths",
+            "paths": [
+              "z_changed.py"
+            ]
+          },
+          "selection_boundary_changed": false
+        },
+        "format": "packet",
+        "ok": true,
+        "packet": {
+          "assurance": {
+            "level": "content-integrity",
+            "scope": "canonical-packet-content"
+          },
+          "basis": {
+            "budget": {
+              "changes_digest": "sha256:39fe74de41a4ecdf79fdc80d455b65d66d4fe7f2a8152ec7ea40d89524d12e73",
+              "counter_id": "utf8-ceil-div4/v1",
+              "request_id": "sha256:f2a7b0c75762dac7f1ff71dd7a3fbbc4359e62ce761c16c2060969f7cb21b584"
+            },
+            "freshness": {
+              "disclosure": "unevaluated (snapshot-only read)",
+              "evaluated": false,
+              "reason": "snapshot-only-read",
+              "state": "unevaluated"
+            },
+            "generator": {
+              "component": "agent-wiki-cli",
+              "context_protocol": "llm-wiki-context/v4",
+              "policy_digest": "sha256:f988afc05d9a77d8e46bfcb80ece8c25438d34a5875aa0bff4def47bb14372ee",
+              "version": "4.1.1"
+            },
+            "knowledge": {
+              "availability": "absent",
+              "reason": "knowledge-projection-not-present",
+              "state": "unavailable"
+            },
+            "repository": {
+              "reason": "native-knowledge-envelope-unavailable",
+              "state": "unavailable"
+            },
+            "source_snapshot": {
+              "identity": "sha256:6b21b8356f3cb57265951cdb0a8f426aebf1ba530d087f67161fe1352b244254",
+              "input_count": 40
+            }
+          },
+          "delivery": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "limitations": [
+              "context-truncated",
+              "freshness-not-evaluated",
+              "knowledge-absent"
+            ],
+            "truncated": true,
+            "warnings": []
+          },
+          "packet_id": "sha256:56f54ceb98a22f9582c91ccd1778e5a47eedcc113606bac8c32a32120c97c2b8",
+          "path_policy": {
+            "field_counts": {
+              "free_text_values": 3,
+              "opaque_values": 43,
+              "portable_identities": 0,
+              "public_uris": 0,
+              "repository_relative_paths": 3
+            },
+            "final_scan": "passed",
+            "finding_counts": {
+              "accepted": 49,
+              "redacted": 0,
+              "rejected": 0
+            },
+            "limitations": [
+              "does-not-establish-absence-of-arbitrary-sensitive-content"
+            ],
+            "policy_digest": "sha256:03d1fbb27b8c9ead12ce030f9c65a625897b2367cbb26549bd74d7610ffc1025",
+            "policy_version": "qualified-context-path-policy-v1",
+            "quarantined": false
+          },
+          "request": {
+            "budget_mode": "estimated",
+            "budget_tokens": 8000,
+            "changes": {
+              "mode": "paths",
+              "paths": [
+                "z_changed.py"
+              ]
+            },
+            "counter_id": null,
+            "filters": {},
+            "focus": [
+              "changed"
+            ],
+            "format": "packet",
+            "knowledge_mode": "auto",
+            "prefer_fresh": false,
+            "protocol": "llm-wiki-context/v4",
+            "source_metadata": "compact"
+          },
+          "response": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "downgraded_files": {
+              "z_changed.py": "slim"
+            },
+            "files": {
+              "z_changed.py": {
+                "classes": [
+                  {
+                    "bases": [],
+                    "line": 1,
+                    "name": "Component0"
+                  },
+                  {
+                    "bases": [],
+                    "line": 50,
+                    "name": "Component1"
+                  },
+                  {
+                    "bases": [],
+                    "line": 99,
+                    "name": "Component2"
+                  },
+                  {
+                    "bases": [],
+                    "line": 148,
+                    "name": "Component3"
+                  }
+                ],
+                "detail": "slim",
+                "functions": [
+                  {
+                    "line": 198,
+                    "name": "dense"
+                  }
+                ],
+                "priority": "high"
+              }
+            },
+            "knowledge": {
+              "availability": "absent",
+              "bounds": {
+                "concepts": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "pages": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "relationships": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                }
+              },
+              "fallback": {
+                "evidence": [
+                  "independently-validated-surface",
+                  "markdown",
+                  "targeted-source-or-runtime"
+                ],
+                "reason": "knowledge-projection-not-present",
+                "used": true
+              },
+              "freshness_evaluated": false,
+              "mode": "auto",
+              "reason": "knowledge-projection-not-present",
+              "selected": false,
+              "status": "fallback"
+            },
+            "source_metadata": {
+              "details_digest": "sha256:917c2d3138272b4633cb7ce6d73ed03ea25e7f3183733ff1cd0f648fa32dfb8d",
+              "details_truncated": true,
+              "mode": "compact",
+              "native_only_priorities": [],
+              "omitted_count": 39,
+              "omitted_priority_counts": {
+                "high": 0,
+                "low": 39,
+                "medium": 0
+              },
+              "priority_counts": {
+                "high": 1,
+                "low": 39,
+                "medium": 0
+              }
+            },
+            "truncated": true
+          },
+          "schema_version": "llm-wiki-qualified-context-packet/v3"
+        },
+        "protocol": "llm-wiki-context/v4",
+        "request_id": "sha256:f2a7b0c75762dac7f1ff71dd7a3fbbc4359e62ce761c16c2060969f7cb21b584"
+      }
+    },
+    {
+      "name": "compact-cannot-fit",
+      "valid": true,
+      "document": {
+        "accounting": {
+          "budget_tokens": 5,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1016
+        },
+        "diagnostics": {
+          "accounting_meaning": "rejected-candidate-not-emitted-context-or-global-minimum",
+          "budget_mode": "estimated",
+          "component_bytes": {
+            "measurement": "canonical-json-fragments-not-additive-token-costs",
+            "native_knowledge": 479,
+            "source_entries": 278,
+            "source_metadata": 287
+          },
+          "counter_id": "utf8-ceil-div4/v1",
+          "emitted_context_bytes": 0,
+          "native": {
+            "availability": "absent",
+            "bounds": {
+              "concepts": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "pages": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "relationships": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              }
+            },
+            "mode": "auto",
+            "status": "fallback"
+          },
+          "reason": "permitted-selection-reductions-exhausted",
+          "recovery": [
+            {
+              "automatic": false,
+              "description": "Choose a task-scoped context/session or bounded documentation query matching the actual requirements; preserve native requirements and all evidence qualifications.",
+              "id": "scoped-evidence",
+              "new_request_binding_required": true
+            },
+            {
+              "automatic": false,
+              "description": "Explicitly authorize a larger complete-output budget, then independently fit and recount it with the pinned counter. The failed request remains unsatisfied.",
+              "id": "explicit-larger-budget",
+              "new_request_binding_required": true
+            }
+          ],
+          "request_id": "sha256:6836aa5d51d31f6962af3d2dc1c47b8ce4ae6aa04c0c5f8d24c47037aaf73498",
+          "schema_version": "llm-wiki-context-budget-refusal/v2",
+          "selection_policy": "joint-native-source/v1",
+          "source": {
+            "omitted": 39,
+            "returned": 1,
+            "total": 40
+          }
+        },
+        "error": "cannot-fit",
+        "ok": false,
+        "protocol": "llm-wiki-context/v4"
+      }
+    },
+    {
+      "name": "invalid-request",
+      "valid": true,
+      "document": {
+        "protocol": "llm-wiki-context/v4",
+        "ok": false,
+        "error": {
+          "code": "invalid_request",
+          "message": "Compact source metadata requires format packet",
+          "field": "format"
+        }
+      }
+    },
+    {
+      "name": "legacy-packet-version",
+      "valid": false,
+      "document": {
+        "accounting": {
+          "budget_tokens": 8000,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1017
+        },
+        "changes": {
+          "affected_pages": {
+            "z_changed.py": [
+              "entities/z_changed_Component0.md",
+              "entities/z_changed_Component1.md",
+              "entities/z_changed_Component2.md",
+              "entities/z_changed_Component3.md",
+              "modules/z_changed.md"
+            ]
+          },
+          "path_basis": "source-root",
+          "paths": [
+            "z_changed.py"
+          ],
+          "paths_id": "sha256:5f4a97c728b2e02425d57e9f34610f9989f16129640f8ba9c53fd3a8aad0d331",
+          "request": {
+            "mode": "paths",
+            "paths": [
+              "z_changed.py"
+            ]
+          },
+          "selection_boundary_changed": false
+        },
+        "format": "packet",
+        "ok": true,
+        "packet": {
+          "assurance": {
+            "level": "content-integrity",
+            "scope": "canonical-packet-content"
+          },
+          "basis": {
+            "budget": {
+              "changes_digest": "sha256:39fe74de41a4ecdf79fdc80d455b65d66d4fe7f2a8152ec7ea40d89524d12e73",
+              "counter_id": "utf8-ceil-div4/v1",
+              "request_id": "sha256:f2a7b0c75762dac7f1ff71dd7a3fbbc4359e62ce761c16c2060969f7cb21b584"
+            },
+            "freshness": {
+              "disclosure": "unevaluated (snapshot-only read)",
+              "evaluated": false,
+              "reason": "snapshot-only-read",
+              "state": "unevaluated"
+            },
+            "generator": {
+              "component": "agent-wiki-cli",
+              "context_protocol": "llm-wiki-context/v4",
+              "policy_digest": "sha256:f988afc05d9a77d8e46bfcb80ece8c25438d34a5875aa0bff4def47bb14372ee",
+              "version": "4.1.1"
+            },
+            "knowledge": {
+              "availability": "absent",
+              "reason": "knowledge-projection-not-present",
+              "state": "unavailable"
+            },
+            "repository": {
+              "reason": "native-knowledge-envelope-unavailable",
+              "state": "unavailable"
+            },
+            "source_snapshot": {
+              "identity": "sha256:6b21b8356f3cb57265951cdb0a8f426aebf1ba530d087f67161fe1352b244254",
+              "input_count": 40
+            }
+          },
+          "delivery": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "limitations": [
+              "context-truncated",
+              "freshness-not-evaluated",
+              "knowledge-absent"
+            ],
+            "truncated": true,
+            "warnings": []
+          },
+          "packet_id": "sha256:56f54ceb98a22f9582c91ccd1778e5a47eedcc113606bac8c32a32120c97c2b8",
+          "path_policy": {
+            "field_counts": {
+              "free_text_values": 3,
+              "opaque_values": 43,
+              "portable_identities": 0,
+              "public_uris": 0,
+              "repository_relative_paths": 3
+            },
+            "final_scan": "passed",
+            "finding_counts": {
+              "accepted": 49,
+              "redacted": 0,
+              "rejected": 0
+            },
+            "limitations": [
+              "does-not-establish-absence-of-arbitrary-sensitive-content"
+            ],
+            "policy_digest": "sha256:03d1fbb27b8c9ead12ce030f9c65a625897b2367cbb26549bd74d7610ffc1025",
+            "policy_version": "qualified-context-path-policy-v1",
+            "quarantined": false
+          },
+          "request": {
+            "budget_mode": "estimated",
+            "budget_tokens": 8000,
+            "changes": {
+              "mode": "paths",
+              "paths": [
+                "z_changed.py"
+              ]
+            },
+            "counter_id": null,
+            "filters": {},
+            "focus": [
+              "changed"
+            ],
+            "format": "packet",
+            "knowledge_mode": "auto",
+            "prefer_fresh": false,
+            "protocol": "llm-wiki-context/v4",
+            "source_metadata": "compact"
+          },
+          "response": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "downgraded_files": {
+              "z_changed.py": "slim"
+            },
+            "files": {
+              "z_changed.py": {
+                "classes": [
+                  {
+                    "bases": [],
+                    "line": 1,
+                    "name": "Component0"
+                  },
+                  {
+                    "bases": [],
+                    "line": 50,
+                    "name": "Component1"
+                  },
+                  {
+                    "bases": [],
+                    "line": 99,
+                    "name": "Component2"
+                  },
+                  {
+                    "bases": [],
+                    "line": 148,
+                    "name": "Component3"
+                  }
+                ],
+                "detail": "slim",
+                "functions": [
+                  {
+                    "line": 198,
+                    "name": "dense"
+                  }
+                ],
+                "priority": "high"
+              }
+            },
+            "knowledge": {
+              "availability": "absent",
+              "bounds": {
+                "concepts": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "pages": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "relationships": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                }
+              },
+              "fallback": {
+                "evidence": [
+                  "independently-validated-surface",
+                  "markdown",
+                  "targeted-source-or-runtime"
+                ],
+                "reason": "knowledge-projection-not-present",
+                "used": true
+              },
+              "freshness_evaluated": false,
+              "mode": "auto",
+              "reason": "knowledge-projection-not-present",
+              "selected": false,
+              "status": "fallback"
+            },
+            "source_metadata": {
+              "details_digest": "sha256:917c2d3138272b4633cb7ce6d73ed03ea25e7f3183733ff1cd0f648fa32dfb8d",
+              "details_truncated": true,
+              "mode": "compact",
+              "native_only_priorities": [],
+              "omitted_count": 39,
+              "omitted_priority_counts": {
+                "high": 0,
+                "low": 39,
+                "medium": 0
+              },
+              "priority_counts": {
+                "high": 1,
+                "low": 39,
+                "medium": 0
+              }
+            },
+            "truncated": true
+          },
+          "schema_version": "llm-wiki-qualified-context-packet/v2"
+        },
+        "protocol": "llm-wiki-context/v4",
+        "request_id": "sha256:f2a7b0c75762dac7f1ff71dd7a3fbbc4359e62ce761c16c2060969f7cb21b584"
+      }
+    },
+    {
+      "name": "legacy-refusal-components",
+      "valid": false,
+      "document": {
+        "accounting": {
+          "budget_tokens": 5,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1016
+        },
+        "diagnostics": {
+          "accounting_meaning": "rejected-candidate-not-emitted-context-or-global-minimum",
+          "budget_mode": "estimated",
+          "component_bytes": {
+            "measurement": "canonical-json-fragments-not-additive-token-costs",
+            "native_knowledge": 479,
+            "source_entries": 278,
+            "source_priorities": 921,
+            "omitted_files": 625
+          },
+          "counter_id": "utf8-ceil-div4/v1",
+          "emitted_context_bytes": 0,
+          "native": {
+            "availability": "absent",
+            "bounds": {
+              "concepts": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "pages": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "relationships": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              }
+            },
+            "mode": "auto",
+            "status": "fallback"
+          },
+          "reason": "permitted-selection-reductions-exhausted",
+          "recovery": [
+            {
+              "automatic": false,
+              "description": "Choose a task-scoped context/session or bounded documentation query matching the actual requirements; preserve native requirements and all evidence qualifications.",
+              "id": "scoped-evidence",
+              "new_request_binding_required": true
+            },
+            {
+              "automatic": false,
+              "description": "Explicitly authorize a larger complete-output budget, then independently fit and recount it with the pinned counter. The failed request remains unsatisfied.",
+              "id": "explicit-larger-budget",
+              "new_request_binding_required": true
+            }
+          ],
+          "request_id": "sha256:6836aa5d51d31f6962af3d2dc1c47b8ce4ae6aa04c0c5f8d24c47037aaf73498",
+          "schema_version": "llm-wiki-context-budget-refusal/v2",
+          "selection_policy": "joint-native-source/v1",
+          "source": {
+            "omitted": 39,
+            "returned": 1,
+            "total": 40
+          }
+        },
+        "error": "cannot-fit",
+        "ok": false,
+        "protocol": "llm-wiki-context/v4"
+      }
+    },
+    {
+      "name": "refusal-metadata-exceeds-ceiling",
+      "valid": false,
+      "document": {
+        "accounting": {
+          "budget_tokens": 5,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1016
+        },
+        "diagnostics": {
+          "accounting_meaning": "rejected-candidate-not-emitted-context-or-global-minimum",
+          "budget_mode": "estimated",
+          "component_bytes": {
+            "measurement": "canonical-json-fragments-not-additive-token-costs",
+            "native_knowledge": 479,
+            "source_entries": 278,
+            "source_metadata": 1025
+          },
+          "counter_id": "utf8-ceil-div4/v1",
+          "emitted_context_bytes": 0,
+          "native": {
+            "availability": "absent",
+            "bounds": {
+              "concepts": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "pages": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "relationships": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              }
+            },
+            "mode": "auto",
+            "status": "fallback"
+          },
+          "reason": "permitted-selection-reductions-exhausted",
+          "recovery": [
+            {
+              "automatic": false,
+              "description": "Choose a task-scoped context/session or bounded documentation query matching the actual requirements; preserve native requirements and all evidence qualifications.",
+              "id": "scoped-evidence",
+              "new_request_binding_required": true
+            },
+            {
+              "automatic": false,
+              "description": "Explicitly authorize a larger complete-output budget, then independently fit and recount it with the pinned counter. The failed request remains unsatisfied.",
+              "id": "explicit-larger-budget",
+              "new_request_binding_required": true
+            }
+          ],
+          "request_id": "sha256:6836aa5d51d31f6962af3d2dc1c47b8ce4ae6aa04c0c5f8d24c47037aaf73498",
+          "schema_version": "llm-wiki-context-budget-refusal/v2",
+          "selection_policy": "joint-native-source/v1",
+          "source": {
+            "omitted": 39,
+            "returned": 1,
+            "total": 40
+          }
+        },
+        "error": "cannot-fit",
+        "ok": false,
+        "protocol": "llm-wiki-context/v4"
+      }
+    },
+    {
+      "name": "unbound-request-id",
+      "valid": false,
+      "schema_valid": true,
+      "description": "The envelope request ID must match the request identity bound in the packet.",
+      "document": {
+        "accounting": {
+          "budget_tokens": 8000,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 1017
+        },
+        "changes": {
+          "affected_pages": {
+            "z_changed.py": [
+              "entities/z_changed_Component0.md",
+              "entities/z_changed_Component1.md",
+              "entities/z_changed_Component2.md",
+              "entities/z_changed_Component3.md",
+              "modules/z_changed.md"
+            ]
+          },
+          "path_basis": "source-root",
+          "paths": [
+            "z_changed.py"
+          ],
+          "paths_id": "sha256:5f4a97c728b2e02425d57e9f34610f9989f16129640f8ba9c53fd3a8aad0d331",
+          "request": {
+            "mode": "paths",
+            "paths": [
+              "z_changed.py"
+            ]
+          },
+          "selection_boundary_changed": false
+        },
+        "format": "packet",
+        "ok": true,
+        "packet": {
+          "assurance": {
+            "level": "content-integrity",
+            "scope": "canonical-packet-content"
+          },
+          "basis": {
+            "budget": {
+              "changes_digest": "sha256:39fe74de41a4ecdf79fdc80d455b65d66d4fe7f2a8152ec7ea40d89524d12e73",
+              "counter_id": "utf8-ceil-div4/v1",
+              "request_id": "sha256:f2a7b0c75762dac7f1ff71dd7a3fbbc4359e62ce761c16c2060969f7cb21b584"
+            },
+            "freshness": {
+              "disclosure": "unevaluated (snapshot-only read)",
+              "evaluated": false,
+              "reason": "snapshot-only-read",
+              "state": "unevaluated"
+            },
+            "generator": {
+              "component": "agent-wiki-cli",
+              "context_protocol": "llm-wiki-context/v4",
+              "policy_digest": "sha256:f988afc05d9a77d8e46bfcb80ece8c25438d34a5875aa0bff4def47bb14372ee",
+              "version": "4.1.1"
+            },
+            "knowledge": {
+              "availability": "absent",
+              "reason": "knowledge-projection-not-present",
+              "state": "unavailable"
+            },
+            "repository": {
+              "reason": "native-knowledge-envelope-unavailable",
+              "state": "unavailable"
+            },
+            "source_snapshot": {
+              "identity": "sha256:6b21b8356f3cb57265951cdb0a8f426aebf1ba530d087f67161fe1352b244254",
+              "input_count": 40
+            }
+          },
+          "delivery": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "limitations": [
+              "context-truncated",
+              "freshness-not-evaluated",
+              "knowledge-absent"
+            ],
+            "truncated": true,
+            "warnings": []
+          },
+          "packet_id": "sha256:56f54ceb98a22f9582c91ccd1778e5a47eedcc113606bac8c32a32120c97c2b8",
+          "path_policy": {
+            "field_counts": {
+              "free_text_values": 3,
+              "opaque_values": 43,
+              "portable_identities": 0,
+              "public_uris": 0,
+              "repository_relative_paths": 3
+            },
+            "final_scan": "passed",
+            "finding_counts": {
+              "accepted": 49,
+              "redacted": 0,
+              "rejected": 0
+            },
+            "limitations": [
+              "does-not-establish-absence-of-arbitrary-sensitive-content"
+            ],
+            "policy_digest": "sha256:03d1fbb27b8c9ead12ce030f9c65a625897b2367cbb26549bd74d7610ffc1025",
+            "policy_version": "qualified-context-path-policy-v1",
+            "quarantined": false
+          },
+          "request": {
+            "budget_mode": "estimated",
+            "budget_tokens": 8000,
+            "changes": {
+              "mode": "paths",
+              "paths": [
+                "z_changed.py"
+              ]
+            },
+            "counter_id": null,
+            "filters": {},
+            "focus": [
+              "changed"
+            ],
+            "format": "packet",
+            "knowledge_mode": "auto",
+            "prefer_fresh": false,
+            "protocol": "llm-wiki-context/v4",
+            "source_metadata": "compact"
+          },
+          "response": {
+            "bounds": {
+              "files": {
+                "returned": 1,
+                "total": 40,
+                "truncated": true
+              }
+            },
+            "downgraded_files": {
+              "z_changed.py": "slim"
+            },
+            "files": {
+              "z_changed.py": {
+                "classes": [
+                  {
+                    "bases": [],
+                    "line": 1,
+                    "name": "Component0"
+                  },
+                  {
+                    "bases": [],
+                    "line": 50,
+                    "name": "Component1"
+                  },
+                  {
+                    "bases": [],
+                    "line": 99,
+                    "name": "Component2"
+                  },
+                  {
+                    "bases": [],
+                    "line": 148,
+                    "name": "Component3"
+                  }
+                ],
+                "detail": "slim",
+                "functions": [
+                  {
+                    "line": 198,
+                    "name": "dense"
+                  }
+                ],
+                "priority": "high"
+              }
+            },
+            "knowledge": {
+              "availability": "absent",
+              "bounds": {
+                "concepts": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "pages": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                },
+                "relationships": {
+                  "returned": 0,
+                  "total": 0,
+                  "truncated": false
+                }
+              },
+              "fallback": {
+                "evidence": [
+                  "independently-validated-surface",
+                  "markdown",
+                  "targeted-source-or-runtime"
+                ],
+                "reason": "knowledge-projection-not-present",
+                "used": true
+              },
+              "freshness_evaluated": false,
+              "mode": "auto",
+              "reason": "knowledge-projection-not-present",
+              "selected": false,
+              "status": "fallback"
+            },
+            "source_metadata": {
+              "details_digest": "sha256:917c2d3138272b4633cb7ce6d73ed03ea25e7f3183733ff1cd0f648fa32dfb8d",
+              "details_truncated": true,
+              "mode": "compact",
+              "native_only_priorities": [],
+              "omitted_count": 39,
+              "omitted_priority_counts": {
+                "high": 0,
+                "low": 39,
+                "medium": 0
+              },
+              "priority_counts": {
+                "high": 1,
+                "low": 39,
+                "medium": 0
+              }
+            },
+            "truncated": true
+          },
+          "schema_version": "llm-wiki-qualified-context-packet/v3"
+        },
+        "protocol": "llm-wiki-context/v4",
+        "request_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "name": "refusal-must-exceed-budget",
+      "valid": false,
+      "schema_valid": true,
+      "description": "The rejected complete candidate must use more than the authorized budget.",
+      "document": {
+        "accounting": {
+          "budget_tokens": 5,
+          "counter_id": "utf8-ceil-div4/v1",
+          "exact_compliance": false,
+          "mode": "estimated",
+          "scope": "emitted-text-without-host-chat-framing",
+          "usage_kind": "upper-bound-including-accounting",
+          "used_tokens": 5
+        },
+        "diagnostics": {
+          "accounting_meaning": "rejected-candidate-not-emitted-context-or-global-minimum",
+          "budget_mode": "estimated",
+          "component_bytes": {
+            "measurement": "canonical-json-fragments-not-additive-token-costs",
+            "native_knowledge": 479,
+            "source_entries": 278,
+            "source_metadata": 287
+          },
+          "counter_id": "utf8-ceil-div4/v1",
+          "emitted_context_bytes": 0,
+          "native": {
+            "availability": "absent",
+            "bounds": {
+              "concepts": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "pages": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              },
+              "relationships": {
+                "returned": 0,
+                "total": 0,
+                "truncated": false
+              }
+            },
+            "mode": "auto",
+            "status": "fallback"
+          },
+          "reason": "permitted-selection-reductions-exhausted",
+          "recovery": [
+            {
+              "automatic": false,
+              "description": "Choose a task-scoped context/session or bounded documentation query matching the actual requirements; preserve native requirements and all evidence qualifications.",
+              "id": "scoped-evidence",
+              "new_request_binding_required": true
+            },
+            {
+              "automatic": false,
+              "description": "Explicitly authorize a larger complete-output budget, then independently fit and recount it with the pinned counter. The failed request remains unsatisfied.",
+              "id": "explicit-larger-budget",
+              "new_request_binding_required": true
+            }
+          ],
+          "request_id": "sha256:6836aa5d51d31f6962af3d2dc1c47b8ce4ae6aa04c0c5f8d24c47037aaf73498",
+          "schema_version": "llm-wiki-context-budget-refusal/v2",
+          "selection_policy": "joint-native-source/v1",
+          "source": {
+            "omitted": 39,
+            "returned": 1,
+            "total": 40
+          }
+        },
+        "error": "cannot-fit",
+        "ok": false,
+        "protocol": "llm-wiki-context/v4"
+      }
+    }
+  ]
+}

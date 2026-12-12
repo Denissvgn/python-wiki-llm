@@ -11,6 +11,13 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from .contracts import (
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
+    CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
+    QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION,
+    QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION,
+)
+
 
 @dataclass(frozen=True)
 class FieldPolicy:
@@ -38,7 +45,9 @@ REPOSITORY_KEY_SPACES = frozenset({
     ("response", "files"), ("response", "downgraded_files"),
     ("response", "source_priorities"),
 })
-REPOSITORY_LIST_SPACES = frozenset({("response", "omitted_files")})
+REPOSITORY_LIST_SPACES = frozenset({
+    ("response", "omitted_files"), ("request", "changes", "paths"),
+})
 
 
 def classify_string(pointer: tuple[str, ...]) -> str:
@@ -54,7 +63,7 @@ def classify_string(pointer: tuple[str, ...]) -> str:
     return "opaque_values"
 
 
-def _record(names: str = "", **children: FieldPolicy) -> FieldPolicy:
+def _record(names: str = "", /, **children: FieldPolicy) -> FieldPolicy:
     return FieldPolicy("record", MappingProxyType({**dict.fromkeys(names.split(), SCALAR), **children}))
 
 
@@ -129,48 +138,67 @@ RECEIPT = _record(
     field_counts=_record("free_text_values opaque_values portable_identities public_uris repository_relative_paths"),
     finding_counts=_record("accepted redacted rejected"), limitations=_list(),
 )
+PRIORITY_COUNTS = _record("high medium low")
+COMPACT_METADATA = _record(
+    "mode omitted_count details_truncated details_digest",
+    priority_counts=PRIORITY_COUNTS, omitted_priority_counts=PRIORITY_COUNTS,
+    native_only_priorities=_list(),
+)
 
 
 def packet_policy(version: int) -> FieldPolicy:
-    if version not in {1, 2}:
+    if version not in {1, 2, 3}:
         raise ValueError("Unsupported qualified-packet field policy version.")
+    compact = version == 3
     request = _record(
-        "protocol budget_tokens format prefer_fresh" + (" knowledge_mode" if version == 2 else ""),
+        "protocol budget_tokens format prefer_fresh"
+        + (" knowledge_mode" if version >= 2 else "")
+        + (" source_metadata budget_mode counter_id" if compact else ""),
         focus=_list(), filters=FILTERS,
+        **({"changes": _record("mode base head", paths=_list())} if compact else {}),
     )
+    basis = BASIS
+    if compact:
+        basis = _record(**BASIS.fields, budget=_record("request_id changes_digest counter_id"))
     response = _record(
-        "protocol ok budget_tokens used_tokens format prefer_fresh truncated content",
-        focus=_list(), filters=FILTERS, bounds=SOURCE_BOUNDS,
-        warnings=_list(), omitted_files=_list(),
+        "prefer_fresh truncated" + ("" if compact else " protocol ok budget_tokens used_tokens format content"),
+        bounds=SOURCE_BOUNDS, warnings=_list(),
         files=_mapping(_json("Additive built-in source inventory contract."), keys="repository-relative-path"),
         downgraded_files=_mapping(SCALAR, keys="repository-relative-path"),
-        source_priorities=_mapping(SCALAR, keys="repository-relative-path"),
         graphs=_json("Legacy source-query result contracts."),
         surface=_json("Registry-backed legacy surface-query result contract."),
         typed_graph=_json("Typed-graph query contract, including qualified relationship kinds."),
-        knowledge=KNOWLEDGE if version == 2 else _json("Legacy native-knowledge enrichment contract."),
+        knowledge=KNOWLEDGE if version >= 2 else _json("Legacy native-knowledge enrichment contract."),
         ranking_policy=(
             _record("requested policy scope budget_pressure applied reason")
-            if version == 2 else _record("name prefer_fresh scope freshness_evaluated budget_pressure applied filters_stale_content")
+            if version >= 2 else _record("name prefer_fresh scope freshness_evaluated budget_pressure applied filters_stale_content")
         ),
+        **({"source_metadata": COMPACT_METADATA} if compact else {
+            "focus": _list(), "filters": FILTERS, "omitted_files": _list(),
+            "source_priorities": _mapping(SCALAR, keys="repository-relative-path"),
+        }),
     )
     return _record(
         "schema_version packet_id", assurance=_record("level scope"),
-        request=request, response=response, basis=BASIS,
+        request=request, response=response, basis=basis,
         delivery=_record("truncated", bounds=SOURCE_BOUNDS, warnings=_list(), limitations=_list()),
         path_policy=RECEIPT,
     )
 
 
-POLICIES = MappingProxyType({version: packet_policy(version) for version in (1, 2)})
+POLICIES = MappingProxyType({version: packet_policy(version) for version in (1, 2, 3)})
 
 
 def validate_field_coverage(value: Mapping[str, Any]) -> None:
     request = value.get("request")
-    version = 2 if (
-        value.get("schema_version") == "llm-wiki-qualified-context-packet/v2"
-        or isinstance(request, Mapping) and request.get("protocol") == "llm-wiki-context/v2"
-    ) else 1
+    protocol = request.get("protocol") if isinstance(request, Mapping) else None
+    schema = value.get("schema_version")
+    if schema == QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION or protocol == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        version = 3
+    elif schema == QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION or protocol == CONTEXT_KNOWLEDGE_PROTOCOL_VERSION:
+        version = 2
+    else:
+        version = 1
 
     def visit(item: Any, policy: FieldPolicy, pointer: tuple[str, ...]) -> None:
         if policy.kind == "open-json":

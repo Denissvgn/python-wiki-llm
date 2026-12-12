@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v3.schema.json",
+  "title": "Qualified context packet with compact source metadata",
+  "description": "Packet embedded in a successful llm-wiki-context/v4 response. Resolve referenced schemas from the published schema set. Canonical encoding, computed digests and receipts, count arithmetic, portable path ordering, ranked evidence, and the 1024-byte compact metadata limit also require semantic validation.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "llm-wiki-qualified-context-packet/v3"
+    },
+    "packet_id": {
+      "$ref": "#/$defs/sha256"
+    },
+    "assurance": {
+      "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/assurance"
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "llm-wiki-context/v4"
+        },
+        "format": {
+          "const": "packet"
+        },
+        "source_metadata": {
+          "const": "compact"
+        },
+        "budget_mode": {
+          "$ref": "#/$defs/budget_mode"
+        },
+        "budget_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "counter_id": {
+          "anyOf": [
+            {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "focus": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/focus"
+        },
+        "filters": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/filters"
+        },
+        "prefer_fresh": {
+          "type": "boolean"
+        },
+        "knowledge_mode": {
+          "enum": [
+            "off",
+            "auto",
+            "required"
+          ]
+        },
+        "changes": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "paths"
+                },
+                "paths": {
+                  "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/source_paths"
+                }
+              },
+              "required": [
+                "mode",
+                "paths"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "staged"
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "range"
+                },
+                "base": {
+                  "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/revision"
+                },
+                "head": {
+                  "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-context-response-v3.schema.json#/$defs/revision"
+                }
+              },
+              "required": [
+                "base",
+                "head",
+                "mode"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "budget_mode",
+        "budget_tokens",
+        "counter_id",
+        "filters",
+        "focus",
+        "format",
+        "knowledge_mode",
+        "prefer_fresh",
+        "protocol",
+        "source_metadata"
+      ],
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/files"
+        },
+        "bounds": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/bounds"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "downgraded_files": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/downgraded_files"
+        },
+        "knowledge": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/knowledge_response"
+        },
+        "source_metadata": {
+          "$ref": "#/$defs/source_metadata"
+        },
+        "warnings": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/warnings"
+        },
+        "graphs": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/graphs"
+        },
+        "surface": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/surface"
+        },
+        "typed_graph": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/typed_graph"
+        },
+        "prefer_fresh": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/prefer_fresh"
+        },
+        "ranking_policy": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/ranking_policy"
+        }
+      },
+      "required": [
+        "bounds",
+        "downgraded_files",
+        "files",
+        "knowledge",
+        "source_metadata",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    "basis": {
+      "type": "object",
+      "properties": {
+        "source_snapshot": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/basis/properties/source_snapshot"
+        },
+        "repository": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/basis/properties/repository"
+        },
+        "knowledge": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/basis/properties/knowledge"
+        },
+        "freshness": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/basis/properties/freshness"
+        },
+        "generator": {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "agent-wiki-cli"
+            },
+            "version": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/text"
+            },
+            "context_protocol": {
+              "const": "llm-wiki-context/v4"
+            },
+            "policy_digest": {
+              "const": "sha256:f988afc05d9a77d8e46bfcb80ece8c25438d34a5875aa0bff4def47bb14372ee"
+            }
+          },
+          "required": [
+            "component",
+            "context_protocol",
+            "policy_digest",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/sha256"
+            },
+            "changes_digest": {
+              "$ref": "#/$defs/sha256"
+            },
+            "counter_id": {
+              "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/text"
+            }
+          },
+          "required": [
+            "changes_digest",
+            "counter_id",
+            "request_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "budget",
+        "freshness",
+        "generator",
+        "knowledge",
+        "repository",
+        "source_snapshot"
+      ],
+      "additionalProperties": false
+    },
+    "delivery": {
+      "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/delivery",
+      "properties": {
+        "bounds": {
+          "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/response/properties/bounds"
+        }
+      }
+    },
+    "path_policy": {
+      "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/properties/path_policy"
+    }
+  },
+  "required": [
+    "assurance",
+    "basis",
+    "delivery",
+    "packet_id",
+    "path_policy",
+    "request",
+    "response",
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "request": {
+        "properties": {
+          "prefer_fresh": {
+            "const": true
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "response": {
+        "required": [
+          "prefer_fresh",
+          "ranking_policy"
+        ]
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "response": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "prefer_fresh"
+              ]
+            },
+            {
+              "required": [
+                "ranking_policy"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71
+    },
+    "budget_mode": {
+      "enum": [
+        "exact",
+        "estimated"
+      ]
+    },
+    "metadata_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "priority_counts": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "$ref": "#/$defs/metadata_count"
+        },
+        "medium": {
+          "$ref": "#/$defs/metadata_count"
+        },
+        "low": {
+          "$ref": "#/$defs/metadata_count"
+        }
+      },
+      "required": [
+        "high",
+        "low",
+        "medium"
+      ],
+      "additionalProperties": false
+    },
+    "source_metadata": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "compact"
+        },
+        "omitted_count": {
+          "$ref": "#/$defs/metadata_count"
+        },
+        "details_truncated": {
+          "type": "boolean"
+        },
+        "priority_counts": {
+          "$ref": "#/$defs/priority_counts"
+        },
+        "omitted_priority_counts": {
+          "$ref": "#/$defs/priority_counts"
+        },
+        "native_only_priorities": {
+          "type": "array",
+          "items": {
+            "$ref": "https://llm-wiki.invalid/schemas/llm-wiki-qualified-context-packet-v2.schema.json#/$defs/priority"
+          },
+          "maxItems": 40
+        },
+        "details_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "details_digest",
+        "details_truncated",
+        "mode",
+        "native_only_priorities",
+        "omitted_count",
+        "omitted_priority_counts",
+        "priority_counts"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "omitted_count": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "details_truncated": {
+            "const": false
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "details_truncated": {
+            "const": true
+          }
+        }
+      }
+    }
+  }
+}

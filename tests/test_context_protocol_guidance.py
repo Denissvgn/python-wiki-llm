@@ -11,16 +11,20 @@ from llm_wiki_cli import cli
 from llm_wiki_cli.services import context_service as context
 from llm_wiki_engine.contracts import (
     CONTEXT_BUDGET_PROTOCOL_VERSION,
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
     CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
     CONTEXT_PROTOCOL_VERSION,
 )
 
 
 SUPPORTED = (CONTEXT_PROTOCOL_VERSION, CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
-             CONTEXT_BUDGET_PROTOCOL_VERSION)
+             CONTEXT_BUDGET_PROTOCOL_VERSION, CONTEXT_COMPACT_PROTOCOL_VERSION)
 
 
 def _request(protocol, **changes):
+    if protocol == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        return {"protocol": protocol, "budget_tokens": 1000, "format": "packet",
+                "source_metadata": "compact", "budget_mode": "estimated", **changes}
     return {"protocol": protocol, "budget_tokens": 1000, "format": "json",
             **({"knowledge_mode": "off"} if protocol == CONTEXT_KNOWLEDGE_PROTOCOL_VERSION else {}),
             **changes}
@@ -63,7 +67,7 @@ def test_supported_protocols_keep_validation_and_error_identity(protocol):
 )
 def test_budgeted_fields_keep_their_protocol_boundaries(protocol, field, value):
     request = _request(protocol, **{field: value})
-    if protocol == CONTEXT_BUDGET_PROTOCOL_VERSION:
+    if protocol in (CONTEXT_BUDGET_PROTOCOL_VERSION, CONTEXT_COMPACT_PROTOCOL_VERSION):
         normalized = context._validate_protocol_request(request)
         assert normalized["protocol"] == protocol
         assert normalized[field] == value

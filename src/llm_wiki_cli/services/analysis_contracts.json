@@ -331,6 +331,7 @@
     "llm_wiki_engine/search_source.py",
     "llm_wiki_engine/section_ownership.py",
     "llm_wiki_engine/secure_file.py",
+    "llm_wiki_engine/source_metadata.py",
     "llm_wiki_engine/source_retirement.py",
     "llm_wiki_engine/source_selection.py",
     "llm_wiki_engine/storage_receipts.py",
