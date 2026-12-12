@@ -1,6 +1,6 @@
 # ContextPacketMalformedError
 
-**Location:** `src/llm_wiki_engine/context_packet.py:178`
+**Location:** `src/llm_wiki_engine/context_packet.py:202`
 **Kind:** Class
 **Bases:** `ContextPacketError`
 **Module:** [context_packet](../modules/context_packet.md)
@@ -96,4 +96,4 @@ flowchart LR
 | `_strict_json_payload` | call | [context_packet](../modules/context_packet.md) | 3 |
 | `_string_list` | call | [context_packet](../modules/context_packet.md) | 1 |
 
-> References: showing 12 of 41 logical references; 29 omitted by the 12-row generated summary limit.
+> References: showing 12 of 44 logical references; 32 omitted by the 12-row generated summary limit.

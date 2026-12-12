@@ -131,8 +131,10 @@
       "edit_at": "wiki",
       "depends_on": [
         {"architecture_page": "flows/cli-context.md"},
+        {"architecture_page": "flows/cli-context-metadata.md"},
         {"architecture_page": "flows/cli-task-context.md"},
         {"reference": "llm-wiki", "command": ["context"]},
+        {"reference": "llm-wiki", "command": ["context-metadata"]},
         {"reference": "provider-policy", "fact": "task"},
         {"source_file": "docs/qualified-context-packets.md"}
       ]

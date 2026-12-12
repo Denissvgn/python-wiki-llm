@@ -43,7 +43,7 @@ lives in :mod:`context_packet`, which loads none of the builders.
 | `functools` | `wraps` |
 | `llm_wiki_engine` | `wiki_surface` |
 | `llm_wiki_engine.context_packet` | `_context_policy_digest`, `_domain_hash`, `_encode_packet_payload`, `_freeze_json`, `_KNOWLEDGE_PACKET_CONTRACT`, `_LEGACY_PACKET_CONTRACT`, `_LIMITATION_RE`, `_packet_id`, `_packet_limitations`, `_PacketWireContract`, `_path_policy_receipt`, `_thaw_json`, `CONTEXT_PACKET_ASSURANCE_LEVEL`, `ContextPacketError`, `ContextPacketMalformedError`, `ContextPacketPathPolicyError`, `QualifiedContextPacket`, `validate_context_packet` |
-| `llm_wiki_engine.contracts` | `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION` |
+| `llm_wiki_engine.contracts` | `CONTEXT_COMPACT_PROTOCOL_VERSION`, `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION`, `QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION` |
 | `llm_wiki_engine.filesystem_guard` | `fresh_no_follow_stat`, `guard_windows_directory_chain`, `hold_windows_readonly_file` |
 | `llm_wiki_engine.io` | `first_unsafe_path_component` |
 | `llm_wiki_engine.knowledge_consumption` | `KnowledgeReadView` |
@@ -86,21 +86,21 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (12) |
+| Inbound | `src` (13) |
 | Outbound | `src` (33) |
 
-> All 43 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 44 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ContextPacketSourceMutationError](../entities/ContextPacketSourceMutationError.md) | 113 | `ContextPacketError` | A captured source or wiki anchor changed before packet return. |
-| [ContextPacketUnavailableError](../entities/ContextPacketUnavailableError.md) | 125 | `ContextPacketError` | A required read-only packet capability is unavailable. |
-| [ContextPacketAuthorityError](../entities/ContextPacketAuthorityError.md) | 135 | `ContextPacketError` | Ordinary authority refused a read; only explicit complete recovery can restore it. |
-| [CapturedContextRead](../entities/CapturedContextRead.md) | 275 | — | One coordinated in-memory source/wiki read used by a packet response. |
-| [ContextBasisComparison](../entities/ContextBasisComparison.md) | 328 | — | Comparison with caller data, which can never assert currentness. |
-| [ContextPacketReconciliation](../entities/ContextPacketReconciliation.md) | 354 | — | Consumer-time comparison against one fresh official read. |
+| [ContextPacketSourceMutationError](../entities/ContextPacketSourceMutationError.md) | 115 | `ContextPacketError` | A captured source or wiki anchor changed before packet return. |
+| [ContextPacketUnavailableError](../entities/ContextPacketUnavailableError.md) | 127 | `ContextPacketError` | A required read-only packet capability is unavailable. |
+| [ContextPacketAuthorityError](../entities/ContextPacketAuthorityError.md) | 137 | `ContextPacketError` | Ordinary authority refused a read; only explicit complete recovery can restore it. |
+| [CapturedContextRead](../entities/CapturedContextRead.md) | 277 | — | One coordinated in-memory source/wiki read used by a packet response. |
+| [ContextBasisComparison](../entities/ContextBasisComparison.md) | 330 | — | Comparison with caller data, which can never assert currentness. |
+| [ContextPacketReconciliation](../entities/ContextPacketReconciliation.md) | 356 | — | Consumer-time comparison against one fresh official read. |
 
 ## Functions
 
@@ -115,6 +115,8 @@ flowchart LR
 | `build_context_from_captured_read` | `(captured: CapturedContextRead, request: Mapping[str, Any], *, freshness_ranking_out: dict[str, int] \| None = None) -> tuple[dict[str, Any], list[str]]` | — | Build a versioned context payload solely from one captured read. |
 | `_build_legacy_context_from_captured_read` | `(captured: CapturedContextRead, normalized: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]` | — | Retain the frozen v1 response construction without semantic changes. |
 | `_build_knowledge_context_from_captured_read` | `(captured: CapturedContextRead, normalized: Mapping[str, Any], *, freshness_ranking_out: dict[str, int] \| None = None) -> tuple[dict[str, Any], list[str]]` | — | Build explicit v2 knowledge selection from the coordinated capture. |
+| `_classified_sources` | `(captured: CapturedContextRead, normalized: Mapping[str, Any], warnings: list[str]) -> tuple[dict[str, Any], dict[str, Any], dict[str, str]]` | — | — |
+| `captured_source_priorities` | `(captured: CapturedContextRead, normalized: Mapping[str, Any]) -> dict[str, str]` | — | Reclassify a resolved capture for detail recovery without fitting a packet. |
 | `_captured_source_classification` | `(captured: CapturedContextRead, inventory: Mapping[str, Any], normalized: Mapping[str, Any], warnings: list[str]) -> dict[str, str]` | — | — |
 | `_captured_source_payload` | `(inventory: Mapping[str, Any], classification: Mapping[str, str], budget: int, *, freshness_rank_by_source: Mapping[str, int]) -> tuple[dict[str, Any], bool]` | — | — |
 | `_captured_query_service` | `(captured: CapturedContextRead, inventory: Mapping[str, Any], query_surface: Mapping[str, Any], knowledge_view: KnowledgeReadView \| None) -> DocumentationGraphQueryService` | — | — |
@@ -126,10 +128,11 @@ flowchart LR
 | `_candidate_packet_size` | `(captured: CapturedContextRead, request: Mapping[str, Any], response: Mapping[str, Any], packet_contract: _PacketWireContract) -> int` | — | — |
 | `compare_context_packet_basis` | `(packet_bytes: bytes \| bytearray \| memoryview, expected_basis: Mapping[str, Any]) -> ContextBasisComparison` | — | Compare caller-provided expected basis without claiming currentness. |
 | `reconcile_context_packet` | `(packet_bytes: bytes \| bytearray \| memoryview, src_dir: str = '.', wiki_dir: str = DEFAULT_WIKI_DIR, *, allow_external_src: bool = False, read_only: bool = True, job_request: ExtractionJobRequest \| None = None, plan_reporter: Callable[[ExtractionJobPlan], None] \| None = None, source_selection: str \| Path \| None = None) -> ContextPacketReconciliation` | — | Validate first, then compare every packet facet with a fresh read. |
+| `_require_unbudgeted_reconciliation` | `(packet: Mapping[str, Any]) -> None` | — | — |
 | `_reconcile_packet_views` | `(packet_payload: Mapping[str, Any], live_payload: Mapping[str, Any]) -> ContextPacketReconciliation` | — | Compare validated packet views produced by an official captured read. |
 | `_build_protocol_enrichment_from_captured_read` | `(captured: CapturedContextRead, inventory: dict[str, Any], filters: dict[str, Any], warnings: list[str], *, prefer_fresh: bool = False, freshness_ranking_out: dict[str, int] \| None = None) -> dict[str, Any]` | — | — |
 | `_normalized_request` | `(request: Mapping[str, Any]) -> dict[str, Any]` | — | — |
-| `_packet_body` | `(captured: CapturedContextRead, request: Mapping[str, Any], response: Mapping[str, Any], packet_contract: _PacketWireContract) -> dict[str, Any]` | — | — |
+| `_packet_body` | `(captured: CapturedContextRead, request: Mapping[str, Any], response: Mapping[str, Any], packet_contract: _PacketWireContract, *, basis: Mapping[str, Any] \| None = None) -> dict[str, Any]` | — | — |
 | `_packet_basis` | `(captured: CapturedContextRead, packet_contract: _PacketWireContract, request: Mapping[str, Any]) -> dict[str, Any]` | — | — |
 | `_freshness_basis` | `(view: KnowledgeReadView) -> dict[str, Any]` | — | — |
 | `_is_free_text_pointer` | `(pointer: tuple[str, ...]) -> bool` | — | — |

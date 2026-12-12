@@ -15,7 +15,7 @@ Complete, read-only native page commitments for documentation publication.
 | `.bootstrap_service` | `BootstrapRequest`, `BootstrapServiceError` |
 | `.documentation_native` | `DocumentationNativeError`, `evaluate_documentation_native_freshness` |
 | `.helper_runtime` | `helper_operation`, `helper_operation` |
-| `.source_snapshot` | `_is_compose_candidate`, `_is_dockerfile_candidate`, `_is_package_marker`, `_is_rescuable_typescript_src_lib_file`, `_language_for_path`, `_unsupported_language_for_path`, `build_source_snapshot` |
+| `.source_snapshot` | `SourceSnapshot`, `_is_compose_candidate`, `_is_dockerfile_candidate`, `_is_package_marker`, `_is_rescuable_typescript_src_lib_file`, `_language_for_path`, `_unsupported_language_for_path`, `build_source_snapshot` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Mapping` |
 | `copy` | `deepcopy` |
@@ -35,7 +35,7 @@ Complete, read-only native page commitments for documentation publication.
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `tempfile` | `TemporaryDirectory` |
-| `typing` | `Any` |
+| `typing` | `TYPE_CHECKING`, `Any` |
 
 ## Local dependency map
 
@@ -55,23 +55,23 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (2) |
+| Inbound | `src` (3) |
 | Outbound | `src` (19) |
 
-> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PublicationSnapshotError](../entities/PublicationSnapshotError.md) | 30 | `ValueError` | A complete, coherent publication input could not be established. |
+| [PublicationSnapshotError](../entities/PublicationSnapshotError.md) | 33 | `ValueError` | A complete, coherent publication input could not be established. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_output_payload_path` | `(value: object) -> str` | — | — |
-| `assert_bootstrap_output_excluded` | `(source_root: Path, destination: Path, files: Mapping[str, bytes]) -> None` | — | Reject future output files that would become bootstrap producer inputs. |
+| `assert_bootstrap_output_excluded` | `(source_root: Path, destination: Path, files: Mapping[str, bytes], *, source_snapshot: SourceSnapshot \| None = None) -> None` | — | Reject future output files that would become bootstrap producer inputs. |
 | `build_publication_snapshot` | `(wiki_dir: str \| Path, *, source_root: Path \| None = None) -> dict[str, Any]` | — | Commit every canonical native page and optionally verify its live source. |
 | `build_bootstrap_publication_snapshot` | `(source_root: Path) -> dict[str, Any]` | — | Build an isolated source-adapter wiki and return its native commitments. |
 | `_build_snapshot` | `(root: Path, source_root: Path \| None = None) -> dict[str, Any]` | — | — |

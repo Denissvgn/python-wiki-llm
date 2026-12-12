@@ -1,6 +1,6 @@
 # CapturedContextRead
 
-**Location:** `src/llm_wiki_cli/services/context_packet_builder.py:275`
+**Location:** `src/llm_wiki_cli/services/context_packet_builder.py:277`
 **Kind:** Class
 **Bases:** —
 **Module:** [context_packet_builder](../modules/context_packet_builder.md)
@@ -58,11 +58,11 @@ flowchart LR
     n5["_candidate_packet_size (src/llm_wiki_cli/services/context_packet_builder.py)"]
     n6["_captured_query_service (src/llm_wiki_cli/services/context_packet_builder.py)"]
     n7["_captured_source_classification (src/llm_wiki_cli/services/context_packet_builder.py)"]
-    n8["_fit_knowledge_packet_response (src/llm_wiki_cli/services/context_packet_builder.py)"]
-    n9["_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py)"]
-    n10["_packet_body (src/llm_wiki_cli/services/context_packet_builder.py)"]
-    n11["build_context_from_captured_read (src/llm_wiki_cli/services/context_packet_builder.py)"]
-    n12["capture_context_read (src/llm_wiki_cli/services/context_packet_builder.py)"]
+    n8["_classified_sources (src/llm_wiki_cli/services/context_packet_builder.py)"]
+    n9["_fit_knowledge_packet_response (src/llm_wiki_cli/services/context_packet_builder.py)"]
+    n10["_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py)"]
+    n11["_packet_body (src/llm_wiki_cli/services/context_packet_builder.py)"]
+    n12["build_context_from_captured_read (src/llm_wiki_cli/services/context_packet_builder.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -107,10 +107,10 @@ flowchart LR
 | `_candidate_packet_size` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `_captured_query_service` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `_captured_source_classification` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
+| `_classified_sources` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `_fit_knowledge_packet_response` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `_packet_basis` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `_packet_body` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `build_context_from_captured_read` | type_reference | [context_packet_builder](../modules/context_packet_builder.md) | — |
-| `capture_context_read` | call | [context_packet_builder](../modules/context_packet_builder.md) | 1 |
 
-> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.
+> References: showing 12 of 16 logical references; 4 omitted by the 12-row generated summary limit.

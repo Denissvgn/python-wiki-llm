@@ -1,6 +1,6 @@
 # DoctorDrift
 
-**Location:** `src/llm_wiki_cli/api_types.py:566`
+**Location:** `src/llm_wiki_cli/api_types.py:578`
 **Kind:** Class
 **Bases:** `TypedDict`
 **Module:** [api_types](../modules/api_types.md)

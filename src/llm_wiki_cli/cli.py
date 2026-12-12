@@ -42,6 +42,7 @@ from llm_wiki_engine.runtime_output import RuntimeOutputError
 from llm_wiki_engine.progress import Progress
 from .services import (
     bootstrap_runtime as bootstrap_cmd,
+    context_metadata_export as context_metadata_cmd,
     context_service as context_cmd,
     extraction_service as extract_cmd,
     lint_service as lint_cmd,
@@ -80,6 +81,7 @@ _COMMAND_MODULES = {
     "sync": sync_cmd,
     "migrate": migrate_cmd,
     "context": context_cmd,
+    "context-metadata": context_metadata_cmd,
     "docs": docs_cmd,
     "reference": reference_cmd,
     "doctor": doctor_cmd,
@@ -97,7 +99,9 @@ def _helper_preparation_policy(args):
     configuration = current_helper_configuration()
     strict = any(bool(getattr(args, name, False)) for name in (
         "read_only", "dry_run", "preview", "plan_chunks", "capabilities",
-    )) or (args.command == "prepare-extractors" and bool(getattr(args, "plan", False)))
+    )) or args.command == "context-metadata" or (
+        args.command == "prepare-extractors" and bool(getattr(args, "plan", False))
+    )
     if args.command == "team" and args.team_action == "resolve-conflicts" and not args.write:
         strict = True
     if strict and requested == "auto":

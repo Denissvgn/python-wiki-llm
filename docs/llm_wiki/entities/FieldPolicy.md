@@ -1,6 +1,6 @@
 # FieldPolicy
 
-**Location:** `src/llm_wiki_engine/packet_field_policy.py:16`
+**Location:** `src/llm_wiki_engine/packet_field_policy.py:23`
 **Kind:** Class
 **Bases:** —
 **Module:** [packet_field_policy](../modules/packet_field_policy.md)

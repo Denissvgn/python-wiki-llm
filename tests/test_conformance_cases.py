@@ -12,6 +12,7 @@ from typing import Any, get_args, get_type_hints
 
 import pytest
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 from llm_wiki_cli import api, cli
 from llm_wiki_cli import api_types
@@ -19,6 +20,7 @@ from llm_wiki_cli.services import context_budget, data_flow, entrypoints, mainte
 from llm_wiki_engine import search_service
 from llm_wiki_engine import context_budget_format, context_packet
 from llm_wiki_engine import context_request_format, contracts, extract_format, maintenance_projection, maintenance_queue_format, maintenance_state, maintenance_status, maintenance_status_format, query_result_format, search_lexical, search_rank, surface_index_format, wiki_surface, wiki_surface_index
+from llm_wiki_engine.source_metadata import validate_source_metadata_details
 from llm_wiki_engine.wiki_media import build_asset_index
 from llm_wiki_engine.context_packet import (
     CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION,
@@ -27,6 +29,7 @@ from llm_wiki_engine.context_packet import (
 )
 from llm_wiki_cli.engine import (
     CONTEXT_BUDGET_RESPONSE_PROTOCOL,
+    CONTEXT_BUDGET_RESPONSE_PROTOCOLS,
     CONTEXT_RESPONSE_PROTOCOLS,
     ENGINE_CAPABILITIES_SCHEMA_VERSION,
     ENGINE_EVENT_SCHEMA_VERSION,
@@ -52,6 +55,12 @@ def _validate_packet_document(document: object) -> None:
     if not isinstance(document, dict):
         raise ValueError("a packet is a JSON object")
     validate_context_packet(context_packet._encode_packet_payload(document))
+
+
+def _validate_metadata_details(document: object) -> None:
+    if not isinstance(document, dict):
+        raise ValueError("metadata details is a JSON object")
+    validate_source_metadata_details(document)
 
 
 def _validate_maintenance_event(document: object) -> None:
@@ -92,8 +101,10 @@ PYTHON_VALIDATORS: dict[str, Callable[[object], object]] = {
     ENGINE_EVENT_SCHEMA_VERSION: validate_engine_event,
     CONTEXT_PACKET_SCHEMA_VERSION: _validate_packet_document,
     CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION: _validate_packet_document,
+    contracts.QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION: _validate_packet_document,
     **{protocol: validate_context_response for protocol in CONTEXT_RESPONSE_PROTOCOLS},
-    CONTEXT_BUDGET_RESPONSE_PROTOCOL: validate_budgeted_context_response,
+    **{protocol: validate_budgeted_context_response for protocol in CONTEXT_BUDGET_RESPONSE_PROTOCOLS},
+    contracts.CONTEXT_METADATA_DETAILS_SCHEMA_VERSION: _validate_metadata_details,
     query_result_format.DOCUMENTATION_QUERY_SCHEMA_VERSION: (
         query_result_format.validate_documentation_query_result
     ),
@@ -137,6 +148,19 @@ def _cases() -> list[tuple[str, dict[str, Any]]]:
     ]
 
 
+@pytest.fixture(scope="module")
+def schema_registry() -> Registry:
+    """Resolve schema references using the packaged resources without network access."""
+    schemas = (
+        _json(resource)
+        for resource in SCHEMAS.iterdir()
+        if resource.name.endswith(".schema.json")
+    )
+    return Registry().with_resources(
+        (schema["$id"], Resource.from_contents(schema)) for schema in schemas
+    )
+
+
 def test_every_case_file_is_well_formed_and_names_its_schema():
     files = _case_files()
     assert {
@@ -144,9 +168,12 @@ def test_every_case_file_is_well_formed_and_names_its_schema():
         "llm-wiki-engine-capabilities-v1.cases.json",
         "llm-wiki-qualified-context-packet-v1.cases.json",
         "llm-wiki-qualified-context-packet-v2.cases.json",
+        "llm-wiki-qualified-context-packet-v3.cases.json",
         "llm-wiki-context-response-v1.cases.json",
         "llm-wiki-context-response-v2.cases.json",
         "llm-wiki-context-response-v3.cases.json",
+        "llm-wiki-context-response-v4.cases.json",
+        "llm-wiki-context-metadata-details-v1.cases.json",
         "llm-wiki-documentation-query-v1.cases.json",
         "llm-wiki-search-result-v1.cases.json",
     } <= set(files)
@@ -180,9 +207,9 @@ def test_every_case_file_is_well_formed_and_names_its_schema():
 @pytest.mark.parametrize(
     "file_name, case", _cases(), ids=[f"{f.split('.')[0]}:{c['name']}" for f, c in _cases()]
 )
-def test_schema_and_python_validators_agree_on_each_case(file_name, case):
+def test_schema_and_python_validators_agree_on_each_case(file_name, case, schema_registry):
     document = _json(CONFORMANCE.joinpath(file_name))
-    validator = Draft202012Validator(_schema(document["schema"]))
+    validator = Draft202012Validator(_schema(document["schema"]), registry=schema_registry)
     assert validator.is_valid(case["document"]) is case.get("schema_valid", case["valid"])
     python = PYTHON_VALIDATORS.get(document["format"])
     if python is None:

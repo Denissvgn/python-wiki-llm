@@ -454,7 +454,7 @@ def test_self_consistent_substitution_is_structurally_valid_but_live_stale(
 @pytest.mark.parametrize(
     ("field", "value", "match"),
     [
-        ("schema_version", "llm-wiki-qualified-context-packet/v3", "schema_version"),
+        ("schema_version", "llm-wiki-qualified-context-packet/v999", "schema_version"),
         (
             "assurance",
             {"level": "owner-resistant", "scope": "canonical-packet-content"},

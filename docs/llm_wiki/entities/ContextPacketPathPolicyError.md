@@ -1,6 +1,6 @@
 # ContextPacketPathPolicyError
 
-**Location:** `src/llm_wiki_engine/context_packet.py:191`
+**Location:** `src/llm_wiki_engine/context_packet.py:215`
 **Kind:** Class
 **Bases:** `ContextPacketError`
 **Module:** [context_packet](../modules/context_packet.md)

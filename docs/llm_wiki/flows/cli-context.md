@@ -2,15 +2,15 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [context_service](../modules/context_service.md)
-**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), [common](../modules/common.md), and 42 more
+**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), [context_budget](../modules/context_budget.md), and 33 more
 
 **Complete modules touched:**
 
 - [bootstrap_runtime](../modules/bootstrap_runtime.md)
 - [canonical_json](../modules/canonical_json.md)
 - [change_selection](../modules/change_selection.md)
-- [common](../modules/common.md)
 - [context_budget](../modules/context_budget.md)
+- [context_budget_format](../modules/context_budget_format.md)
 - [context_packet](../modules/context_packet.md)
 - [context_packet_builder](../modules/context_packet_builder.md)
 - [context_request_format](../modules/context_request_format.md)
@@ -21,35 +21,26 @@
 - [entrypoints](../modules/entrypoints.md)
 - [extraction_jobs](../modules/extraction_jobs.md)
 - [extraction_service](../modules/extraction_service.md)
-- [filesystem_guard](../modules/filesystem_guard.md)
 - [host](../modules/host.md)
-- [imports](../modules/imports.md)
-- [infrastructure_inventory](../modules/infrastructure_inventory.md)
-- [integrations](../modules/integrations.md)
 - [io](../modules/io.md)
-- [knowledge_consumption](../modules/knowledge_consumption.md)
-- [knowledge_governance](../modules/knowledge_governance.md)
+- [knowledge_envelope](../modules/knowledge_envelope.md)
 - [knowledge_loader](../modules/knowledge_loader.md)
-- [knowledge_orchestration](../modules/knowledge_orchestration.md)
-- [knowledge_storage](../modules/knowledge_storage.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [knowledge_verification](../modules/knowledge_verification.md)
 - [maintenance_protocol](../modules/maintenance_protocol.md)
-- [maintenance_state](../modules/maintenance_state.md)
 - [maintenance_status](../modules/maintenance_status.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
 - [progress](../modules/progress.md)
 - [query_request_format](../modules/query_request_format.md)
+- [request_json](../modules/request_json.md)
 - [services_dependencies](../modules/services_dependencies.md)
+- [source_metadata](../modules/source_metadata.md)
 - [source_retirement](../modules/source_retirement.md)
 - [source_selection](../modules/source_selection.md)
 - [source_snapshot](../modules/source_snapshot.md)
-- [sync_manifest](../modules/sync_manifest.md)
 - [token_counters](../modules/token_counters.md)
 - [token_counting](../modules/token_counting.md)
-- [wiki_media](../modules/wiki_media.md)
-- [wiki_surface](../modules/wiki_surface.md)
 - [wiki_surface_index](../modules/wiki_surface_index.md)
 - [wiki_write_basis](../modules/wiki_write_basis.md)
 
@@ -75,20 +66,20 @@ sequenceDiagram
     participant p12 as _emit_protocol_error
     participant p13 as _build_context_impl
     participant p14 as build_qualified_context
-    participant p15 as _normalized_request
-    participant p16 as _packet_helper_diagnostics
-    participant p17 as build_budgeted_context
-    participant p18 as _packet_contract_for_request
-    participant p19 as _emit_packet_error
-    participant p20 as _write_utf8_text
-    participant p21 as _validate_protocol_request
-    participant p22 as validate_changes
-    participant p23 as capture_context_read
-    participant p24 as _protocol_success_payload
-    participant p25 as select_changes
-    participant p26 as affected_page_map
-    participant p27 as _fit_knowledge_packet_response
-    participant p28 as packet_from_captured_response
+    participant p15 as _read_compact_protocol_request
+    participant p16 as _normalized_request
+    participant p17 as _packet_helper_diagnostics
+    participant p18 as build_budgeted_context
+    participant p19 as _packet_contract_for_request
+    participant p20 as _emit_packet_error
+    participant p21 as _write_utf8_text
+    participant p22 as _validate_protocol_request
+    participant p23 as validate_changes
+    participant p24 as capture_budget_read
+    participant p25 as _protocol_success_payload
+    participant p26 as build_context_from_captured_read
+    participant p27 as compact_packet_basis
+    participant p28 as fit_payload
     participant p29 as getattr (src/llm_wiki_cli/services/context_service.py:run)
     participant p30 as request.get (src/llm_wiki_cli/services…_service.py:_run_protocol)
     p0->>p1: _run_protocol
@@ -105,41 +96,41 @@ sequenceDiagram
     p1->>p12: _emit_protocol_error
     p6->>p13: _build_context_impl
     p5->>p14: build_qualified_context
-    p10->>p15: _normalized_request
-    p4->>p16: _packet_helper_diagnostics
-    p4->>p17: build_budgeted_context
-    p14->>p18: _packet_contract_for_request
-    p16->>p19: _emit_packet_error
-    p8->>p20: _write_utf8_text
-    p15->>p21: _validate_protocol_request
-    p3->>p22: validate_changes
-    p17->>p23: capture_context_read
-    p14->>p24: _protocol_success_payload
-    p17->>p25: select_changes
-    p17->>p26: affected_page_map
-    p14->>p27: _fit_knowledge_packet_response
-    p14->>p28: packet_from_captured_response
+    p10->>p15: _read_compact_protocol_request
+    p10->>p16: _normalized_request
+    p4->>p17: _packet_helper_diagnostics
+    p4->>p18: build_budgeted_context
+    p14->>p19: _packet_contract_for_request
+    p17->>p20: _emit_packet_error
+    p8->>p21: _write_utf8_text
+    p15->>p22: _validate_protocol_request
+    p3->>p23: validate_changes
+    p18->>p24: capture_budget_read
+    p14->>p25: _protocol_success_payload
+    p18->>p26: build_context_from_captured_read
+    p18->>p27: compact_packet_basis
+    p18->>p28: fit_payload
     p0-->>p29: getattr (src/llm_wiki_cli/services/context_service.py:run)(args, 'request', None)
     p1-->>p30: request.get (src/llm_wiki_cli/services…_service.py:_run_protocol)('knowledge_mode')
 ```
 
-> Call sequence diagram shows 30 of 1477 interactions; 1447 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1196 interactions; 1166 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 496 (495 omitted); unresolved 1 of 463 (462 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 429 (428 omitted); unresolved 1 of 392 (391 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
-| `src/llm_wiki_cli/services/context_service.py:_run_protocol` | 3 | - | external | 19 |
+| `src/llm_wiki_cli/services/context_service.py:_run_protocol` | 3 | - | external | 21 |
 | `src/llm_wiki_cli/services/context_service.py:_read_protocol_request` | 5 | - | external | 4 |
 | `src/llm_wiki_cli/services/context_service.py:_read_protocol_request` | 5 | - | unresolved | 1 |
-| `src/llm_wiki_cli/services/context_service.py:_read_protocol_request` | 5 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 3 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | - | external | 3 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 1 |
-| `src/llm_wiki_cli/services/context_packet_builder.py:_normalized_request` | 13 | - | unresolved | 2 |
-| `src/llm_wiki_engine/context_request_format.py:_validate_protocol_request` | 20 | - | external | 2 |
-> Omission summary shows 8 of 314 groups; 306 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/context_service.py:_read_protocol_request` | 5 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 4 |
+| `src/llm_wiki_cli/services/context_service.py:_read_compact_protocol_request` | 13 | [src/llm_wiki_engine/request_json.py](../modules/request_json.md) | internal | 1 |
+| `src/llm_wiki_engine/request_json.py:parse_request` | 14 | - | external | 8 |
+| `src/llm_wiki_engine/request_json.py:parse_request` | 14 | - | unresolved | 2 |
+| `src/llm_wiki_cli/services/context_service.py:_read_compact_protocol_request` | 13 | [src/llm_wiki_engine/context_request_format.py](../modules/context_request_format.md) | internal | 2 |
+> Omission summary shows 8 of 237 groups; 229 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -152,9 +143,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 519; effect analysis evaluated: 384, partial: 29, unavailable: 106. Counts include steps omitted from the displayed trace.
+Source steps: 376; effect analysis evaluated: 280, partial: 25, unavailable: 71. Counts include steps omitted from the displayed trace.
 
-Collector observations for 413 source steps with known totals: observed: 2920, emitted: 2636, omitted: 284. Unavailable totals are excluded.
+Collector observations for 305 source steps with known totals: observed: 2251, emitted: 1989, omitted: 262. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -164,16 +155,16 @@ Collector observations for 413 source steps with known totals: observed: 2920, e
 |---|---|---|---|---:|---:|---:|
 | `run (src/llm_wiki_cli/services/context_service.py)` | `available` | `evaluated` | `available` | `9` | `9` | `0` |
 | `getattr (src/llm_wiki_cli/services/context_service.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `_run_protocol` | `available` | `evaluated` | `available` | `13` | `13` | `0` |
+| `_run_protocol` | `available` | `partial` | `available` | `15` | `13` | `2` |
 | `getattr (src/llm_wiki_cli/services…_service.py:_run_protocol)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `_read_protocol_request` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
+| `_read_protocol_request` | `available` | `evaluated` | `available` | `6` | `6` | `0` |
 | `sys.stdin.read` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `Path(…).read_text` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `Path (src/llm_wiki_cli/services…py:_read_protocol_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `json.loads (src/llm_wiki_cli/services…py:_read_protocol_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
-| `isinstance (src/llm_wiki_cli/services…py:_read_protocol_request)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `ProtocolRequestError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 
 ```mermaid
 flowchart LR
@@ -188,7 +179,7 @@ flowchart LR
     s9["9. ProtocolRequestError"]
     s10["10. json.loads (src/llm_wiki_cli/services…py:_read_protocol_request)"]
     s11["11. ProtocolRequestError"]
-    s12["12. isinstance (src/llm_wiki_cli/services…py:_read_protocol_request)"]
+    s12["12. ProtocolRequestError"]
     s1 -. "getattr (src/llm_wiki_cli/services/context_service.py:run)(args, 'request', None)" .-> s2
     s1 -->|"_run_protocol(args)"| s3
     s3 -. "getattr (src/llm_wiki_cli/services…_service.py:_run_protocol)(args, 'output', None)" .-> s4
@@ -197,14 +188,15 @@ flowchart LR
     s5 -. "Path(…).read_text(encoding='utf-8')" .-> s7
     s5 -. "Path (src/llm_wiki_cli/services…py:_read_protocol_request)(source)" .-> s8
     s5 -->|"ProtocolRequestError(..., 'request')"| s9
-    s5 -. "json.loads (src/llm_wiki_cli/services…py:_read_protocol_request)(raw)" .-> s10
+    s5 -. "json.loads (src/llm_wiki_cli/services…py:_read_protocol_request)(raw, object_pairs_hook=recognize_protocol)" .-> s10
     s5 -->|"ProtocolRequestError(..., 'request')"| s11
-    s5 -. "isinstance (src/llm_wiki_cli/services…py:_read_protocol_request)(data, dict)" .-> s12
+    s5 -->|"ProtocolRequestError('Invalid JSON request.', 'request')"| s12
     click s1 "../modules/context_service.md"
     click s3 "../modules/context_service.md"
     click s5 "../modules/context_service.md"
     click s9 "../modules/context_request_format.md"
     click s11 "../modules/context_request_format.md"
+    click s12 "../modules/context_request_format.md"
 ```
 
 ### Step data
@@ -213,32 +205,32 @@ flowchart LR
 |---|---|---|---|---|
 | `run (src/llm_wiki_cli/services/context_service.py)` | `args` | `DEFAULT_WIKI_DIR`, `print_extraction_job_plan`, `ProtocolRequestError`, `KnowledgeRequiredUnavailableError` | - | `none`, `none`, `none`, `none` |
 | `getattr (src/llm_wiki_cli/services/context_service.py:run)` | - | - | - | - |
-| `_run_protocol` | `args` | `CONTEXT_BUDGET_PROTOCOL_VERSION`, `CONTEXT_BUDGET_PROTOCOL_VERSION`, `DEFAULT_WIKI_DIR`, `DEFAULT_WIKI_DIR`, `KNOWLEDGE_PROTOCOL_VERSION`, `print_extraction_job_plan`, `ProtocolRequestError`, `KnowledgeRequiredUnavailableError` | `exc.protocol` | `none`, `none`, `none` |
+| `_run_protocol` | `args` | `CONTEXT_BUDGET_PROTOCOL_VERSION`, `CONTEXT_COMPACT_PROTOCOL_VERSION`, `CONTEXT_BUDGET_PROTOCOL_VERSION`, `DEFAULT_WIKI_DIR`, `DEFAULT_WIKI_DIR`, `KNOWLEDGE_PROTOCOL_VERSION`, `print_extraction_job_plan`, `ProtocolRequestError` | `exc.protocol` | `none`, `none`, `none` |
 | `getattr (src/llm_wiki_cli/services…_service.py:_run_protocol)` | - | - | - | - |
-| `_read_protocol_request` | `source: str`, `packet_defaults: bool` | `json` | - | `_normalized_request(...)`, `_validate_protocol_request(...)` |
+| `_read_protocol_request` | `source: str`, `packet_defaults: bool` | `json` | - | `_read_compact_protocol_request(...)`, `_normalized_request(...)`, `_validate_protocol_request(...)` |
 | `sys.stdin.read` | - | - | - | - |
 | `Path(…).read_text` | - | - | - | - |
 | `Path (src/llm_wiki_cli/services…py:_read_protocol_request)` | - | - | - | - |
 | `ProtocolRequestError` | - | - | - | - |
 | `json.loads (src/llm_wiki_cli/services…py:_read_protocol_request)` | - | - | - | - |
 | `ProtocolRequestError` | - | - | - | - |
-| `isinstance (src/llm_wiki_cli/services…py:_read_protocol_request)` | - | - | - | - |
+| `ProtocolRequestError` | - | - | - | - |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run (src/llm_wiki_cli/services/context_service.py) | getattr (src/llm_wiki_cli/services/context_service.py:run) | 3293 | `getattr(args, 'request', None)` |
-| run (src/llm_wiki_cli/services/context_service.py) | _run_protocol | 3294 | `_run_protocol(args)` |
-| _run_protocol | getattr (src/llm_wiki_cli/services…_service.py:_run_protocol) | 3119 | `getattr(args, 'output', None)` |
-| _run_protocol | _read_protocol_request | 3122 | `_read_protocol_request(args.request, packet_defaults=...)` |
-| _read_protocol_request | sys.stdin.read | 975 | `sys.stdin.read(data not statically known)` |
-| _read_protocol_request | Path(…).read_text | 977 | `Path(source).read_text(encoding='utf-8')` |
-| _read_protocol_request | Path (src/llm_wiki_cli/services…py:_read_protocol_request) | 977 | `Path(source)` |
-| _read_protocol_request | ProtocolRequestError | 980 | `ProtocolRequestError(..., 'request')` |
-| _read_protocol_request | json.loads (src/llm_wiki_cli/services…py:_read_protocol_request) | 983 | `json.loads(raw)` |
+| run (src/llm_wiki_cli/services/context_service.py) | getattr (src/llm_wiki_cli/services/context_service.py:run) | 3341 | `getattr(args, 'request', None)` |
+| run (src/llm_wiki_cli/services/context_service.py) | _run_protocol | 3342 | `_run_protocol(args)` |
+| _run_protocol | getattr (src/llm_wiki_cli/services…_service.py:_run_protocol) | 3147 | `getattr(args, 'output', None)` |
+| _run_protocol | _read_protocol_request | 3150 | `_read_protocol_request(args.request, packet_defaults=...)` |
+| _read_protocol_request | sys.stdin.read | 980 | `sys.stdin.read(data not statically known)` |
+| _read_protocol_request | Path(…).read_text | 982 | `Path(source).read_text(encoding='utf-8')` |
+| _read_protocol_request | Path (src/llm_wiki_cli/services…py:_read_protocol_request) | 982 | `Path(source)` |
 | _read_protocol_request | ProtocolRequestError | 985 | `ProtocolRequestError(..., 'request')` |
-| _read_protocol_request | isinstance (src/llm_wiki_cli/services…py:_read_protocol_request) | 987 | `isinstance(data, dict)` |
+| _read_protocol_request | json.loads (src/llm_wiki_cli/services…py:_read_protocol_request) | 999 | `json.loads(raw, object_pairs_hook=recognize_protocol)` |
+| _read_protocol_request | ProtocolRequestError | 1001 | `ProtocolRequestError(..., 'request')` |
+| _read_protocol_request | ProtocolRequestError | 1003 | `ProtocolRequestError('Invalid JSON request.', 'request')` |
 
 ### Boundary effects
 
@@ -248,12 +240,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 3293 |
-| external_call | `_run_protocol` | `getattr` | 3119 |
-| external_call | `_read_protocol_request` | `sys.stdin.read` | 975 |
-| unresolved_call | `_read_protocol_request` | `Path(source).read_text` | 977 |
-| external_call | `_read_protocol_request` | `json.loads` | 983 |
-| external_call | `_read_protocol_request` | `isinstance` | 987 |
+| external_call | `run` | `getattr` | 3341 |
+| external_call | `_run_protocol` | `getattr` | 3147 |
+| external_call | `_read_protocol_request` | `sys.stdin.read` | 980 |
+| unresolved_call | `_read_protocol_request` | `Path(source).read_text` | 982 |
+| external_call | `_read_protocol_request` | `json.loads` | 999 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |
 

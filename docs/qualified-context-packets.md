@@ -7,8 +7,8 @@ envelope, generator version and policy, freshness evaluation state, bounds,
 warnings, limitations, path-policy receipt, and a domain-separated packet
 digest.
 
-Two schema versions are supported. Starting with 3.0.0, omitted protocol and
-knowledge-mode options select `llm-wiki-qualified-context-packet/v2` and
+For ordinary qualified packets, the supported schema versions are v1 and v2.
+Starting with 3.0.0, omitted protocol and knowledge-mode options select `llm-wiki-qualified-context-packet/v2` and
 `llm-wiki-context/v2`, with `knowledge_mode: "auto"`. Supplying `knowledge_mode`
 as `off`, `auto`, or `required` also uses this current contract. Version 2
 uses `qualified-context-policy-v2`, separate packet and policy digest domains,
@@ -57,6 +57,49 @@ The assurance level is `content-integrity`. It means that structural
 validation can detect a change to the retained canonical bytes and their
 declared internal bindings. It is not an authenticity, authorization,
 historical durability, or external-witness claim.
+
+## Budgeted compact packets
+
+The opt-in `llm-wiki-context/v4` request pairs successful output with
+`llm-wiki-qualified-context-packet/v3`. It requires packet format, an explicit
+`budget_mode` (`estimated` or `exact`), and `source_metadata: "compact"`.
+Existing v1–v3 requests, full source metadata, and the default context command
+keep their existing behavior. A v4 request cannot be interpreted as a v3
+envelope or packet v2.
+
+The compact response retains selected paths and priorities in `files`. Its
+fixed-shape `response.source_metadata` reports total and omitted counts by
+priority, native-only priorities, a truncation flag, and a digest. For native
+concepts and pages whose source rows were omitted, `native_only_priorities`
+lists one tier per distinct source path in sorted path order. The canonical
+UTF-8 representation of this object is capped at 1,024 bytes. Explicit changes and selected
+evidence still count toward the complete output budget. The digest commits to the source snapshot,
+normalized request, resolved changes, policy, complete priority map, and sorted
+omitted paths. Structural validation checks visible counts, ordering, packet
+integrity and bindings. It cannot prove hidden rows from the digest alone.
+
+Use the explicit `context-metadata --input ENVELOPE --output DETAILS` command
+or Python `api.export_context_metadata(...)` to recover those rows. The input
+envelope must be canonical and at most 16 MiB. Export requires the matching
+successful envelope and a fresh matching source/wiki read, including the same
+selection and comparison options. The default wiki directory is
+`docs/llm_wiki`. Export verifies stored bindings and writes a canonical details
+file only after verification. It does not refit the packet, use an implicit
+cache, or include details in the original budget. The details schema is
+`llm-wiki-context-metadata-details/v1`. Offline schema validation registers
+the packaged JSON schemas under their `$id` values, without network access.
+After validating the packet, call
+`llm_wiki_engine.source_metadata.verify_source_metadata_details` to check the
+detail digest and packet bindings. This offline check does not establish live
+currentness. Live recovery checks that the current captured basis and
+classifications still match. Legacy reconciliation cannot rebuild a compact
+packet as an ordinary read.
+
+Use `api.validate_budgeted_context(rendered, request, counter=counter)` with
+the original trusted counter to verify the complete text, including its final
+newline. Estimated accounting makes no exact-compliance claim. Omitted
+evidence does not establish absence. Preserve all freshness qualifications
+when using a subset of the results.
 
 ## Construction
 

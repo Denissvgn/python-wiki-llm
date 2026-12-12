@@ -1,6 +1,6 @@
 # ContextPacketValidation
 
-**Location:** `src/llm_wiki_engine/context_packet.py:257`
+**Location:** `src/llm_wiki_engine/context_packet.py:281`
 **Kind:** Class
 **Bases:** —
 **Module:** [context_packet](../modules/context_packet.md)

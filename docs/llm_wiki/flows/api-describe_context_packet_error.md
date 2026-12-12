@@ -126,38 +126,38 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| describe_context_packet_error | isinstance | 178 | `isinstance(error, HelperPreparationError)` |
-| describe_context_packet_error | isinstance | 186 | `isinstance(error, ContextPacketAuthorityError)` |
-| describe_context_packet_error | str | 187 | `str(error)` |
-| describe_context_packet_error | deepcopy | 187 | `deepcopy(error.details)` |
-| describe_context_packet_error | getattr | 188 | `getattr(error, 'field', None)` |
-| describe_context_packet_error | isinstance | 191 | `isinstance(error, ContextPacketMalformedError)` |
-| describe_context_packet_error | isinstance | 202 | `isinstance(error, ContextPacketSourceMutationError)` |
-| describe_context_packet_error | {'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get | 204 | `{'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get(error.facet, error.facet)` |
-| describe_context_packet_error | isinstance | 208 | `isinstance(error, ContextPacketUnavailableError)` |
-| describe_context_packet_error | isinstance | 211 | `isinstance(error, (...))` |
-| describe_context_packet_error | isinstance | 213 | `isinstance(error, PathValidationError)` |
+| describe_context_packet_error | isinstance | 180 | `isinstance(error, HelperPreparationError)` |
+| describe_context_packet_error | isinstance | 188 | `isinstance(error, ContextPacketAuthorityError)` |
+| describe_context_packet_error | str | 189 | `str(error)` |
+| describe_context_packet_error | deepcopy | 189 | `deepcopy(error.details)` |
+| describe_context_packet_error | getattr | 190 | `getattr(error, 'field', None)` |
+| describe_context_packet_error | isinstance | 193 | `isinstance(error, ContextPacketMalformedError)` |
+| describe_context_packet_error | isinstance | 204 | `isinstance(error, ContextPacketSourceMutationError)` |
+| describe_context_packet_error | {'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get | 206 | `{'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get(error.facet, error.facet)` |
+| describe_context_packet_error | isinstance | 210 | `isinstance(error, ContextPacketUnavailableError)` |
+| describe_context_packet_error | isinstance | 213 | `isinstance(error, (...))` |
+| describe_context_packet_error | isinstance | 215 | `isinstance(error, PathValidationError)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `seen.add` | `describe_context_packet_error` | 219 |
+| mutation | `seen.add` | `describe_context_packet_error` | 221 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `describe_context_packet_error` | `isinstance` | 178 |
-| external_call | `describe_context_packet_error` | `isinstance` | 186 |
-| external_call | `describe_context_packet_error` | `deepcopy` | 187 |
-| external_call | `describe_context_packet_error` | `getattr` | 188 |
-| external_call | `describe_context_packet_error` | `isinstance` | 191 |
-| external_call | `describe_context_packet_error` | `isinstance` | 202 |
-| unresolved_call | `describe_context_packet_error` | `{'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get` | 204 |
-| external_call | `describe_context_packet_error` | `isinstance` | 208 |
-| external_call | `describe_context_packet_error` | `isinstance` | 211 |
+| external_call | `describe_context_packet_error` | `isinstance` | 180 |
+| external_call | `describe_context_packet_error` | `isinstance` | 188 |
+| external_call | `describe_context_packet_error` | `deepcopy` | 189 |
+| external_call | `describe_context_packet_error` | `getattr` | 190 |
+| external_call | `describe_context_packet_error` | `isinstance` | 193 |
+| external_call | `describe_context_packet_error` | `isinstance` | 204 |
+| unresolved_call | `describe_context_packet_error` | `{'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get` | 206 |
+| external_call | `describe_context_packet_error` | `isinstance` | 210 |
 | external_call | `describe_context_packet_error` | `isinstance` | 213 |
+| external_call | `describe_context_packet_error` | `isinstance` | 215 |
 | step_limit | `describe_context_packet_error` | `first 12 steps` | 0 |
 
 ## Behavior

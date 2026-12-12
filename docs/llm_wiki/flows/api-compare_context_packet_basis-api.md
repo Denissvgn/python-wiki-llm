@@ -2,7 +2,7 @@
 
 **Entry point:** `compare_context_packet_basis` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [context_packet](../modules/context_packet.md), [context_packet_builder](../modules/context_packet_builder.md), and 2 more
+**Modules touched:** [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [context_packet](../modules/context_packet.md), [context_packet_builder](../modules/context_packet_builder.md), and 3 more
 
 **Complete modules touched:**
 
@@ -12,6 +12,7 @@
 - [context_packet_builder](../modules/context_packet_builder.md)
 - [knowledge_evidence](../modules/knowledge_evidence.md)
 - [packet_field_policy](../modules/packet_field_policy.md)
+- [source_metadata](../modules/source_metadata.md)
 
 ## Call sequence
 
@@ -39,8 +40,8 @@ sequenceDiagram
     participant p16 as _freeze_json
     participant p17 as _validate_assurance
     participant p18 as _validate_packet_request
-    participant p19 as _validate_response
-    participant p20 as _validate_basis
+    participant p19 as _validate_basis
+    participant p20 as _validate_response
     participant p21 as _validate_response_basis_consistency
     participant p22 as _validate_delivery
     participant p23 as _validate_path_policy_shape
@@ -69,8 +70,8 @@ sequenceDiagram
     p13->>p16: _freeze_json
     p9->>p17: _validate_assurance
     p9->>p18: _validate_packet_request
-    p9->>p19: _validate_response
-    p9->>p20: _validate_basis
+    p9->>p19: _validate_basis
+    p9->>p20: _validate_response
     p9->>p21: _validate_response_basis_consistency
     p9->>p22: _validate_delivery
     p9->>p23: _validate_path_policy_shape
@@ -83,9 +84,9 @@ sequenceDiagram
     p2-->>p30: leaf(failure[...], code=failure[...], details=failure[...])
 ```
 
-> Call sequence diagram shows 30 of 295 interactions; 265 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 286 interactions; 256 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 92 (91 omitted); unresolved 1 of 65 (64 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 87 (86 omitted); unresolved 1 of 62 (61 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -99,7 +100,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/context_packet.py:_strict_json_payload` | 18 | - | external | 2 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 25 | - | external | 1 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 25 | - | unresolved | 1 |
-> Omission summary shows 8 of 71 groups; 63 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 72 groups; 64 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -112,9 +113,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 139; effect analysis evaluated: 75, partial: 1, unavailable: 63. Counts include steps omitted from the displayed trace.
+Source steps: 138; effect analysis evaluated: 79, partial: 2, unavailable: 57. Counts include steps omitted from the displayed trace.
 
-Collector observations for 76 source steps with known totals: observed: 319, emitted: 314, omitted: 5. Unavailable totals are excluded.
+Collector observations for 81 source steps with known totals: observed: 355, emitted: 341, omitted: 14. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -190,17 +191,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| compare_context_packet_basis (src/llm_wiki_cli/api.py) | compare_context_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py) | 2054 | `context_packet_builder.compare_context_packet_basis(packet_bytes, expected_basis)` |
-| compare_context_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py) | validate_context_packet | 1549 | `validate_context_packet(packet_bytes)` |
-| validate_context_packet | _validate_context_packet_bytes | 319 | `_validate_context_packet_bytes(packet_bytes)` |
-| _validate_context_packet_bytes | _coerce_packet_bytes | 335 | `_coerce_packet_bytes(packet_bytes)` |
-| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 616 | `isinstance(value, bytes)` |
-| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 618 | `isinstance(value, (...))` |
-| _coerce_packet_bytes | bytes (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 619 | `bytes(value)` |
-| _coerce_packet_bytes | TypeError (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 621 | `TypeError('packet_bytes must be bytes-like')` |
-| _coerce_packet_bytes | ContextPacketMalformedError | 623 | `ContextPacketMalformedError('packet_bytes', 'must not be empty')` |
-| _coerce_packet_bytes | len (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 624 | `len(raw)` |
-| _coerce_packet_bytes | ContextPacketMalformedError | 625 | `ContextPacketMalformedError('packet_bytes', ...)` |
+| compare_context_packet_basis (src/llm_wiki_cli/api.py) | compare_context_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py) | 2083 | `context_packet_builder.compare_context_packet_basis(packet_bytes, expected_basis)` |
+| compare_context_packet_basis (src/llm_wiki_cli/services/context_packet_builder.py) | validate_context_packet | 1563 | `validate_context_packet(packet_bytes)` |
+| validate_context_packet | _validate_context_packet_bytes | 343 | `_validate_context_packet_bytes(packet_bytes)` |
+| _validate_context_packet_bytes | _coerce_packet_bytes | 359 | `_coerce_packet_bytes(packet_bytes)` |
+| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 648 | `isinstance(value, bytes)` |
+| _coerce_packet_bytes | isinstance (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 650 | `isinstance(value, (...))` |
+| _coerce_packet_bytes | bytes (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 651 | `bytes(value)` |
+| _coerce_packet_bytes | TypeError (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 653 | `TypeError('packet_bytes must be bytes-like')` |
+| _coerce_packet_bytes | ContextPacketMalformedError | 655 | `ContextPacketMalformedError('packet_bytes', 'must not be empty')` |
+| _coerce_packet_bytes | len (src/llm_wiki_engine/conte…t.py:_coerce_packet_bytes) | 656 | `len(raw)` |
+| _coerce_packet_bytes | ContextPacketMalformedError | 657 | `ContextPacketMalformedError('packet_bytes', ...)` |
 
 ### Boundary effects
 
@@ -210,10 +211,10 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_coerce_packet_bytes` | `isinstance` | 616 |
-| external_call | `_coerce_packet_bytes` | `isinstance` | 618 |
-| external_call | `_coerce_packet_bytes` | `bytes` | 619 |
-| external_call | `_coerce_packet_bytes` | `TypeError` | 621 |
+| external_call | `_coerce_packet_bytes` | `isinstance` | 648 |
+| external_call | `_coerce_packet_bytes` | `isinstance` | 650 |
+| external_call | `_coerce_packet_bytes` | `bytes` | 651 |
+| external_call | `_coerce_packet_bytes` | `TypeError` | 653 |
 | step_limit | `compare_context_packet_basis` | `first 12 steps` | 0 |
 | truncated_flow | `compare_context_packet_basis` | `depth limit` | 0 |
 

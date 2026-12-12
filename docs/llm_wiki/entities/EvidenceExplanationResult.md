@@ -1,6 +1,6 @@
 # EvidenceExplanationResult
 
-**Location:** `src/llm_wiki_cli/api_types.py:441`
+**Location:** `src/llm_wiki_cli/api_types.py:453`
 **Kind:** Class
 **Bases:** `ConceptResult`
 **Module:** [api_types](../modules/api_types.md)

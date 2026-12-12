@@ -34,7 +34,9 @@ from llm_wiki_engine.path_policy import DEFAULT_WIKI_DIR, PathValidationError, v
 from . import context_service
 from llm_wiki_engine import wiki_surface
 from llm_wiki_engine.contracts import (
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
     CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
+    QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION,
 )
 from .dependencies import analyze_dependencies
 from .domain_pack import uses_builtin_context_source
@@ -241,7 +243,7 @@ def describe_context_packet_error(error: BaseException) -> dict[str, Any]:
         "src_dir", "wiki_dir", "path", "context", "source_snapshot",
         "source_selection", "protocol", "knowledge_mode", "read_only",
         "budget_tokens", "focus", "format", "filters", "prefer_fresh",
-        "if_packet_id", "counter_id", "budget_mode", "changes", "allow_external_src",
+        "if_packet_id", "counter_id", "budget_mode", "changes", "source_metadata", "allow_external_src",
         "context_source",
     }
     if field is None and isinstance(error, (TypeError, ValueError)):
@@ -984,15 +986,10 @@ def _build_knowledge_context_from_captured_read(
 ) -> tuple[dict[str, Any], list[str]]:
     """Build explicit v2 knowledge selection from the coordinated capture."""
 
-    raw_inventory = _thaw_json(captured.inventory)
     filters = normalized["filters"]
-    inventory = context_service._apply_protocol_filters(raw_inventory, filters)
     warnings: list[str] = []
-    classification = _captured_source_classification(
-        captured,
-        inventory,
-        normalized,
-        warnings,
+    raw_inventory, inventory, classification = _classified_sources(
+        captured, normalized, warnings,
     )
     mode = normalized["knowledge_mode"]
     filter_query_requested = any(
@@ -1086,6 +1083,23 @@ def _build_knowledge_context_from_captured_read(
     payload.update(enrichment)
     payload["source_priorities"] = source_priorities
     return payload, warnings
+
+
+def _classified_sources(
+    captured: CapturedContextRead,
+    normalized: Mapping[str, Any],
+    warnings: list[str],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, str]]:
+    raw = _thaw_json(captured.inventory)
+    inventory = context_service._apply_protocol_filters(raw, normalized["filters"])
+    return raw, inventory, _captured_source_classification(captured, inventory, normalized, warnings)
+
+
+def captured_source_priorities(
+    captured: CapturedContextRead, normalized: Mapping[str, Any],
+) -> dict[str, str]:
+    """Reclassify a resolved capture for detail recovery without fitting a packet."""
+    return _classified_sources(captured, normalized, [])[2]
 
 
 def _captured_source_classification(
@@ -1588,6 +1602,7 @@ def reconcile_context_packet(
 
     validation = validate_context_packet(packet_bytes)
     packet_payload = validation.packet.to_payload()
+    _require_unbudgeted_reconciliation(packet_payload)
     live_packet = build_qualified_context(
         src_dir,
         wiki_dir,
@@ -1602,10 +1617,21 @@ def reconcile_context_packet(
     return _reconcile_packet_views(packet_payload, live_payload)
 
 
+def _require_unbudgeted_reconciliation(packet: Mapping[str, Any]) -> None:
+    if packet["schema_version"] == QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION:
+        raise ContextPacketUnavailableError(
+            "Compact packet reconciliation requires the complete budgeted envelope "
+            "and its trusted counter.",
+            field="packet",
+        )
+
+
 def _reconcile_packet_views(packet_payload: Mapping[str, Any], live_payload: Mapping[str, Any]) -> ContextPacketReconciliation:
     """Compare validated packet views produced by an official captured read."""
     validation = validate_context_packet(_encode_packet_payload(packet_payload))
     validate_context_packet(_encode_packet_payload(live_payload))
+    _require_unbudgeted_reconciliation(packet_payload)
+    _require_unbudgeted_reconciliation(live_payload)
     facets = _reconciliation_facets(packet_payload, live_payload)
     required_states = {name: facets[name]["current"] for name in _RECONCILIATION_FACETS}
     if any(value is False for value in required_states.values()):
@@ -1749,6 +1775,11 @@ def _normalized_request(request: Mapping[str, Any]) -> dict[str, Any]:
             "request",
         )
     candidate = deepcopy(dict(request))
+    if candidate.get("protocol") == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        raise context_service.ProtocolRequestError(
+            "Compact source metadata requires the budgeted context operation.",
+            "protocol", protocol=CONTEXT_COMPACT_PROTOCOL_VERSION,
+        )
     if "protocol" not in candidate:
         candidate["protocol"] = CONTEXT_KNOWLEDGE_PROTOCOL_VERSION
         candidate.setdefault("knowledge_mode", "auto")
@@ -1761,8 +1792,11 @@ def _packet_body(
     request: Mapping[str, Any],
     response: Mapping[str, Any],
     packet_contract: _PacketWireContract,
+    *,
+    basis: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    basis = _packet_basis(captured, packet_contract, request)
+    if basis is None:
+        basis = _packet_basis(captured, packet_contract, request)
     warnings = list(response.get("warnings", []))
     limitations = _packet_limitations(response, basis)
     delivery = {
@@ -1838,7 +1872,7 @@ def _packet_basis(
 
     freshness = _freshness_basis(view)
     rejects_selection_basis = (
-        packet_contract is _KNOWLEDGE_PACKET_CONTRACT
+        packet_contract.knowledge_mode_required
         and captured.basis_incompatible
         and request.get("knowledge_mode") in {"auto", "required"}
     )
@@ -2310,6 +2344,7 @@ __all__ = [
     "build_context_from_captured_read",
     "build_qualified_context",
     "capture_context_read",
+    "captured_source_priorities",
     "compare_context_packet_basis",
     "confirmed_missing_source_paths",
     "describe_context_packet_error",

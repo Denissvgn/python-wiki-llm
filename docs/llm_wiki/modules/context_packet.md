@@ -36,18 +36,19 @@ Declared ordinary authority is checked before metadata helpers use it. A typed a
 | `__future__` | `annotations` |
 | `collections.abc` | `Iterable`, `Mapping`, `Sequence` |
 | `contextvars` | `ContextVar` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `replace` |
 | `json` | `json` |
 | `llm_wiki_engine` | `context_request_format`, `wiki_surface` |
 | `llm_wiki_engine.context_request_format` | `CONTEXT_COVERAGE_LIMITATION_CODE_MAX_LENGTH`, `CONTEXT_COVERAGE_LIMITATION_LIMIT` |
-| `llm_wiki_engine.contracts` | `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION`, `QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION`, `QUALIFIED_CONTEXT_PACKET_SCHEMA_VERSION`, `TYPED_GRAPH_SCHEMA_VERSION` |
+| `llm_wiki_engine.contracts` | `CONTEXT_COMPACT_PROTOCOL_VERSION`, `CONTEXT_KNOWLEDGE_PROTOCOL_VERSION`, `QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION`, `QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION`, `QUALIFIED_CONTEXT_PACKET_SCHEMA_VERSION`, `TYPED_GRAPH_SCHEMA_VERSION` |
 | `llm_wiki_engine.knowledge_envelope` | `KnowledgeEnvelopeError`, `validate_configured_public_identity` |
 | `llm_wiki_engine.knowledge_evidence` | `canonical_json_bytes`, `is_valid_sha256`, `sha256_bytes` |
 | `llm_wiki_engine.knowledge_freshness` | `KNOWN_FRESHNESS_REASON_CODES`, `REASON_RECORDED_BASIS_MATCHES_LIVE_EVALUATION` |
 | `llm_wiki_engine.knowledge_graph` | `CORE_RELATIONSHIP_KINDS`, `ENDPOINT_KINDS`, `GRAPH_COVERAGE_ANALYZERS`, `GRAPH_EVIDENCE_STATES`, `GRAPH_ORIGINS`, `GRAPH_RESOLUTIONS`, `is_supported_relationship_kind` |
 | `llm_wiki_engine.knowledge_model` | `ComputedFreshness`, `ConceptKind`, `EvidenceState`, `Lifecycle`, `Origin`, `Resolution`, `TargetClass`, `Verification`, `concept_kind_for_page_kind` |
 | `llm_wiki_engine.maintenance_status` | `validate_maintenance_summary`, `validate_maintenance_summary` |
-| `llm_wiki_engine.packet_field_policy` | `PUBLIC_URI_FIELDS`, `STRUCTURAL_PATH_FIELDS`, `STRING_CLASSES`, `UnclassifiedPacketField`, `classify_string`, `validate_field_coverage` |
+| `llm_wiki_engine.packet_field_policy` | `PUBLIC_URI_FIELDS`, `REPOSITORY_LIST_SPACES`, `STRUCTURAL_PATH_FIELDS`, `STRING_CLASSES`, `UnclassifiedPacketField`, `classify_string`, `validate_field_coverage` |
+| `llm_wiki_engine.source_metadata` | `SOURCE_METADATA_MAX_BYTES`, `SourceMetadataError`, `validate_source_metadata` |
 | `llm_wiki_engine.validation` | `require_repository_relative_path` |
 | `llm_wiki_engine.wiki_media` | `contains_uri_authority_userinfo` |
 | `math` | `math` |
@@ -75,20 +76,20 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (11) |
-| Outbound | `src` (14) |
+| Outbound | `src` (15) |
 
-> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 26 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_PacketWireContract](../entities/PacketWireContract.md) | 125 | — | One immutable schema/protocol/policy binding for canonical packets. |
-| [ContextPacketError](../entities/ContextPacketError.md) | 172 | `ValueError` | Base failure for context-packet construction and consumption. |
-| [ContextPacketMalformedError](../entities/ContextPacketMalformedError.md) | 178 | `ContextPacketError` | The supplied bytes do not satisfy the canonical packet contract. |
-| [ContextPacketPathPolicyError](../entities/ContextPacketPathPolicyError.md) | 191 | `ContextPacketError` | A structural packet field violates its declared path policy. |
-| [QualifiedContextPacket](../entities/QualifiedContextPacket.md) | 220 | — | Immutable canonical packet bytes plus safe value accessors. |
-| [ContextPacketValidation](../entities/ContextPacketValidation.md) | 257 | — | Successful structural validation with explicitly unevaluated freshness. |
+| [_PacketWireContract](../entities/PacketWireContract.md) | 141 | — | One immutable schema/protocol/policy binding for canonical packets. |
+| [ContextPacketError](../entities/ContextPacketError.md) | 196 | `ValueError` | Base failure for context-packet construction and consumption. |
+| [ContextPacketMalformedError](../entities/ContextPacketMalformedError.md) | 202 | `ContextPacketError` | The supplied bytes do not satisfy the canonical packet contract. |
+| [ContextPacketPathPolicyError](../entities/ContextPacketPathPolicyError.md) | 215 | `ContextPacketError` | A structural packet field violates its declared path policy. |
+| [QualifiedContextPacket](../entities/QualifiedContextPacket.md) | 244 | — | Immutable canonical packet bytes plus safe value accessors. |
+| [ContextPacketValidation](../entities/ContextPacketValidation.md) | 281 | — | Successful structural validation with explicitly unevaluated freshness. |
 
 ## Functions
 
@@ -113,7 +114,9 @@ flowchart LR
 | `_validate_packet_shape` | `(payload: Mapping[str, Any], packet_contract: _PacketWireContract) -> None` | — | — |
 | `_validate_assurance` | `(value: Any) -> None` | — | — |
 | `_validate_packet_request` | `(value: Any, packet_contract: _PacketWireContract) -> dict[str, Any]` | — | — |
-| `_validate_response` | `(value: Any, request: Mapping[str, Any], packet_contract: _PacketWireContract) -> None` | — | — |
+| `_validate_response` | `(value: Any, request: Mapping[str, Any], packet_contract: _PacketWireContract, basis: Mapping[str, Any]) -> None` | — | — |
+| `_validate_compact_downgrades` | `(response: Mapping[str, Any]) -> None` | — | Tie the declared reductions to each source's preferred detail level. |
+| `_validate_full_response` | `(data: Mapping[str, Any], request: Mapping[str, Any], packet_contract: _PacketWireContract) -> None` | — | — |
 | `_validate_explicit_knowledge_response` | `(value: Any, request: Mapping[str, Any], *, source_priorities: Mapping[str, str] \| None = None) -> None` | — | — |
 | `_validate_explicit_knowledge_bounds` | `(value: Any) -> dict[str, dict[str, int \| bool]]` | — | — |
 | `_validate_collection_bound` | `(value: Any, field: str, *, returned_limit: int \| None = None) -> dict[str, int \| bool]` | — | — |
@@ -134,7 +137,8 @@ flowchart LR
 | `_validate_explicit_ranking_policy` | `(value: Any, knowledge_value: Any, *, response_truncated: Any) -> None` | — | — |
 | `_validate_explicit_source_bounds` | `(response: Mapping[str, Any]) -> None` | — | — |
 | `_explicit_response_source_priorities` | `(response: Mapping[str, Any]) -> dict[str, str]` | — | — |
-| `_validate_basis` | `(value: Any, packet_contract: _PacketWireContract) -> None` | — | — |
+| `_validate_budget_basis` | `(value: Any, request: Mapping[str, Any]) -> None` | — | — |
+| `_validate_basis` | `(value: Any, packet_contract: _PacketWireContract, request: Mapping[str, Any]) -> None` | — | — |
 | `_validate_repository_basis` | `(value: Any) -> None` | — | — |
 | `_validate_knowledge_basis` | `(value: Any, packet_contract: _PacketWireContract) -> None` | — | — |
 | `_validate_freshness_basis` | `(value: Any, packet_contract: _PacketWireContract) -> None` | — | — |

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
@@ -13,8 +12,15 @@ from llm_wiki_engine.path_policy import DEFAULT_WIKI_DIR
 from . import context_service as context
 from llm_wiki_engine import context_packet as packets
 from . import context_packet_builder as packet_builder
-from llm_wiki_engine.contracts import CONTEXT_BUDGET_PROTOCOL_VERSION
+from llm_wiki_engine.canonical_json import compact_bytes, compact_text, sha256_digest
+from llm_wiki_engine.context_budget_format import validate_budgeted_context_response
+from llm_wiki_engine.contracts import (
+    CONTEXT_BUDGET_PROTOCOL_VERSION,
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
+    CONTEXT_COMPACT_REFUSAL_SCHEMA_VERSION,
+)
 from llm_wiki_engine.io import write_text_output, write_utf8_stdout
+from llm_wiki_engine.source_metadata import SourceMetadataProjection, changes_digest
 from .token_counting import EstimatedCounter, LocalTokenizerCounter, TokenCounter
 from .change_selection import (
     affected_page_map,
@@ -22,6 +28,8 @@ from .change_selection import (
     select_changes,
 )
 from llm_wiki_engine.context_request_format import (  # re-exported: format checks live there
+    budget_request_identity as request_identity,
+    portable_path,
     validate_budget_request as validate_request,
     validate_changes as validate_changes,
 )
@@ -41,13 +49,20 @@ def refusal_diagnostics(payload, request, counter, accounting, *, policy):
     """Describe a rejected candidate without emitting source or native rows."""
     knowledge = payload.get("knowledge", {})
     files = payload["files"]
-
-    def json_bytes(value):
-        return len(json.dumps(value, ensure_ascii=False, sort_keys=True,
-                              separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    compact = request.get("protocol") == CONTEXT_COMPACT_PROTOCOL_VERSION
+    if compact:
+        omitted = payload["source_metadata"]["omitted_count"]
+        fragments = {"source_metadata": len(compact_bytes(payload["source_metadata"]))}
+    else:
+        omitted = len(payload["omitted_files"])
+        fragments = {
+            "omitted_files": len(compact_bytes(payload["omitted_files"])),
+            "source_priorities": len(compact_bytes(payload.get("source_priorities", {}))),
+        }
 
     return {
-        "schema_version": "llm-wiki-context-budget-refusal/v1",
+        "schema_version": (CONTEXT_COMPACT_REFUSAL_SCHEMA_VERSION if compact
+                           else "llm-wiki-context-budget-refusal/v1"),
         "request_id": request_identity(request),
         "selection_policy": policy,
         "reason": "permitted-selection-reductions-exhausted",
@@ -55,18 +70,16 @@ def refusal_diagnostics(payload, request, counter, accounting, *, policy):
         "counter_id": counter.identity,
         "budget_mode": request["budget_mode"],
         "emitted_context_bytes": 0,
-        "source": {"total": len(files) + len(payload["omitted_files"]),
-                   "returned": len(files), "omitted": len(payload["omitted_files"])},
+        "source": {"total": len(files) + omitted, "returned": len(files), "omitted": omitted},
         "native": {"mode": knowledge.get("mode", request.get("knowledge_mode", "off")),
                    "status": knowledge.get("status", "disabled"),
                    "availability": knowledge.get("availability", "not-evaluated"),
                    "bounds": copy.deepcopy(knowledge.get("bounds", {}))},
         "component_bytes": {
             "measurement": "canonical-json-fragments-not-additive-token-costs",
-            "source_entries": json_bytes(files),
-            "native_knowledge": json_bytes(knowledge),
-            "omitted_files": json_bytes(payload["omitted_files"]),
-            "source_priorities": json_bytes(payload.get("source_priorities", {})),
+            "source_entries": len(compact_bytes(files)),
+            "native_knowledge": len(compact_bytes(knowledge)),
+            **fragments,
         },
         "recovery": [
             {"id": "scoped-evidence", "automatic": False,
@@ -189,6 +202,22 @@ class _JointSelection:
         return False
 
 
+def _compact_response(payload, request, warnings, projection):
+    """Project only retained evidence before creating the receipt and packet ID."""
+    response = {
+        key: payload[key] for key in (
+            "files", "bounds", "truncated", "downgraded_files", "knowledge",
+            "graphs", "surface", "typed_graph", "ranking_policy",
+        ) if key in payload
+    }
+    if warnings:
+        response["warnings"] = warnings
+    if request["prefer_fresh"]:
+        response["prefer_fresh"] = True
+    response["source_metadata"] = projection.project(payload["files"], payload["knowledge"])
+    return response
+
+
 def fit_payload(
     payload, request, warnings, counter, *, packet_renderer=None, changes=None,
     envelope_renderer=None,
@@ -196,6 +225,7 @@ def fit_payload(
     source_json_lower_bound=False,
     broad_refusal_diagnostics=False,
     joint_native_source=False,
+    compact_basis=None,
 ):
     """Select whole source entries; keep all enrichment and omission evidence."""
     payload = copy.deepcopy(payload)
@@ -210,8 +240,15 @@ def fit_payload(
         "usage_kind": "upper-bound-including-accounting",
         "scope": "emitted-text-without-host-chat-framing",
     }
+    protocol = request.get("protocol", CONTEXT_BUDGET_PROTOCOL_VERSION)
+    projection = None
+    if protocol == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        if (compact_basis is None or packet_renderer is None or changes is None
+                or not joint_native_source or envelope_renderer is not None):
+            raise ValueError("Compact context requires a complete budgeted packet")
+        projection = SourceMetadataProjection(payload["source_priorities"], compact_basis)
     envelope = {
-        "protocol": CONTEXT_BUDGET_PROTOCOL_VERSION,
+        "protocol": protocol,
         "ok": True,
         "format": request["format"],
         "accounting": accounting,
@@ -226,19 +263,29 @@ def fit_payload(
         format="json",
     )
 
-    def render(accounting):
+    def account_candidate():
         if "ranking_policy" in payload:
             payload["ranking_policy"] = context._explicit_freshness_ranking_policy(
                 payload.get("knowledge", {}), freshness_rank_by_source,
                 budget_pressure=bool(payload["truncated"]),
             )
-        payload["used"] = sum(
-            context._entry_tokens(p, e) for p, e in payload["files"].items()
-        )
         payload["bounds"]["files"] = context._bounds_metadata(
             total=len(payload["files"]) + len(payload["omitted_files"]),
             returned=len(payload["files"]),
         )
+        if projection is not None:
+            # Only outer accounting changes between counter passes. Seal the
+            # complete candidate once, including all real commitment digests.
+            assert packet_renderer is not None
+            response = _compact_response(payload, request, warnings, projection)
+            envelope["packet"] = packet_renderer(request, response)
+            return _accounted_render(lambda _: compact_text(envelope) + "\n", accounting, counter)
+        payload["used"] = sum(
+            context._entry_tokens(p, e) for p, e in payload["files"].items()
+        )
+        return _accounted_render(render, accounting, counter)
+
+    def render(accounting):
         if request["format"] == "markdown":
             # The full JSON metadata is present even when the legacy renderer
             # omits a field; evidence is never lost in a display conversion.
@@ -287,7 +334,7 @@ def fit_payload(
     while True:
         counted_candidate = sizes is None or size_total + max(0, len(sizes) - 1) + 2 <= budget * 4
         if counted_candidate:
-            rendered = _accounted_render(render, accounting, counter)
+            rendered = account_candidate()
             if accounting["used_tokens"] <= budget:
                 return BudgetedContext(True, rendered, dict(accounting))
         files = payload["files"]
@@ -298,10 +345,11 @@ def fit_payload(
             # Even an estimator lower-bound shortcut must report the complete
             # last rejected candidate, not an uncounted or stale estimate.
             if not counted_candidate:
-                _accounted_render(render, accounting, counter)
+                account_candidate()
+            rejected = envelope["packet"]["response"] if projection is not None else payload
             return BudgetedContext(
                 False, "", {**accounting, "exact_compliance": False}, "cannot-fit",
-                refusal_diagnostics(payload, request, counter, accounting,
+                refusal_diagnostics(rejected, request, counter, accounting,
                                     policy="joint-native-source/v1" if joint is not None else "source-tail-reduction/v1")
                 if broad_refusal_diagnostics else None,
             )
@@ -331,6 +379,76 @@ def fit_payload(
         payload["truncated"] = True
 
 
+def capture_budget_read(
+    src_dir, wiki_dir, request, *, allow_external_src=False, source_selection=None,
+) -> tuple[packet_builder.CapturedContextRead, dict[str, Any]]:
+    """Resolve the normalized request's effective changes in a single guarded read."""
+    compact = request["protocol"] == CONTEXT_COMPACT_PROTOCOL_VERSION
+    if compact and not packet_builder.uses_builtin_context_source():
+        raise packet_builder.ContextPacketUnavailableError(
+            "Compact packets require the built-in context source.", field="context_source",
+        )
+    captured = packet_builder.capture_context_read(
+        src_dir,
+        wiki_dir,
+        allow_external_src=allow_external_src,
+        read_only=True,
+        source_selection=source_selection,
+        allow_selection_mismatch=True,
+        strict_wiki_symlinks=True,
+    )
+    changes: dict[str, Any] = {"request": {"mode": "legacy-last-commit"}}
+    if "changes" in request:
+        changes = select_changes(
+            captured.source_root, request["changes"], snapshot=captured.source_snapshot
+        )
+        captured = replace(
+            captured,
+            changed_files=tuple(changes["paths"]),
+            explicit_changes=True,
+            change_selection=changes,
+        )
+        changes = dict(changes)
+        changes["affected_pages"] = affected_page_map(
+            changes["paths"],
+            captured.inventory,
+            captured.surface_evaluation.payload.get("pages", ()),
+            page_contents=captured.surface_evaluation.content_by_path,
+        )
+    elif compact:
+        paths = captured.changed_files
+        changes["status"] = "available" if paths is not None else "unavailable"
+        changes["paths_id"] = (
+            sha256_digest(compact_bytes(sorted({portable_path(path) for path in paths})))
+            if paths is not None else None
+        )
+    return captured, changes
+
+
+def compact_packet_basis(
+    captured: packet_builder.CapturedContextRead, request: Mapping[str, Any],
+    changes: Mapping[str, Any], counter_id: str,
+) -> dict[str, Any]:
+    """Compute the same selection and snapshot binding for fitting and recovery."""
+    basis = packet_builder._packet_basis(captured, packets._COMPACT_PACKET_CONTRACT, request)
+    basis["budget"] = {
+        "request_id": request_identity(request),
+        "changes_digest": changes_digest(changes),
+        "counter_id": counter_id,
+    }
+    return basis
+
+
+def assert_budget_read_unchanged(captured: packet_builder.CapturedContextRead) -> None:
+    """Recheck the live inputs after computing all output, before delivery."""
+    packet_builder._assert_source_unchanged(captured.source_snapshot, captured.source_anchor)
+    packet_builder._assert_wiki_unchanged(
+        captured.wiki_root, captured.wiki_anchor, reject_all_symlinks=True,
+        expected_integrity=captured.wiki_integrity,
+    )
+    packet_builder._assert_selection_unchanged(captured)
+
+
 def build_budgeted_context(
     src_dir=".",
     wiki_dir=DEFAULT_WIKI_DIR,
@@ -353,33 +471,10 @@ def build_budgeted_context(
         raise ValueError("An estimated counter cannot satisfy exact mode")
     if request.get("counter_id") not in (None, counter.identity):
         raise ValueError("Requested counter_id does not match the trusted counter")
-    captured = packet_builder.capture_context_read(
-        src_dir,
-        wiki_dir,
-        allow_external_src=allow_external_src,
-        read_only=True,
-        source_selection=source_selection,
-        allow_selection_mismatch=True,
-        strict_wiki_symlinks=True,
+    captured, changes = capture_budget_read(
+        src_dir, wiki_dir, request,
+        allow_external_src=allow_external_src, source_selection=source_selection,
     )
-    changes = None
-    if "changes" in request:
-        changes = select_changes(
-            captured.source_root, request["changes"], snapshot=captured.source_snapshot
-        )
-        captured = replace(
-            captured,
-            changed_files=tuple(changes["paths"]),
-            explicit_changes=True,
-            change_selection=changes,
-        )
-        changes = dict(changes)
-        changes["affected_pages"] = affected_page_map(
-            changes["paths"],
-            captured.inventory,
-            captured.surface_evaluation.payload.get("pages", ()),
-            page_contents=captured.surface_evaluation.content_by_path,
-        )
     legacy = {k: v for k, v in request.items() if k in context._V2_REQUEST_KEYS}
     legacy.update(
         protocol=context.KNOWLEDGE_PROTOCOL_VERSION,
@@ -389,14 +484,18 @@ def build_budgeted_context(
     freshness_ranks: dict[str, int] = {}
     payload, warnings = packet_builder.build_context_from_captured_read(captured, legacy,
                                                                freshness_ranking_out=freshness_ranks)
+    compact_basis = None
+    if request["protocol"] == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        compact_basis = compact_packet_basis(captured, request, changes, counter.identity)
 
-    def packet_renderer(legacy, response):
+    def packet_renderer(inner_request, response):
         # Fitting starts with an unbounded internal candidate. Apply wire limits
         # only to the selected output, rather than rejecting before reduction.
-        contract = packet_builder._packet_contract_for_request(legacy)
+        contract = (packets._COMPACT_PACKET_CONTRACT if compact_basis is not None
+                    else packet_builder._packet_contract_for_request(inner_request))
         body = {
             "schema_version": contract.schema_version,
-            **packet_builder._packet_body(captured, legacy, response, contract),
+            **packet_builder._packet_body(captured, inner_request, response, contract, basis=compact_basis),
         }
         return {**body, "packet_id": packets._packet_id(body)}
 
@@ -411,29 +510,30 @@ def build_budgeted_context(
         source_json_lower_bound=True,
         broad_refusal_diagnostics=True,
         joint_native_source=True,
+        compact_basis=compact_basis,
     )
     if result.ok:
         validate_budgeted_context(result.rendered, request, counter=counter)
-    packet_builder._assert_source_unchanged(captured.source_snapshot, captured.source_anchor)
-    packet_builder._assert_wiki_unchanged(
-        captured.wiki_root, captured.wiki_anchor, reject_all_symlinks=True,
-        expected_integrity=captured.wiki_integrity,
-    )
-    packet_builder._assert_selection_unchanged(captured)
+    elif compact_basis is not None:
+        validate_budgeted_context_response(_refusal_envelope(request["protocol"], result))
+    assert_budget_read_unchanged(captured)
     return result
 
 
-def request_identity(request: Mapping[str, Any]) -> str:
-    normalized = validate_request(request)
-    raw = json.dumps(normalized, sort_keys=True, ensure_ascii=False,
-                     separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return "sha256:" + hashlib.sha256(b"llm-wiki-context-request/v3\0" + raw).hexdigest()
+def _refusal_envelope(protocol, result):
+    return {
+        "protocol": protocol,
+        "ok": False,
+        "error": result.error,
+        "accounting": result.accounting,
+        "diagnostics": result.diagnostics,
+    }
 
 
 def validate_budgeted_context(
     rendered: str, request: Mapping[str, Any], *, counter: TokenCounter,
 ) -> dict[str, Any]:
-    """Independently validate the outer v3 binding, packet and emitted count."""
+    """Independently validate the outer binding, packet and emitted count."""
     normalized = validate_request(request)
     if not isinstance(rendered, str) or not rendered.endswith("\n"):
         raise ValueError("Budgeted output must be canonical UTF-8 text ending in LF")
@@ -456,7 +556,7 @@ def validate_budgeted_context(
     fields = {"markdown": {"metadata", "warnings"}, "json": {"context"}, "packet": {"packet"}}
     if set(payload) != common | fields[normalized["format"]]:
         raise ValueError("Invalid budgeted context envelope fields")
-    if (payload["protocol"] != CONTEXT_BUDGET_PROTOCOL_VERSION or payload["ok"] is not True
+    if (payload["protocol"] != normalized["protocol"] or payload["ok"] is not True
             or payload["format"] != normalized["format"]
             or payload["request_id"] != request_identity(normalized)):
         raise ValueError("Budgeted context request binding mismatch")
@@ -486,8 +586,15 @@ def validate_budgeted_context(
                                separators=(",", ":"), allow_nan=False) + "\n"
         if canonical != rendered:
             raise ValueError("Budgeted context was reserialized")
+    if normalized["protocol"] == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        validate_budgeted_context_response(payload)
+        if payload["packet"]["request"] != normalized:
+            raise ValueError("Embedded compact request mismatch")
+        return payload
     if normalized["format"] == "packet":
         packets.validate_context_packet(packets._encode_packet_payload(payload["packet"]))
+        if payload["packet"]["schema_version"] != packets.CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION:
+            raise ValueError("Invalid budgeted packet version")
         inner = payload["packet"]["request"]
     elif normalized["format"] == "json":
         inner = payload["context"]
@@ -518,6 +625,7 @@ def validate_budgeted_context(
 
 
 def run(args, request=None):
+    metadata = getattr(args, "source_metadata", None)
     if request is None:
         request = {
             "budget_tokens": args.budget,
@@ -527,20 +635,27 @@ def run(args, request=None):
             "prefer_fresh": args.prefer_fresh,
             "budget_mode": args.budget_mode or "estimated",
         }
+        if metadata is not None:
+            if args.budget_mode is None or args.format != "packet":
+                raise ValueError("--source-metadata compact requires --budget-mode and --format packet")
+            request.update(protocol=CONTEXT_COMPACT_PROTOCOL_VERSION, source_metadata=metadata)
         changes = changes_from_args(args)
         if changes is not None:
             request["changes"] = changes
+    elif metadata is not None:
+        raise ValueError("With --request, place source_metadata in the request")
     elif getattr(args, "budget_mode", None) is not None:
         raise ValueError("With --request, place budget_mode in the request")
     elif changes_from_args(args) is not None:
         raise ValueError("With --request, place changes in the request")
+    protocol = request.get("protocol", CONTEXT_BUDGET_PROTOCOL_VERSION)
     counter = (
         LocalTokenizerCounter(args.tokenizer)
         if getattr(args, "tokenizer", None)
         else None
     )
     try:
-        diagnostic_scope = (context._packet_helper_diagnostics(CONTEXT_BUDGET_PROTOCOL_VERSION)
+        diagnostic_scope = (context._packet_helper_diagnostics(protocol)
                             if request.get("format") == "packet" else nullcontext())
         with diagnostic_scope:
             result = build_budgeted_context(
@@ -552,19 +667,11 @@ def run(args, request=None):
                 source_selection=args.source_selection,
             )
     except packet_builder.ContextPacketAuthorityError as exc:
-        context._emit_packet_error(exc, protocol=CONTEXT_BUDGET_PROTOCOL_VERSION)
+        context._emit_packet_error(exc, protocol=protocol)
         raise
     if not result.ok:
         emit(
-            json.dumps(
-                {
-                    "protocol": CONTEXT_BUDGET_PROTOCOL_VERSION,
-                    "ok": False,
-                    "error": result.error,
-                    "accounting": result.accounting,
-                    "diagnostics": result.diagnostics,
-                }
-            ),
+            json.dumps(_refusal_envelope(protocol, result)),
             stream="stderr",
         )
         raise SystemExit(3)

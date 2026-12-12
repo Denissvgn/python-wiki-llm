@@ -20,14 +20,16 @@ import re
 from contextvars import ContextVar
 from urllib.parse import urlsplit
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
 from llm_wiki_engine import context_request_format
 from llm_wiki_engine import wiki_surface
 from llm_wiki_engine.contracts import (
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
     CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
+    QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION,
     QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION,
     QUALIFIED_CONTEXT_PACKET_SCHEMA_VERSION,
     TYPED_GRAPH_SCHEMA_VERSION,
@@ -72,8 +74,14 @@ from llm_wiki_engine.knowledge_model import (
 from llm_wiki_engine.wiki_media import contains_uri_authority_userinfo
 from llm_wiki_engine.packet_field_policy import (
     PUBLIC_URI_FIELDS as _PUBLIC_URI_FIELDS,
+    REPOSITORY_LIST_SPACES,
     STRUCTURAL_PATH_FIELDS as _STRUCTURAL_PATH_FIELDS,
     STRING_CLASSES as _PATH_COUNT_KEYS,
+)
+from llm_wiki_engine.source_metadata import (
+    SOURCE_METADATA_MAX_BYTES,
+    SourceMetadataError,
+    validate_source_metadata,
 )
 from llm_wiki_engine.validation import require_repository_relative_path
 
@@ -82,9 +90,11 @@ CONTEXT_PACKET_SCHEMA_VERSION = QUALIFIED_CONTEXT_PACKET_SCHEMA_VERSION
 CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION = (
     QUALIFIED_CONTEXT_PACKET_KNOWLEDGE_SCHEMA_VERSION
 )
+CONTEXT_PACKET_COMPACT_SCHEMA_VERSION = QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION
 CONTEXT_PACKET_ASSURANCE_LEVEL = "content-integrity"
 CONTEXT_PACKET_POLICY_VERSION = "qualified-context-policy-v1"
 CONTEXT_PACKET_KNOWLEDGE_POLICY_VERSION = "qualified-context-policy-v2"
+CONTEXT_PACKET_COMPACT_POLICY_VERSION = "qualified-context-policy-v3"
 CONTEXT_PACKET_PATH_POLICY_VERSION = "qualified-context-path-policy-v1"
 
 _PACKET_DIGEST_DOMAIN = b"llm-wiki-qualified-context-packet/v1\x00"
@@ -102,6 +112,12 @@ _MAX_KNOWLEDGE_CONCEPTS = context_request_format.CONTEXT_KNOWLEDGE_CONCEPT_LIMIT
 _MAX_KNOWLEDGE_PAGES = context_request_format.CONTEXT_KNOWLEDGE_PAGE_LIMIT
 _MAX_KNOWLEDGE_RELATIONSHIPS = context_request_format.CONTEXT_KNOWLEDGE_RELATIONSHIP_LIMIT
 _MAX_KNOWLEDGE_PACKET_BYTES = 2 * 1024 * 1024
+#: Preferred detail first, followed by the allowed reductions for each tier.
+SOURCE_DETAIL_LEVELS = MappingProxyType({
+    "high": ("deep", "slim", "summary"),
+    "medium": ("slim", "summary"),
+    "low": ("summary",),
+})
 _LIMITATION_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _COVERAGE_LIMITATION_RE = re.compile(r"^[a-z][a-z0-9]*(?:[/-][a-z0-9]+)*$")
 _PORTABLE_URI_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20]*$")
@@ -161,10 +177,18 @@ _KNOWLEDGE_PACKET_CONTRACT = _PacketWireContract(
     knowledge_page_limit=_MAX_KNOWLEDGE_PAGES,
     knowledge_relationship_limit=_MAX_KNOWLEDGE_RELATIONSHIPS,
 )
+_COMPACT_PACKET_CONTRACT = replace(
+    _KNOWLEDGE_PACKET_CONTRACT,
+    schema_version=CONTEXT_PACKET_COMPACT_SCHEMA_VERSION,
+    context_protocol=CONTEXT_COMPACT_PROTOCOL_VERSION,
+    policy_version=CONTEXT_PACKET_COMPACT_POLICY_VERSION,
+    packet_digest_domain=b"llm-wiki-qualified-context-packet/v3\x00",
+    policy_digest_domain="llm-wiki/qualified-context-policy/v3",
+)
 _PACKET_CONTRACT_BY_SCHEMA = MappingProxyType(
     {
         contract.schema_version: contract
-        for contract in (_LEGACY_PACKET_CONTRACT, _KNOWLEDGE_PACKET_CONTRACT)
+        for contract in (_LEGACY_PACKET_CONTRACT, _KNOWLEDGE_PACKET_CONTRACT, _COMPACT_PACKET_CONTRACT)
     }
 )
 
@@ -424,6 +448,17 @@ def _context_policy_digest(
                 "prefer_fresh_supported": True,
             },
         )
+    if packet_contract is _COMPACT_PACKET_CONTRACT:
+        selection = {
+            "oversize_selection_policy": "joint-native-source/v1",
+            "source_priority_binding": "compact-source-metadata-v1",
+            "source_metadata_max_bytes": SOURCE_METADATA_MAX_BYTES,
+        }
+    else:
+        selection = {
+            "oversize_selection_policy": "tail-reduce-relationships-pages-concepts-then-fallback",
+            "source_priority_binding": "response-source-priorities-v1",
+        }
     return _domain_hash(
         packet_contract.policy_digest_domain,
         {
@@ -441,10 +476,7 @@ def _context_policy_digest(
             "coverage_limitation_code_max_length": (
                 CONTEXT_COVERAGE_LIMITATION_CODE_MAX_LENGTH
             ),
-            "oversize_selection_policy": (
-                "tail-reduce-relationships-pages-concepts-then-fallback"
-            ),
-            "source_priority_binding": "response-source-priorities-v1",
+            **selection,
             "assurance": CONTEXT_PACKET_ASSURANCE_LEVEL,
             "path_policy": CONTEXT_PACKET_PATH_POLICY_VERSION,
             "prefer_fresh_supported": True,
@@ -561,7 +593,7 @@ def _mapping_key_is_repository_path(pointer: tuple[str, ...]) -> bool:
 
 
 def _list_item_is_repository_path(pointer: tuple[str, ...]) -> bool:
-    return pointer == ("response", "omitted_files")
+    return pointer in REPOSITORY_LIST_SPACES
 
 
 def _repository_path(value: object, field: str) -> str:
@@ -772,8 +804,8 @@ def _validate_packet_shape(
         )
     _validate_assurance(payload["assurance"])
     request = _validate_packet_request(payload["request"], packet_contract)
-    _validate_response(payload["response"], request, packet_contract)
-    _validate_basis(payload["basis"], packet_contract)
+    _validate_basis(payload["basis"], packet_contract, request)
+    _validate_response(payload["response"], request, packet_contract, payload["basis"])
     _validate_response_basis_consistency(
         payload["response"],
         payload["basis"],
@@ -838,8 +870,85 @@ def _validate_response(
     value: Any,
     request: Mapping[str, Any],
     packet_contract: _PacketWireContract,
+    basis: Mapping[str, Any],
 ) -> None:
     data = _mapping(value, "response")
+    priorities: dict[str, str] | None = None
+    if packet_contract is _COMPACT_PACKET_CONTRACT:
+        required = {
+            "files", "bounds", "truncated", "downgraded_files", "knowledge", "source_metadata",
+        }
+        optional = {"warnings", "graphs", "surface", "typed_graph", "prefer_fresh", "ranking_policy"}
+        _exact_fields(data, required | optional, "response", required=required)
+        for field in ("graphs", "surface", "typed_graph"):
+            if field in data:
+                _mapping(data[field], f"response.{field}")
+        try:
+            priorities = validate_source_metadata(data, basis=basis)
+        except SourceMetadataError as exc:
+            raise ContextPacketMalformedError(exc.field, exc.message) from exc
+        _validate_compact_downgrades(data)
+        # Filters and control inputs can leave some snapshot paths unclassified.
+        if data["bounds"]["files"]["total"] > basis["source_snapshot"]["input_count"]:
+            raise ContextPacketMalformedError(
+                "response.bounds.files.total", "must not exceed the captured snapshot input count",
+            )
+    else:
+        _validate_full_response(data, request, packet_contract)
+        if packet_contract.knowledge_mode_required:
+            _validate_explicit_source_bounds(data)
+            priorities = _explicit_response_source_priorities(data)
+
+    if "warnings" in data:
+        _string_list(data["warnings"], "response.warnings")
+    if request["prefer_fresh"]:
+        if data.get("prefer_fresh") is not True or not isinstance(
+            data.get("ranking_policy"), Mapping
+        ):
+            raise ContextPacketMalformedError(
+                "response",
+                "freshness preference requires its disclosed ranking policy",
+            )
+        if packet_contract.knowledge_mode_required:
+            _validate_explicit_ranking_policy(
+                data["ranking_policy"],
+                data["knowledge"],
+                response_truncated=data["truncated"],
+            )
+    elif "prefer_fresh" in data or "ranking_policy" in data:
+        raise ContextPacketMalformedError(
+            "response",
+            "must not disclose freshness ranking when it was not requested",
+        )
+    if priorities is not None:
+        _validate_explicit_knowledge_response(
+            data["knowledge"], request, source_priorities=priorities,
+        )
+
+
+def _validate_compact_downgrades(response: Mapping[str, Any]) -> None:
+    """Tie the declared reductions to each source's preferred detail level."""
+    expected: dict[str, str] = {}
+    for path, row in response["files"].items():
+        levels = SOURCE_DETAIL_LEVELS[row["priority"]]
+        detail = row.get("detail")
+        if detail not in levels:
+            raise ContextPacketMalformedError(
+                f"response.files.{path}.detail", "must name a supported detail level for this priority",
+            )
+        if detail != levels[0]:
+            expected[path] = detail
+    if response["downgraded_files"] != expected:
+        raise ContextPacketMalformedError(
+            "response.downgraded_files", "must disclose exactly the reduced source detail levels",
+        )
+
+
+def _validate_full_response(
+    data: Mapping[str, Any],
+    request: Mapping[str, Any],
+    packet_contract: _PacketWireContract,
+) -> None:
     required = {
         "protocol",
         "ok",
@@ -853,7 +962,7 @@ def _validate_response(
         "downgraded_files",
         "bounds",
     }
-    if packet_contract is _KNOWLEDGE_PACKET_CONTRACT:
+    if packet_contract.knowledge_mode_required:
         required.add("knowledge")
         required.add("source_priorities")
     optional = {
@@ -880,25 +989,6 @@ def _validate_response(
                 f"response.{name}",
                 "must match the normalized request",
             )
-    if request["prefer_fresh"]:
-        if data.get("prefer_fresh") is not True or not isinstance(
-            data.get("ranking_policy"), Mapping
-        ):
-            raise ContextPacketMalformedError(
-                "response",
-                "freshness preference requires its disclosed ranking policy",
-            )
-        if packet_contract is _KNOWLEDGE_PACKET_CONTRACT:
-            _validate_explicit_ranking_policy(
-                data["ranking_policy"],
-                data["knowledge"],
-                response_truncated=data["truncated"],
-            )
-    elif "prefer_fresh" in data or "ranking_policy" in data:
-        raise ContextPacketMalformedError(
-            "response",
-            "must not disclose freshness ranking when it was not requested",
-        )
     used = data["used_tokens"]
     if isinstance(used, bool) or not isinstance(used, int) or used < 0:
         raise ContextPacketMalformedError(
@@ -932,15 +1022,6 @@ def _validate_response(
         raise ContextPacketMalformedError(
             "response.downgraded_files",
             "must map paths to supported detail levels",
-        )
-    if "warnings" in data:
-        _string_list(data["warnings"], "response.warnings")
-    if packet_contract is _KNOWLEDGE_PACKET_CONTRACT:
-        _validate_explicit_source_bounds(data)
-        _validate_explicit_knowledge_response(
-            data["knowledge"],
-            request,
-            source_priorities=_explicit_response_source_priorities(data),
         )
 
 
@@ -986,12 +1067,12 @@ def _validate_explicit_knowledge_response(
     reason = _stable_code(data["reason"], "response.knowledge.reason")
     selected = data["selected"]
     freshness_evaluated = data["freshness_evaluated"]
-    if status not in {"disabled", "selected", "fallback"}:
+    if not isinstance(status, str) or status not in {"disabled", "selected", "fallback"}:
         raise ContextPacketMalformedError(
             "response.knowledge.status",
             "must be disabled, selected, or fallback",
         )
-    if availability not in {
+    if not isinstance(availability, str) or availability not in {
         "not-evaluated",
         "ready",
         "absent",
@@ -1166,14 +1247,10 @@ def _validate_explicit_knowledge_bounds(
     value: Any,
 ) -> dict[str, dict[str, int | bool]]:
     data = _mapping(value, "response.knowledge.bounds")
-    contract = _KNOWLEDGE_PACKET_CONTRACT
-    assert contract.knowledge_concept_limit is not None
-    assert contract.knowledge_page_limit is not None
-    assert contract.knowledge_relationship_limit is not None
     limits = {
-        "concepts": contract.knowledge_concept_limit,
-        "pages": contract.knowledge_page_limit,
-        "relationships": contract.knowledge_relationship_limit,
+        "concepts": _MAX_KNOWLEDGE_CONCEPTS,
+        "pages": _MAX_KNOWLEDGE_PAGES,
+        "relationships": _MAX_KNOWLEDGE_RELATIONSHIPS,
     }
     _exact_fields(data, set(limits), "response.knowledge.bounds")
     return {
@@ -1436,7 +1513,7 @@ def _validate_explicit_selection(
         {"availability", "reason", "schema_version", "coverage"},
         "response.knowledge.selection.relationship_coverage",
     )
-    if coverage["availability"] not in {
+    if not isinstance(coverage["availability"], str) or coverage["availability"] not in {
         "ready",
         "absent",
         "degraded",
@@ -1599,7 +1676,7 @@ def _validate_explicit_concept(
         required={"state", "reason", "live_comparison_performed"},
     )
     state = freshness["state"]
-    if state not in {
+    if not isinstance(state, str) or state not in {
         "not-evaluated",
         *(item.value for item in ComputedFreshness),
     }:
@@ -1755,6 +1832,12 @@ def _validate_explicit_relationship(
         "evidence",
         "target",
     }
+    for name in ("direction", "kind", "origin", "resolution"):
+        if not isinstance(value.get(name), str) or not value[name]:
+            raise ContextPacketMalformedError(
+                f"{field}.{name}",
+                "must be a non-empty string",
+            )
     if graph == "knowledge":
         _exact_fields(value, shared, field)
         if value["direction"] not in {"inbound", "outbound", "both"}:
@@ -1864,12 +1947,6 @@ def _validate_explicit_relationship(
             f"{field}.graph",
             "must be knowledge or typed",
         )
-    for name in ("kind", "origin", "resolution"):
-        if not isinstance(value[name], str) or not value[name]:
-            raise ContextPacketMalformedError(
-                f"{field}.{name}",
-                "must be a non-empty string",
-            )
     evidence = _mapping(value["evidence"], f"{field}.evidence")
     allowed_evidence = {"state", "observed", "unique", "emitted", "omitted"}
     _exact_fields(
@@ -2419,6 +2496,7 @@ def _validate_explicit_ranking_policy(
         expected_applied = False
     if (
         data["applied"] is not expected_applied
+        or not isinstance(data["reason"], str)
         or data["reason"] not in expected_reasons
     ):
         raise ContextPacketMalformedError(
@@ -2542,13 +2620,34 @@ def _explicit_response_source_priorities(
     return priorities
 
 
-def _validate_basis(value: Any, packet_contract: _PacketWireContract) -> None:
+def _validate_budget_basis(value: Any, request: Mapping[str, Any]) -> None:
+    data = _mapping(value, "basis.budget")
+    _exact_fields(data, {"request_id", "changes_digest", "counter_id"}, "basis.budget")
+    if data["request_id"] != context_request_format.budget_request_identity(request):
+        raise ContextPacketMalformedError(
+            "basis.budget.request_id", "must bind the normalized compact request",
+        )
+    if not is_valid_sha256(data["changes_digest"]):
+        raise ContextPacketMalformedError(
+            "basis.budget.changes_digest", "must be a canonical lowercase SHA-256 value",
+        )
+    counter = data["counter_id"]
+    if not isinstance(counter, str) or not counter or request["counter_id"] not in (None, counter):
+        raise ContextPacketMalformedError(
+            "basis.budget.counter_id", "must name the counter and match any requested identity",
+        )
+
+
+def _validate_basis(
+    value: Any, packet_contract: _PacketWireContract, request: Mapping[str, Any],
+) -> None:
     data = _mapping(value, "basis")
-    _exact_fields(
-        data,
-        {"source_snapshot", "repository", "knowledge", "generator", "freshness"},
-        "basis",
-    )
+    fields = {"source_snapshot", "repository", "knowledge", "generator", "freshness"}
+    if packet_contract is _COMPACT_PACKET_CONTRACT:
+        fields.add("budget")
+    _exact_fields(data, fields, "basis")
+    if packet_contract is _COMPACT_PACKET_CONTRACT:
+        _validate_budget_basis(data["budget"], request)
     source = _mapping(data["source_snapshot"], "basis.source_snapshot")
     _exact_fields(source, {"identity", "input_count"}, "basis.source_snapshot")
     if not is_valid_sha256(source["identity"]):
@@ -2566,7 +2665,7 @@ def _validate_basis(value: Any, packet_contract: _PacketWireContract) -> None:
         "basis.generator",
     )
     accepted = _ACCEPTED_GENERATORS.get()
-    if generator["component"] not in accepted:
+    if not isinstance(generator["component"], str) or generator["component"] not in accepted:
         raise ContextPacketMalformedError(
             "basis.generator.component",
             "must be 'agent-wiki-cli'"
@@ -2586,7 +2685,7 @@ def _validate_basis(value: Any, packet_contract: _PacketWireContract) -> None:
         )
     _validate_freshness_basis(data["freshness"], packet_contract)
     incompatible_basis = (
-        packet_contract is _KNOWLEDGE_PACKET_CONTRACT
+        packet_contract.knowledge_mode_required
         and data["knowledge"].get("state") == "unavailable"
         and data["knowledge"].get("availability") == "degraded"
         and data["knowledge"].get("reason") == "knowledge-basis-incompatible"
@@ -2654,12 +2753,14 @@ def _validate_knowledge_basis(
     base = {"state", "availability", "reason"}
     if state == "unavailable":
         _exact_fields(data, base, "basis.knowledge")
-        if data["availability"] not in {"absent", "degraded", "unsupported"}:
+        if not isinstance(data["availability"], str) or data["availability"] not in {
+            "absent", "degraded", "unsupported",
+        }:
             raise ContextPacketMalformedError(
                 "basis.knowledge.availability",
                 "must describe an unavailable knowledge state",
             )
-        if packet_contract is _KNOWLEDGE_PACKET_CONTRACT:
+        if packet_contract.knowledge_mode_required:
             allowed_reasons = {
                 "absent": {"knowledge-projection-not-present"},
                 "degraded": {
@@ -2675,7 +2776,7 @@ def _validate_knowledge_basis(
                     "surface-schema-version-unsupported",
                 },
             }
-            if data["reason"] not in allowed_reasons[data["availability"]]:
+            if not isinstance(data["reason"], str) or data["reason"] not in allowed_reasons[data["availability"]]:
                 raise ContextPacketMalformedError(
                     "basis.knowledge.reason",
                     "does not match the captured knowledge availability",
@@ -2704,7 +2805,7 @@ def _validate_knowledge_basis(
             "recorded knowledge must be ready",
         )
     if (
-        packet_contract is _KNOWLEDGE_PACKET_CONTRACT
+        packet_contract.knowledge_mode_required
         and data["reason"] != "all-projection-commitments-match"
     ):
         raise ContextPacketMalformedError(
@@ -2737,7 +2838,7 @@ def _validate_freshness_basis(
             and data["reason"] == "snapshot-only-read"
         )
         incompatible = (
-            packet_contract is _KNOWLEDGE_PACKET_CONTRACT
+            packet_contract.knowledge_mode_required
             and data["state"] == "unevaluated"
             and data["disclosure"] == "unevaluated (knowledge basis incompatible)"
             and data["reason"] == "knowledge-basis-incompatible"
@@ -2806,7 +2907,7 @@ def _validate_response_basis_consistency(
 ) -> None:
     knowledge = response.get("knowledge")
     if knowledge is None:
-        if packet_contract is _KNOWLEDGE_PACKET_CONTRACT:
+        if packet_contract.knowledge_mode_required:
             raise ContextPacketMalformedError(
                 "response.knowledge",
                 "is required by the explicit packet schema",
@@ -2949,6 +3050,10 @@ def _validate_delivery(
         {"bounds", "truncated", "warnings", "limitations"},
         "delivery",
     )
+    if "source_metadata" in response:
+        # Numeric equality alone would allow true and 1 to be interchanged.
+        bounds = _mapping(data["bounds"], "delivery.bounds")
+        _validate_collection_bound(bounds.get("files"), "delivery.bounds.files")
     if (
         data["bounds"] != response["bounds"]
         or data["truncated"] is not response["truncated"]

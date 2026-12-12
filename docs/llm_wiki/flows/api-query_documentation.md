@@ -244,35 +244,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| query_documentation | _validate_documentation_query_request | 3714 | `_validate_documentation_query_request(request)` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3057 | `isinstance(request, Mapping)` |
-| _validate_documentation_query_request | InvalidRequestError | 3058 | `InvalidRequestError('request must be an object.', code='invalid-request', details={...})` |
-| _validate_documentation_query_request | next (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3063 | `next(..., None)` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3063 | `isinstance(key, str)` |
-| _validate_documentation_query_request | InvalidRequestError | 3065 | `InvalidRequestError('request fields must be strings.', code='invalid-request', details={...})` |
-| _validate_documentation_query_request | request.get (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3070 | `request.get('operation')` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3071 | `isinstance(operation, str)` |
-| _validate_documentation_query_request | ', '.join (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3072 | `', '.join(...)` |
-| _validate_documentation_query_request | repr (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3072 | `repr(item)` |
-| _validate_documentation_query_request | InvalidRequestError | 3073 | `InvalidRequestError(..., code='invalid-request', details={...})` |
+| query_documentation | _validate_documentation_query_request | 3743 | `_validate_documentation_query_request(request)` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3086 | `isinstance(request, Mapping)` |
+| _validate_documentation_query_request | InvalidRequestError | 3087 | `InvalidRequestError('request must be an object.', code='invalid-request', details={...})` |
+| _validate_documentation_query_request | next (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3092 | `next(..., None)` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3092 | `isinstance(key, str)` |
+| _validate_documentation_query_request | InvalidRequestError | 3094 | `InvalidRequestError('request fields must be strings.', code='invalid-request', details={...})` |
+| _validate_documentation_query_request | request.get (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3099 | `request.get('operation')` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3100 | `isinstance(operation, str)` |
+| _validate_documentation_query_request | ', '.join (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3101 | `', '.join(...)` |
+| _validate_documentation_query_request | repr (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3101 | `repr(item)` |
+| _validate_documentation_query_request | InvalidRequestError | 3102 | `InvalidRequestError(..., code='invalid-request', details={...})` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `payload.update` | `query_documentation` | 3867 |
-| mutation | `payload.update` | `query_documentation` | 3893 |
+| mutation | `payload.update` | `query_documentation` | 3896 |
+| mutation | `payload.update` | `query_documentation` | 3922 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3057 |
-| external_call | `_validate_documentation_query_request` | `next` | 3063 |
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3063 |
-| unresolved_call | `_validate_documentation_query_request` | `request.get` | 3070 |
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3071 |
-| unresolved_call | `_validate_documentation_query_request` | `', '.join` | 3072 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3086 |
+| external_call | `_validate_documentation_query_request` | `next` | 3092 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3092 |
+| unresolved_call | `_validate_documentation_query_request` | `request.get` | 3099 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3100 |
+| unresolved_call | `_validate_documentation_query_request` | `', '.join` | 3101 |
 | step_limit | `query_documentation` | `first 12 steps` | 0 |
 | truncated_flow | `query_documentation` | `depth limit` | 0 |
 

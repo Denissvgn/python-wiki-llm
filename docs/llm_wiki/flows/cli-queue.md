@@ -282,11 +282,11 @@ flowchart LR
 | validate_queue_limit | isinstance (src/llm_wiki_cli/services…e.py:validate_queue_limit) | 61 | `isinstance(limit, int)` |
 | validate_queue_limit | ValueError (src/llm_wiki_cli/services…e.py:validate_queue_limit) | 64 | `ValueError(...)` |
 | build_maintenance_queue | capture_context_read | 481 | `capture_context_read(src_dir, wiki_dir, allow_external_src=allow_external_src, read_only=True, strict_wiki_symlinks=True, allow_selection_mismatch=True, source_selection=source_selection, helper_cache_dir=helper_cache_dir)` |
-| capture_context_read | isinstance (src/llm_wiki_cli/services…r.py:capture_context_read) | 570 | `isinstance(read_only, bool)` |
-| capture_context_read | TypeError (src/llm_wiki_cli/services…r.py:capture_context_read) | 571 | `TypeError('read_only must be a boolean')` |
-| capture_context_read | isinstance (src/llm_wiki_cli/services…r.py:capture_context_read) | 572 | `isinstance(allow_external_src, bool)` |
-| capture_context_read | TypeError (src/llm_wiki_cli/services…r.py:capture_context_read) | 573 | `TypeError('allow_external_src must be a boolean')` |
-| capture_context_read | callable (src/llm_wiki_cli/services…r.py:capture_context_read) | 574 | `callable(plan_reporter)` |
+| capture_context_read | isinstance (src/llm_wiki_cli/services…r.py:capture_context_read) | 572 | `isinstance(read_only, bool)` |
+| capture_context_read | TypeError (src/llm_wiki_cli/services…r.py:capture_context_read) | 573 | `TypeError('read_only must be a boolean')` |
+| capture_context_read | isinstance (src/llm_wiki_cli/services…r.py:capture_context_read) | 574 | `isinstance(allow_external_src, bool)` |
+| capture_context_read | TypeError (src/llm_wiki_cli/services…r.py:capture_context_read) | 575 | `TypeError('allow_external_src must be a boolean')` |
+| capture_context_read | callable (src/llm_wiki_cli/services…r.py:capture_context_read) | 576 | `callable(plan_reporter)` |
 
 ### Boundary effects
 
@@ -302,11 +302,11 @@ flowchart LR
 | external_call | `validate_queue_limit` | `isinstance` | 60 |
 | external_call | `validate_queue_limit` | `isinstance` | 61 |
 | external_call | `validate_queue_limit` | `ValueError` | 64 |
-| external_call | `capture_context_read` | `isinstance` | 570 |
-| external_call | `capture_context_read` | `TypeError` | 571 |
 | external_call | `capture_context_read` | `isinstance` | 572 |
 | external_call | `capture_context_read` | `TypeError` | 573 |
-| external_call | `capture_context_read` | `callable` | 574 |
+| external_call | `capture_context_read` | `isinstance` | 574 |
+| external_call | `capture_context_read` | `TypeError` | 575 |
+| external_call | `capture_context_read` | `callable` | 576 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |
 

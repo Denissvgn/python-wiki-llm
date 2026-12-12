@@ -1,6 +1,6 @@
 # ProtocolRequestError
 
-**Location:** `src/llm_wiki_engine/context_request_format.py:118`
+**Location:** `src/llm_wiki_engine/context_request_format.py:126`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [context_request_format](../modules/context_request_format.md)
@@ -36,8 +36,8 @@ flowchart LR
     n9["_capture_protocol_enrichment_session (src/llm_wiki_cli/services/context_service.py)"]
     n10["_emit_protocol_error (src/llm_wiki_cli/services/context_service.py)"]
     n11["_protocol_error_payload (src/llm_wiki_cli/services/context_service.py)"]
-    n12["_read_protocol_request (src/llm_wiki_cli/services/context_service.py)"]
-    n13["_run_protocol (src/llm_wiki_cli/services/context_service.py)"]
+    n12["_read_compact_protocol_request (src/llm_wiki_cli/services/context_service.py)"]
+    n13["_read_protocol_request (src/llm_wiki_cli/services/context_service.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -84,7 +84,7 @@ flowchart LR
 |---|---|---|---:|
 | `_build_protocol_enrichment_from_captured_read` | call | [context_packet_builder](../modules/context_packet_builder.md) | 1 |
 | `_captured_query_service` | call | [context_packet_builder](../modules/context_packet_builder.md) | 1 |
-| `_normalized_request` | call | [context_packet_builder](../modules/context_packet_builder.md) | 1 |
+| `_normalized_request` | call | [context_packet_builder](../modules/context_packet_builder.md) | 2 |
 | `_packet_contract_for_request` | call | [context_packet_builder](../modules/context_packet_builder.md) | 1 |
 | `capture_context_read` | call | [context_packet_builder](../modules/context_packet_builder.md) | 7 |
 | `_build_context` | call | [context_service](../modules/context_service.md) | 1 |
@@ -92,7 +92,7 @@ flowchart LR
 | `_capture_protocol_enrichment_session` | call | [context_service](../modules/context_service.md) | 4 |
 | `_emit_protocol_error` | type_reference | [context_service](../modules/context_service.md) | — |
 | `_protocol_error_payload` | type_reference | [context_service](../modules/context_service.md) | — |
-| `_read_protocol_request` | call | [context_service](../modules/context_service.md) | 2 |
-| `_run_protocol` | call | [context_service](../modules/context_service.md) | 2 |
+| `_read_compact_protocol_request` | call | [context_service](../modules/context_service.md) | 2 |
+| `_read_protocol_request` | call | [context_service](../modules/context_service.md) | 3 |
 
-> References: showing 12 of 22 logical references; 10 omitted by the 12-row generated summary limit.
+> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.

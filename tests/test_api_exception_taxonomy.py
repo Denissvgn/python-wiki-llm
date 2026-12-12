@@ -37,6 +37,7 @@ _PUBLIC_FUNCTION_NAMES = (
     "migrate_wiki",
     "build_calibration_agent_packet",
     "build_budgeted_context",
+    "export_context_metadata",
     "build_context",
     "build_cli_contract",
     "build_qualified_context",
@@ -185,6 +186,7 @@ _WORKSPACE_STATE_FAILURES = frozenset(
 )
 _ARTIFACT_INTEGRITY_FAILURES = frozenset(
     {
+        "export_context_metadata",
         "admit_calibration_run",
         "admit_p0_calibration_run",
         "build_calibration_agent_packet",
@@ -299,6 +301,8 @@ def _failure_cases(tmp_path: Path):
     missing_wiki = tmp_path / "missing-wiki"
     missing_workspace = tmp_path / "missing-workspace"
     missing_controller = tmp_path / "missing-controller"
+    invalid_envelope = tmp_path / "invalid-envelope.json"
+    invalid_envelope.write_bytes(b"{}\n")
     # The double implements just the query methods exercised by these failures.
     query_service = cast(DocumentationGraphQueryService, _FailingQueryService())
 
@@ -372,6 +376,9 @@ def _failure_cases(tmp_path: Path):
         "extract_source": lambda: api.extract_source(str(missing_source)),
         "build_budgeted_context": lambda: api.build_budgeted_context(
             ".", request={"budget_tokens": 0}
+        ),
+        "export_context_metadata": lambda: api.export_context_metadata(
+            invalid_envelope, tmp_path / "details.json"
         ),
         "build_context": lambda: api.build_context(".", budget=0),
         "build_qualified_context": lambda: api.build_qualified_context(
@@ -734,6 +741,7 @@ def test_public_dict_return_annotations_import_and_resolve():
         "extract_source": api_types.ExtractSourceResult,
         "build_context": (api_types.ContextPayload | api_types.MarkdownContextResult),
         "build_qualified_context": api.QualifiedContextPacket,
+        "export_context_metadata": api_types.ContextMetadataDetails,
         "validate_context_packet": api.ContextPacketValidation,
         "compare_context_packet_basis": api.ContextBasisComparison,
         "reconcile_context_packet": api.ContextPacketReconciliation,
@@ -911,6 +919,12 @@ def test_public_dict_return_annotations_import_and_resolve():
                 "api_contracts",
                 "warnings",
             },
+        ),
+        api_types.ContextMetadataDetails: (
+            {"schema_version", "packet_id", "source_snapshot", "request_id",
+             "changes_digest", "policy_digest", "source_priorities", "omitted_files",
+             "details_digest"},
+            set(),
         ),
         api_types.ContextPayload: (
             {

@@ -18,18 +18,18 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 791,
-      "flows": 512,
+      "entities": 795,
+      "flows": 515,
       "guides": 11,
       "index": 1,
       "infrastructure": 5,
       "load-order": 1,
       "log": 1,
-      "modules": 325,
-      "workflows": 329
+      "modules": 327,
+      "workflows": 334
     },
     "dependency_architecture": 2,
-    "total": 1977
+    "total": 1991
   },
   "dependency_pages": {
     "count": 2,
@@ -51,13 +51,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1916,
+              "line": 1945,
               "step": "acknowledge_maintenance",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 1917,
+              "line": 1946,
               "step": "acknowledge_maintenance",
               "target": "ValueError"
             },
@@ -455,13 +455,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -588,19 +588,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1875,
+              "line": 1904,
               "step": "adopt_maintenance",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 1876,
+              "line": 1905,
               "step": "adopt_maintenance",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 1877,
+              "line": 1906,
               "step": "adopt_maintenance",
               "target": "cast"
             },
@@ -2220,7 +2220,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 384,
+              "line": 479,
               "step": "build_budgeted_context",
               "step_index": 2,
               "target": "legacy.update"
@@ -2228,52 +2228,36 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 397,
-              "step": "validate_budget_request",
-              "step_index": 3,
-              "target": "legacy.pop"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "mutation",
-              "line": 398,
-              "step": "validate_budget_request",
-              "step_index": 3,
-              "target": "legacy.pop"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "mutation",
-              "line": 399,
-              "step": "validate_budget_request",
-              "step_index": 3,
-              "target": "legacy.pop"
+              "line": 405,
+              "step": "_normalize_budget_request",
+              "step_index": 11,
+              "target": "allowed.add"
             }
           ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 381,
+              "line": 389,
               "step": "validate_budget_request",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 381,
+              "line": 389,
               "step": "validate_budget_request",
               "target": "any"
             },
             {
               "kind": "unresolved_call",
-              "line": 383,
+              "line": 391,
               "step": "validate_budget_request",
               "target": "data.get"
             },
             {
               "kind": "external_call",
-              "line": 389,
+              "line": 392,
               "step": "validate_budget_request",
-              "target": "sorted"
+              "target": "isinstance"
             },
             {
               "kind": "step_limit",
@@ -2299,6 +2283,8 @@
             "src/llm_wiki_cli/services/context_budget.py",
             "src/llm_wiki_engine/context_request_format.py",
             "src/llm_wiki_engine/token_counters.py",
+            "src/llm_wiki_cli/services/domain_pack.py",
+            "src/llm_wiki_engine/pack_interfaces.py",
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_engine/path_policy.py",
             "src/llm_wiki_engine/host.py",
@@ -2309,15 +2295,12 @@
             "src/llm_wiki_engine/knowledge_storage.py",
             "src/llm_wiki_engine/integrations.py",
             "src/llm_wiki_engine/maintenance_state.py",
-            "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/sync_manifest.py",
-            "src/llm_wiki_engine/manifest_storage.py",
+            "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/knowledge_loader.py",
             "src/llm_wiki_engine/source_selection.py",
             "src/llm_wiki_engine/validation.py",
             "src/llm_wiki_cli/services/source_snapshot.py",
-            "src/llm_wiki_cli/services/domain_pack.py",
-            "src/llm_wiki_engine/pack_interfaces.py",
             "src/llm_wiki_cli/extractors/common.py",
             "src/llm_wiki_engine/gitignore.py",
             "src/llm_wiki_engine/query_request_format.py",
@@ -2329,41 +2312,34 @@
             "src/llm_wiki_cli/services/plugins.py",
             "src/llm_wiki_cli/services/extraction_service.py",
             "src/llm_wiki_cli/services/imports.py",
-            "src/llm_wiki_cli/services/packages.py",
             "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_cli/services/python_calls.py",
-            "src/llm_wiki_cli/extractors/python_bindings.py",
-            "src/llm_wiki_cli/services/go_calls.py",
             "src/llm_wiki_cli/services/data_flow.py",
             "src/llm_wiki_engine/wiki_surface_index.py",
             "src/llm_wiki_engine/wiki_surface.py",
             "src/llm_wiki_engine/wiki_media.py",
             "src/llm_wiki_engine/knowledge_consumption.py",
-            "src/llm_wiki_engine/knowledge_artifacts.py",
-            "src/llm_wiki_engine/knowledge_freshness.py",
-            "src/llm_wiki_engine/maintenance_status.py",
-            "src/llm_wiki_engine/knowledge_envelope.py",
-            "src/llm_wiki_cli/services/dockerfile_parser.py",
-            "src/llm_wiki_cli/services/yaml_syntax.py",
             "src/llm_wiki_cli/services/infrastructure_inventory.py",
+            "src/llm_wiki_cli/services/yaml_syntax.py",
             "src/llm_wiki_cli/services/yaml_formats.py",
             "src/llm_wiki_cli/services/knowledge_orchestration.py",
             "src/llm_wiki_engine/analysis_compatibility.py",
-            "src/llm_wiki_cli/services/analysis_capture.py",
-            "src/llm_wiki_engine/knowledge_model.py",
+            "src/llm_wiki_engine/knowledge_envelope.py",
+            "src/llm_wiki_engine/knowledge_freshness.py",
             "src/llm_wiki_cli/services/python_implementation.py",
-            "src/llm_wiki_engine/knowledge_evidence.py",
             "src/llm_wiki_cli/services/infrastructure_sync.py",
-            "src/llm_wiki_cli/services/knowledge_generation.py",
             "src/llm_wiki_engine/knowledge_verification.py",
-            "src/llm_wiki_engine/verification_contracts.py",
             "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_cli/services/dependency_versions.py",
+            "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_cli/services/change_selection.py",
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
-            "src/llm_wiki_cli/services/documentation_queries.py"
+            "src/llm_wiki_cli/services/documentation_queries.py",
+            "src/llm_wiki_engine/knowledge_observability.py",
+            "src/llm_wiki_engine/source_metadata.py",
+            "src/llm_wiki_engine/context_budget_format.py"
           ],
-          "step_count": 3299,
+          "step_count": 2163,
           "truncated": true
         }
       },
@@ -2384,13 +2360,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -2608,31 +2584,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 3914,
+              "line": 3943,
               "step": "_normalise_focus",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 418,
+              "line": 419,
               "step": "_normalize_optional_knowledge_mode",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 419,
+              "line": 420,
               "step": "_normalize_optional_knowledge_mode",
               "target": "', '.join"
             },
             {
               "kind": "external_call",
-              "line": 425,
+              "line": 426,
               "step": "_normalize_optional_knowledge_mode",
               "target": "cast"
             },
             {
               "kind": "external_call",
-              "line": 136,
+              "line": 144,
               "step": "_validate_protocol_request",
               "target": "isinstance"
             },
@@ -2710,7 +2686,7 @@
             "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/engine_events.py"
           ],
-          "step_count": 2237,
+          "step_count": 2229,
           "truncated": true
         }
       },
@@ -2731,45 +2707,45 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 874,
+              "line": 876,
               "step": "build_context_from_captured_read",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 875,
+              "line": 877,
               "step": "build_context_from_captured_read",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 1746,
+              "line": 1772,
               "step": "_normalized_request",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1751,
+              "line": 1777,
               "step": "_normalized_request",
               "target": "deepcopy"
             },
             {
               "kind": "unresolved_call",
-              "line": 1754,
+              "line": 1778,
+              "step": "_normalized_request",
+              "target": "candidate.get"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1785,
               "step": "_normalized_request",
               "target": "candidate.setdefault"
             },
             {
               "kind": "unresolved_call",
-              "line": 1755,
+              "line": 1786,
               "step": "_normalized_request",
               "target": "candidate.setdefault"
-            },
-            {
-              "kind": "external_call",
-              "line": 136,
-              "step": "_validate_protocol_request",
-              "target": "isinstance"
             },
             {
               "kind": "step_limit",
@@ -2804,7 +2780,7 @@
             "src/llm_wiki_cli/services/domain_pack.py",
             "src/llm_wiki_engine/pack_interfaces.py"
           ],
-          "step_count": 674,
+          "step_count": 665,
           "truncated": true
         }
       },
@@ -3261,13 +3237,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 2204,
+              "line": 2233,
               "step": "build_documentation_query_service",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 2210,
+              "line": 2239,
               "step": "build_documentation_query_service",
               "target": "isinstance"
             },
@@ -4787,31 +4763,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 418,
+              "line": 419,
               "step": "_normalize_optional_knowledge_mode",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 419,
+              "line": 420,
               "step": "_normalize_optional_knowledge_mode",
               "target": "', '.join"
             },
             {
               "kind": "external_call",
-              "line": 425,
+              "line": 426,
               "step": "_normalize_optional_knowledge_mode",
               "target": "cast"
             },
             {
               "kind": "unresolved_call",
-              "line": 1982,
+              "line": 2011,
               "step": "build_qualified_context",
               "target": "request.get"
             },
             {
               "kind": "external_call",
-              "line": 1984,
+              "line": 2013,
               "step": "build_qualified_context",
               "target": "isinstance"
             },
@@ -4901,7 +4877,7 @@
             "src/llm_wiki_engine/packet_field_policy.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 3624,
+          "step_count": 3623,
           "truncated": true
         }
       },
@@ -4922,39 +4898,39 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1746,
+              "line": 1772,
               "step": "_normalized_request",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1751,
+              "line": 1777,
               "step": "_normalized_request",
               "target": "deepcopy"
             },
             {
               "kind": "unresolved_call",
-              "line": 1754,
+              "line": 1778,
+              "step": "_normalized_request",
+              "target": "candidate.get"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1785,
               "step": "_normalized_request",
               "target": "candidate.setdefault"
             },
             {
               "kind": "unresolved_call",
-              "line": 1755,
+              "line": 1786,
               "step": "_normalized_request",
               "target": "candidate.setdefault"
             },
             {
               "kind": "external_call",
-              "line": 136,
+              "line": 144,
               "step": "_validate_protocol_request",
               "target": "isinstance"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 136,
-              "step": "_validate_protocol_request",
-              "target": "data.get"
             },
             {
               "kind": "step_limit",
@@ -5048,9 +5024,10 @@
             "src/llm_wiki_cli/services/implementation_evidence.py",
             "src/llm_wiki_engine/knowledge_observability.py",
             "src/llm_wiki_engine/packet_field_policy.py",
-            "src/llm_wiki_cli/services/change_selection.py"
+            "src/llm_wiki_cli/services/change_selection.py",
+            "src/llm_wiki_engine/source_metadata.py"
           ],
-          "step_count": 5204,
+          "step_count": 5198,
           "truncated": true
         }
       },
@@ -5400,13 +5377,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 2144,
+              "line": 2178,
               "step": "_wiki_anchor",
               "target": "current.exists"
             },
             {
               "kind": "unresolved_call",
-              "line": 2147,
+              "line": 2181,
               "step": "_wiki_anchor",
               "target": "root.exists"
             },
@@ -5720,7 +5697,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -5818,7 +5795,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -5964,18 +5941,6 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 570,
-              "step": "capture_context_read",
-              "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 571,
-              "step": "capture_context_read",
-              "target": "TypeError"
-            },
-            {
-              "kind": "external_call",
               "line": 572,
               "step": "capture_context_read",
               "target": "isinstance"
@@ -5990,7 +5955,7 @@
               "kind": "external_call",
               "line": 574,
               "step": "capture_context_read",
-              "target": "callable"
+              "target": "isinstance"
             },
             {
               "kind": "external_call",
@@ -6002,7 +5967,7 @@
               "kind": "external_call",
               "line": 576,
               "step": "capture_context_read",
-              "target": "isinstance"
+              "target": "callable"
             },
             {
               "kind": "external_call",
@@ -6025,6 +5990,18 @@
             {
               "kind": "external_call",
               "line": 580,
+              "step": "capture_context_read",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 581,
+              "step": "capture_context_read",
+              "target": "TypeError"
+            },
+            {
+              "kind": "external_call",
+              "line": 582,
               "step": "capture_context_read",
               "target": "isinstance"
             },
@@ -6390,6 +6367,81 @@
       "category": "api",
       "detector": "builtin",
       "entry_point": {
+        "label": "captured_source_priorities",
+        "source_path": "src/llm_wiki_cli/services/context_packet_builder.py",
+        "symbol": "captured_source_priorities"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 3210,
+              "step": "_thaw_json",
+              "target": "isinstance"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 3211,
+              "step": "_thaw_json",
+              "target": "value.items"
+            },
+            {
+              "kind": "external_call",
+              "line": 3212,
+              "step": "_thaw_json",
+              "target": "isinstance"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1039,
+              "step": "_apply_protocol_filters",
+              "target": "inventory.items"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1040,
+              "step": "_apply_protocol_filters",
+              "target": "data.get"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "captured_source_priorities",
+              "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "captured_source_priorities",
+              "target": "depth limit"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": true
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_cli/services/context_packet_builder.py",
+            "src/llm_wiki_engine/context_packet.py",
+            "src/llm_wiki_cli/services/context_service.py",
+            "src/llm_wiki_cli/services/domain_pack.py",
+            "src/llm_wiki_engine/pack_interfaces.py"
+          ],
+          "step_count": 50,
+          "truncated": true
+        }
+      },
+      "id": "api-captured_source_priorities",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
         "label": "check_publication_candidate",
         "source_path": "src/llm_wiki_cli/api.py",
         "symbol": "check_publication_candidate"
@@ -6433,13 +6485,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4166,
+              "line": 4195,
               "step": "check_publication_candidate",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4167,
+              "line": 4196,
               "step": "check_publication_candidate",
               "target": "ValueError"
             },
@@ -7434,25 +7486,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 616,
+              "line": 648,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 618,
+              "line": 650,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 651,
               "step": "_coerce_packet_bytes",
               "target": "bytes"
             },
             {
               "kind": "external_call",
-              "line": 621,
+              "line": 653,
               "step": "_coerce_packet_bytes",
               "target": "TypeError"
             },
@@ -7480,10 +7532,11 @@
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_engine/context_packet.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/packet_field_policy.py"
           ],
-          "step_count": 296,
+          "step_count": 287,
           "truncated": true
         }
       },
@@ -7504,31 +7557,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 616,
+              "line": 648,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 618,
+              "line": 650,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 651,
               "step": "_coerce_packet_bytes",
               "target": "bytes"
             },
             {
               "kind": "external_call",
-              "line": 621,
+              "line": 653,
               "step": "_coerce_packet_bytes",
               "target": "TypeError"
             },
             {
               "kind": "unresolved_call",
-              "line": 629,
+              "line": 661,
               "step": "_coerce_packet_bytes",
               "target": "raw.startswith"
             },
@@ -7555,11 +7608,12 @@
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_engine/context_packet.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/packet_field_policy.py"
           ],
-          "step_count": 430,
+          "step_count": 496,
           "truncated": true
         }
       },
@@ -9332,7 +9386,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -9430,7 +9484,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -9635,7 +9689,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 219,
+              "line": 221,
               "step": "describe_context_packet_error",
               "step_index": 1,
               "target": "seen.add"
@@ -9644,61 +9698,61 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 178,
+              "line": 180,
               "step": "describe_context_packet_error",
               "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 186,
-              "step": "describe_context_packet_error",
-              "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 187,
-              "step": "describe_context_packet_error",
-              "target": "deepcopy"
             },
             {
               "kind": "external_call",
               "line": 188,
               "step": "describe_context_packet_error",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 189,
+              "step": "describe_context_packet_error",
+              "target": "deepcopy"
+            },
+            {
+              "kind": "external_call",
+              "line": 190,
+              "step": "describe_context_packet_error",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 191,
+              "line": 193,
               "step": "describe_context_packet_error",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 202,
+              "line": 204,
               "step": "describe_context_packet_error",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 204,
+              "line": 206,
               "step": "describe_context_packet_error",
               "target": "{'source': 'source_snapshot', 'wiki': 'wiki_dir'}.get"
             },
             {
               "kind": "external_call",
-              "line": 208,
-              "step": "describe_context_packet_error",
-              "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 211,
+              "line": 210,
               "step": "describe_context_packet_error",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
               "line": 213,
+              "step": "describe_context_packet_error",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 215,
               "step": "describe_context_packet_error",
               "target": "isinstance"
             },
@@ -9939,13 +9993,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -11192,7 +11246,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -11274,6 +11328,148 @@
       "category": "api",
       "detector": "builtin",
       "entry_point": {
+        "label": "export_context_metadata",
+        "source_path": "src/llm_wiki_cli/api.py",
+        "symbol": "export_context_metadata"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 43,
+              "step": "_read_envelope",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 44,
+              "step": "_read_envelope",
+              "target": "os.fdopen"
+            },
+            {
+              "kind": "external_call",
+              "line": 44,
+              "step": "_read_envelope",
+              "target": "os.open"
+            },
+            {
+              "kind": "external_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "stat.S_ISREG"
+            },
+            {
+              "kind": "external_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "os.fstat"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "stream.fileno"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 47,
+              "step": "_read_envelope",
+              "target": "stream.read"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "export_context_metadata",
+              "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "export_context_metadata",
+              "target": "depth limit"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": true
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_cli/api.py",
+            "src/llm_wiki_cli/services/context_metadata_export.py",
+            "src/llm_wiki_engine/context_budget_format.py",
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_cli/services/helper_runtime.py",
+            "src/llm_wiki_cli/services/context_budget.py",
+            "src/llm_wiki_cli/services/domain_pack.py",
+            "src/llm_wiki_engine/pack_interfaces.py",
+            "src/llm_wiki_cli/services/context_packet_builder.py",
+            "src/llm_wiki_engine/path_policy.py",
+            "src/llm_wiki_engine/host.py",
+            "src/llm_wiki_engine/filesystem_guard.py",
+            "src/llm_wiki_engine/io.py",
+            "src/llm_wiki_engine/maintenance_protocol.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
+            "src/llm_wiki_engine/knowledge_storage.py",
+            "src/llm_wiki_engine/integrations.py",
+            "src/llm_wiki_engine/maintenance_state.py",
+            "src/llm_wiki_engine/sync_manifest.py",
+            "src/llm_wiki_engine/knowledge_loader.py",
+            "src/llm_wiki_engine/source_selection.py",
+            "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_cli/services/source_snapshot.py",
+            "src/llm_wiki_cli/extractors/common.py",
+            "src/llm_wiki_engine/gitignore.py",
+            "src/llm_wiki_engine/query_request_format.py",
+            "src/llm_wiki_engine/context_request_format.py",
+            "src/llm_wiki_engine/context_packet.py",
+            "src/llm_wiki_engine/source_retirement.py",
+            "src/llm_wiki_cli/services/context_service.py",
+            "src/llm_wiki_engine/knowledge_governance.py",
+            "src/llm_wiki_cli/services/entrypoints.py",
+            "src/llm_wiki_cli/services/plugins.py",
+            "src/llm_wiki_cli/services/extraction_service.py",
+            "src/llm_wiki_cli/services/imports.py",
+            "src/llm_wiki_cli/services/python_imports.py",
+            "src/llm_wiki_cli/services/python_calls.py",
+            "src/llm_wiki_cli/services/data_flow.py",
+            "src/llm_wiki_engine/wiki_surface_index.py",
+            "src/llm_wiki_engine/wiki_surface.py",
+            "src/llm_wiki_engine/wiki_media.py",
+            "src/llm_wiki_engine/knowledge_consumption.py",
+            "src/llm_wiki_cli/services/infrastructure_inventory.py",
+            "src/llm_wiki_cli/services/yaml_syntax.py",
+            "src/llm_wiki_cli/services/yaml_formats.py",
+            "src/llm_wiki_cli/services/knowledge_orchestration.py",
+            "src/llm_wiki_engine/analysis_compatibility.py",
+            "src/llm_wiki_engine/knowledge_envelope.py",
+            "src/llm_wiki_engine/knowledge_freshness.py",
+            "src/llm_wiki_cli/services/python_implementation.py",
+            "src/llm_wiki_cli/services/infrastructure_sync.py",
+            "src/llm_wiki_engine/knowledge_verification.py",
+            "src/llm_wiki_cli/services/dependencies.py",
+            "src/llm_wiki_cli/services/dependency_versions.py",
+            "src/llm_wiki_engine/maintenance_status.py",
+            "src/llm_wiki_cli/services/change_selection.py",
+            "src/llm_wiki_cli/services/bootstrap_runtime.py",
+            "src/llm_wiki_engine/knowledge_observability.py",
+            "src/llm_wiki_engine/source_metadata.py",
+            "src/llm_wiki_cli/services/publication_snapshot.py"
+          ],
+          "step_count": 2295,
+          "truncated": true
+        }
+      },
+      "id": "api-export_context_metadata",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
         "label": "export_documentation_run",
         "source_path": "src/llm_wiki_cli/api.py",
         "symbol": "export_documentation_run"
@@ -11284,13 +11480,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4036,
+              "line": 4065,
               "step": "export_documentation_run",
               "target": "cast"
             },
             {
               "kind": "unresolved_call",
-              "line": 4038,
+              "line": 4067,
               "step": "export_documentation_run",
               "target": "_export_documentation_run_impl"
             }
@@ -11556,7 +11752,7 @@
             "src/llm_wiki_engine/gitignore.py",
             "src/llm_wiki_engine/filesystem_guard.py"
           ],
-          "step_count": 1864,
+          "step_count": 1865,
           "truncated": true
         }
       },
@@ -12132,7 +12328,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -12230,13 +12426,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
             {
               "kind": "unresolved_call",
-              "line": 2414,
+              "line": 2443,
               "step": "flow_segment",
               "target": "validate_request"
             },
@@ -12710,7 +12906,7 @@
             "src/llm_wiki_engine/io.py",
             "src/llm_wiki_engine/validation.py"
           ],
-          "step_count": 450,
+          "step_count": 451,
           "truncated": true
         }
       },
@@ -12731,13 +12927,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -12893,7 +13089,7 @@
             "src/llm_wiki_cli/cli_declarations.py",
             "src/llm_wiki_cli/__init__.py"
           ],
-          "step_count": 981,
+          "step_count": 991,
           "truncated": true
         }
       },
@@ -12914,7 +13110,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -13092,31 +13288,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1077,
+              "line": 1078,
               "step": "get_knowledge_coverage",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1081,
+              "line": 1082,
               "step": "get_knowledge_coverage",
               "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 1101,
-              "step": "get_knowledge_coverage",
-              "target": "getattr"
             },
             {
               "kind": "external_call",
               "line": 1102,
               "step": "get_knowledge_coverage",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 1103,
+              "step": "get_knowledge_coverage",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1108,
+              "line": 1109,
               "step": "get_knowledge_coverage",
               "target": "cast"
             },
@@ -13238,13 +13434,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1894,
+              "line": 1923,
               "step": "get_maintenance_status",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 1895,
+              "line": 1924,
               "step": "get_maintenance_status",
               "target": "ValueError"
             },
@@ -13268,7 +13464,7 @@
             },
             {
               "kind": "external_call",
-              "line": 1897,
+              "line": 1926,
               "step": "get_maintenance_status",
               "target": "cast"
             },
@@ -14644,13 +14840,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 812,
+              "line": 813,
               "step": "helper_preparation",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 817,
+              "line": 818,
               "step": "helper_preparation",
               "target": "callable"
             },
@@ -14838,7 +15034,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -16445,7 +16641,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -20052,7 +20248,7 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 263,
+              "line": 265,
               "step": "_packet_contract_for_request",
               "target": "request.get"
             },
@@ -20099,9 +20295,10 @@
             "src/llm_wiki_cli/services/extraction_service.py",
             "src/llm_wiki_cli/services/context_service.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/maintenance_status.py"
           ],
-          "step_count": 1151,
+          "step_count": 1217,
           "truncated": true
         }
       },
@@ -20122,7 +20319,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -21308,13 +21505,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -22261,7 +22458,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 3867,
+              "line": 3896,
               "step": "query_documentation",
               "step_index": 1,
               "target": "payload.update"
@@ -22269,7 +22466,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 3893,
+              "line": 3922,
               "step": "query_documentation",
               "step_index": 1,
               "target": "payload.update"
@@ -22278,37 +22475,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 3057,
+              "line": 3086,
               "step": "_validate_documentation_query_request",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 3063,
+              "line": 3092,
               "step": "_validate_documentation_query_request",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 3063,
+              "line": 3092,
               "step": "_validate_documentation_query_request",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 3070,
+              "line": 3099,
               "step": "_validate_documentation_query_request",
               "target": "request.get"
             },
             {
               "kind": "external_call",
-              "line": 3071,
+              "line": 3100,
               "step": "_validate_documentation_query_request",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 3072,
+              "line": 3101,
               "step": "_validate_documentation_query_request",
               "target": "', '.join"
             },
@@ -22589,25 +22786,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 616,
+              "line": 648,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 618,
+              "line": 650,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 651,
               "step": "_coerce_packet_bytes",
               "target": "bytes"
             },
             {
               "kind": "external_call",
-              "line": 621,
+              "line": 653,
               "step": "_coerce_packet_bytes",
               "target": "TypeError"
             },
@@ -22635,6 +22832,7 @@
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_engine/context_packet.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/packet_field_policy.py",
             "src/llm_wiki_engine/context_request_format.py",
@@ -22686,7 +22884,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 2252,
+          "step_count": 2241,
           "truncated": true
         }
       },
@@ -22707,31 +22905,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 616,
+              "line": 648,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 618,
+              "line": 650,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 651,
               "step": "_coerce_packet_bytes",
               "target": "bytes"
             },
             {
               "kind": "external_call",
-              "line": 621,
+              "line": 653,
               "step": "_coerce_packet_bytes",
               "target": "TypeError"
             },
             {
               "kind": "unresolved_call",
-              "line": 629,
+              "line": 661,
               "step": "_coerce_packet_bytes",
               "target": "raw.startswith"
             },
@@ -22758,6 +22956,7 @@
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_engine/context_packet.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/packet_field_policy.py",
@@ -22820,7 +23019,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 3933,
+          "step_count": 4002,
           "truncated": true
         }
       },
@@ -22931,13 +23130,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -23221,13 +23420,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1946,
+              "line": 1975,
               "step": "recover_maintenance",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 1947,
+              "line": 1976,
               "step": "recover_maintenance",
               "target": "ValueError"
             },
@@ -23239,7 +23438,7 @@
             },
             {
               "kind": "external_call",
-              "line": 1949,
+              "line": 1978,
               "step": "recover_maintenance",
               "target": "cast"
             },
@@ -23665,7 +23864,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -24098,13 +24297,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4112,
+              "line": 4141,
               "step": "render_behavior_reference",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4113,
+              "line": 4142,
               "step": "render_behavior_reference",
               "target": "ValueError"
             },
@@ -24189,13 +24388,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4074,
+              "line": 4103,
               "step": "render_cli_reference",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4075,
+              "line": 4104,
               "step": "render_cli_reference",
               "target": "ValueError"
             },
@@ -27544,13 +27743,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4190,
+              "line": 4219,
               "step": "review_publication_candidate",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4191,
+              "line": 4220,
               "step": "review_publication_candidate",
               "target": "ValueError"
             },
@@ -30957,7 +31156,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2293,
+              "line": 2322,
               "step": "_normalize_query_input",
               "target": "callback"
             },
@@ -31977,13 +32176,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4102,
+              "line": 4131,
               "step": "validate_behavior_facts",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4103,
+              "line": 4132,
               "step": "validate_behavior_facts",
               "target": "ValueError"
             },
@@ -32124,13 +32323,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4084,
+              "line": 4113,
               "step": "validate_cli_contract",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4085,
+              "line": 4114,
               "step": "validate_cli_contract",
               "target": "ValueError"
             },
@@ -32514,7 +32713,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 432,
+              "line": 433,
               "step": "_required_knowledge_failure",
               "step_index": 5,
               "target": "seen.add"
@@ -32523,31 +32722,31 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 2040,
+              "line": 2069,
               "step": "validate_context_packet",
               "target": "context_packet_service.validate_context_packet"
             },
             {
               "kind": "external_call",
-              "line": 431,
+              "line": 432,
               "step": "_required_knowledge_failure",
               "target": "id"
             },
             {
               "kind": "external_call",
-              "line": 433,
+              "line": 434,
               "step": "_required_knowledge_failure",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 434,
+              "line": 435,
               "step": "_required_knowledge_failure",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 437,
+              "line": 438,
               "step": "_required_knowledge_failure",
               "target": "getattr"
             },
@@ -32589,31 +32788,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 616,
+              "line": 648,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 618,
+              "line": 650,
               "step": "_coerce_packet_bytes",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 651,
               "step": "_coerce_packet_bytes",
               "target": "bytes"
             },
             {
               "kind": "external_call",
-              "line": 621,
+              "line": 653,
               "step": "_coerce_packet_bytes",
               "target": "TypeError"
             },
             {
               "kind": "unresolved_call",
-              "line": 629,
+              "line": 661,
               "step": "_coerce_packet_bytes",
               "target": "raw.startswith"
             },
@@ -32639,12 +32838,13 @@
           "modules_touched": [
             "src/llm_wiki_engine/context_packet.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
-            "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/packet_field_policy.py"
           ],
-          "step_count": 544,
+          "step_count": 700,
           "truncated": true
         }
       },
@@ -33858,13 +34058,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 4200,
+              "line": 4229,
               "step": "validate_publication_receipt",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 4201,
+              "line": 4230,
               "step": "validate_publication_receipt",
               "target": "ValueError"
             },
@@ -34657,13 +34857,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "<dynamic>"
             },
             {
               "kind": "external_call",
-              "line": 4271,
+              "line": 4300,
               "step": "_call_calibration_controller",
               "target": "getattr"
             }
@@ -36027,39 +36227,33 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 3293,
+              "line": 3341,
               "step": "run",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 3119,
+              "line": 3147,
               "step": "_run_protocol",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 980,
               "step": "_read_protocol_request",
               "target": "sys.stdin.read"
             },
             {
               "kind": "unresolved_call",
-              "line": 977,
+              "line": 982,
               "step": "_read_protocol_request",
               "target": "Path(source).read_text"
             },
             {
               "kind": "external_call",
-              "line": 983,
+              "line": 999,
               "step": "_read_protocol_request",
               "target": "json.loads"
-            },
-            {
-              "kind": "external_call",
-              "line": 987,
-              "step": "_read_protocol_request",
-              "target": "isinstance"
             },
             {
               "kind": "step_limit",
@@ -36083,6 +36277,7 @@
           "modules_touched": [
             "src/llm_wiki_cli/services/context_service.py",
             "src/llm_wiki_engine/context_request_format.py",
+            "src/llm_wiki_engine/request_json.py",
             "src/llm_wiki_cli/services/context_packet_builder.py",
             "src/llm_wiki_cli/services/context_budget.py",
             "src/llm_wiki_cli/services/change_selection.py",
@@ -36090,49 +36285,180 @@
             "src/llm_wiki_engine/progress.py",
             "src/llm_wiki_engine/host.py",
             "src/llm_wiki_engine/token_counters.py",
+            "src/llm_wiki_cli/services/domain_pack.py",
             "src/llm_wiki_engine/path_policy.py",
-            "src/llm_wiki_engine/filesystem_guard.py",
-            "src/llm_wiki_engine/io.py",
             "src/llm_wiki_engine/maintenance_protocol.py",
-            "src/llm_wiki_engine/knowledge_storage_io.py",
-            "src/llm_wiki_engine/integrations.py",
-            "src/llm_wiki_engine/sync_manifest.py",
-            "src/llm_wiki_engine/maintenance_state.py",
-            "src/llm_wiki_engine/canonical_json.py",
-            "src/llm_wiki_engine/knowledge_storage.py",
             "src/llm_wiki_engine/knowledge_loader.py",
             "src/llm_wiki_engine/source_selection.py",
             "src/llm_wiki_cli/services/source_snapshot.py",
             "src/llm_wiki_engine/query_request_format.py",
-            "src/llm_wiki_cli/extractors/common.py",
             "src/llm_wiki_engine/source_retirement.py",
+            "src/llm_wiki_cli/services/entrypoints.py",
+            "src/llm_wiki_cli/services/plugins.py",
+            "src/llm_wiki_cli/services/extraction_service.py",
+            "src/llm_wiki_cli/services/data_flow.py",
+            "src/llm_wiki_engine/wiki_surface_index.py",
+            "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_engine/context_packet.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
+            "src/llm_wiki_engine/maintenance_status.py",
+            "src/llm_wiki_cli/services/bootstrap_runtime.py",
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_cli/services/documentation_queries.py",
+            "src/llm_wiki_engine/knowledge_envelope.py",
+            "src/llm_wiki_engine/source_metadata.py",
+            "src/llm_wiki_engine/context_budget_format.py",
+            "src/llm_wiki_engine/io.py",
+            "src/llm_wiki_engine/wiki_write_basis.py",
+            "src/llm_wiki_cli/services/extraction_jobs.py",
+            "src/llm_wiki_engine/knowledge_verification.py"
+          ],
+          "step_count": 1197,
+          "truncated": true
+        }
+      },
+      "id": "cli-context",
+      "language": "python"
+    },
+    {
+      "category": "cli",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "context-metadata",
+        "source_path": "src/llm_wiki_cli/services/context_metadata_export.py",
+        "symbol": "run"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 43,
+              "step": "_read_envelope",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 44,
+              "step": "_read_envelope",
+              "target": "os.fdopen"
+            },
+            {
+              "kind": "external_call",
+              "line": 44,
+              "step": "_read_envelope",
+              "target": "os.open"
+            },
+            {
+              "kind": "external_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "stat.S_ISREG"
+            },
+            {
+              "kind": "external_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "os.fstat"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 45,
+              "step": "_read_envelope",
+              "target": "stream.fileno"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 47,
+              "step": "_read_envelope",
+              "target": "stream.read"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "run",
+              "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "run",
+              "target": "depth limit"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": true
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_cli/services/context_metadata_export.py",
+            "src/llm_wiki_engine/context_budget_format.py",
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_cli/services/helper_runtime.py",
+            "src/llm_wiki_cli/services/context_budget.py",
+            "src/llm_wiki_cli/services/domain_pack.py",
+            "src/llm_wiki_engine/pack_interfaces.py",
+            "src/llm_wiki_cli/services/context_packet_builder.py",
+            "src/llm_wiki_engine/path_policy.py",
+            "src/llm_wiki_engine/host.py",
+            "src/llm_wiki_engine/filesystem_guard.py",
+            "src/llm_wiki_engine/io.py",
+            "src/llm_wiki_engine/maintenance_protocol.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
+            "src/llm_wiki_engine/knowledge_storage.py",
+            "src/llm_wiki_engine/integrations.py",
+            "src/llm_wiki_engine/maintenance_state.py",
+            "src/llm_wiki_engine/sync_manifest.py",
+            "src/llm_wiki_engine/knowledge_loader.py",
+            "src/llm_wiki_engine/source_selection.py",
+            "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_cli/services/source_snapshot.py",
+            "src/llm_wiki_cli/extractors/common.py",
+            "src/llm_wiki_engine/gitignore.py",
+            "src/llm_wiki_engine/query_request_format.py",
+            "src/llm_wiki_engine/context_request_format.py",
+            "src/llm_wiki_engine/context_packet.py",
+            "src/llm_wiki_engine/source_retirement.py",
+            "src/llm_wiki_cli/services/context_service.py",
             "src/llm_wiki_engine/knowledge_governance.py",
             "src/llm_wiki_cli/services/entrypoints.py",
             "src/llm_wiki_cli/services/plugins.py",
             "src/llm_wiki_cli/services/extraction_service.py",
             "src/llm_wiki_cli/services/imports.py",
+            "src/llm_wiki_cli/services/python_imports.py",
+            "src/llm_wiki_cli/services/python_calls.py",
             "src/llm_wiki_cli/services/data_flow.py",
             "src/llm_wiki_engine/wiki_surface_index.py",
             "src/llm_wiki_engine/wiki_surface.py",
             "src/llm_wiki_engine/wiki_media.py",
             "src/llm_wiki_engine/knowledge_consumption.py",
             "src/llm_wiki_cli/services/infrastructure_inventory.py",
+            "src/llm_wiki_cli/services/yaml_syntax.py",
+            "src/llm_wiki_cli/services/yaml_formats.py",
             "src/llm_wiki_cli/services/knowledge_orchestration.py",
+            "src/llm_wiki_engine/analysis_compatibility.py",
+            "src/llm_wiki_engine/knowledge_envelope.py",
+            "src/llm_wiki_engine/knowledge_freshness.py",
+            "src/llm_wiki_cli/services/python_implementation.py",
+            "src/llm_wiki_cli/services/infrastructure_sync.py",
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_cli/services/dependencies.py",
+            "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/maintenance_status.py",
+            "src/llm_wiki_cli/services/change_selection.py",
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
-            "src/llm_wiki_cli/services/domain_pack.py",
-            "src/llm_wiki_cli/services/documentation_queries.py",
-            "src/llm_wiki_engine/wiki_write_basis.py",
-            "src/llm_wiki_cli/services/extraction_jobs.py"
+            "src/llm_wiki_engine/knowledge_observability.py",
+            "src/llm_wiki_engine/source_metadata.py",
+            "src/llm_wiki_cli/services/publication_snapshot.py"
           ],
-          "step_count": 1478,
+          "step_count": 2291,
           "truncated": true
         }
       },
-      "id": "cli-context",
+      "id": "cli-context-metadata",
       "language": "python"
     },
     {
@@ -37649,19 +37975,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1875,
+              "line": 1904,
               "step": "adopt_maintenance",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 1876,
+              "line": 1905,
               "step": "adopt_maintenance",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 1877,
+              "line": 1906,
               "step": "adopt_maintenance",
               "target": "cast"
             },
@@ -38639,18 +38965,6 @@
             },
             {
               "kind": "external_call",
-              "line": 570,
-              "step": "capture_context_read",
-              "target": "isinstance"
-            },
-            {
-              "kind": "external_call",
-              "line": 571,
-              "step": "capture_context_read",
-              "target": "TypeError"
-            },
-            {
-              "kind": "external_call",
               "line": 572,
               "step": "capture_context_read",
               "target": "isinstance"
@@ -38664,6 +38978,18 @@
             {
               "kind": "external_call",
               "line": 574,
+              "step": "capture_context_read",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 575,
+              "step": "capture_context_read",
+              "target": "TypeError"
+            },
+            {
+              "kind": "external_call",
+              "line": 576,
               "step": "capture_context_read",
               "target": "callable"
             },
@@ -39972,9 +40298,10 @@
             "src/llm_wiki_engine/knowledge_consumption.py",
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_cli/services/task_implementation.py",
+            "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1459,
+          "step_count": 1442,
           "truncated": true
         }
       },
@@ -41632,31 +41959,31 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 2756,
+              "line": 2775,
               "step": "_add_reference_command",
               "target": "subparsers.add_parser"
             },
             {
               "kind": "unresolved_call",
-              "line": 2759,
+              "line": 2778,
               "step": "_add_reference_command",
               "target": "parser.add_subparsers"
             },
             {
               "kind": "unresolved_call",
-              "line": 2760,
+              "line": 2779,
               "step": "_add_reference_command",
               "target": "actions.add_parser"
             },
             {
               "kind": "unresolved_call",
-              "line": 2763,
+              "line": 2782,
               "step": "_add_reference_command",
               "target": "actions.add_parser"
             },
             {
               "kind": "unresolved_call",
-              "line": 2767,
+              "line": 2786,
               "step": "_add_reference_command",
               "target": "behavior.add_argument"
             },
@@ -41681,7 +42008,7 @@
             "src/llm_wiki_engine/analysis_compatibility.py",
             "src/llm_wiki_engine/progress.py"
           ],
-          "step_count": 885,
+          "step_count": 895,
           "truncated": false
         }
       },
@@ -42845,6 +43172,8 @@
         "entities/ContextKnowledgeRequired.md",
         "entities/ContextKnowledgeResult.md",
         "entities/ContextKnowledgeSelection.md",
+        "entities/ContextMetadataDetails.md",
+        "entities/ContextMetadataDriftError.md",
         "entities/ContextPacketAuthorityError.md",
         "entities/ContextPacketError.md",
         "entities/ContextPacketMalformedError.md",
@@ -43408,6 +43737,8 @@
         "entities/SourceCleanupOutcome.md",
         "entities/SourceFile.md",
         "entities/SourceFileIntegrity.md",
+        "entities/SourceMetadataError.md",
+        "entities/SourceMetadataProjection.md",
         "entities/SourceRetirementError.md",
         "entities/SourceSelectionError.md",
         "entities/SourceSelectionOptions.md",
@@ -43609,6 +43940,7 @@
         "flows/api-capture_generated_ownership.md",
         "flows/api-capture_publication_basis.md",
         "flows/api-capture_tree_baseline.md",
+        "flows/api-captured_source_priorities.md",
         "flows/api-check_publication_candidate.md",
         "flows/api-check_reference_providers.md",
         "flows/api-checker_contract.md",
@@ -43672,6 +44004,7 @@
         "flows/api-expand_compact_task_context.md",
         "flows/api-expand_task_storage_receipt.md",
         "flows/api-explain_evidence.md",
+        "flows/api-export_context_metadata.md",
         "flows/api-export_documentation_run-api.md",
         "flows/api-export_documentation_run-export.md",
         "flows/api-export_publication_candidate.md",
@@ -43993,6 +44326,7 @@
         "flows/cli-bootstrap.md",
         "flows/cli-bump.md",
         "flows/cli-ci-check.md",
+        "flows/cli-context-metadata.md",
         "flows/cli-context.md",
         "flows/cli-docs.md",
         "flows/cli-doctor.md",
@@ -44107,6 +44441,7 @@
         "modules/context_budget.md",
         "modules/context_budget_format.md",
         "modules/context_knowledge_contract.md",
+        "modules/context_metadata_export.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
@@ -44336,6 +44671,7 @@
         "modules/site_html_check.md",
         "modules/skills.md",
         "modules/skills_cmd.md",
+        "modules/source_metadata.md",
         "modules/source_path_diagnostics.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
@@ -44450,6 +44786,7 @@
         "workflows/build_task_read.md",
         "workflows/canonical_generated_pages.md",
         "workflows/capture_analysis.md",
+        "workflows/capture_budget_read.md",
         "workflows/capture_committed_knowledge.md",
         "workflows/capture_context_read.md",
         "workflows/capture_discovery.md",
@@ -44481,6 +44818,7 @@
         "workflows/commit_sharded.md",
         "workflows/committed_artifact_snapshot.md",
         "workflows/committed_inputs.md",
+        "workflows/compact_packet_basis.md",
         "workflows/confirmed_missing_source_paths.md",
         "workflows/context_budget_flow.md",
         "workflows/context_service_flow.md",
@@ -44507,6 +44845,7 @@
         "workflows/expand_storage_receipt.md",
         "workflows/expected_records.md",
         "workflows/explanation_provenance.md",
+        "workflows/export_context_metadata.md",
         "workflows/export_knowledge_v1.md",
         "workflows/export_publication_candidate.md",
         "workflows/extract_bootstrap_inventory.md",
@@ -44516,6 +44855,7 @@
         "workflows/finalize_knowledge_storage.md",
         "workflows/finalize_prepared_sync.md",
         "workflows/first_use_guidance.md",
+        "workflows/fit_payload.md",
         "workflows/fresh_inventory_source_files.md",
         "workflows/generate_bootstrap_content.md",
         "workflows/generate_prompt_cmd_flow.md",
@@ -44622,6 +44962,7 @@
         "workflows/qualify_surviving_module_inventory.md",
         "workflows/query_cmd_flow.md",
         "workflows/query_documentation.md",
+        "workflows/read_compact_protocol_request.md",
         "workflows/read_entity_retirement_state.md",
         "workflows/read_manifest_header.md",
         "workflows/read_once.md",
@@ -45221,7 +45562,9 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/BudgetedContextResponseError",
       "outgoing_internal_links": [
+        "modules/api.md",
         "modules/context_budget_format.md",
+        "modules/context_metadata_export.md",
         "modules/engine___init__.md"
       ],
       "role": "semantic",
@@ -45992,6 +46335,33 @@
       "title": "ContextKnowledgeSelection"
     },
     {
+      "canonical_path": "entities/ContextMetadataDetails.md",
+      "id": "ContextMetadataDetails",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ContextMetadataDetails",
+      "outgoing_internal_links": [
+        "modules/api.md",
+        "modules/api_types.md",
+        "modules/context_metadata_export.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/api_types.py",
+      "title": "ContextMetadataDetails"
+    },
+    {
+      "canonical_path": "entities/ContextMetadataDriftError.md",
+      "id": "ContextMetadataDriftError",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ContextMetadataDriftError",
+      "outgoing_internal_links": [
+        "modules/api.md",
+        "modules/context_metadata_export.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/context_metadata_export.py",
+      "title": "ContextMetadataDriftError"
+    },
+    {
       "canonical_path": "entities/ContextPacketAuthorityError.md",
       "id": "ContextPacketAuthorityError",
       "kind": "entities",
@@ -46081,6 +46451,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/ContextPacketUnavailableError",
       "outgoing_internal_links": [
+        "modules/context_budget.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/task_context_v2.md"
@@ -53377,6 +53748,33 @@
       "title": "SourceFileIntegrity"
     },
     {
+      "canonical_path": "entities/SourceMetadataError.md",
+      "id": "SourceMetadataError",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/SourceMetadataError",
+      "outgoing_internal_links": [
+        "modules/api.md",
+        "modules/context_packet.md",
+        "modules/source_metadata.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_engine/source_metadata.py",
+      "title": "SourceMetadataError"
+    },
+    {
+      "canonical_path": "entities/SourceMetadataProjection.md",
+      "id": "SourceMetadataProjection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/SourceMetadataProjection",
+      "outgoing_internal_links": [
+        "modules/context_budget.md",
+        "modules/source_metadata.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_engine/source_metadata.py",
+      "title": "SourceMetadataProjection"
+    },
+    {
       "canonical_path": "entities/SourceRetirementError.md",
       "id": "SourceRetirementError",
       "kind": "entities",
@@ -55331,6 +55729,7 @@
         "entities/ContextKnowledgeRequired.md",
         "entities/ContextKnowledgeResult.md",
         "entities/ContextKnowledgeSelection.md",
+        "entities/ContextMetadataDetails.md",
         "entities/ContextPayload.md",
         "entities/ContextRequired.md",
         "entities/DataFlowForEntrypointResult.md",
@@ -55400,6 +55799,7 @@
         "entities/WikiPagesResult.md",
         "modules/api.md",
         "modules/api_types.md",
+        "modules/context_metadata_export.md",
         "modules/mcp_server.md",
         "modules/native_inspection.md"
       ],
@@ -55872,12 +56272,16 @@
       "mcp_uri": "llm-wiki://modules/context_budget_format",
       "outgoing_internal_links": [
         "entities/BudgetedContextResponseError.md",
+        "modules/api.md",
+        "modules/context_budget.md",
         "modules/context_budget_format.md",
+        "modules/context_metadata_export.md",
         "modules/context_packet.md",
         "modules/context_request_format.md",
         "modules/context_response_format.md",
         "modules/engine___init__.md",
-        "modules/llm_wiki_engine_contracts.md"
+        "modules/llm_wiki_engine_contracts.md",
+        "modules/source_metadata.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/context_budget_format.py",
@@ -55901,6 +56305,19 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/context_knowledge_contract.py",
       "title": "context_knowledge_contract Module"
+    },
+    {
+      "canonical_path": "modules/context_metadata_export.md",
+      "id": "context_metadata_export",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/context_metadata_export",
+      "outgoing_internal_links": [
+        "entities/ContextMetadataDriftError.md",
+        "modules/context_metadata_export.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/context_metadata_export.py",
+      "title": "context_metadata_export Module"
     },
     {
       "canonical_path": "modules/context_packet.md",
@@ -58643,6 +59060,7 @@
         "entities/FieldPolicy.md",
         "entities/UnclassifiedPacketField.md",
         "modules/context_packet.md",
+        "modules/llm_wiki_engine_contracts.md",
         "modules/packet_field_policy.md"
       ],
       "role": "semantic",
@@ -59834,6 +60252,29 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/commands/skills_cmd.py",
       "title": "skills_cmd Module"
+    },
+    {
+      "canonical_path": "modules/source_metadata.md",
+      "id": "source_metadata",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/source_metadata",
+      "outgoing_internal_links": [
+        "entities/SourceMetadataError.md",
+        "entities/SourceMetadataProjection.md",
+        "modules/api.md",
+        "modules/canonical_json.md",
+        "modules/context_budget.md",
+        "modules/context_budget_format.md",
+        "modules/context_metadata_export.md",
+        "modules/context_packet.md",
+        "modules/context_request_format.md",
+        "modules/llm_wiki_engine_contracts.md",
+        "modules/source_metadata.md",
+        "modules/validation.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_engine/source_metadata.py",
+      "title": "source_metadata Module"
     },
     {
       "canonical_path": "modules/source_path_diagnostics.md",
@@ -61279,8 +61720,8 @@
       "kind": "workflows",
       "mcp_uri": "llm-wiki://workflows/build_budgeted_context",
       "outgoing_internal_links": [
-        "modules/change_selection.md",
         "modules/context_budget.md",
+        "modules/context_budget_format.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
         "modules/token_counters.md"
@@ -61482,7 +61923,6 @@
       "kind": "workflows",
       "mcp_uri": "llm-wiki://workflows/build_knowledge_context_from_captured_read",
       "outgoing_internal_links": [
-        "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_service.md",
         "modules/documentation_queries.md",
@@ -61816,6 +62256,23 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/analysis_capture.py",
       "title": "capture_analysis"
+    },
+    {
+      "canonical_path": "workflows/capture_budget_read.md",
+      "id": "capture_budget_read",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/capture_budget_read",
+      "outgoing_internal_links": [
+        "modules/canonical_json.md",
+        "modules/change_selection.md",
+        "modules/context_budget.md",
+        "modules/context_packet_builder.md",
+        "modules/context_request_format.md",
+        "modules/domain_pack.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_budget.py",
+      "title": "capture_budget_read"
     },
     {
       "canonical_path": "workflows/capture_committed_knowledge.md",
@@ -62348,6 +62805,21 @@
       "title": "committed_inputs"
     },
     {
+      "canonical_path": "workflows/compact_packet_basis.md",
+      "id": "compact_packet_basis",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/compact_packet_basis",
+      "outgoing_internal_links": [
+        "modules/context_budget.md",
+        "modules/context_packet_builder.md",
+        "modules/context_request_format.md",
+        "modules/source_metadata.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_budget.py",
+      "title": "compact_packet_basis"
+    },
+    {
       "canonical_path": "workflows/confirmed_missing_source_paths.md",
       "id": "confirmed_missing_source_paths",
       "kind": "workflows",
@@ -62763,6 +63235,25 @@
       "title": "explanation_provenance"
     },
     {
+      "canonical_path": "workflows/export_context_metadata.md",
+      "id": "export_context_metadata",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/export_context_metadata",
+      "outgoing_internal_links": [
+        "modules/canonical_json.md",
+        "modules/context_budget.md",
+        "modules/context_metadata_export.md",
+        "modules/context_packet_builder.md",
+        "modules/filesystem_guard.md",
+        "modules/helper_runtime.md",
+        "modules/publication_snapshot.md",
+        "modules/source_metadata.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_metadata_export.py",
+      "title": "export_context_metadata"
+    },
+    {
       "canonical_path": "workflows/export_knowledge_v1.md",
       "id": "export_knowledge_v1",
       "kind": "workflows",
@@ -62899,6 +63390,21 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/bootstrap_runtime.py",
       "title": "first_use_guidance"
+    },
+    {
+      "canonical_path": "workflows/fit_payload.md",
+      "id": "fit_payload",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/fit_payload",
+      "outgoing_internal_links": [
+        "modules/context_budget.md",
+        "modules/context_request_format.md",
+        "modules/context_service.md",
+        "modules/source_metadata.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_budget.py",
+      "title": "fit_payload"
     },
     {
       "canonical_path": "workflows/fresh_inventory_source_files.md",
@@ -64636,6 +65142,21 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/api.py",
       "title": "query_documentation"
+    },
+    {
+      "canonical_path": "workflows/read_compact_protocol_request.md",
+      "id": "read_compact_protocol_request",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/read_compact_protocol_request",
+      "outgoing_internal_links": [
+        "modules/context_packet_builder.md",
+        "modules/context_request_format.md",
+        "modules/context_service.md",
+        "modules/request_json.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_service.py",
+      "title": "read_compact_protocol_request"
     },
     {
       "canonical_path": "workflows/read_entity_retirement_state.md",
@@ -67161,7 +67682,6 @@
       "kind": "flows",
       "mcp_uri": "llm-wiki://flows/api-build_budgeted_context",
       "outgoing_internal_links": [
-        "modules/analysis_capture.md",
         "modules/analysis_compatibility.md",
         "modules/api.md",
         "modules/bootstrap_runtime.md",
@@ -67169,35 +67689,31 @@
         "modules/change_selection.md",
         "modules/common.md",
         "modules/context_budget.md",
+        "modules/context_budget_format.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
         "modules/context_service.md",
         "modules/data_flow.md",
         "modules/dependency_versions.md",
-        "modules/dockerfile_parser.md",
         "modules/documentation_queries.md",
         "modules/domain_pack.md",
         "modules/entrypoints.md",
         "modules/extraction_service.md",
         "modules/filesystem_guard.md",
         "modules/gitignore.md",
-        "modules/go_calls.md",
         "modules/host.md",
         "modules/imports.md",
         "modules/infrastructure_inventory.md",
         "modules/infrastructure_sync.md",
         "modules/integrations.md",
         "modules/io.md",
-        "modules/knowledge_artifacts.md",
         "modules/knowledge_consumption.md",
         "modules/knowledge_envelope.md",
-        "modules/knowledge_evidence.md",
         "modules/knowledge_freshness.md",
-        "modules/knowledge_generation.md",
         "modules/knowledge_governance.md",
         "modules/knowledge_loader.md",
-        "modules/knowledge_model.md",
+        "modules/knowledge_observability.md",
         "modules/knowledge_orchestration.md",
         "modules/knowledge_storage.md",
         "modules/knowledge_storage_io.md",
@@ -67205,24 +67721,21 @@
         "modules/maintenance_protocol.md",
         "modules/maintenance_state.md",
         "modules/maintenance_status.md",
-        "modules/manifest_storage.md",
         "modules/pack_interfaces.md",
-        "modules/packages.md",
         "modules/path_policy.md",
         "modules/plugins.md",
-        "modules/python_bindings.md",
         "modules/python_calls.md",
         "modules/python_implementation.md",
         "modules/python_imports.md",
         "modules/query_request_format.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
         "modules/sync_manifest.md",
         "modules/token_counters.md",
         "modules/validation.md",
-        "modules/verification_contracts.md",
         "modules/wiki_media.md",
         "modules/wiki_surface.md",
         "modules/wiki_surface_index.md",
@@ -68065,6 +68578,7 @@
         "modules/python_imports.md",
         "modules/query_request_format.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
@@ -68490,6 +69004,22 @@
       "title": "capture_tree_baseline"
     },
     {
+      "canonical_path": "flows/api-captured_source_priorities.md",
+      "id": "api-captured_source_priorities",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-captured_source_priorities",
+      "outgoing_internal_links": [
+        "modules/context_packet.md",
+        "modules/context_packet_builder.md",
+        "modules/context_service.md",
+        "modules/domain_pack.md",
+        "modules/pack_interfaces.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_packet_builder.py",
+      "title": "captured_source_priorities"
+    },
+    {
       "canonical_path": "flows/api-check_publication_candidate.md",
       "id": "api-check_publication_candidate",
       "kind": "flows",
@@ -68771,7 +69301,8 @@
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/knowledge_evidence.md",
-        "modules/packet_field_policy.md"
+        "modules/packet_field_policy.md",
+        "modules/source_metadata.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/api.py",
@@ -68788,7 +69319,8 @@
         "modules/context_packet_builder.md",
         "modules/knowledge_evidence.md",
         "modules/maintenance_status.md",
-        "modules/packet_field_policy.md"
+        "modules/packet_field_policy.md",
+        "modules/source_metadata.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/context_packet_builder.py",
@@ -69680,6 +70212,77 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/api.py",
       "title": "explain_evidence"
+    },
+    {
+      "canonical_path": "flows/api-export_context_metadata.md",
+      "id": "api-export_context_metadata",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-export_context_metadata",
+      "outgoing_internal_links": [
+        "modules/analysis_compatibility.md",
+        "modules/api.md",
+        "modules/bootstrap_runtime.md",
+        "modules/canonical_json.md",
+        "modules/change_selection.md",
+        "modules/common.md",
+        "modules/context_budget.md",
+        "modules/context_budget_format.md",
+        "modules/context_metadata_export.md",
+        "modules/context_packet.md",
+        "modules/context_packet_builder.md",
+        "modules/context_request_format.md",
+        "modules/context_service.md",
+        "modules/data_flow.md",
+        "modules/dependency_versions.md",
+        "modules/domain_pack.md",
+        "modules/entrypoints.md",
+        "modules/extraction_service.md",
+        "modules/filesystem_guard.md",
+        "modules/gitignore.md",
+        "modules/helper_runtime.md",
+        "modules/host.md",
+        "modules/imports.md",
+        "modules/infrastructure_inventory.md",
+        "modules/infrastructure_sync.md",
+        "modules/integrations.md",
+        "modules/io.md",
+        "modules/knowledge_consumption.md",
+        "modules/knowledge_envelope.md",
+        "modules/knowledge_freshness.md",
+        "modules/knowledge_governance.md",
+        "modules/knowledge_loader.md",
+        "modules/knowledge_observability.md",
+        "modules/knowledge_orchestration.md",
+        "modules/knowledge_storage.md",
+        "modules/knowledge_storage_io.md",
+        "modules/knowledge_verification.md",
+        "modules/maintenance_protocol.md",
+        "modules/maintenance_state.md",
+        "modules/maintenance_status.md",
+        "modules/pack_interfaces.md",
+        "modules/path_policy.md",
+        "modules/plugins.md",
+        "modules/publication_snapshot.md",
+        "modules/python_calls.md",
+        "modules/python_implementation.md",
+        "modules/python_imports.md",
+        "modules/query_request_format.md",
+        "modules/services_dependencies.md",
+        "modules/source_metadata.md",
+        "modules/source_retirement.md",
+        "modules/source_selection.md",
+        "modules/source_snapshot.md",
+        "modules/sync_manifest.md",
+        "modules/validation.md",
+        "modules/wiki_media.md",
+        "modules/wiki_surface.md",
+        "modules/wiki_surface_index.md",
+        "modules/yaml_formats.md",
+        "modules/yaml_syntax.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/api.py",
+      "title": "export_context_metadata"
     },
     {
       "canonical_path": "flows/api-export_documentation_run-api.md",
@@ -71912,6 +72515,7 @@
         "modules/pack_interfaces.md",
         "modules/packet_field_policy.md",
         "modules/path_policy.md",
+        "modules/source_metadata.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
         "modules/validation.md"
@@ -72569,6 +73173,7 @@
         "modules/python_imports.md",
         "modules/query_request_format.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
@@ -72643,6 +73248,7 @@
         "modules/python_imports.md",
         "modules/query_request_format.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
@@ -74860,6 +75466,7 @@
         "modules/knowledge_evidence.md",
         "modules/maintenance_status.md",
         "modules/packet_field_policy.md",
+        "modules/source_metadata.md",
         "modules/validation.md"
       ],
       "role": "mixed",
@@ -75659,6 +76266,76 @@
       "title": "ci-check"
     },
     {
+      "canonical_path": "flows/cli-context-metadata.md",
+      "id": "cli-context-metadata",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/cli-context-metadata",
+      "outgoing_internal_links": [
+        "modules/analysis_compatibility.md",
+        "modules/bootstrap_runtime.md",
+        "modules/canonical_json.md",
+        "modules/change_selection.md",
+        "modules/common.md",
+        "modules/context_budget.md",
+        "modules/context_budget_format.md",
+        "modules/context_metadata_export.md",
+        "modules/context_packet.md",
+        "modules/context_packet_builder.md",
+        "modules/context_request_format.md",
+        "modules/context_service.md",
+        "modules/data_flow.md",
+        "modules/dependency_versions.md",
+        "modules/domain_pack.md",
+        "modules/entrypoints.md",
+        "modules/extraction_service.md",
+        "modules/filesystem_guard.md",
+        "modules/gitignore.md",
+        "modules/helper_runtime.md",
+        "modules/host.md",
+        "modules/imports.md",
+        "modules/infrastructure_inventory.md",
+        "modules/infrastructure_sync.md",
+        "modules/integrations.md",
+        "modules/io.md",
+        "modules/knowledge_consumption.md",
+        "modules/knowledge_envelope.md",
+        "modules/knowledge_freshness.md",
+        "modules/knowledge_governance.md",
+        "modules/knowledge_loader.md",
+        "modules/knowledge_observability.md",
+        "modules/knowledge_orchestration.md",
+        "modules/knowledge_storage.md",
+        "modules/knowledge_storage_io.md",
+        "modules/knowledge_verification.md",
+        "modules/maintenance_protocol.md",
+        "modules/maintenance_state.md",
+        "modules/maintenance_status.md",
+        "modules/pack_interfaces.md",
+        "modules/path_policy.md",
+        "modules/plugins.md",
+        "modules/publication_snapshot.md",
+        "modules/python_calls.md",
+        "modules/python_implementation.md",
+        "modules/python_imports.md",
+        "modules/query_request_format.md",
+        "modules/services_dependencies.md",
+        "modules/source_metadata.md",
+        "modules/source_retirement.md",
+        "modules/source_selection.md",
+        "modules/source_snapshot.md",
+        "modules/sync_manifest.md",
+        "modules/validation.md",
+        "modules/wiki_media.md",
+        "modules/wiki_surface.md",
+        "modules/wiki_surface_index.md",
+        "modules/yaml_formats.md",
+        "modules/yaml_syntax.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/context_metadata_export.py",
+      "title": "context-metadata"
+    },
+    {
       "canonical_path": "flows/cli-context.md",
       "id": "cli-context",
       "kind": "flows",
@@ -75667,8 +76344,8 @@
         "modules/bootstrap_runtime.md",
         "modules/canonical_json.md",
         "modules/change_selection.md",
-        "modules/common.md",
         "modules/context_budget.md",
+        "modules/context_budget_format.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
@@ -75679,35 +76356,26 @@
         "modules/entrypoints.md",
         "modules/extraction_jobs.md",
         "modules/extraction_service.md",
-        "modules/filesystem_guard.md",
         "modules/host.md",
-        "modules/imports.md",
-        "modules/infrastructure_inventory.md",
-        "modules/integrations.md",
         "modules/io.md",
-        "modules/knowledge_consumption.md",
-        "modules/knowledge_governance.md",
+        "modules/knowledge_envelope.md",
         "modules/knowledge_loader.md",
-        "modules/knowledge_orchestration.md",
-        "modules/knowledge_storage.md",
         "modules/knowledge_storage_io.md",
         "modules/knowledge_verification.md",
         "modules/maintenance_protocol.md",
-        "modules/maintenance_state.md",
         "modules/maintenance_status.md",
         "modules/path_policy.md",
         "modules/plugins.md",
         "modules/progress.md",
         "modules/query_request_format.md",
+        "modules/request_json.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
-        "modules/sync_manifest.md",
         "modules/token_counters.md",
         "modules/token_counting.md",
-        "modules/wiki_media.md",
-        "modules/wiki_surface.md",
         "modules/wiki_surface_index.md",
         "modules/wiki_write_basis.md"
       ],
@@ -76926,6 +77594,7 @@
         "modules/search_service.md",
         "modules/section_ownership.md",
         "modules/services_dependencies.md",
+        "modules/source_metadata.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
@@ -77710,6 +78379,7 @@
         "modules/context_budget.md",
         "modules/context_budget_format.md",
         "modules/context_knowledge_contract.md",
+        "modules/context_metadata_export.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
@@ -77939,6 +78609,7 @@
         "modules/site_html_check.md",
         "modules/skills.md",
         "modules/skills_cmd.md",
+        "modules/source_metadata.md",
         "modules/source_path_diagnostics.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
@@ -78047,6 +78718,7 @@
         "modules/context_budget.md",
         "modules/context_budget_format.md",
         "modules/context_knowledge_contract.md",
+        "modules/context_metadata_export.md",
         "modules/context_packet.md",
         "modules/context_packet_builder.md",
         "modules/context_request_format.md",
@@ -78276,6 +78948,7 @@
         "modules/site_html_check.md",
         "modules/skills.md",
         "modules/skills_cmd.md",
+        "modules/source_metadata.md",
         "modules/source_path_diagnostics.md",
         "modules/source_retirement.md",
         "modules/source_selection.md",
@@ -78344,5 +79017,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:ca1aedfbae63d3c8971c586a34dc0708c93a2d9cb9c09cfb76bb5885a026812f"
+  "source_hash": "sha256:d2d87768afa35980458bd7148b58188c408236ae76e4d099f87b36422fa1e1c1"
 }

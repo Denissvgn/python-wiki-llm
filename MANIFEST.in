@@ -31,6 +31,7 @@ include src/llm_wiki_cli/schemas/llm-wiki-engine-capabilities-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-conformance-cases-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v2.schema.json
+include src/llm_wiki_cli/schemas/llm-wiki-qualified-context-packet-v3.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-context-response-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-context-response-v2.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-documentation-query-v1.schema.json
@@ -40,5 +41,7 @@ include src/llm_wiki_cli/schemas/llm-wiki-extract-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-maintenance-status-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-maintenance-queue-v1.schema.json
 include src/llm_wiki_cli/schemas/llm-wiki-context-response-v3.schema.json
+include src/llm_wiki_cli/schemas/llm-wiki-context-response-v4.schema.json
+include src/llm_wiki_cli/schemas/llm-wiki-context-metadata-details-v1.schema.json
 recursive-include src/llm_wiki_cli/schemas/conformance *.cases.json
 include docs/cli-reference-data.md

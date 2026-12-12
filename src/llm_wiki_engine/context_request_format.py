@@ -12,9 +12,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from llm_wiki_engine import wiki_surface
+from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from llm_wiki_engine.context_knowledge_contract import KNOWLEDGE_MODE_VALUES
 from llm_wiki_engine.contracts import (
     CONTEXT_BUDGET_PROTOCOL_VERSION,
+    CONTEXT_COMPACT_PROTOCOL_VERSION,
     CONTEXT_KNOWLEDGE_PROTOCOL_VERSION,
     CONTEXT_PROTOCOL_VERSION,
 )
@@ -54,12 +56,18 @@ _V1_REQUEST_KEYS = {
 _V2_REQUEST_KEYS = {*_V1_REQUEST_KEYS, "knowledge_mode"}
 
 
-# The budgeted protocol owns its validator; legacy versions share field rules.
+# Budgeted protocols share a validator and use separate request digest domains.
+_BUDGET_REQUEST_DOMAINS = {
+    CONTEXT_BUDGET_PROTOCOL_VERSION: b"llm-wiki-context-request/v3\0",
+    CONTEXT_COMPACT_PROTOCOL_VERSION: b"llm-wiki-context-request/v4\0",
+}
+
+
 # This registry also owns supported-version diagnostics and error identities.
 _PROTOCOL_REQUEST_KEYS = {
     PROTOCOL_VERSION: _V1_REQUEST_KEYS,
     KNOWLEDGE_PROTOCOL_VERSION: _V2_REQUEST_KEYS,
-    CONTEXT_BUDGET_PROTOCOL_VERSION: None,
+    **dict.fromkeys(_BUDGET_REQUEST_DOMAINS),
 }
 
 
@@ -158,7 +166,7 @@ def _validate_protocol_request_impl(data: object) -> dict:
             f"Unsupported protocol: {protocol!r}. Expected one of {choices}.",
             "protocol",
         )
-    if protocol == CONTEXT_BUDGET_PROTOCOL_VERSION:
+    if protocol in _BUDGET_REQUEST_DOMAINS:
         return validate_budget_request(data)
     request_keys = _PROTOCOL_REQUEST_KEYS[protocol]
     assert request_keys is not None
@@ -380,23 +388,38 @@ def _validate_relationship_kind_filter(value: str) -> None:
 def validate_budget_request(data: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(data, Mapping) or any(not isinstance(key, str) for key in data):
         raise ProtocolRequestError("Request must be an object with string keys", "request")
-    if data.get("protocol", CONTEXT_BUDGET_PROTOCOL_VERSION) != CONTEXT_BUDGET_PROTOCOL_VERSION:
+    protocol = data.get("protocol", CONTEXT_BUDGET_PROTOCOL_VERSION)
+    if not isinstance(protocol, str) or protocol not in _BUDGET_REQUEST_DOMAINS:
         raise ProtocolRequestError("Unsupported context budget protocol", "protocol")
+    try:
+        return _normalize_budget_request(data, protocol)
+    except ProtocolRequestError as exc:
+        exc.protocol = protocol
+        raise
+
+
+def _normalize_budget_request(data: Mapping[str, Any], protocol: str) -> dict[str, Any]:
     allowed = _V2_REQUEST_KEYS | {"budget_mode", "counter_id", "changes"}
+    compact = protocol == CONTEXT_COMPACT_PROTOCOL_VERSION
+    if compact:
+        allowed.add("source_metadata")
+        if data.get("source_metadata") != "compact":
+            raise ProtocolRequestError("source_metadata must be compact", "source_metadata")
+        if data.get("format") != "packet":
+            raise ProtocolRequestError("Compact source metadata requires format packet", "format")
+        if "budget_mode" not in data:
+            raise ProtocolRequestError("Missing required field: budget_mode", "budget_mode")
     unknown = set(data) - allowed
     if unknown:
         raise ProtocolRequestError(
             f"Unknown request field: {sorted(unknown)[0]}", sorted(unknown)[0]
         )
-    legacy = dict(data)
+    legacy = {key: data[key] for key in _V2_REQUEST_KEYS if key in data}
     legacy["protocol"] = KNOWLEDGE_PROTOCOL_VERSION
     legacy["knowledge_mode"] = data.get("knowledge_mode", "off")
     legacy["format"] = (
         "json" if data.get("format") == "packet" else data.get("format", "json")
     )
-    legacy.pop("budget_mode", None)
-    legacy.pop("counter_id", None)
-    legacy.pop("changes", None)
     normalized = _validate_protocol_request(legacy)
     mode = data.get("budget_mode", "exact")
     if not isinstance(mode, str) or mode not in {"exact", "estimated"}:
@@ -417,11 +440,19 @@ def validate_budget_request(data: Mapping[str, Any]) -> dict[str, Any]:
     return {
         **normalized,
         **({"changes": changes} if changes is not None else {}),
-        "protocol": CONTEXT_BUDGET_PROTOCOL_VERSION,
+        **({"source_metadata": "compact"} if compact else {}),
+        "protocol": protocol,
         "format": data.get("format", "json"),
         "budget_mode": mode,
         "counter_id": identity,
     }
+
+
+def budget_request_identity(request: Mapping[str, Any]) -> str:
+    """Bind the normalized request, including its protocol-specific defaults."""
+    normalized = validate_budget_request(request)
+    domain = _BUDGET_REQUEST_DOMAINS[normalized["protocol"]]
+    return sha256_digest(domain + compact_bytes(normalized))
 
 
 def portable_path(value: str) -> str:
