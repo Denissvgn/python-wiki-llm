@@ -146,6 +146,23 @@ def test_owner_binding_refuses_replacement_and_malformed_metadata(tmp_path):
         runner.validate_owned_work(work, BINDING)
 
 
+@pytest.mark.parametrize(
+    ("stage", "source"),
+    [("freeze", "contract-source"), ("host-core", "host-source"), ("rehearsal", "host-source")],
+)
+def test_preflight_installs_both_distributions_from_the_frozen_source(
+    tmp_path, monkeypatch, preparation_metadata, stage, source
+):
+    monkeypatch.setattr(runner, "platform", SimpleNamespace(system=lambda: "Darwin"))
+    monkeypatch.setattr(
+        runner, "sys", SimpleNamespace(version_info=SimpleNamespace(major=3, minor=14))
+    )
+    commands = runner.stage_commands(stage, ROOT, tmp_path, candidate_sha=SHA, version="3.0.0")
+    install = next(command for command in commands if command.name == "install-" + source)
+    candidate = tmp_path / source
+    assert install.argv[-2:] == (str(candidate / "src"), str(candidate) + "[dev,tokens]")
+
+
 def test_full_driver_keeps_maintained_owners_and_strict_full_suite(
     tmp_path, monkeypatch, preparation_metadata
 ):
