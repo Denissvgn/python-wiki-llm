@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-12
+
+### Added
+
+- On large repositories, `llm-wiki context` can now reserve more of the
+  packet budget for the changed files and their evidence. Use
+  `--source-metadata compact` with `--format packet` and an explicit
+  `--budget-mode` to replace the full priority and omission lists with a
+  summary of at most 1,024 UTF-8 bytes. Full metadata remains the default.
+- `llm-wiki context-metadata` exports the full source priorities and omitted
+  paths from a saved compact packet. It verifies the source and wiki snapshot
+  before writing, so a later change cannot silently alter the export.
+
 ## [6.3.0] - 2026-12-09
 
 ### Added
@@ -2339,7 +2352,8 @@ surface backfill](https://github.com/Denissvgn/python-wiki-llm/issues/10).
 - **Cross-platform locking** — fcntl on POSIX, msvcrt on Windows
 - **CI** — GitHub Actions matrix (Python 3.9–3.13, Linux/macOS/Windows) + PyPI publish on tag
 
-[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.3.0...HEAD
+[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.4.0...HEAD
+[6.4.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.1.1...v6.2.0
 [6.1.1]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.1.0...v6.1.1
