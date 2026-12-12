@@ -1,7 +1,13 @@
 name: Test execution map
 "on":
-  schedule:
-    - cron: '35 2 * * *'
+  workflow_call:
+    inputs:
+      base:
+        required: true
+        type: string
+      profile:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       compare_main:
@@ -13,10 +19,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: test-impact-map-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   record:
     if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.compare_main)
@@ -26,48 +28,41 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { profile: 'dev,tokens', artifact: dev-tokens }
-          - { profile: 'dev,mcp,tokens', artifact: dev-mcp-tokens }
+        profile: ${{ fromJSON(inputs.profile == 'dev,tokens' && '["dev,tokens"]' || inputs.profile == 'dev,mcp,tokens' && '["dev,mcp,tokens"]' || '["dev,tokens","dev,mcp,tokens"]') }}
+    concurrency:
+      group: test-impact-map-${{ inputs.base || github.sha }}-${{ matrix.profile }}-ubuntu24-py313
+      cancel-in-progress: false
     steps:
-      - name: Check whether this main commit already has a map
-        id: existing
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MAP_PROFILE: ${{ matrix.artifact }}
-        run: |
-          rows=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/test-impact-map.yml/runs?branch=main&status=success&head_sha=${GITHUB_SHA}&per_page=10")
-          while read -r id attempt; do
-            name="test-impact-map-${MAP_PROFILE}-${attempt}"
-            artifacts=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$id/artifacts")
-            count=$(jq --arg name "$name" '[.artifacts[] | select(.expired == false and .name == $name)] | length' <<< "$artifacts")
-            if [[ "$count" == 1 ]]; then
-              echo 'skip=true' >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done < <(jq -r '.workflow_runs[] | [.id,.run_attempt] | @tsv' <<< "$rows")
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        if: steps.existing.outputs.skip != 'true'
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Stage the comparison recorder
-        if: inputs.compare_main
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Recheck demand after acquiring the recording slot
+        id: existing
+        if: inputs.base
+        env:
+          GH_BASE: ${{ inputs.base }}
+          PROFILE: ${{ inputs.profile }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "${{ steps.python.outputs.python-path }}" -I release/test_impact_hosted.py --check-reuse "$GH_BASE" --profile "$PROFILE"
+      - name: Stage the trusted recorder
+        if: steps.existing.outputs.reuse != 'true'
         run: |
           mkdir -p "${RUNNER_TEMP}/recorder"
           cp release/{pr_ci,test_impact_shadow}.py "${RUNNER_TEMP}/recorder/"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        if: inputs.compare_main
+        if: steps.existing.outputs.reuse != 'true' && (inputs.base || inputs.compare_main)
         with:
-          ref: main
+          ref: ${{ inputs.base || 'main' }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        id: python
-        if: steps.existing.outputs.skip != 'true'
-        with:
-          python-version: '3.13'
       - name: Install the exact main candidate
-        if: steps.existing.outputs.skip != 'true'
+        if: steps.existing.outputs.reuse != 'true'
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -75,25 +70,22 @@ jobs:
           .venv/bin/python -m pip install ./src ".[${PROFILE}]"
           .venv/bin/python -m pip check
       - name: Record independent per-file execution
-        if: steps.existing.outputs.skip != 'true'
+        if: steps.existing.outputs.reuse != 'true'
         env:
           PROFILE: ${{ matrix.profile }}
           PYTHONUTF8: '1'
-          COMPARISON: ${{ inputs.compare_main }}
           PYTHONIOENCODING: utf-8
           LLM_WIKI_CACHE_DIR: ${{ runner.temp }}/test-impact-helpers
         run: |
           jobs=$(nproc)
           if (( jobs > 4 )); then jobs=4; fi
-          recorder=release/test_impact_shadow.py
-          if [[ "$COMPARISON" == true ]]; then recorder="${RUNNER_TEMP}/recorder/test_impact_shadow.py"; fi
-          .venv/bin/python -I "$recorder" record --profile "$PROFILE" --jobs "$jobs" --output "${RUNNER_TEMP}/test-impact-map"
+          .venv/bin/python -I "${RUNNER_TEMP}/recorder/test_impact_shadow.py" record --profile "$PROFILE" --jobs "$jobs" --output "${RUNNER_TEMP}/test-impact-map"
       - name: Retain the advisory map
-        if: steps.existing.outputs.skip != 'true'
+        if: steps.existing.outputs.reuse != 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           archive: true
-          name: test-impact-map-${{ matrix.artifact }}-${{ github.run_attempt }}
+          name: test-impact-map-${{ matrix.profile == 'dev,tokens' && 'dev-tokens' || 'dev-mcp-tokens' }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-impact-map/map.json
           if-no-files-found: error
           retention-days: 7
