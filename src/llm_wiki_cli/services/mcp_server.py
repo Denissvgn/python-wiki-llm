@@ -783,7 +783,7 @@ class McpWikiService:
 
     @_bound_operation
     def build_budgeted_context(self, request: Mapping[str, Any]) -> str:
-        """Return precisely the canonical v3 text counted by the host counter."""
+        """Return the canonical budgeted text with host-controlled counting."""
         from .context_budget import validate_request
         from llm_wiki_engine.request_json import MAX_REQUEST_BYTES
 
@@ -1599,7 +1599,7 @@ def _register_mcp_tools(server, service: McpWikiService) -> None:
 
     @server.tool()
     def build_budgeted_context(request: dict):
-        """Return one counted v3 text representation; host/MCP framing is excluded."""
+        """Return counted v3 text or a compact v4 packet, without host/MCP framing."""
         from mcp.types import CallToolResult, TextContent  # type: ignore[reportMissingImports]
 
         result = _native_tool_call(service.build_budgeted_context, request)

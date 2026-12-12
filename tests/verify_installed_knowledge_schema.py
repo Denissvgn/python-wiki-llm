@@ -44,6 +44,7 @@ assert diagnostic["properties"]["schema_version"]["const"] == NORMALIZATION_DIAG
 from llm_wiki_cli.services.analysis_capture import analysis_input_status
 from llm_wiki_engine.context_budget_format import validate_budgeted_context_response
 from llm_wiki_engine.contracts import CONTEXT_COMPACT_PROTOCOL_VERSION, QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION
+from llm_wiki_engine.source_metadata import verify_source_metadata_details
 
 inputs = analysis_input_status()
 assert inputs["status"] == "ready", inputs
@@ -63,6 +64,13 @@ envelope = json.loads(result.rendered)
 validate_budgeted_context_response(envelope)
 assert envelope["packet"]["schema_version"] == QUALIFIED_CONTEXT_PACKET_COMPACT_SCHEMA_VERSION
 assert envelope["packet"]["response"]["source_metadata"]["omitted_count"] == 0
+packet_file = source.with_suffix(".packet")
+detail_file = source.with_suffix(".details")
+packet_file.write_bytes(result.rendered.encode("utf-8"))
+api.export_context_metadata(
+    str(packet_file), str(detail_file), src_dir=str(source), wiki_dir=str(source / "wiki")
+)
+verify_source_metadata_details(envelope["packet"], detail_file.read_bytes())
 
 behavior_schema = json.loads(files("llm_wiki_cli").joinpath("schemas/llm-wiki-behavior-facts-v1.schema.json").read_text(encoding="utf-8"))
 behavior = api.get_behavior_facts()

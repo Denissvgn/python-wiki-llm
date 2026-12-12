@@ -14,6 +14,18 @@ from typing import Any, Literal, TypedDict
 KnowledgeMode = Literal["off", "auto", "required"]
 
 
+class ContextMetadataDetails(TypedDict):
+    schema_version: Literal["llm-wiki-context-metadata-details/v1"]
+    packet_id: str
+    source_snapshot: str
+    request_id: str
+    changes_digest: str
+    policy_digest: str
+    source_priorities: dict[str, Literal["high", "medium", "low"]]
+    omitted_files: list[str]
+    details_digest: str
+
+
 class TaskAnchor(TypedDict):
     kind: Literal["source", "symbol", "concept", "wiki"]
     value: str
@@ -757,6 +769,7 @@ __all__ = [
     "ConceptSectionsResult",
     "ContextKnowledgeResult",
     "ContextKnowledgeSelection",
+    "ContextMetadataDetails",
     "ContextPayload",
     "DataFlowForEntrypointResult",
     "DependencyNeighborhoodResult",

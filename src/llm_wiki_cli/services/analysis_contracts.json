@@ -103,6 +103,7 @@
     "services/cli_reference.py",
     "services/context_budget.py",
     "services/context_budget_format.py",
+    "services/context_metadata_export.py",
     "services/context_packet.py",
     "services/context_packet_builder.py",
     "services/context_response_format.py",

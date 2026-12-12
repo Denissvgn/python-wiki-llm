@@ -31,7 +31,7 @@ from .domain_pack import CodeContextSource, context_entry, context_related_sourc
 from llm_wiki_engine.host import current_host
 from llm_wiki_engine.path_policy import DEFAULT_WIKI_DIR, PathValidationError, validate_path, validate_source_root
 from llm_wiki_engine import wiki_surface
-from llm_wiki_engine.contracts import CONTEXT_BUDGET_PROTOCOL_VERSION
+from llm_wiki_engine.contracts import CONTEXT_BUDGET_PROTOCOL_VERSION, CONTEXT_COMPACT_PROTOCOL_VERSION
 from llm_wiki_engine.context_request_format import (  # re-exported: format checks live there
     _CONCEPT_FILTER_KEYS as _CONCEPT_FILTER_KEYS,
     _CONTEXT_QUERY_LIMIT as _CONTEXT_QUERY_LIMIT,
@@ -3096,6 +3096,14 @@ def _validate_request_cli_options(args, request: Mapping[str, Any]) -> None:
     """Reject conflicting semantic sources before source/wiki capture."""
     supplied = getattr(args, "_explicit_context_options", frozenset())
     conflicts = supplied & {"budget", "focus"}
+    if getattr(args, "source_metadata", None) is not None:
+        conflicts = conflicts | {"source_metadata"}
+    if request["protocol"] == CONTEXT_COMPACT_PROTOCOL_VERSION:
+        conflicts = conflicts | (supplied & {"format"})
+        if getattr(args, "budget_mode", None) is not None:
+            conflicts = conflicts | {"budget_mode"}
+        if any(getattr(args, name, None) for name in ("base", "head", "staged", "changed_path")):
+            conflicts = conflicts | {"changes"}
     if conflicts or getattr(args, "prefer_fresh", False):
         field = sorted(conflicts)[0] if conflicts else "prefer_fresh"
         raise ProtocolRequestError(
@@ -3130,7 +3138,7 @@ def _run_protocol(args) -> None:
                 "knowledge_mode",
                 protocol=request["protocol"],
             )
-        if request["protocol"] == CONTEXT_BUDGET_PROTOCOL_VERSION:
+        if request["protocol"] in (CONTEXT_BUDGET_PROTOCOL_VERSION, CONTEXT_COMPACT_PROTOCOL_VERSION):
             from .context_budget import run as run_budgeted
 
             run_budgeted(args, request)
@@ -3179,6 +3187,9 @@ def _run_protocol(args) -> None:
     except ProtocolRequestError as exc:
         if request is not None:
             exc.protocol = request["protocol"]
+        if exc.protocol == CONTEXT_COMPACT_PROTOCOL_VERSION:
+            emit(json.dumps(_protocol_error_payload(exc)), stream="stderr")
+            raise SystemExit(1) from exc
         if getattr(args, "format", None) == "packet":
             _emit_packet_error(exc, protocol=exc.protocol)
         _emit_protocol_error(exc)
@@ -3315,7 +3326,9 @@ def run(args) -> None:
 
     from .change_selection import changes_from_args
 
-    if getattr(args, "budget_mode", None) is not None or changes_from_args(args) is not None:
+    if (getattr(args, "source_metadata", None) is not None
+            or getattr(args, "budget_mode", None) is not None
+            or changes_from_args(args) is not None):
         from .context_budget import run as run_budgeted
 
         run_budgeted(args)

@@ -314,6 +314,7 @@ def _register_commands(subparsers):
     _add_sync_command(subparsers)
     _add_migrate_command(subparsers)
     _add_context_command(subparsers)
+    _add_context_metadata_command(subparsers)
     _add_docs_command(subparsers)
     _add_doctor_command(subparsers)
 
@@ -2286,13 +2287,17 @@ def _add_context_command(subparsers):
     context_parser.add_argument(
         "--budget-mode", choices=["exact", "estimated"],
         help=(
-            "Opt into v3 accounting of the complete rendered output; exact mode "
+            "Count the complete rendered output; exact mode "
             "requires Python 3.11+, --tokenizer FILE and the optional agent-wiki-cli[tokens] dependency"
         ),
     )
     context_parser.add_argument(
+        "--source-metadata", choices=["compact"],
+        help="Select v4 compact source metadata with explicit --budget-mode and --format packet",
+    )
+    context_parser.add_argument(
         "--tokenizer", metavar="FILE",
-        help="Local tokenizer.json for exact v3 counting (Python 3.11+); never downloaded automatically",
+        help="Local tokenizer.json for exact counting (Python 3.11+); never downloaded automatically",
     )
     context_parser.add_argument("--base", help="Base Git revision (opts into v3 output)")
     context_parser.add_argument("--head", help="Head Git revision; requires --base")
@@ -2355,6 +2360,20 @@ def _add_context_command(subparsers):
         help="Select explicit v2 native knowledge behavior: off, auto, or required",
     )
     _add_source_selection_argument(context_parser)
+
+
+def _add_context_metadata_command(subparsers):
+    parser = subparsers.add_parser(
+        "context-metadata",
+        help="Recover full source metadata from a matching compact context envelope",
+    )
+    parser.add_argument("--input", required=True, metavar="FILE", help="Canonical successful v4 envelope")
+    parser.add_argument("--output", required=True, metavar="FILE", help="New detail file outside wiki and Git metadata")
+    parser.add_argument("--src-dir", default=".", help="Original source directory (default: .)")
+    parser.add_argument("--wiki-dir", default=DEFAULT_WIKI_DIR, help="Original wiki directory (default: docs/llm_wiki)")
+    parser.add_argument("--allow-external-src", action="store_true", help="Allow --src-dir outside the working directory")
+    parser.add_argument("--comparison-policy", choices=("auto", "exact-v1", "analysis-v1"), default="auto")
+    _add_source_selection_argument(parser)
 
 
 def _add_docs_command(subparsers):

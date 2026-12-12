@@ -38,6 +38,7 @@ from .api_types import (
     CallersResult,
     ConceptResult,
     ConceptSectionsResult,
+    ContextMetadataDetails,
     ContextPayload,
     DataFlowForEntrypointResult,
     DependencyNeighborhoodResult,
@@ -1615,7 +1616,7 @@ def build_budgeted_context(
     source_selection: str | Path | None = None,
     comparison_policy: str | None = None,
 ) -> BudgetedContext:
-    """Render opt-in v3 context with a trusted complete-output token counter."""
+    """Render budgeted v3 or compact v4 context with a trusted token counter."""
     from .services.context_budget import build_budgeted_context as build
 
     return build(
@@ -1652,10 +1653,38 @@ def search_wiki(
 def validate_budgeted_context(
     rendered: str, request: Mapping[str, Any], *, counter: TokenCounter,
 ) -> dict[str, Any]:
-    """Validate a v3 canonical response and its declared accounting boundary."""
+    """Validate a canonical budgeted response and its declared accounting boundary."""
     from .services.context_budget import validate_budgeted_context as validate
 
     return validate(rendered, request, counter=counter)
+
+
+@_api_boundary
+@ac.comparison_entrypoint
+def export_context_metadata(
+    input_path: str | Path,
+    output_path: str | Path,
+    *,
+    src_dir: str = ".",
+    wiki_dir: str = DEFAULT_WIKI_DIR,
+    allow_external_src: bool = False,
+    source_selection: str | Path | None = None,
+    comparison_policy: str | None = None,
+) -> ContextMetadataDetails:
+    """Recover the complete source classification into a new local detail file."""
+    from llm_wiki_engine.context_budget_format import BudgetedContextResponseError
+    from llm_wiki_engine.source_metadata import SourceMetadataError
+    from .services.context_metadata_export import ContextMetadataDriftError, export_context_metadata as export
+
+    try:
+        return export(
+            input_path, output_path, src_dir=src_dir, wiki_dir=wiki_dir,
+            allow_external_src=allow_external_src, source_selection=source_selection,
+        )
+    except (BudgetedContextResponseError, SourceMetadataError) as exc:
+        raise ArtifactIntegrityError(str(exc)) from exc
+    except ContextMetadataDriftError as exc:
+        raise WorkspaceStateError(str(exc)) from exc
 
 
 @_api_boundary
@@ -4647,12 +4676,14 @@ __all__ = [
     "build_qualified_context",
     "build_budgeted_context",
     "BudgetedContext",
+    "ContextMetadataDetails",
     "TokenCounter",
     "bootstrap_wiki",
     "sync_wiki",
     "lint_wiki",
     "migrate_wiki",
     "build_documentation_query_service",
+    "export_context_metadata",
     "callees",
     "callers",
     "capture_publication_basis",

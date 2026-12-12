@@ -223,6 +223,7 @@ PRODUCT_SERVICES = frozenset(
         "ci_installer",
         "ci_report",
         "cli_reference",
+        "context_metadata_export",
         "doctor_service",
         "documentation_calibration",
         "documentation_calibration_broker",
