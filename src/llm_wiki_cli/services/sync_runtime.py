@@ -1805,6 +1805,7 @@ class _SyncRunOptions:
     openapi_file: str | None
     clear_openapi_file: bool
     source_selection: str | Path | None
+    writer_refused: bool = False
     rebuild_knowledge: bool = False
     knowledge_format: str | None = None
     capture_cache_options: InventoryCacheOptions | None = None
@@ -2239,6 +2240,20 @@ def _large_surface_message(
     return _size_message(
         _surface_guards(plan, wiki_dir, removed_pages), created=plan.created_pages, removed=removed_pages,
     )
+
+
+def _unverified_owner(plan: SyncGuardPlan) -> SyncGuardPlan:
+    return plan.failed("ownership", "unverified-owner", "write-authority", "restore-ownership")
+
+
+def _record_guard_plan(options: _SyncRunOptions, plan: SyncGuardPlan) -> SyncGuardPlan:
+    """Keep the checkout decision when a preview adds its source and page observations."""
+    if options.writer_refused:
+        plan = _unverified_owner(plan)
+    recorder = _OUTCOME.get()
+    if recorder is not None:
+        recorder.guard_plan = plan
+    return plan
 
 
 def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGuardPlan:
@@ -5547,7 +5562,7 @@ def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun)
                 prepared.repair_boundary.validate_markdown(staged_wiki)
         except MarkdownEncodingError as exc:
             raise _live_page_error(exc, staged_wiki, options.wiki_dir) from None
-    if requires_force:
+    if requires_force and not options.writer_refused:
         emit(
             "\nPreview completed. After reviewing the page and artifact actions, "
             "explicitly authorize the update by repeating the same invocation "
@@ -5745,11 +5760,8 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
     from llm_wiki_engine.sync_recovery import capture_new_sync_pages, SyncRecoveryError
 
     try:
-        guards = _sync_guard_plan(options, prepared)
+        guards = _record_guard_plan(options, _sync_guard_plan(options, prepared))
         prepared = replace(prepared, guard_plan=guards)
-        recorder = _OUTCOME.get()
-        if recorder is not None:
-            recorder.guard_plan = guards
         if prepared.repair_boundary is not None:
             emit(f"Scoped evidence repair: {len(options.repair_paths)} selected source(s); "
                   f"full analysis used {len(prepared.inventory)} inventory file(s). "
@@ -5810,7 +5822,7 @@ def _failed_guard_plan(plan: SyncGuardPlan | None, exc: BaseException) -> SyncGu
     if isinstance(exc, SourceSelectionError):
         return plan.failed("policy", "invalid-selection", "effective-policy", "restore-policy")
     if isinstance(exc, (GovernanceError, SyncOwnershipError, GeneratedSurfacePruneError, MaintenanceProtocolError)):
-        return plan.failed("ownership", "unverified-owner", "write-authority", "restore-ownership")
+        return _unverified_owner(plan)
     if isinstance(exc, (KnowledgeArtifactError, KnowledgeStorageError, SyncRecoveryError, OSError)):
         return plan.failed("storage", "storage-failure", "storage-integrity", "restore-storage")
     return plan.failed("invalid", "sync-incomplete", "valid-sync-inputs", "resolve-diagnostics")
@@ -5877,24 +5889,27 @@ def run_request(request: SyncRequest) -> None:
     if request.verify and options.dry_run:
         emit("Error: --verify checks a written wiki; use it without --dry-run.", stream="stderr")
         raise SyncRequestAborted(2)
-    if not options.dry_run:
-        from .wiki_git_delivery import ownership_write_refusal
+    from .wiki_git_delivery import ownership_write_refusal
 
-        refusal = ownership_write_refusal(".")
-        if refusal is not None:
+    refusal = ownership_write_refusal(".")
+    if refusal is not None:
+        if not options.dry_run:
             emit(f"Error: {refusal}", stream="stderr")
             raise SyncAborted(2) from SyncOwnershipError(refusal)
+        # A non-writer may inspect the proposed update. Preserve the refusal
+        # even if a later preflight fails before the full plan is available.
+        options = replace(options, writer_refused=True)
+        _record_guard_plan(options, SyncGuardPlan(()))
+        emit("Dry-run only, write blocked by team ownership. Check the team policy and current branch.")
     release = None
     try:
         with maintenance_write_operation(options.wiki_dir, dry_run=options.dry_run) as basis:
             if options.release_historical_pages:
                 from .historical_release import run_release
-                recorder = _OUTCOME.get()
-                if recorder is not None:
-                    recorder.guard_plan = SyncGuardPlan((
-                        SyncGuard("pages", "historical-release", "protected", len(options.release_historical_pages),
-                                  next_action="review-release-digest"),
-                    ), 0, 0)
+                _record_guard_plan(options, SyncGuardPlan((
+                    SyncGuard("pages", "historical-release", "protected", len(options.release_historical_pages),
+                              next_action="review-release-digest"),
+                ), 0, 0))
                 try:
                     release = run_release(options, basis)
                 except MaintenanceProtocolError:
@@ -6020,9 +6035,7 @@ def _run_sync_options(options, write_basis=None) -> None:
         return
     if isinstance(prepared, _ReusedSync):
         sync_analysis_cache.report_capture(options, "skipped", "unchanged-knowledge")
-        recorder = _OUTCOME.get()
-        if recorder is not None:
-            recorder.guard_plan = prepared.guard_plan
+        _record_guard_plan(options, prepared.guard_plan)
         _record_outcome("up-to-date")
         _print_sync_artifact_actions(prepared.artifacts)
         emit(

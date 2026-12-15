@@ -274,6 +274,50 @@ def test_incomplete_ownership_and_policy_evidence_block_even_manual_force(tmp_pa
     assert _project_state(tmp_path) == before
 
 
+@pytest.mark.parametrize("policy", ["non-writer", "malformed"])
+def test_preview_keeps_checkout_refusal_alongside_size(tmp_path, monkeypatch, capsys, policy):
+    from llm_wiki_cli import api
+    from llm_wiki_cli.services import wiki_git_delivery
+    from llm_wiki_cli.services.team import write_default_team_config
+
+    monkeypatch.chdir(tmp_path)
+    src = Path("src")
+    src.mkdir()
+    (src / "seed.py").write_text("def seed(): return 0\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    request = SyncRequest(source_root="src", wiki_root="wiki", cache=False, plugins=False)
+    execute_sync(request)
+    config = write_default_team_config("wiki", ownership={"mode": "trunk", "trunk": "main"})
+    monkeypatch.setattr(wiki_git_delivery, "current_branch", lambda root: "feature/example")
+    if policy == "malformed":
+        config.write_text("{}\n")
+    for i in range(51):
+        (src / f"extra{i}.py").write_text(f"def extra{i}(): return {i}\n")
+    before = _snapshot(tmp_path)
+    capsys.readouterr()
+    preview = execute_sync(replace(request, dry_run=True))
+    plan = preview.guard_plan
+    assert preview.status == "synced" and plan is not None
+    assert {r.guard: r.numerator for r in plan.reasons} == {"sources-count": 51, "unverified-owner": 1}
+    limits = {"sources-count": 51}
+    assert not plan.size_only and plan.disposition(size_limits=limits) == "blocked"
+    output = capsys.readouterr().out
+    assert "write blocked" in output and "explicitly authorize the update" not in output
+    assert _snapshot(tmp_path) == before
+
+    def forbid_planning(*args):
+        pytest.fail("A non-writer must be refused before live source extraction")
+
+    monkeypatch.setattr(sync_runtime, "_prepare_sync_run", forbid_planning)
+    for force in (False, True):
+        with pytest.raises(SyncError) as refused:
+            execute_sync(replace(request, force=force))
+        live = refused.value.guard_plan
+        assert refused.value.exit_code == 2 and live is not None
+        assert live.reasons == plan.uncovered_reasons(limits)
+        assert _snapshot(tmp_path) == before
+
+
 def test_module_discovery_matches_without_authorizing_deletion(tmp_path, monkeypatch):
     from llm_wiki_cli import api
 
