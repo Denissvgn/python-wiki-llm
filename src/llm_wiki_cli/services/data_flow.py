@@ -98,6 +98,35 @@ def _coverage_count(value: object, field_name: str) -> int:
     return value
 
 
+def _effect_counts(raw_record: object, kind_field: str) -> dict:
+    if not isinstance(raw_record, Mapping):
+        raise ValueError(f"{kind_field} must be an object")
+    observed = _coverage_count(
+        raw_record.get("observed"), f"{kind_field}.observed"
+    )
+    emitted = _coverage_count(
+        raw_record.get("emitted"), f"{kind_field}.emitted"
+    )
+    omitted = _coverage_count(
+        raw_record.get("omitted"), f"{kind_field}.omitted"
+    )
+    limit = _coverage_count(raw_record.get("limit"), f"{kind_field}.limit")
+    truncated = raw_record.get("truncated")
+    if emitted > observed or emitted > limit:
+        raise ValueError(f"{kind_field} has inconsistent emitted count")
+    if omitted != observed - emitted:
+        raise ValueError(f"{kind_field} has inconsistent omitted count")
+    if not isinstance(truncated, bool) or truncated != (omitted > 0):
+        raise ValueError(f"{kind_field} has inconsistent truncated flag")
+    return {
+        "observed": observed,
+        "emitted": emitted,
+        "omitted": omitted,
+        "limit": limit,
+        "truncated": truncated,
+    }
+
+
 def _data_effect_coverage_index(
     observations: Mapping | None,
 ) -> dict[tuple[str, str], dict[str, dict]] | None:
@@ -129,34 +158,9 @@ def _data_effect_coverage_index(
 
         normalized: dict[str, dict] = {}
         for kind in _EFFECT_KEYS:
-            raw_record = raw_coverage.get(kind)
-            kind_field = f"{field}.coverage.{kind}"
-            if not isinstance(raw_record, Mapping):
-                raise ValueError(f"{kind_field} must be an object")
-            observed = _coverage_count(
-                raw_record.get("observed"), f"{kind_field}.observed"
+            normalized[kind] = _effect_counts(
+                raw_coverage.get(kind), f"{field}.coverage.{kind}"
             )
-            emitted = _coverage_count(
-                raw_record.get("emitted"), f"{kind_field}.emitted"
-            )
-            omitted = _coverage_count(
-                raw_record.get("omitted"), f"{kind_field}.omitted"
-            )
-            limit = _coverage_count(raw_record.get("limit"), f"{kind_field}.limit")
-            truncated = raw_record.get("truncated")
-            if emitted > observed or emitted > limit:
-                raise ValueError(f"{kind_field} has inconsistent emitted count")
-            if omitted != observed - emitted:
-                raise ValueError(f"{kind_field} has inconsistent omitted count")
-            if not isinstance(truncated, bool) or truncated != (omitted > 0):
-                raise ValueError(f"{kind_field} has inconsistent truncated flag")
-            normalized[kind] = {
-                "observed": observed,
-                "emitted": emitted,
-                "omitted": omitted,
-                "limit": limit,
-                "truncated": truncated,
-            }
         result[(filepath, symbol)] = normalized
     return result
 

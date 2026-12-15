@@ -32,15 +32,39 @@
       "else": {"properties": {"base_sha": {"$ref": "#/$defs/sha"}}}
     },
     "rules": {
-      "description": "All requested rules, including those for which no result was received.",
+      "description": "All requested rules, including those for which no result was received. For per-source assurance the reader must compare the complete roster with an independently trusted plan. Older reports without collectors can only demonstrate rule-level consistency.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": {"$ref": "#/$defs/text"},
+      "oneOf": [
+        {"additionalProperties": {"required": ["collectors"]}},
+        {"additionalProperties": {"not": {"required": ["collectors"]}}}
+      ],
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "required": ["version", "required"],
-        "properties": {"version": {"$ref": "#/$defs/text"}, "required": {"type": "boolean"}}
+        "properties": {
+          "version": {"$ref": "#/$defs/text"},
+          "required": {"type": "boolean"},
+          "collectors": {
+            "description": "Expected evidence, sorted and unique by origin and source. Missing responses become unavailable. Include only analysis stages. Presentation belongs in display.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["origin", "source", "limit", "applicable"],
+              "properties": {
+                "origin": {"$ref": "#/$defs/text"},
+                "source": {"$ref": "#/$defs/text"},
+                "limit": {"$ref": "#/$defs/limit"},
+                "applicable": {"type": "boolean"}
+              }
+            }
+          }
+        }
       }
     },
     "coverage": {
@@ -86,7 +110,8 @@
           "observed": {"$ref": "#/$defs/count"},
           "emitted": {"$ref": "#/$defs/count"},
           "omitted": {"$ref": "#/$defs/count"},
-          "limit": {"$ref": "#/$defs/count"}
+          "limit": {"$ref": "#/$defs/count", "description": "Effective display limit."},
+          "requested": {"$ref": "#/$defs/count", "description": "Requested display limit, when supplied."}
         }
       }
     },
@@ -126,6 +151,13 @@
       "uniqueItems": true,
       "items": {"$ref": "#/$defs/text"}
     },
+    "limit": {
+      "type": ["object", "null"],
+      "description": "Requested and effective bounds in the stage's own units, such as hops for calls or observations per kind for effects. Null for an unbounded stage.",
+      "additionalProperties": false,
+      "required": ["requested", "effective"],
+      "properties": {"requested": {"$ref": "#/$defs/count"}, "effective": {"$ref": "#/$defs/count"}}
+    },
     "evidence": {
       "type": "object",
       "description": "Count observations once at the stage of origin. Known observed equals emitted plus omitted. Unknown totals have null observed and omitted. Partial and unavailable evidence require a reason and recovery.",
@@ -140,12 +172,7 @@
         "emitted": {"$ref": "#/$defs/count"},
         "omitted": {"$ref": "#/$defs/optionalCount"},
         "unknown": {"type": "boolean"},
-        "limit": {
-          "type": ["object", "null"],
-          "additionalProperties": false,
-          "required": ["requested", "effective"],
-          "properties": {"requested": {"$ref": "#/$defs/count"}, "effective": {"$ref": "#/$defs/count"}}
-        },
+        "limit": {"$ref": "#/$defs/limit"},
         "reason": {"$ref": "#/$defs/optionalText"},
         "recovery": {"$ref": "#/$defs/optionalText"},
         "continuation": {"$ref": "#/$defs/optionalText"}

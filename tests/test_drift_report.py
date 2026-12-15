@@ -37,6 +37,7 @@ def _reference_hash(value):
 @pytest.mark.parametrize("name", [
     "clean-with-size-hold", "no-wiki", "stale-baseline", "drift-and-review",
     "required-gap-and-proven-drift", "optional-gap-and-review",
+    "complete-trace-clipped-display", "missing-effect-response",
 ])
 def test_frozen_examples_reproduce_with_independent_hashes(name):
     expected = _example(name)

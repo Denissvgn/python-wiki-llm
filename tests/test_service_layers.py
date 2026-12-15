@@ -249,6 +249,8 @@ PRODUCT_SERVICES = frozenset(
         "documentation_run.workspace",
         "documentation_wiki_input",
         "documentation_worklist",
+        "drift_evidence",
+        "drift_report",
         "evidence_explanation",
         "health_contract",
         "health_details",
