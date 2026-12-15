@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from llm_wiki_engine.path_policy import DEFAULT_WIKI_DIR
+from .sync_guards import SyncGuardPlan
 
 #: Page counters reported for a sync that reached the write stage.
 SYNC_PAGE_COUNTERS = ("created", "updated", "metadata_only", "skipped", "deprecated", "preserved_semantic")
@@ -71,6 +72,8 @@ class SyncOutcome:
     storage_cleanup: Mapping[str, Any] | None = None
 
     historical_release: Mapping[str, Any] | None = None
+    # Planning evidence stays separate from the versioned engine event payload.
+    guard_plan: SyncGuardPlan | None = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -86,9 +89,10 @@ class SyncOutcome:
 class SyncError(Exception):
     """Sync stopped; ``exit_code`` is the status the CLI would exit with."""
 
-    def __init__(self, message: str, *, exit_code: int) -> None:
+    def __init__(self, message: str, *, exit_code: int, guard_plan: SyncGuardPlan | None = None) -> None:
         super().__init__(message)
         self.exit_code = exit_code
+        self.guard_plan = guard_plan
 
 
 class SyncRequestError(SyncError):

@@ -1,5 +1,6 @@
 """Read-only retirement previews do not authorize deleting authored content."""
 
+from dataclasses import replace
 import json
 from pathlib import Path
 import sys
@@ -7,8 +8,13 @@ import sys
 import pytest
 
 from llm_wiki_cli import cli
+from llm_wiki_cli.services import sync_runtime
+from llm_wiki_cli.services.sync_runtime import execute_sync
+from llm_wiki_cli.services.sync_service import SyncError, SyncRequest
+from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
+from llm_wiki_engine.source_selection import SourceSelectionError
 
 
 def _run(monkeypatch, *arguments):
@@ -193,3 +199,105 @@ def test_protected_retirement_preview_still_rejects_unsafe_or_corrupt_authority(
     assert stopped.value.code != 0
     assert "Preview completed." not in capsys.readouterr().out
     assert _snapshot(tmp_path) == before
+
+
+def test_size_exception_cannot_cover_new_authorship_retirement_or_policy(tmp_path, monkeypatch):
+    page, _ = _project(tmp_path, monkeypatch, adopted=False, authored=False, retire=False)
+    request = SyncRequest(source_root="src", wiki_root="wiki", cache=False, plugins=False)
+    src = tmp_path / "src"
+    for i in range(51):
+        (src / f"extra{i}.py").write_text(f"def extra{i}(): return {i}\n")
+    before = _project_state(tmp_path)
+    preview = execute_sync(replace(request, dry_run=True))
+    assert "guard_plan" not in preview.to_dict()
+    initial = preview.guard_plan
+    assert initial is not None and initial.size_only and initial.disposition() == "hold"
+    assert [r.guard for r in initial.reasons] == ["sources-count"]
+    with pytest.raises(SyncError) as refused:
+        execute_sync(request)
+    assert refused.value.exit_code == 1 and refused.value.guard_plan == initial
+    limits = {"sources-count": 51}
+    assert not initial.uncovered_reasons(limits)
+    assert initial.disposition(size_limits=limits) == "not-evaluated"
+    assert _project_state(tmp_path) == before
+
+    # Keep the affected total identical. The previous classification must not be reused.
+    (src / "extra50.py").unlink()
+    (src / "entry.py").write_text('"""The pipeline has been removed."""\n')
+    page.write_text(page.read_text().rstrip() + "\n\nHuman-authored operational notes.\n")
+    profile = src / "selection.json"
+    profile.write_text(json.dumps({"schema_version": "llm-wiki-source-selection/v1",
+                                   "include": sorted(p.name for p in src.glob("*.py")), "exclude": []}))
+    request = replace(request, source_selection=profile.name)
+    before = _project_state(tmp_path)
+    plan = execute_sync(replace(request, dry_run=True)).guard_plan
+    with pytest.raises(SyncError) as protected:
+        execute_sync(request)
+    assert protected.value.exit_code == 2 and protected.value.guard_plan == plan
+    assert plan is not None and not plan.size_only and plan.requires_force
+    assert plan.surface_creations == 0 and plan.surface_removals == 1
+    counts = {r.guard: r.numerator for r in plan.reasons}
+    assert counts["sources-count"] == 51 and counts["surface-retirement"] == counts["authored-behavior"] == 1
+    assert counts["source-selection"] == 1
+    assert {r.guard for r in plan.uncovered_reasons(limits)} == set(counts) - {"sources-count"}
+    assert plan.disposition(size_limits=limits) == "hold"
+    assert _project_state(tmp_path) == before
+
+    def reject_staged_write(*args, **kwargs):
+        raise KnowledgeStorageError("pack", "test storage refusal")
+
+    monkeypatch.setattr(sync_runtime, "_execute_prepared_sync", reject_staged_write)
+    with pytest.raises(KnowledgeStorageError) as failed:
+        execute_sync(replace(request, dry_run=True))
+    blocked = getattr(failed.value, "guard_plan")
+    assert blocked.reasons[:-1] == plan.reasons
+    assert blocked.reasons[-1].category == "storage" and blocked.reasons[-1].unknown
+    assert blocked.disposition(size_limits=limits) == "blocked"
+    assert _project_state(tmp_path) == before
+
+
+def test_incomplete_ownership_and_policy_evidence_block_even_manual_force(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch, adopted=True)
+    request = SyncRequest(source_root="src", wiki_root="wiki", cache=False, plugins=False, force=True)
+    with pytest.raises(SourceSelectionError) as selection:
+        execute_sync(replace(request, source_selection="missing.json"))
+    plan = getattr(selection.value, "guard_plan")
+    assert plan.reasons[0].category == "policy" and plan.surface_removals is None
+    assert not plan.size_only and plan.disposition(size_limits={"invalid-selection": 100}) == "blocked"
+    Path("wiki", ADOPTION_FILENAME).unlink()
+    before = _project_state(tmp_path)
+    with pytest.raises(SyncError) as refused:
+        execute_sync(request)
+    plan = refused.value.guard_plan
+    assert plan is not None and plan.reasons[0].category == "ownership"
+    assert plan.disposition(size_limits={"unverified-owner": 100}) == "blocked"
+    assert _project_state(tmp_path) == before
+
+
+def test_module_discovery_matches_without_authorizing_deletion(tmp_path, monkeypatch):
+    from llm_wiki_cli import api
+
+    monkeypatch.chdir(tmp_path)
+    src = Path("src")
+    src.mkdir()
+    for name in ("former", "edited", "current"):
+        (src / f"{name}.py").write_text(f"def {name}(): return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    edited = Path("wiki/modules/edited.md")
+    edited.write_text(edited.read_text() + "\nAn authored explanation.\n")
+    for name in ("former", "edited"):
+        (src / f"{name}.py").unlink()
+    request = SyncRequest(source_root="src", wiki_root="wiki", cache=False, plugins=False)
+    preview = execute_sync(replace(request, dry_run=True)).guard_plan
+    assert preview is not None and preview.requires_force
+    assert {r.guard: r.numerator for r in preview.reasons} == {
+        "module-retirement": 1, "edited-module": 1, "source-removal": 2,
+    }
+    ordinary = execute_sync(request)
+    assert ordinary.guard_plan == preview
+    assert Path("wiki/modules/former.md").is_file() and "An authored explanation." in edited.read_text()
+    retry = execute_sync(replace(request, dry_run=True))
+    assert retry.guard_plan == execute_sync(request).guard_plan
+    execute_sync(replace(request, force=True))
+    assert not Path("wiki/modules/former.md").exists()
+    assert "An authored explanation." in edited.read_text()

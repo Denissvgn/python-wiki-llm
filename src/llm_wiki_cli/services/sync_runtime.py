@@ -253,6 +253,7 @@ from .extraction_service import (
     resolve_call_edges,
 )
 from llm_wiki_engine.host import current_host, deferred_stdout, discarding_stdout, emit, recording_errors
+from .sync_guards import SyncGuard, SyncGuardPlan, size_guards
 from .sync_service import (
     SYNC_PAGE_COUNTERS,
     SyncError,
@@ -282,12 +283,17 @@ class SyncRequestAborted(SyncAborted):
     """The request's options were rejected before any sync work started."""
 
 
+class _GuardRefusal(SyncAborted):
+    """The write was refused for reasons already present in the plan."""
+
+
 @dataclass
 class _OutcomeRecorder:
     status: SyncStatus = "no-change"
     result: "SyncResult | None" = None
     storage_cleanup: dict | None = None
     historical_release: dict | None = None
+    guard_plan: SyncGuardPlan | None = None
 
 
 _OUTCOME: ContextVar[_OutcomeRecorder | None] = ContextVar("llm_wiki_sync_outcome", default=None)
@@ -632,46 +638,53 @@ def _affected_source_files(diff: SyncDiff) -> set[str]:
     return affected
 
 
-def _large_diff_message(diff: SyncDiff, manifest: SyncManifest) -> str | None:
-    affected_count = len(_affected_source_files(diff))
-    manifest_count = len(manifest.sources)
-    if affected_count > MAX_SYNC_AFFECTED_FILES:
-        return (
-            f"sync would affect {affected_count} source file(s), "
-            f"which exceeds the safety limit of {MAX_SYNC_AFFECTED_FILES}."
+def _source_guards(diff: SyncDiff, manifest: SyncManifest, *, applicable: bool = True):
+    return size_guards(
+        "sources", len(_affected_source_files(diff)), len(manifest.sources),
+        maximum=MAX_SYNC_AFFECTED_FILES, ratio=MAX_SYNC_AFFECTED_RATIO,
+        minimum_prior=MIN_SOURCES_FOR_RATIO_GUARD, applicable=applicable,
+    )
+
+
+def _infrastructure_guards(plan: InfrastructureSyncPlan, *, applicable: bool = True):
+    return size_guards(
+        "infrastructure", plan.affected_count, len(plan.prior_sources),
+        maximum=MAX_INFRASTRUCTURE_AFFECTED_FILES, ratio=MAX_INFRASTRUCTURE_AFFECTED_RATIO,
+        minimum_prior=MIN_INFRASTRUCTURE_SOURCES_FOR_RATIO_GUARD, applicable=applicable,
+    )
+
+
+def _size_message(
+    checks: Iterable[SyncGuard], *, created: int = 0, removed: int = 0,
+) -> str | None:
+    """Render the first CLI diagnostic without dropping any reasons from the plan."""
+    guard = next((g for g in checks if g.category == "size" and g.triggered), None)
+    if guard is None:
+        return None
+    count, prior = guard.numerator, guard.denominator
+    assert count is not None
+    if guard.dimension == "surfaces":
+        action = f"affect {count} page(s) ({created} create, {removed} remove)" if removed else f"create {created} page(s)"
+        message = f"surface update would {action}"
+        if prior is not None:
+            message += f" against {prior} current wiki page(s)"
+    else:
+        owners = "infrastructure source(s)" if guard.dimension == "infrastructure" else (
+            "manifest source file(s)" if prior is not None else "source file(s)"
         )
-    if manifest_count >= MIN_SOURCES_FOR_RATIO_GUARD:
-        affected_ratio = affected_count / manifest_count
-        if affected_ratio > MAX_SYNC_AFFECTED_RATIO:
-            percent = int(affected_ratio * 100)
-            limit_percent = int(MAX_SYNC_AFFECTED_RATIO * 100)
-            return (
-                f"sync would affect {affected_count} of {manifest_count} manifest source file(s) "
-                f"({percent}%), which exceeds the {limit_percent}% safety limit."
-            )
-    return None
+        amount = str(count) if prior is None else f"{count} of {prior}"
+        message = f"sync would affect {amount} {owners}"
+    if prior is None:
+        return f"{message}, which exceeds the safety limit of {guard.threshold}."
+    return f"{message} ({int(count / prior * 100)}%), which exceeds the {guard.threshold}% safety limit."
+
+
+def _large_diff_message(diff: SyncDiff, manifest: SyncManifest) -> str | None:
+    return _size_message(_source_guards(diff, manifest))
 
 
 def _large_infrastructure_message(plan: InfrastructureSyncPlan) -> str | None:
-    affected_count = plan.affected_count
-    prior_count = len(plan.prior_sources)
-    if affected_count > MAX_INFRASTRUCTURE_AFFECTED_FILES:
-        return (
-            "sync would affect "
-            f"{affected_count} infrastructure source(s), which exceeds the safety "
-            f"limit of {MAX_INFRASTRUCTURE_AFFECTED_FILES}."
-        )
-    if prior_count >= MIN_INFRASTRUCTURE_SOURCES_FOR_RATIO_GUARD:
-        affected_ratio = affected_count / prior_count
-        if affected_ratio > MAX_INFRASTRUCTURE_AFFECTED_RATIO:
-            percent = int(affected_ratio * 100)
-            limit_percent = int(MAX_INFRASTRUCTURE_AFFECTED_RATIO * 100)
-            return (
-                "sync would affect "
-                f"{affected_count} of {prior_count} infrastructure source(s) "
-                f"({percent}%), which exceeds the {limit_percent}% safety limit."
-            )
-    return None
+    return _size_message(_infrastructure_guards(plan))
 
 
 # ── Apply ─────────────────────────────────────────────────────────────────────
@@ -1882,35 +1895,44 @@ class _SurfaceInitializationPlan:
         )
 
 
-@dataclass(frozen=True)
-class _PreparedSyncRun:
+@dataclass(frozen=True, kw_only=True)
+class _GuardInputs:
+    """The same observations apply when a normal sync can reuse its prior output."""
+
     manifest: "SyncManifest"
-    seed_manifest: bool
-    repair_only: bool
-    inventory_result: InventoryResult
     source_snapshot: SourceSnapshot
+    application_diff: "SyncDiff"
+    surface_plan: _SurfaceInitializationPlan
+    infrastructure_plan: InfrastructureSyncPlan
+    source_selection_prune: SourceSelectionPruneResult
+    module_retirement_plan: module_retirement.ModuleRetirementPlan
+    committed_state: CommittedKnowledgeState
+    page_transitions: PageTransitionPlan | None = None
+    seed_manifest: bool = False
+    repair_only: bool = False
+    generator_refresh_required: bool = False
+    runtime_basis_refresh: bool = False
+    generation_profile_changed: bool = False
+
+
+@dataclass(frozen=True)
+class _PreparedSyncRun(_GuardInputs):
+    inventory_result: InventoryResult
     inventory: dict
     page_maps: _SyncPageMaps
     diff: "SyncDiff"
-    application_diff: "SyncDiff"
-    surface_plan: _SurfaceInitializationPlan
     repository_evidence: RepositoryEvidence
     graph_observations: _RuntimeGraphObservations
-    infrastructure_plan: InfrastructureSyncPlan
-    source_selection_prune: SourceSelectionPruneResult
     runtime_provenance_changed: bool
-    generator_refresh_required: bool
-    runtime_basis_refresh: bool
     log_missing: bool
+    guard_plan: SyncGuardPlan | None = None
     prior_generator_version: str | None = None
     evidence_refresh_sources: tuple[str, ...] = ()
-    committed_state: CommittedKnowledgeState | None = None
     reuse_observations_hash: str | None = None
     entrypoint_analysis: _SyncEntryPointAnalysis | None = None
     contracts: dict | None = None
     analysis_reused: bool = False
     analysis_input_key: dict | None = None
-    page_transitions: PageTransitionPlan | None = None
     transition_execution: PageTransitionExecution | None = None
     repair_boundary: ScopedRepairBoundary | None = None
     planned_record_ids: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
@@ -1920,6 +1942,7 @@ class _PreparedSyncRun:
 class _ReusedSync:
     artifacts: KnowledgeCommitResult
     cache_stats: InventoryCacheStats | None
+    guard_plan: SyncGuardPlan = SyncGuardPlan((), 0, 0, unchanged=True)
 
 
 @dataclass(frozen=True)
@@ -2197,78 +2220,91 @@ def _build_surface_initialization_plan(
     )
 
 
+def _surface_guards(
+    plan: _SurfaceInitializationPlan, wiki_dir: Path, removed: int, *, applicable: bool = True,
+):
+    return size_guards(
+        "surfaces", plan.created_pages + removed, len(collect_wiki_pages(wiki_dir)),
+        maximum=MAX_SURFACE_CREATED_PAGES, ratio=MAX_SURFACE_CREATED_RATIO,
+        minimum_prior=MIN_PAGES_FOR_SURFACE_RATIO_GUARD, applicable=applicable,
+    )
+
+
 def _large_surface_message(
     plan: _SurfaceInitializationPlan,
     wiki_dir: Path,
     *,
     removed_pages: int = 0,
 ) -> str | None:
-    created = plan.created_pages
-    affected = created + removed_pages
-    if affected > MAX_SURFACE_CREATED_PAGES:
-        if removed_pages:
-            action = (
-                f"affect {affected} page(s) ({created} create, {removed_pages} remove)"
-            )
-        else:
-            action = f"create {created} page(s)"
-        return (
-            f"surface update would {action}, which exceeds "
-            f"the safety limit of {MAX_SURFACE_CREATED_PAGES}."
-        )
-    current_pages = len(collect_wiki_pages(wiki_dir))
-    if current_pages >= MIN_PAGES_FOR_SURFACE_RATIO_GUARD:
-        ratio = affected / current_pages
-        if ratio > MAX_SURFACE_CREATED_RATIO:
-            percent = int(ratio * 100)
-            limit = int(MAX_SURFACE_CREATED_RATIO * 100)
-            action = (
-                f"affect {affected} page(s) ({created} create, {removed_pages} remove)"
-                if removed_pages
-                else f"create {created} page(s)"
-            )
-            return (
-                f"surface update would {action} against "
-                f"{current_pages} current wiki page(s) ({percent}%), which exceeds "
-                f"the {limit}% safety limit."
-            )
-    return None
-
-
-def _exit_if_large_unforced_surface_plan(
-    options: _SyncRunOptions,
-    plan: _SurfaceInitializationPlan,
-    *,
-    removed_pages: int = 0,
-) -> None:
-    message = _large_surface_message(
-        plan,
-        options.wiki_dir,
-        removed_pages=removed_pages,
+    return _size_message(
+        _surface_guards(plan, wiki_dir, removed_pages), created=plan.created_pages, removed=removed_pages,
     )
-    if not message or options.force or options.dry_run:
-        return
-    emit(f"Error: {message}", stream="stderr")
-    emit(_sync_preview_hint(options), stream="stderr")
-    raise SyncAborted(1)
 
 
-def _print_dry_run_plan(
-    options: _SyncRunOptions,
-    diff: "SyncDiff",
-    application_diff: "SyncDiff",
-    plan: _SurfaceInitializationPlan,
-    infrastructure_plan: InfrastructureSyncPlan,
-    source_selection_prune: SourceSelectionPruneResult,
-    manifest: SyncManifest,
-    *,
-    seed_manifest: bool,
-    repair_only: bool,
-    runtime_provenance_changed: bool,
-    generator_refresh_required: bool = False,
-    prior_generator_version: str | None = None,
-    evidence_refresh_sources: tuple[str, ...] = (),
-) -> bool:
+def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGuardPlan:
+    """Classify the effective application diff before either staging or writing."""
+    manifest, diff = prepared.manifest, prepared.application_diff
+    surfaces, infrastructure = prepared.surface_plan, prepared.infrastructure_plan
+    prune, modules = prepared.source_selection_prune, prepared.module_retirement_plan
+    removed = len(prune.deselected_surface_page_paths)
+    ordinary = not prepared.seed_manifest and not prepared.repair_only
+    sources_active = ordinary and (
+        not options.initialize_surfaces
+        or (prepared.runtime_basis_refresh and prepared.generator_refresh_required)
+    )
+    transitions = prepared.page_transitions
+    transfers = sum(
+        item.previous_owner is not None and item.previous_owner != item.owner
+        for item in transitions.transitions
+    ) if transitions else 0
+    selection_changed = (
+        manifest.generation_inputs.get("source_selection") != prepared.source_snapshot.source_selection_identity
+        or manifest.generation_inputs.get("source_selection_inputs") != prepared.source_snapshot.source_selection_inputs
+    )
+    prior_entities = read_entity_retirement_state(manifest.generation_inputs)
+    retired_entities = read_entity_retirement_state(surfaces.generation_inputs).keys() - prior_entities.keys()
+    checks = (
+        *_source_guards(diff, manifest, applicable=sources_active),
+        *_infrastructure_guards(infrastructure, applicable=ordinary and not options.initialize_surfaces),
+        *_surface_guards(surfaces, options.wiki_dir, removed, applicable=not prepared.seed_manifest),
+        SyncGuard("surfaces", "surface-retirement", "destructive", removed),
+        SyncGuard("surfaces", "authored-behavior", "protected", len(surfaces.protected_retirement_paths),
+                  next_action="preserve-authored-content"),
+        SyncGuard("modules", "module-retirement", "destructive", len(modules.candidates)),
+        SyncGuard("modules", "edited-module", "protected", modules.edited, next_action="preserve-authored-content"),
+        SyncGuard("modules", "missing-body-evidence", "ownership", modules.unverified,
+                  unknown="generated-body" if modules.unverified else None, next_action="restore-evidence"),
+        SyncGuard("entities", "entity-retirement", "destructive", len(retired_entities)),
+        SyncGuard("sources", "source-removal", "destructive", len(diff.removed_files)),
+        SyncGuard("sources", "historical-retirement", "destructive", len(options.retire_missing_sources)),
+        SyncGuard("sources", "source-deselection", "destructive", len(prune.deselected_source_paths)),
+        SyncGuard("pages", "page-deselection", "destructive", len(prune.deselected_page_paths)),
+        SyncGuard("pages", "owner-transfer", "migration", transfers),
+        SyncGuard("pages", "page-move", "migration", len(transitions.staged_moves) if transitions else 0),
+        SyncGuard("infrastructure", "infrastructure-deselection", "destructive", len(infrastructure.deselected_records)),
+        SyncGuard("infrastructure", "infrastructure-removal", "destructive", len(infrastructure.removed_sources)),
+        SyncGuard("infrastructure", "infrastructure-move", "migration", len(infrastructure.moved_sources)),
+        SyncGuard("infrastructure", "infrastructure-cleanup", "destructive", len(infrastructure.cleanup_moved_pages)),
+        SyncGuard("policy", "source-selection", "policy", int(selection_changed), next_action="review-policy"),
+        SyncGuard("policy", "surface-policy", "policy", int(surfaces.policy_changed), next_action="review-policy"),
+        SyncGuard("policy", "discard-semantics", "protected", int(not options.preserve_semantic),
+                  next_action="preserve-authored-content"),
+        SyncGuard("generator", "generator-change", "migration", int(prepared.generator_refresh_required)),
+        SyncGuard("generator", "generation-profile", "migration", int(prepared.generation_profile_changed)),
+        SyncGuard("manifest", "manifest-seed", "migration", int(prepared.seed_manifest)),
+        SyncGuard("manifest", "manifest-repair", "invalid", int(prepared.repair_only), next_action="repair-manifest"),
+    )
+    plan = SyncGuardPlan(checks, surfaces.created_pages, removed)
+    if not prepared.seed_manifest and prepared.committed_state.artifacts is None:
+        plan = plan.failed("storage", "unverified-storage", "committed-artifacts", "restore-evidence")
+    return plan
+
+
+def _print_dry_run_plan(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> bool:
+    diff, application_diff = prepared.diff, prepared.application_diff
+    plan, infrastructure_plan = prepared.surface_plan, prepared.infrastructure_plan
+    source_selection_prune = prepared.source_selection_prune
+    evidence_refresh_sources = prepared.evidence_refresh_sources
     emit("\nSync dry-run plan:")
     source_label = (
         "deferred source files" if options.initialize_surfaces else "source files"
@@ -2354,11 +2390,11 @@ def _print_dry_run_plan(
         and surface in plan.requested_surfaces
     ]
     emit(f"  policy updates: {', '.join(policy_names) or 'none'}")
-    if seed_manifest:
+    if prepared.seed_manifest:
         emit("  manifest: seed from the current source inventory")
     emit(
         "  runtime provenance: "
-        f"{'update' if runtime_provenance_changed else 'unchanged'}"
+        f"{'update' if prepared.runtime_provenance_changed else 'unchanged'}"
     )
     generator_refresh_count = len(
         _affected_source_files(application_diff) - _affected_source_files(diff) - set(evidence_refresh_sources)
@@ -2366,8 +2402,8 @@ def _print_dry_run_plan(
     emit(f"  generator refresh sources: {generator_refresh_count}")
     for line in _sync_guard_detail_lines(
         diff, application_diff, infrastructure_plan,
-        generator_refresh_required=generator_refresh_required,
-        prior_generator_version=prior_generator_version,
+        generator_refresh_required=prepared.generator_refresh_required,
+        prior_generator_version=prepared.prior_generator_version,
         evidence_refresh_sources=evidence_refresh_sources,
         source_selection_prune=source_selection_prune,
         infrastructure_deferred=bool(options.initialize_surfaces),
@@ -2388,28 +2424,8 @@ def _print_dry_run_plan(
         MANIFEST_FILENAME,
     ]
     emit(f"  ancillary files considered: {', '.join(ancillary)}")
-    source_requires_force = (
-        (not options.initialize_surfaces or generator_refresh_count > 0)
-        and not seed_manifest
-        and not repair_only
-        and (
-            _large_diff_message(application_diff, manifest) is not None
-            or (
-                not options.initialize_surfaces
-                and _large_infrastructure_message(infrastructure_plan) is not None
-            )
-        )
-    )
-    surface_requires_force = (
-        not seed_manifest
-        and _large_surface_message(
-            plan,
-            options.wiki_dir,
-            removed_pages=len(source_selection_prune.deselected_surface_page_paths),
-        )
-        is not None
-    )
-    requires_force = source_requires_force or surface_requires_force or bool(plan.protected_retirement_paths or diff.module_retirements)
+    assert prepared.guard_plan is not None
+    requires_force = prepared.guard_plan.requires_force
     emit(f"  requires --force: {'yes' if requires_force else 'no'}")
     emit("DRY-RUN: no files modified.")
     return requires_force
@@ -3096,12 +3112,11 @@ def _exit_if_large_unforced_diff(
     prior_generator_version: str | None = None,
     evidence_refresh_sources: tuple[str, ...] = (),
     source_selection_prune: SourceSelectionPruneResult | None = None,
+    checks: Iterable[SyncGuard] | None = None,
 ) -> None:
-    large_diff_message = _large_diff_message(diff, manifest) or (
-        _large_infrastructure_message(infrastructure_plan)
-        if include_infrastructure
-        else None
-    )
+    if checks is None:
+        checks = (*_source_guards(diff, manifest), *_infrastructure_guards(infrastructure_plan, applicable=include_infrastructure))
+    large_diff_message = _size_message(check for check in checks if check.dimension != "surfaces")
     if not large_diff_message or options.force:
         return
 
@@ -3119,7 +3134,7 @@ def _exit_if_large_unforced_diff(
     _print_cache_stats(
         inventory_result.cache_stats, enabled=options.cache_stats_enabled
     )
-    raise SyncAborted(1)
+    raise _GuardRefusal(1)
 
 
 @observed_phase("page_application")
@@ -4365,9 +4380,13 @@ def _prepare_sync_run(
     generation_inputs = historical_plan.plan_retirement(
         options, manifest, committed_state, source_snapshot, inventory, generated_plan, generation_inputs
     )
-    diff.module_retirements = module_retirement.plan(
+    retirement_plan = module_retirement.plan(
         options, manifest, committed_state, source_snapshot, inventory, generated_plan, generation_inputs,
     )
+    # An ordinary apply still deprecates missing modules. Only explicit manual
+    # force or a disposable preview may put candidates on the removal path.
+    if options.force or options.dry_run:
+        diff.module_retirements = retirement_plan.candidates
     surface_plan = _build_surface_initialization_plan(
         options,
         manifest,
@@ -4510,6 +4529,16 @@ def _prepare_sync_run(
                 options, source_snapshot, manifest, surface_plan.generation_inputs,
             ) != cached_analysis["input_key"]:
                 raise sync_analysis_cache.SyncAnalysisMutationError("analysis inputs changed during cached sync")
+            if retirement_plan.candidates or retirement_plan.edited or retirement_plan.unverified:
+                # The default command can leave a deprecated module in place and
+                # reuse its artifacts. Preserve the same proposed removals as preview.
+                inputs = _GuardInputs(
+                    manifest=manifest, source_snapshot=source_snapshot, application_diff=diff,
+                    surface_plan=surface_plan, infrastructure_plan=infrastructure_plan,
+                    source_selection_prune=source_selection_prune, module_retirement_plan=retirement_plan,
+                    committed_state=committed_state,
+                )
+                return replace(reused, guard_plan=_sync_guard_plan(options, inputs))
             return reused
     graph_options = options
     graph_plan = surface_plan
@@ -4668,6 +4697,11 @@ def _prepare_sync_run(
         generator_refresh_required=generator_refresh_required,
         evidence_refresh_sources=evidence_refresh_sources,
         runtime_basis_refresh=runtime_basis_refresh,
+        generation_profile_changed=(
+            prior_runtime_provenance is not None
+            and prior_runtime_provenance.generation_options_hash != current_generation_options_hash
+        ),
+        module_retirement_plan=retirement_plan,
         log_missing=not (options.wiki_dir / canonical_path(PageKind.LOG)).is_file(),
         prior_generator_version=(
             prior_runtime_provenance.generator_version if prior_runtime_provenance is not None else None
@@ -5476,21 +5510,7 @@ def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun)
             stream="stderr",
         )
         raise SyncAborted(2)
-    requires_force = _print_dry_run_plan(
-        options,
-        prepared.diff,
-        prepared.application_diff,
-        prepared.surface_plan,
-        prepared.infrastructure_plan,
-        prepared.source_selection_prune,
-        prepared.manifest,
-        seed_manifest=prepared.seed_manifest,
-        repair_only=prepared.repair_only,
-        runtime_provenance_changed=prepared.runtime_provenance_changed,
-        generator_refresh_required=prepared.generator_refresh_required,
-        prior_generator_version=prepared.prior_generator_version,
-        evidence_refresh_sources=prepared.evidence_refresh_sources,
-    )
+    requires_force = _print_dry_run_plan(options, prepared)
     live_root = options.wiki_dir.absolute()
 
     def ignore_runtime_locks(directory, names):
@@ -5622,49 +5642,50 @@ def _enforce_sync_write_safety(
 ) -> None:
     """Require write authorization before a prepared sync can mutate the wiki."""
 
+    guards = prepared.guard_plan
+    assert guards is not None
+    if options.force:
+        return
+    if prepared.diff.module_retirements:
+        # A disposable preview may contain exact preimages for a deletion. A
+        # live run must have independently selected the manual removal path.
+        raise SourceRetirementError("Module retirement requires a fresh, explicitly authorized sync.")
     protected = prepared.surface_plan.protected_retirement_paths
-    if protected and not options.force:
+    if protected:
         displayed = ", ".join(protected[:5])
         if len(protected) > 5:
             displayed += f", and {len(protected) - 5} more"
-        raise GeneratedSurfacePruneError(
-            "refusing to remove stale generated page(s) with human-authored "
+        emit(
+            "Error: refusing to remove stale generated page(s) with human-authored "
             f"Behavior: {displayed}. Archive or remove the pages explicitly, "
             "or re-run with `llm-wiki sync --force` to authorize removal.\n"
-            + _sync_preview_hint(options)
+            + _sync_preview_hint(options),
+            stream="stderr",
         )
-    if (
-        (
-            not options.initialize_surfaces
-            or (
-                prepared.runtime_basis_refresh
-                and prepared.generator_refresh_required
-            )
-        )
-        and not prepared.seed_manifest
-        and not prepared.repair_only
-    ):
-        _exit_if_large_unforced_diff(
-            options,
-            prepared.application_diff,
-            prepared.manifest,
-            prepared.inventory_result,
-            prepared.infrastructure_plan,
-            include_infrastructure=not bool(options.initialize_surfaces),
-            source_diff=prepared.diff,
-            generator_refresh_required=prepared.generator_refresh_required,
-            prior_generator_version=prepared.prior_generator_version,
-            evidence_refresh_sources=prepared.evidence_refresh_sources,
-            source_selection_prune=prepared.source_selection_prune,
-        )
-    if not prepared.seed_manifest:
-        _exit_if_large_unforced_surface_plan(
-            options,
-            prepared.surface_plan,
-            removed_pages=len(
-                prepared.source_selection_prune.deselected_surface_page_paths
-            ),
-        )
+        raise _GuardRefusal(2)
+    _exit_if_large_unforced_diff(
+        options,
+        prepared.application_diff,
+        prepared.manifest,
+        prepared.inventory_result,
+        prepared.infrastructure_plan,
+        include_infrastructure=not bool(options.initialize_surfaces),
+        source_diff=prepared.diff,
+        generator_refresh_required=prepared.generator_refresh_required,
+        prior_generator_version=prepared.prior_generator_version,
+        evidence_refresh_sources=prepared.evidence_refresh_sources,
+        source_selection_prune=prepared.source_selection_prune,
+        checks=guards.checks,
+    )
+    message = _size_message(
+        (check for check in guards.checks if check.dimension == "surfaces"),
+        created=prepared.surface_plan.created_pages,
+        removed=len(prepared.source_selection_prune.deselected_surface_page_paths),
+    )
+    if message:
+        emit(f"Error: {message}", stream="stderr")
+        emit(_sync_preview_hint(options), stream="stderr")
+        raise _GuardRefusal(1)
 
 
 def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=False) -> SyncResult:
@@ -5724,6 +5745,11 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
     from llm_wiki_engine.sync_recovery import capture_new_sync_pages, SyncRecoveryError
 
     try:
+        guards = _sync_guard_plan(options, prepared)
+        prepared = replace(prepared, guard_plan=guards)
+        recorder = _OUTCOME.get()
+        if recorder is not None:
+            recorder.guard_plan = guards
         if prepared.repair_boundary is not None:
             emit(f"Scoped evidence repair: {len(options.repair_paths)} selected source(s); "
                   f"full analysis used {len(prepared.inventory)} inventory file(s). "
@@ -5761,12 +5787,33 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
             _execute_prepared_sync(options, prepared)
     except (GeneratedSurfacePruneError, SyncOwnershipError, SourceRetirementError, sync_analysis_cache.SyncAnalysisMutationError, SyncRecoveryError, ScopedRepairError, MarkdownEncodingError) as exc:
         emit(f"Error: {exc}", stream="stderr")
-        raise SyncAborted(2)
+        raise SyncAborted(2) from exc
 
 
 def run(args) -> None:
     """CLI entry point: sync from argparse options, exiting like the command."""
     run_request(sync_request_from_args(args))
+
+
+def _failed_guard_plan(plan: SyncGuardPlan | None, exc: BaseException) -> SyncGuardPlan:
+    """Keep earlier observations on failure. Never infer a clean plan from a stop."""
+    from llm_wiki_engine.knowledge_artifacts import KnowledgeArtifactError
+    from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+    from llm_wiki_engine.sync_recovery import SyncRecoveryError
+
+    if isinstance(exc, _GuardRefusal) and plan is not None:
+        return plan
+    plan = plan or SyncGuardPlan(())
+    if isinstance(exc, SyncAborted) and exc.__cause__ is not None:
+        exc = exc.__cause__
+    if isinstance(exc, SourceSelectionError):
+        return plan.failed("policy", "invalid-selection", "effective-policy", "restore-policy")
+    if isinstance(exc, (GovernanceError, SyncOwnershipError, GeneratedSurfacePruneError, MaintenanceProtocolError)):
+        return plan.failed("ownership", "unverified-owner", "write-authority", "restore-ownership")
+    if isinstance(exc, (KnowledgeArtifactError, KnowledgeStorageError, SyncRecoveryError, OSError)):
+        return plan.failed("storage", "storage-failure", "storage-integrity", "restore-storage")
+    return plan.failed("invalid", "sync-incomplete", "valid-sync-inputs", "resolve-diagnostics")
 
 
 def execute_sync(request: SyncRequest) -> SyncOutcome:
@@ -5785,12 +5832,18 @@ def execute_sync(request: SyncRequest) -> SyncOutcome:
             try:
                 run_request(request)
             except PathValidationError as exc:
-                raise SyncRequestError(str(exc), exit_code=1) from exc
+                raise SyncRequestError(str(exc), exit_code=1, guard_plan=_failed_guard_plan(recorder.guard_plan, exc)) from exc
             except SyncRequestAborted as exc:
-                raise SyncRequestError(errors.error_text() or "invalid sync request", exit_code=_exit_code(exc)) from exc
+                raise SyncRequestError(errors.error_text() or "invalid sync request", exit_code=_exit_code(exc),
+                                       guard_plan=_failed_guard_plan(recorder.guard_plan, exc)) from exc
             except SyncAborted as exc:
                 code = _exit_code(exc)
-                raise SyncError(errors.error_text() or f"sync stopped with status {code}", exit_code=code) from exc
+                raise SyncError(errors.error_text() or f"sync stopped with status {code}", exit_code=code,
+                                guard_plan=_failed_guard_plan(recorder.guard_plan, exc)) from exc
+            except (ValueError, OSError) as exc:
+                # Preserve the typed policy/storage failures translated by the public API.
+                setattr(exc, "guard_plan", _failed_guard_plan(recorder.guard_plan, exc))
+                raise
     finally:
         _OUTCOME.reset(token)
     result = recorder.result
@@ -5801,6 +5854,7 @@ def execute_sync(request: SyncRequest) -> SyncOutcome:
         regenerated_evidence_pages=() if result is None else tuple(sorted(result.regenerated_evidence_page_paths)),
         storage_cleanup=recorder.storage_cleanup,
         historical_release=recorder.historical_release,
+        guard_plan=recorder.guard_plan,
     )
 
 
@@ -5829,12 +5883,18 @@ def run_request(request: SyncRequest) -> None:
         refusal = ownership_write_refusal(".")
         if refusal is not None:
             emit(f"Error: {refusal}", stream="stderr")
-            raise SyncAborted(2)
+            raise SyncAborted(2) from SyncOwnershipError(refusal)
     release = None
     try:
         with maintenance_write_operation(options.wiki_dir, dry_run=options.dry_run) as basis:
             if options.release_historical_pages:
                 from .historical_release import run_release
+                recorder = _OUTCOME.get()
+                if recorder is not None:
+                    recorder.guard_plan = SyncGuardPlan((
+                        SyncGuard("pages", "historical-release", "protected", len(options.release_historical_pages),
+                                  next_action="review-release-digest"),
+                    ), 0, 0)
                 try:
                     release = run_release(options, basis)
                 except MaintenanceProtocolError:
@@ -5846,7 +5906,7 @@ def run_request(request: SyncRequest) -> None:
                 _run_sync_options(options, basis)
     except MaintenanceProtocolError as exc:
         emit(f"Error: {exc}", stream="stderr")
-        raise SyncAborted(2)
+        raise SyncAborted(2) from exc
     if release is not None:
         emit(f"Historical release digest: {release['digest']}")
         emit(f"Historical release {'preview' if options.dry_run else 'applied'} for {len(release['pages'])} page(s).")
@@ -5955,11 +6015,14 @@ def _run_sync_options(options, write_basis=None) -> None:
         ScopedRepairError,
     ) as exc:
         emit(f"Error: {exc}", stream="stderr")
-        raise SyncAborted(2)
+        raise SyncAborted(2) from exc
     if prepared is None:
         return
     if isinstance(prepared, _ReusedSync):
         sync_analysis_cache.report_capture(options, "skipped", "unchanged-knowledge")
+        recorder = _OUTCOME.get()
+        if recorder is not None:
+            recorder.guard_plan = prepared.guard_plan
         _record_outcome("up-to-date")
         _print_sync_artifact_actions(prepared.artifacts)
         emit(

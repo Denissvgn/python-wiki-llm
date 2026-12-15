@@ -292,6 +292,7 @@ PRODUCT_SERVICES = frozenset(
         "skills",
         "storage_usage",
         "sync_generated_sections",
+        "sync_guards",
         "sync_runtime",
         "sync_service",
         "team",

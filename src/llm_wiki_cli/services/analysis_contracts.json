@@ -226,6 +226,7 @@
     "services/sync_analysis_cache.py",
     "services/sync_analysis_storage.py",
     "services/sync_generated_sections.py",
+    "services/sync_guards.py",
     "services/sync_runtime.py",
     "services/sync_service.py",
     "services/sync_transition_execution.py",

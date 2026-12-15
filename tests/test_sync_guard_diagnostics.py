@@ -19,6 +19,8 @@ from llm_wiki_engine.knowledge_evidence import normalize_module_observation
 from llm_wiki_cli.services import knowledge_orchestration
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
 from llm_wiki_cli.services.sync_analysis import SyncDiff, compute_sync_diff
+from llm_wiki_cli.services import sync_runtime
+from llm_wiki_cli.services.sync_guards import SyncGuardPlan
 from llm_wiki_engine.sync_manifest import SourceSelectionPruneResult, SyncManifest
 
 
@@ -126,6 +128,57 @@ def test_diagnosis_does_not_change_count_or_ratio_boundaries(count, total, block
     diff = SyncDiff(changed_files=[f'src/f{i:03}.py' for i in range(count)])
     manifest = SyncManifest(sources={f'src/f{i:03}.py': {} for i in range(total)})
     assert (sync_cmd._large_diff_message(diff, manifest) is not None) is blocked
+
+
+@pytest.mark.parametrize(("affected", "prior", "count", "ratio"), [
+    (9, 9, False, False), (3, 10, False, False), (4, 10, False, True),
+    (30, 100, False, False), (31, 100, False, True), (50, 100, False, True),
+    (50, 300, False, False), (51, 300, True, False), (51, 100, True, True),
+    (31, 101, False, True),  # 30% in the human-readable diagnostic
+])
+def test_independent_planning_boundaries(affected, prior, count, ratio, tmp_path, monkeypatch):
+    baseline = {f"file{i}": {} for i in range(prior)}
+    paths = [f"file{i}" for i in range(affected)]
+    # Split the surface count between removals and creations. Keep the two
+    # independent prior inventories explicit, even when they have equal sizes.
+    surface = sync_runtime._SurfaceInitializationPlan(
+        surfaces={}, policy_changed=False, flow_entries=(), new_flow_entries=(),
+        excluded_flow_tests=0, dependency_inventory={}, dependency_analysis=None,
+        dependency_target_pages=(), new_dependency_pages=(), requested_surfaces=frozenset(),
+        new_workflow_page_paths=tuple(paths[1:]),
+    )
+    monkeypatch.setattr(sync_runtime, "collect_wiki_pages", lambda wiki_dir: list(baseline))
+    for absolute, relative in (
+        sync_runtime._source_guards(SyncDiff(changed_files=paths), SyncManifest(sources=baseline)),
+        sync_runtime._infrastructure_guards(_infrastructure(prior_sources=baseline, changed_sources=tuple(paths))),
+        sync_runtime._surface_guards(surface, tmp_path, removed=1),
+    ):
+        assert absolute.numerator == relative.numerator == affected
+        assert relative.denominator == prior and relative.applicable == (prior >= 10)
+        assert absolute.threshold == 50 and relative.threshold == 30
+        assert absolute.triggered is count and relative.triggered is ratio
+        plan = SyncGuardPlan((absolute, relative))
+        assert plan.size_only == (count or ratio)
+        assert plan.requires_force == (count or ratio)
+        if count and ratio:
+            assert plan.uncovered_reasons({absolute.guard: affected}) == (relative,)
+            assert plan.uncovered_reasons({relative.guard: 51}) == (absolute,)
+            assert not plan.uncovered_reasons({absolute.guard: affected, relative.guard: 51})
+            assert plan.uncovered_reasons({absolute.guard: True, relative.guard: 50}) == plan.reasons
+
+
+def test_size_measurements_keep_distinct_prior_counts_and_deferred_guards():
+    diff = SyncDiff(changed_files=["a.py"], metadata_only_files=["b.py"], removed_files=["old.py"],
+                    moved_entities={"Item": ("old.py", "new.py")}, renamed_module_pages={"new.py": ("old", "new")})
+    manifest = SyncManifest(sources={f"f{i}.py": {} for i in range(10)})
+    infra = _infrastructure(changed_sources=("a.yml", "b.yml", "c.yml", "d.yml"),
+                            prior_sources={f"f{i}.yml": {} for i in range(30)})
+    _, source_ratio = sync_runtime._source_guards(diff, manifest)
+    _, infrastructure_ratio = sync_runtime._infrastructure_guards(infra)
+    assert source_ratio.numerator == infrastructure_ratio.numerator == 4
+    assert source_ratio.triggered and not infrastructure_ratio.triggered
+    _, deferred = sync_runtime._source_guards(diff, manifest, applicable=False)
+    assert not deferred.applicable and not deferred.triggered and deferred.numerator == 4
 
 
 @pytest.mark.parametrize('category', ['new_files', 'changed_files', 'metadata_only_files', 'removed_files'])
