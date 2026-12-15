@@ -10,8 +10,11 @@ from typing import Any
 
 from . import analysis_capture
 from llm_wiki_engine import analysis_compatibility as ac
-from llm_wiki_engine.contracts import SECTION_OWNERSHIP_EXTENSION_KEY
+from llm_wiki_engine.contracts import SECTION_OWNERSHIP_EXTENSION_KEY, TYPED_GRAPH_EXTENSION_KEY
 from llm_wiki_engine.knowledge_artifacts import KnowledgeCommitPlan, validate_knowledge_artifacts
+from llm_wiki_engine.knowledge_envelope import INVENTORY_HASH_EXTENSION, hash_inventory
+from llm_wiki_engine.knowledge_evidence import MODULE_OBSERVATION_SCOPE, semantic_hash_for_file
+from llm_wiki_engine.knowledge_graph import KnowledgeGraphError, validate_typed_graph
 from llm_wiki_engine.knowledge_model import knowledge_index_to_payload
 from llm_wiki_engine.knowledge_storage import canonical_bytes
 from .knowledge_reuse import implementation_hash, wiki_input_hashes
@@ -134,6 +137,25 @@ def _check_maintenance_requalification(left, right, record_id, captures):
              "producer requalification changed review history or mapping")
 
 
+def _rebind_graph_inventory_for_comparison(before, after, prior_hash, current_hash):
+    prior = before["extensions"].get(TYPED_GRAPH_EXTENSION_KEY)
+    current = after["extensions"].get(TYPED_GRAPH_EXTENSION_KEY)
+    if prior is None or current is None:
+        return  # The full extension comparison still checks graph presence.
+    for graph, expected_hash in ((prior, prior_hash), (current, current_hash)):
+        try:
+            inputs = validate_typed_graph(graph)["input_hashes"]
+        except KnowledgeGraphError:
+            inputs = {}
+        _require(inputs.get("inventory") == expected_hash,
+                 "typed graph commitments differ from the checked inventories")
+
+    # Validation verifies both aggregate hashes. Only these two derived values
+    # may differ when the checked inventory gains the selected exports.
+    current["input_hashes"]["inventory"] = prior_hash
+    current["input_hashes"]["aggregate"] = prior["input_hashes"]["aggregate"]
+
+
 @dataclass(frozen=True)
 class ScopedRepairBoundary:
     """Original global inputs and the only concept pages allowed to change."""
@@ -172,6 +194,31 @@ class ScopedRepairBoundary:
         _require(all(candidate[k] == v for k, v in self.markdown_hashes.items() if k not in allowed),
                  "unselected Markdown bytes changed")
 
+    def _historical_js_entries_without_exports(self) -> dict[str, dict[str, Any]]:
+        # A previously invalid JS module can gain named exports while its
+        # bytes stay fixed. Reproduce the committed full hash by removing
+        # only that formerly absent field on selected modules.
+        p = self.prepared_inputs
+        entries = {}
+        for page in self.pages:
+            baseline = p.manifest.evidence_baselines.get(page)
+            if baseline is None or baseline.unknown_reason != "invalid-inventory-shape":
+                continue
+            basis = baseline.basis
+            if (basis is None or basis.scope != MODULE_OBSERVATION_SCOPE
+                    or basis.extractor_ref != "llm-wiki/extractor/javascript"
+                    or basis.source_path not in self.paths
+                    or basis.source_content_hash != p.source_snapshot.captured_content_hashes.get(basis.source_path)):
+                continue
+            entry = p.inventory[basis.source_path]
+            exports = entry.get("exports")
+            if (entry.get("language") != "javascript" or not isinstance(exports, list) or not exports
+                    or any(not isinstance(name, str) or not name.strip() or name in {"*", "=", "default"}
+                           for name in exports)):
+                continue
+            entries[basis.source_path] = {key: value for key, value in entry.items() if key != "exports"}
+        return entries
+
     def validate_plan(self, plan: KnowledgeCommitPlan) -> None:
         """Verify the full candidate, including globals, before root publication."""
         p = self.prepared_inputs
@@ -196,6 +243,19 @@ class ScopedRepairBoundary:
         _require(canonical_bytes(asdict(new.bundle.producer)) == canonical_bytes(asdict(self.producer)),
                  "candidate producer differs from the checked current analysis")
         before, after = (json.loads(json.dumps(knowledge_index_to_payload(k))) for k in (old, new))
+        before_snapshot = before["bundle"]["snapshot"]["extensions"]
+        after_snapshot = after["bundle"]["snapshot"]["extensions"]
+        current_hash = hash_inventory(p.inventory)
+        _require(after_snapshot.get(INVENTORY_HASH_EXTENSION) == current_hash,
+                 "candidate inventory differs from the checked current analysis")
+        prior_hash = before_snapshot[INVENTORY_HASH_EXTENSION]
+        historical_js_entries = {}
+        if prior_hash != current_hash:
+            historical_js_entries = self._historical_js_entries_without_exports()
+            _require(hash_inventory(p.inventory | historical_js_entries) == prior_hash,
+                     "global source, options or repository basis changed")
+            after_snapshot[INVENTORY_HASH_EXTENSION] = prior_hash
+            _rebind_graph_inventory_for_comparison(before, after, prior_hash, current_hash)
         # The checked full analysis owns the new producer. It may requalify
         # identical known observations, never launder changed or unknown ones.
         # Revision and snapshot roots are transaction metadata. All other
@@ -239,6 +299,15 @@ class ScopedRepairBoundary:
                  + ", ".join(json.dumps(key[:128]) for key in sorted(changed)[:3]))
         left_manifest, right_manifest = (json.loads(json.dumps(m.to_payload()))
                                          for m in (p.manifest, plan.committed_manifest))
+        for path, entry in historical_js_entries.items():
+            prior_semantic_hash = semantic_hash_for_file(entry)
+            current_semantic_hash = semantic_hash_for_file(p.inventory[path])
+            prior_source = left_manifest["sources"][path]
+            current_source = right_manifest["sources"].get(path, {})
+            _require(prior_source.get("semantic_hash") == prior_semantic_hash
+                     and current_source.get("semantic_hash") == current_semantic_hash,
+                     "selected source semantic commitments differ from the checked inventories")
+            current_source["semantic_hash"] = prior_semantic_hash
         left_state, right_state = left_manifest["maintenance_state"], right_manifest["maintenance_state"]
         _require(left_state is not None and right_state is not None, "maintenance custody disappeared")
         assert left_state is not None and right_state is not None
