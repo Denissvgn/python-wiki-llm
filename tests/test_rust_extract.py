@@ -628,10 +628,10 @@ class TestRustExtractor:
         methods = tmp_path / "methods.rs"
         methods.write_text(methods.read_text(encoding="utf-8").replace("greet", "welcome"), encoding="utf-8")
         renamed = check(["welcome"])
-        assert renamed.cache_stats.changed == 1
+        assert renamed.cache_stats is not None and renamed.cache_stats.changed == 1
         methods.unlink()
         deleted = check([])
-        assert deleted.cache_stats.deleted == 1
+        assert deleted.cache_stats is not None and deleted.cache_stats.deleted == 1
         assert set(deleted.inventory) == {"models.rs"}
 
     def test_shallow_impl_methods_as_functions(self, tmp_path):

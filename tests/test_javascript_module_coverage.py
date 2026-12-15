@@ -261,10 +261,10 @@ def test_cached_module_edits_are_reextracted(project, helper, suffix):
     assert "added" in {f["name"] for f in changed.inventory[path]["functions"]}
     methods.write_text("export function Welcome() { return 1; }\n")
     renamed = read(["Welcome"])
-    assert renamed.cache_stats.changed == 1
+    assert renamed.cache_stats is not None and renamed.cache_stats.changed == 1
     methods.unlink()
     deleted = read([])
-    assert deleted.cache_stats.deleted == 1
+    assert deleted.cache_stats is not None and deleted.cache_stats.deleted == 1
 
 
 def test_discovery_keeps_bundle_and_worktree_out_of_inventory(project, helper):
