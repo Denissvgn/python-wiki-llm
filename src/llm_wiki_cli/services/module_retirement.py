@@ -61,6 +61,40 @@ def body_records(manifest, rendered, prior):
 
 
 @dataclass(frozen=True)
+class DeselectedPageEvidence:
+    """Whole-body evidence for concept pages leaving the selected scope."""
+
+    edited: int = 0
+    unverified: int = 0
+
+
+def _matches_generated_body(manifest, path, raw, row):
+    body = raw.removeprefix(_HEADER) if path in manifest.tombstones else raw
+    return sha256_bytes(body) == row["body_hash"]
+
+
+def inspect_deselections(wiki_dir, manifest, committed, paths) -> DeselectedPageEvidence:
+    """Inspect prior mappings before pruning. This does not select pages for deletion."""
+    if not paths:
+        return DeselectedPageEvidence()
+    committed.require_for(wiki_dir)
+    records = body_records(manifest, {}, committed.artifacts)
+    edited = unverified = 0
+    with StorageReadSession(wiki_dir).phase() as reader:
+        for path in paths:
+            if not (wiki_dir / path).is_file():
+                continue
+            row = records.get(path)
+            if row is None:
+                # Entity pages and legacy modules may lack a full renderer
+                # commitment. Membership alone cannot establish authorship.
+                unverified += 1
+            elif not _matches_generated_body(manifest, path, reader.read(path, MAX_EXPANDED_BYTES), row):
+                edited += 1
+    return DeselectedPageEvidence(edited, unverified)
+
+
+@dataclass(frozen=True)
 class ModuleRetirementPlan:
     """Potential removals and retained pages, independent of write permission."""
 
@@ -106,8 +140,7 @@ def plan(options, manifest, committed, snapshot, inventory, transitions, generat
                          "and wiki snapshot, run sync --rebuild-knowledge, then preview the deletion again.")
                 continue
             raw = reader.read(path, MAX_EXPANDED_BYTES)
-            body = raw.removeprefix(_HEADER) if path in manifest.tombstones else raw
-            if sha256_bytes(body) != row["body_hash"]:
+            if not _matches_generated_body(manifest, path, raw, row):
                 edited += 1
                 if describe_removals:
                     emit(f"  KEEP module: {path} (page differs from the generated body)")

@@ -1908,6 +1908,7 @@ class _GuardInputs:
     source_selection_prune: SourceSelectionPruneResult
     module_retirement_plan: module_retirement.ModuleRetirementPlan
     committed_state: CommittedKnowledgeState
+    deselected_prose: module_retirement.DeselectedPageEvidence = module_retirement.DeselectedPageEvidence()
     page_transitions: PageTransitionPlan | None = None
     seed_manifest: bool = False
     repair_only: bool = False
@@ -2256,11 +2257,14 @@ def _record_guard_plan(options: _SyncRunOptions, plan: SyncGuardPlan) -> SyncGua
     return plan
 
 
-def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGuardPlan:
+def _sync_guard_plan(
+    options: _SyncRunOptions, prepared: _GuardInputs, *, surfaces_planned: bool = True,
+) -> SyncGuardPlan:
     """Classify the effective application diff before either staging or writing."""
     manifest, diff = prepared.manifest, prepared.application_diff
     surfaces, infrastructure = prepared.surface_plan, prepared.infrastructure_plan
     prune, modules = prepared.source_selection_prune, prepared.module_retirement_plan
+    prose = prepared.deselected_prose
     removed = len(prune.deselected_surface_page_paths)
     ordinary = not prepared.seed_manifest and not prepared.repair_only
     sources_active = ordinary and (
@@ -2278,13 +2282,16 @@ def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGu
     )
     prior_entities = read_entity_retirement_state(manifest.generation_inputs)
     retired_entities = read_entity_retirement_state(surfaces.generation_inputs).keys() - prior_entities.keys()
-    checks = (
-        *_source_guards(diff, manifest, applicable=sources_active),
-        *_infrastructure_guards(infrastructure, applicable=ordinary and not options.initialize_surfaces),
+    surface_checks = (
         *_surface_guards(surfaces, options.wiki_dir, removed, applicable=not prepared.seed_manifest),
         SyncGuard("surfaces", "surface-retirement", "destructive", removed),
         SyncGuard("surfaces", "authored-behavior", "protected", len(surfaces.protected_retirement_paths),
                   next_action="preserve-authored-content"),
+    ) if surfaces_planned else ()
+    checks = (
+        *_source_guards(diff, manifest, applicable=sources_active),
+        *_infrastructure_guards(infrastructure, applicable=ordinary and not options.initialize_surfaces),
+        *surface_checks,
         SyncGuard("modules", "module-retirement", "destructive", len(modules.candidates)),
         SyncGuard("modules", "edited-module", "protected", modules.edited, next_action="preserve-authored-content"),
         SyncGuard("modules", "missing-body-evidence", "ownership", modules.unverified,
@@ -2294,6 +2301,10 @@ def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGu
         SyncGuard("sources", "historical-retirement", "destructive", len(options.retire_missing_sources)),
         SyncGuard("sources", "source-deselection", "destructive", len(prune.deselected_source_paths)),
         SyncGuard("pages", "page-deselection", "destructive", len(prune.deselected_page_paths)),
+        SyncGuard("pages", "edited-deselected-page", "protected", prose.edited,
+                  next_action="preserve-authored-content"),
+        SyncGuard("pages", "unverified-deselected-page", "protected", prose.unverified,
+                  unknown="generated-body" if prose.unverified else None, next_action="restore-evidence"),
         SyncGuard("pages", "owner-transfer", "migration", transfers),
         SyncGuard("pages", "page-move", "migration", len(transitions.staged_moves) if transitions else 0),
         SyncGuard("infrastructure", "infrastructure-deselection", "destructive", len(infrastructure.deselected_records)),
@@ -2309,7 +2320,8 @@ def _sync_guard_plan(options: _SyncRunOptions, prepared: _GuardInputs) -> SyncGu
         SyncGuard("manifest", "manifest-seed", "migration", int(prepared.seed_manifest)),
         SyncGuard("manifest", "manifest-repair", "invalid", int(prepared.repair_only), next_action="repair-manifest"),
     )
-    plan = SyncGuardPlan(checks, surfaces.created_pages, removed)
+    plan = SyncGuardPlan(checks, surfaces.created_pages if surfaces_planned else None,
+                         removed if surfaces_planned else None)
     if not prepared.seed_manifest and prepared.committed_state.artifacts is None:
         plan = plan.failed("storage", "unverified-storage", "committed-artifacts", "restore-evidence")
     return plan
@@ -4256,6 +4268,9 @@ def _prepare_sync_run(
         source_snapshot.source_selection_policy,
         source_snapshot=source_snapshot,
     )
+    deselected_prose = module_retirement.inspect_deselections(
+        options.wiki_dir, baseline_manifest, committed_state, source_selection_prune.deselected_page_paths,
+    )
     baseline_manifest = source_selection_prune.manifest
     if manifest is not None:
         manifest = baseline_manifest
@@ -4456,14 +4471,17 @@ def _prepare_sync_run(
             or prior_runtime_provenance.generator_version != __version__
         )
     )
+    generation_profile_changed = (
+        prior_runtime_provenance is not None
+        and prior_runtime_provenance.generation_options_hash != current_generation_options_hash
+    )
     runtime_provenance_changed = bool(
         not seed_manifest
         and (
             prior_runtime_provenance is None
             or prior_runtime_provenance.source_snapshot_hash
             != current_source_snapshot_hash
-            or prior_runtime_provenance.generation_options_hash
-            != current_generation_options_hash
+            or generation_profile_changed
             or generator_refresh_required
         )
     )
@@ -4486,6 +4504,16 @@ def _prepare_sync_run(
         and not repair_only
         and not seed_manifest
     ):
+        # A generator migration is known before the graph and retirement
+        # projection exist. Keep that evidence without inventing surface counts.
+        inputs = _GuardInputs(
+            manifest=manifest, source_snapshot=source_snapshot, application_diff=diff,
+            surface_plan=surface_plan, infrastructure_plan=infrastructure_plan,
+            source_selection_prune=source_selection_prune, module_retirement_plan=retirement_plan,
+            committed_state=committed_state, deselected_prose=deselected_prose,
+            generator_refresh_required=True, generation_profile_changed=generation_profile_changed,
+        )
+        _record_guard_plan(options, _sync_guard_plan(options, inputs, surfaces_planned=False))
         raise SyncRuntimeRefreshError(
             "cannot initialize optional surfaces while a generator transition "
             "is pending; "
@@ -4712,10 +4740,8 @@ def _prepare_sync_run(
         generator_refresh_required=generator_refresh_required,
         evidence_refresh_sources=evidence_refresh_sources,
         runtime_basis_refresh=runtime_basis_refresh,
-        generation_profile_changed=(
-            prior_runtime_provenance is not None
-            and prior_runtime_provenance.generation_options_hash != current_generation_options_hash
-        ),
+        generation_profile_changed=generation_profile_changed,
+        deselected_prose=deselected_prose,
         module_retirement_plan=retirement_plan,
         log_missing=not (options.wiki_dir / canonical_path(PageKind.LOG)).is_file(),
         prior_generator_version=(
@@ -5821,7 +5847,13 @@ def _failed_guard_plan(plan: SyncGuardPlan | None, exc: BaseException) -> SyncGu
         exc = exc.__cause__
     if isinstance(exc, SourceSelectionError):
         return plan.failed("policy", "invalid-selection", "effective-policy", "restore-policy")
-    if isinstance(exc, (GovernanceError, SyncOwnershipError, GeneratedSurfacePruneError, MaintenanceProtocolError)):
+    if isinstance(exc, MaintenanceProtocolError):
+        if exc.reason.startswith("recovery-") or exc.reason in {"wiki-limit", "lock-order"}:
+            return plan.failed("storage", exc.reason, "recovery-integrity", "restore-storage")
+        if exc.reason.startswith(("owner-", "adoption-")) or exc.reason == "staging-owner":
+            return _unverified_owner(plan)
+        return plan.failed("invalid", exc.reason, "valid-sync-inputs", "resolve-diagnostics")
+    if isinstance(exc, (GovernanceError, SyncOwnershipError, GeneratedSurfacePruneError)):
         return _unverified_owner(plan)
     if isinstance(exc, (KnowledgeArtifactError, KnowledgeStorageError, SyncRecoveryError, OSError)):
         return plan.failed("storage", "storage-failure", "storage-integrity", "restore-storage")

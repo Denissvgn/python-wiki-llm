@@ -345,3 +345,91 @@ def test_module_discovery_matches_without_authorizing_deletion(tmp_path, monkeyp
     execute_sync(replace(request, force=True))
     assert not Path("wiki/modules/former.md").exists()
     assert "An authored explanation." in edited.read_text()
+
+
+@pytest.fixture
+def adopted_request(tmp_path, monkeypatch):
+    from llm_wiki_cli import api
+
+    monkeypatch.chdir(tmp_path)
+    src = Path("src")
+    src.mkdir()
+    (src / "widget.py").write_text("def widget(): return 10\n")
+    (src / "retained.py").write_text("def retained(): return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    request = SyncRequest(source_root="src", wiki_root="wiki", cache=False, plugins=False)
+    execute_sync(request)
+    return request
+
+
+@pytest.mark.parametrize("damage", ["catalog-limit", "wrong-bytes"])
+def test_recovery_failures_remain_storage_guards(adopted_request, tmp_path, monkeypatch, damage):
+    from llm_wiki_engine import maintenance_protocol, maintenance_recovery
+
+    Path("src/widget.py").write_text("def widget(): return 20\n")
+    if damage == "catalog-limit":
+        monkeypatch.setattr(maintenance_recovery, "_MAX_CATALOG_BYTES", 200)
+    else:
+        root = Path("wiki").resolve()
+        marker = maintenance_protocol.load_adoption_marker(root)
+        with maintenance_protocol.captured_wiki_files(root) as files:
+            directory = maintenance_protocol._recovery_directory(root, files, marker)
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / maintenance_recovery.CATALOG_FILENAME).write_bytes(b"{}\n")
+    before = _project_state(tmp_path)
+    # Preview sizes the proposed catalogs. The live writer also validates
+    # pre-existing contents at the destination before saving a recovery copy.
+    for dry_run in ((True, False) if damage == "catalog-limit" else (False,)):
+        with pytest.raises(SyncError) as stopped:
+            execute_sync(replace(adopted_request, dry_run=dry_run))
+        plan = stopped.value.guard_plan
+        assert plan is not None and plan.disposition() == "blocked"
+        assert [(r.category, r.guard) for r in plan.reasons] == [("storage", "recovery-invalid")]
+        assert plan.reasons[0].next_action == "restore-storage"
+        assert _project_state(tmp_path) == before
+
+
+def test_incompatible_initialization_keeps_pending_generator_change(adopted_request, tmp_path, monkeypatch):
+    Path("src/widget.py").write_text("def widget(): return 20\n")
+    monkeypatch.setattr(sync_runtime, "__version__", sync_runtime.__version__ + ".next")
+    before = _project_state(tmp_path)
+    ordinary = execute_sync(replace(adopted_request, dry_run=True)).guard_plan
+    assert ordinary is not None and [r.guard for r in ordinary.reasons] == ["generator-change"]
+    for dry_run in (True, False):
+        with pytest.raises(SyncError, match="generator transition") as stopped:
+            execute_sync(replace(adopted_request, initialize_surfaces=("flows",), dry_run=dry_run))
+        plan = stopped.value.guard_plan
+        assert plan is not None and plan.disposition() == "blocked"
+        assert ordinary.reasons[0] in plan.reasons
+        assert plan.surface_creations is None and plan.surface_removals is None
+        assert any(r.category == "invalid" for r in plan.reasons)
+        assert _project_state(tmp_path) == before
+
+
+@pytest.mark.parametrize("content", ["generated", "edited", "unverified-entity"])
+def test_deselection_checks_authorship_before_discarding_ownership(adopted_request, tmp_path, content):
+    page = Path("wiki/modules/widget.md")
+    if content == "unverified-entity":
+        Path("src/widget.py").write_text("class Widget: pass\n")
+        execute_sync(adopted_request)
+        page = Path("wiki/entities/Widget.md")
+    if content != "generated":
+        page.write_text(page.read_text() + "\nManual operational instructions.\n")
+    Path("src/scope.json").write_text(json.dumps({
+        "schema_version": "llm-wiki-source-selection/v1", "include": ["retained.py"], "exclude": [],
+    }))
+    request = replace(adopted_request, source_selection="scope.json")
+    before = _project_state(tmp_path)
+    plan = execute_sync(replace(request, dry_run=True)).guard_plan
+    assert plan is not None
+    assert plan.disposition() == ("blocked" if content == "unverified-entity" else "hold")
+    assert {r.guard for r in plan.reasons} >= {"source-deselection", "page-deselection", "source-selection"}
+    protected = [r for r in plan.reasons if r.category == "protected"]
+    assert len(protected) == int(content != "generated")
+    if protected:
+        assert protected[0].numerator == 1
+        assert protected[0].unknown == ("generated-body" if content == "unverified-entity" else None)
+        assert protected[0] in plan.uncovered_reasons({protected[0].guard: 100})
+    assert _project_state(tmp_path) == before
+    assert execute_sync(request).guard_plan == plan
+    assert not page.exists()  # Explicit local selection retains its deletion semantics.
