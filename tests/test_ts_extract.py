@@ -1831,6 +1831,7 @@ class TestTypeScriptExtractorFixes:
         ]
         for extension in ("js", "jsx", "mjs", "ts", "tsx"):
             self._check_static_export_names(tmp_path / extension, extension)
+        self._check_type_only_export_names(tmp_path / "type-only")
 
     def _check_star_target_mutations(self, tmp_path, extension):
         barrel = f"index.{extension}"
@@ -1878,6 +1879,37 @@ class TestTypeScriptExtractorFixes:
         assert inventory[barrel]["exports"] == ["main", "namespace", "wire-name"]
         assert inventory[f"empty.{extension}"].get("exports", []) == []
         assert inventory[f"default.{extension}"]["exports"] == ["default"]
+
+    def _check_type_only_export_names(self, tmp_path):
+        _make_ts(
+            tmp_path, "docs.js",
+            """\
+            /** @typedef {{a: string}} Private */
+            export function read() { return secret(); }
+            /** @callback secret
+             * @returns {boolean}
+             */
+            function secret() { return true; }
+            /** @typedef {string} Label */
+            export const Label = "label";
+            """,
+        )
+        _make_ts(tmp_path, "aliases.js", 'export { Private as commentAlias, read as alias } from "./docs.js";\n')
+        _make_ts(tmp_path, "index.js", 'export * from "./docs.js";\nexport * from "./aliases.js";\n')
+        _make_ts(tmp_path, "values.d.ts", 'declare module "values" {\n'
+                 '  export interface Value { readonly ok: boolean; }\n'
+                 '  export const value: number;\n}\n')
+        _make_ts(tmp_path, "types.ts", 'export type Literal = "ok";\n')
+        _make_ts(tmp_path, "index.ts", 'export * from "values";\nexport * from "./types.js";\n'
+                 'export type { Private as DocType } from "./docs.js";\n')
+
+        inventory = TypeScriptExtractor().extract(str(tmp_path), deep=True)
+
+        assert inventory["docs.js"]["exports"] == ["Label", "read"]
+        assert inventory["aliases.js"]["exports"] == ["alias"]
+        assert inventory["index.js"]["exports"] == ["*", "Label", "alias", "read"]
+        assert inventory["types.ts"]["exports"] == ["Literal"]
+        assert inventory["index.ts"]["exports"] == ["*", "DocType", "Literal", "Value", "value"]
 
     def _check_runtime_mutations_do_not_add_esm_export_names(self, tmp_path):
         _make_ts(

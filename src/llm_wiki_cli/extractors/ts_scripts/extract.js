@@ -357,16 +357,28 @@ function commonJsExports(sourceFile) {
   return { exports, functionNames };
 }
 
+function isStaticExport(symbol) {
+  const declarations = symbol.getDeclarations();
+  // TypeScript exports include type declarations and ambient module members.
+  if (declarations.some((declaration) => !ts.isInJSFile(declaration.compilerNode))) return true;
+
+  // JS checker symbols include inferred CommonJS properties and JSDoc types.
+  // A JSDoc type can share its name with a genuinely exported JS declaration.
+  if (!declarations.some((declaration) =>
+    ts.isExternalModule(declaration.getSourceFile().compilerNode) &&
+    !ts.isJSDocTypeAlias(declaration.compilerNode)
+  )) return false;
+
+  const targetDeclarations = symbol.isAlias() ? symbol.getAliasedSymbol()?.getDeclarations() ?? [] : [];
+  return targetDeclarations.length === 0 || targetDeclarations.some(
+    (declaration) => !ts.isJSDocTypeAlias(declaration.compilerNode)
+  );
+}
+
 function extractExports(sourceFile, commonJs) {
   const names = new Set(commonJs.exports);
   for (const symbol of sourceFile.getExportSymbols()) {
-    // The checker also infers CommonJS members, including through star
-    // re-exports. Keep those claims bounded by the direct assignment heuristic.
-    if (symbol.getDeclarations().some((declaration) =>
-      ts.isExternalModule(declaration.getSourceFile().compilerNode)
-    )) {
-      names.add(symbol.getName());
-    }
+    if (isStaticExport(symbol)) names.add(symbol.getName());
   }
 
   for (const exp of sourceFile.getExportDeclarations()) {
