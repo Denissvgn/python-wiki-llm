@@ -136,9 +136,9 @@ sequenceDiagram
     p1-->>p30: Path(…).expanduser (src/llm_wiki_cli/services…y:export_context_metadata)
 ```
 
-> Call sequence diagram shows 30 of 2290 interactions; 2260 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2276 interactions; 2246 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 842 (841 omitted); unresolved 1 of 584 (583 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 836 (835 omitted); unresolved 1 of 579 (578 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -165,9 +165,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 865; effect analysis evaluated: 592, partial: 40, unavailable: 233. Counts include steps omitted from the displayed trace.
+Source steps: 862; effect analysis evaluated: 589, partial: 40, unavailable: 233. Counts include steps omitted from the displayed trace.
 
-Collector observations for 632 source steps with known totals: observed: 3733, emitted: 3529, omitted: 204. Unavailable totals are excluded.
+Collector observations for 629 source steps with known totals: observed: 3724, emitted: 3520, omitted: 204. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

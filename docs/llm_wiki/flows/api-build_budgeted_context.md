@@ -136,9 +136,9 @@ sequenceDiagram
     p1-->>p30: request.get (src/llm_wiki_cli/services…py:build_budgeted_context)('counter_id')
 ```
 
-> Call sequence diagram shows 30 of 2162 interactions; 2132 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2148 interactions; 2118 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 775 (774 omitted); unresolved 1 of 619 (618 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 769 (768 omitted); unresolved 1 of 614 (613 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -165,9 +165,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 769; effect analysis evaluated: 550, partial: 34, unavailable: 185. Counts include steps omitted from the displayed trace.
+Source steps: 766; effect analysis evaluated: 547, partial: 34, unavailable: 185. Counts include steps omitted from the displayed trace.
 
-Collector observations for 584 source steps with known totals: observed: 3679, emitted: 3501, omitted: 178. Unavailable totals are excluded.
+Collector observations for 581 source steps with known totals: observed: 3670, emitted: 3492, omitted: 178. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

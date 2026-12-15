@@ -1,6 +1,6 @@
 # DataFlowAnalysisContext
 
-**Location:** `src/llm_wiki_cli/services/data_flow.py:165`
+**Location:** `src/llm_wiki_cli/services/data_flow.py:169`
 **Kind:** Class
 **Bases:** —
 **Module:** [data_flow](../modules/data_flow.md)

@@ -13,6 +13,7 @@ Retire missing-source modules only when their complete renderer output is known.
 | `.source_snapshot` | `confirmed_missing_source_paths` |
 | `collections` | `Counter`, `defaultdict`, `deque` |
 | `collections.abc` | `Mapping` |
+| `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine.filesystem_guard` | `unlink_guarded_bytes` |
 | `llm_wiki_engine.historical_sources` | `STALE_HEADER`, `read_records`, `latest_released_pages` |
 | `llm_wiki_engine.host` | `emit` |
@@ -56,6 +57,13 @@ flowchart LR
 
 > All 16 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
+## Classes
+
+| Class | Line | Bases | Description |
+|-------|------|-------|-------------|
+| [DeselectedPageEvidence](../entities/DeselectedPageEvidence.md) | 64 | — | Whole-body evidence for concept pages leaving the selected scope. |
+| [ModuleRetirementPlan](../entities/ModuleRetirementPlan.md) | 98 | — | Potential removals and retained pages, independent of write permission. |
+
 ## Functions
 
 | Function | Signature | Decorators | Description |
@@ -63,7 +71,9 @@ flowchart LR
 | `rendered_hash` | `(text)` | — | — |
 | `_basis` | `(manifest, path)` | — | — |
 | `body_records` | `(manifest, rendered, prior)` | — | Carry commitments only across an identical source coordinate and source hash. |
-| `plan` | `(options, manifest, committed, snapshot, inventory, transitions, generation_inputs)` | — | Select exact preimages before sync can change either pages or source mappings. |
+| `_matches_generated_body` | `(manifest, path, raw, row)` | — | — |
+| `inspect_deselections` | `(wiki_dir, manifest, committed, paths) -> DeselectedPageEvidence` | — | Inspect prior mappings before pruning. This does not select pages for deletion. |
+| `plan` | `(options, manifest, committed, snapshot, inventory, transitions, generation_inputs) -> ModuleRetirementPlan` | — | Select exact preimages before sync can change either pages or source mappings. |
 | `confirm_absence` | `(snapshot, sources)` | — | — |
 | `_retained_documents` | `(surface, reader)` | — | — |
 | `retire` | `(wiki_dir, candidates, snapshot, surface, live_wiki_dir)` | — | Check links in the final projected pages, then unlink against the planned bytes. |

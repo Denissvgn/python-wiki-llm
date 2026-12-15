@@ -1,6 +1,6 @@
 # _SyncRunOptions
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1774`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1787`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -39,6 +39,7 @@ requires built-in producers and cannot request storage or surface-policy changes
 | `openapi_file` | `str \| None` | *required* | — |
 | `clear_openapi_file` | `bool` | *required* | — |
 | `source_selection` | `str \| Path \| None` | *required* | — |
+| `writer_refused` | `bool` | `False` | — |
 | `rebuild_knowledge` | `bool` | `False` | — |
 | `knowledge_format` | `str \| None` | `None` | — |
 | `capture_cache_options` | `InventoryCacheOptions \| None` | `None` | — |
@@ -121,4 +122,4 @@ flowchart LR
 | `_canonical_sync_surface_flow_targets` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_compute_sync_diff` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 47 logical references; 35 omitted by the 12-row generated summary limit.
+> References: showing 12 of 48 logical references; 36 omitted by the 12-row generated summary limit.
