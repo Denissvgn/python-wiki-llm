@@ -71,8 +71,10 @@ class Collector:
         )
 
 
-def discovery_evidence(rule: str, request: Collector, detailed: Mapping) -> dict:
+def discovery_evidence(rule: str, request: Collector, detailed: Mapping, *, scope: str) -> dict:
     """Use detector observations before deduplication or extract display limits."""
+    if request.origin != "discovery" or request.source != scope:
+        return request.unavailable(rule, "Unexpected discovery source", "Repeat discovery")
     if detailed.get("schema_version") != "llm-wiki-entrypoint-observations/v1":
         return request.unavailable(rule, "Missing entry point observations", "Repeat discovery")
     counts = detailed["coverage"]
@@ -90,11 +92,35 @@ def discovery_evidence(rule: str, request: Collector, detailed: Mapping) -> dict
                        recovery="Repair detector output and repeat discovery" if gap else None)
 
 
-def call_evidence(rule: str, request: Collector, flow: Mapping) -> dict:
-    """Use exact reachable rows and edge qualifications, never the legacy flag."""
+def _source(scope: str, *parts: str | None) -> str:
+    if not isinstance(scope, str) or not scope.strip():
+        raise ValueError("Missing snapshot scope")
+    return compact_bytes([scope, *parts]).decode()
+
+
+def call_collector(entry: Mapping, *, scope: str, requested: int, effective: int) -> Collector:
+    """Bind the plan to a selected entry before collecting its call trace."""
+    return Collector("calls", _source(scope, entry["file"], entry["symbol"], entry.get("id")),
+                     requested, effective)
+
+
+def call_evidence(rule: str, request: Collector, flow: Mapping, *, scope: str) -> dict:
+    """Check the producer's snapshot scope, entry and trace against the planned root.
+
+    Supply scope from the snapshot that produced the response. The legacy
+    trace carries the entry's identity but no comparison endpoint.
+    """
     if flow.get("schema_version") != FLOW_OBSERVATIONS_SCHEMA:
         return request.unavailable(rule, "Missing detailed call trace", "Repeat call traversal")
+    entry = flow.get("entry")
     steps = flow["steps"]
+    if (request.origin != "calls" or not isinstance(entry, Mapping) or not steps
+            or not entry.get("symbol") or "file" not in entry
+            or request.source != _source(scope, entry["file"], entry["symbol"], entry.get("id"))
+            or steps[0].get("kind") != "entry" or steps[0].get("depth") != 0
+            or steps[0].get("file") != entry["file"] or steps[0].get("symbol") != entry["symbol"]):
+        return request.unavailable(rule, "Call trace does not match planned root",
+                                   "Repeat traversal for the selected entry and snapshot")
     observed = data_flow._flow_step_observed_count(flow, len(steps))
     if flow["coverage"]["steps"]["depth_limit"] != request.effective:
         raise ValueError("Inconsistent call traversal depth")
@@ -124,7 +150,7 @@ def effect_collectors(
     # The same symbol can occur on both endpoints or in several files.
     return {
         (path, symbol, kind): Collector(
-            "effects", compact_bytes([scope, path, symbol, kind]).decode(), requested, effective,
+            "effects", _source(scope, path, symbol, kind), requested, effective,
         )
         for path, symbol in sorted(owners) for kind in sorted(selected)
     }
@@ -132,7 +158,7 @@ def effect_collectors(
 
 def effect_evidence(
     rule: str, requests: Mapping[tuple[str, str, str], Collector],
-    inventory: dict, observations: Mapping | None,
+    inventory: dict, observations: Mapping | None, *, scope: str,
 ) -> list[dict]:
     """Join original effect values and totals. Never infer zero from an absent sidecar."""
     records: dict[tuple[str, str], list] = defaultdict(list)
@@ -141,11 +167,14 @@ def effect_evidence(
     totals: dict[tuple[str, str], list] = defaultdict(list)
     if observations is not None and observations.get("schema_version") == DATA_EFFECT_OBSERVATIONS_SCHEMA:
         for item in observations["callables"]:
-            totals[item["file"], item["symbol"]].append(item["coverage"])
+            totals[item["file"], item["symbol"]].append(item)
 
     rows = []
     retry = "Recollect callable effects from the selected source"
     for (path, symbol, kind), request in requests.items():
+        if request.origin != "effects" or request.source != _source(scope, path, symbol, kind):
+            rows.append(request.unavailable(rule, "Unexpected effect source", retry))
+            continue
         owners = records[path, symbol]
         matches = totals[path, symbol]
         if len(owners) != 1 or len(matches) > 1:
@@ -154,14 +183,17 @@ def effect_evidence(
         values = owners[0].get("data_effects", {}).get(kind, [])
         if not isinstance(values, list) or not all(isinstance(value, Mapping) for value in values):
             raise ValueError("Invalid callable effects")
-        if not matches or kind not in matches[0]:
+        if matches and matches[0].get("line") != owners[0].get("line"):
+            rows.append(request.unavailable(rule, "Effect declaration location changed", retry))
+            continue
+        if not matches or kind not in matches[0]["coverage"]:
             if values:
                 rows.append(request.row(rule, observed=None, emitted=len(values),
                                         reason="Missing collector totals", recovery=retry))
             else:
                 rows.append(request.unavailable(rule, "Missing effect collector response", retry))
             continue
-        counts = data_flow._effect_counts(matches[0][kind], kind)
+        counts = data_flow._effect_counts(matches[0]["coverage"][kind], kind)
         if counts["limit"] != request.effective or counts["emitted"] != len(values):
             rows.append(request.unavailable(rule, "Effect values and collector totals disagree", retry))
             continue
@@ -174,9 +206,11 @@ def effect_evidence(
 
 def lookup_evidence(
     rule: str, request: Collector, records: list, bound: Mapping,
-    *, continuation: str | None = None,
+    *, source: str, continuation: str | None = None,
 ) -> dict:
     """Describe one bounded impact collection. A later page alone is still partial."""
+    if request.origin != "lookup" or request.source != source:
+        return request.unavailable(rule, "Unexpected lookup source", "Repeat the selected lookup")
     total = bound["total"]
     returned = len(records)
     gap = returned < total

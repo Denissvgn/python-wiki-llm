@@ -7,7 +7,7 @@ import pytest
 from llm_wiki_cli.api import _bounded_query_records
 from llm_wiki_cli.services.data_flow import analyze_data_flow_detailed
 from llm_wiki_cli.services.drift_evidence import (
-    Collector, call_evidence, discovery_evidence, display_counts,
+    Collector, call_collector, call_evidence, discovery_evidence, display_counts,
     effect_collectors, effect_evidence, flow_display, lookup_evidence,
 )
 from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
@@ -55,16 +55,16 @@ def test_wide_trace_and_effect_beyond_summary(
     assert summary["truncated"] is False and summary["coverage"]["steps"]["omitted"] == 29
     assert summary["boundaries"] == []
     detector = Collector("discovery", "head")
-    trace = Collector("calls", "head/api-root", 9, 6)
+    trace = call_collector(discovery["observations"][0]["entry"], scope="head", requested=9, effective=6)
     effects = effect_collectors([flow], scope="head", kinds=["boundary_effects"],
                                 requested=16, effective=8)
     values = _inputs_with_plan([trace, detector, *effects.values()],
                                required=required, findings=findings)
-    values["coverage"].extend([discovery_evidence("flow", detector, discovery),
-                               call_evidence("flow", trace, flow)])
+    values["coverage"].extend([discovery_evidence("flow", detector, discovery, scope="head"),
+                               call_evidence("flow", trace, flow, scope="head")])
     base = deepcopy(values["coverage"])
     values["coverage"].extend(effect_evidence(
-        "flow", effects, capture.inventory, capture.data_effect_observations,
+        "flow", effects, capture.inventory, capture.data_effect_observations, scope="head",
     ))
     responses = []
     for limit in (30, 2):
@@ -105,7 +105,7 @@ def test_wide_trace_and_effect_beyond_summary(
             del owner["coverage"]["boundary_effects"]
         else:
             inventory["app.py"]["functions"][-1]["data_effects"].clear()
-        values["coverage"] = base + effect_evidence("flow", effects, inventory, sidecar)
+        values["coverage"] = base + effect_evidence("flow", effects, inventory, sidecar, scope="head")
         report = build_drift_report(**values)
         assert report["exit_code"] == missing and report["findings"] == responses[0]["findings"]
         gap, = [r for r in report["coverage"] if r["status"] != "complete"]
@@ -125,7 +125,7 @@ def test_count_effect_loss_once_despite_repeated_calls_and_rendering(tmp_path, m
     effects = effect_collectors([flow, flow], scope="base", kinds=["boundary_effects"],
                                 requested=8, effective=8)
     values = _inputs_with_plan(effects.values(), findings=False)
-    rows = effect_evidence("flow", effects, capture.inventory, capture.data_effect_observations)
+    rows = effect_evidence("flow", effects, capture.inventory, capture.data_effect_observations, scope="base")
     assert len(rows) == 2 and sum(row["observed"] for row in rows) == size
     assert sum(row["omitted"] for row in rows) == max(0, size - 8)
     values["coverage"].extend(rows)
@@ -141,7 +141,7 @@ def test_discovery_precedes_extract_clipping(tmp_path, monkeypatch, size):
     discovery = get_detailed_entry_points(result.inventory_result.inventory, include_plugins=False)
     detector = Collector("discovery", "head")
     values = _inputs_with_plan([detector], findings=False)
-    values["coverage"].append(discovery_evidence("flow", detector, discovery))
+    values["coverage"].append(discovery_evidence("flow", detector, discovery, scope="head"))
     details = result.payload["data_flow_details"]
     values["display"]["flows"] = display_counts(
         observed=details["coverage"]["observed"], emitted=len(details["flows"]),
@@ -151,7 +151,7 @@ def test_discovery_precedes_extract_clipping(tmp_path, monkeypatch, size):
     assert report["exit_code"] == 0 and report["coverage"][-1]["emitted"] == size
     assert report["display"]["flows"]["omitted"] == max(0, size - 100)
     discovery["coverage"]["limitations"].append("plugin-entrypoint-detectors-failed")
-    values["coverage"][-1] = discovery_evidence("flow", detector, discovery)
+    values["coverage"][-1] = discovery_evidence("flow", detector, discovery, scope="head")
     report = build_drift_report(**values)
     assert report["exit_code"] == 2 and report["coverage"][-1]["unknown"]
 
@@ -188,7 +188,7 @@ def test_lookup_budget_exclusion_and_unknown_totals_are_independent():
     values = _inputs_with_plan([lookup, budget, excluded])
     records, bound = _bounded_query_records(({"id": i} for i in range(5)), limit=2)
     values["coverage"].extend([
-        lookup_evidence("flow", lookup, records, bound, continuation="offset=2"),
+        lookup_evidence("flow", lookup, records, bound, source="sections", continuation="offset=2"),
         budget.exhausted("flow", emitted=10),
         excluded.row("flow", observed=0, emitted=0, reason="External target"),
     ])
@@ -200,7 +200,7 @@ def test_lookup_budget_exclusion_and_unknown_totals_are_independent():
     assert pages["omitted"] == 3 and pages["continuation"] == "offset=2"
     assert pages["limit"] == {"requested": 200, "effective": 2}
     with pytest.raises(ValueError, match="lookup"):
-        lookup_evidence("flow", lookup, records[:-1], bound)
+        lookup_evidence("flow", lookup, records[:-1], bound, source="sections")
     values["coverage"].reverse()
     values["rules"]["flow"]["collectors"].reverse()
     assert build_drift_report(**values) == report
@@ -232,9 +232,9 @@ def test_depth_omissions_do_not_reappear_as_display_omissions(hops):
 
     edges = [{"from": owner(i), "to": owner(i + 1), "kind": "internal"} for i in range(hops)]
     flow = build_flow_detailed(owner(0), edges)
-    trace = Collector("calls", "root", 9, 6)
+    trace = call_collector(owner(0), scope="head", requested=9, effective=6)
     values = _inputs_with_plan([trace], findings=False)
-    values["coverage"].append(call_evidence("flow", trace, flow))
+    values["coverage"].append(call_evidence("flow", trace, flow, scope="head"))
     summary = analyze_data_flow_detailed({}, flow, edges)
     overview = select_flow_overview(flow, [{}] * (len(flow["steps"]) - 1))
     values["display"] = flow_display(flow, summary, overview, requested_steps=12, requested_interactions=30)
@@ -253,9 +253,9 @@ def test_shared_owner_order_and_hidden_ninth_hop_cannot_claim_clean():
 
     def assess(edges):
         flow = build_flow_detailed(owner("f0"), edges)
-        request = Collector("calls", "head/f0", 6, 6)
+        request = call_collector(owner("f0"), scope="head", requested=6, effective=6)
         values = _inputs_with_plan([request], findings=False)
-        values["coverage"].append(call_evidence("flow", request, flow))
+        values["coverage"].append(call_evidence("flow", request, flow, scope="head"))
         return flow, build_drift_report(**values)
 
     chain = [edge(f"f{i}", f"f{i + 1}") for i in range(9)]
@@ -281,3 +281,64 @@ def test_planned_projection_exclusion_cannot_be_hidden_by_missing_evidence():
     values["coverage"].clear()
     with pytest.raises(ValueError, match="inapplicable"):
         build_drift_report(**values)
+
+
+def test_each_call_response_must_match_its_preplanned_root_and_endpoint(tmp_path, monkeypatch):
+    source = '__all__ = ["alpha", "beta"]\ndef alpha(): return 1\ndef beta(): unbound()\n'
+    result = _extract(tmp_path, monkeypatch, source)
+    capture = result.inventory_result
+    assert capture is not None
+    roots = get_detailed_entry_points(capture.inventory, include_plugins=False)
+    entries = {item["entry"]["symbol"]: item["entry"] for item in roots["observations"]}
+    alpha, beta = [call_collector(entries[name], scope="head", requested=6, effective=6)
+                   for name in ("alpha", "beta")]
+    values = _inputs_with_plan([alpha, beta], findings=False)
+    trusted = deepcopy(values["rules"])
+    edges = resolve_call_observations(capture.inventory)["observations"]
+    first = build_flow_detailed(entries["alpha"], edges)
+    second = build_flow_detailed(entries["beta"], edges)
+    values["coverage"].append(call_evidence("flow", alpha, first, scope="head"))
+    assert values["coverage"][-1]["status"] == "complete"
+    assert build_drift_report(**values)["exit_code"] == 2  # Absent beta
+    values["coverage"].append(call_evidence("flow", beta, second, scope="head"))
+    assert values["coverage"][-1]["status"] == "partial"
+    assert build_drift_report(**values)["exit_code"] == 2
+
+    other_file = build_flow_detailed(dict(entries["beta"], file="other.py"), [])
+    other_id = build_flow_detailed(dict(entries["beta"], id="api-other"), [])
+    for response, scope in (
+        (first, "head"), (dict(first, entry=second["entry"]), "head"),
+        (other_file, "head"), (other_id, "head"), (build_flow_detailed(entries["beta"], []), "base"),
+    ):
+        values["coverage"][-1] = call_evidence("flow", beta, response, scope=scope)
+        report = build_drift_report(**values)
+        validate_drift_report(report, trusted_rules=trusted)
+        assert report["exit_code"] == 2
+        gap, = [row for row in report["coverage"] if row["status"] != "complete"]
+        assert gap["status"] == "unavailable" and gap["source"] == beta.source
+        assert gap["observed"] is None and gap["emitted"] == 0
+
+
+def test_other_stages_do_not_relabel_foreign_evidence(tmp_path, monkeypatch):
+    result = _extract(tmp_path, monkeypatch, '__all__ = ["handle"]\ndef handle(): return 1\n')
+    capture = result.inventory_result
+    assert capture is not None and capture.data_effect_observations is not None
+    roots = get_detailed_entry_points(capture.inventory, include_plugins=False)
+    discovery = Collector("discovery", "head")
+    assert discovery_evidence("flow", discovery, roots, scope="base")["status"] == "unavailable"
+    flow = build_flow_detailed(roots["observations"][0]["entry"], [])
+    effects = effect_collectors([flow], scope="head", kinds=["returns"], requested=8, effective=8)
+    request, = effects.values()
+    sidecar = capture.data_effect_observations
+    changed = deepcopy(sidecar)
+    changed["callables"][0]["line"] += 1
+    for requests, observations, scope in (
+        (effects, sidecar, "base"), (effects, changed, "head"),
+        ({("app.py", "handle", "reads"): request}, sidecar, "head"),
+    ):
+        row, = effect_evidence("flow", requests, capture.inventory, observations, scope=scope)
+        assert row["source"] == request.source and row["status"] == "unavailable"
+    records, bound = _bounded_query_records([{"id": 0}], limit=2)
+    lookup = Collector("lookup", "head/pages", 2, 2)
+    row = lookup_evidence("flow", lookup, records, bound, source="head/sections")
+    assert row["status"] == "unavailable"
