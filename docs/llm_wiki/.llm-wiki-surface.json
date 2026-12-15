@@ -49586,6 +49586,7 @@
         "modules/knowledge_artifacts.md",
         "modules/knowledge_generation.md",
         "modules/knowledge_graph.md",
+        "modules/scoped_sync_repair.md",
         "modules/task_context_v2.md"
       ],
       "role": "semantic",
@@ -66057,6 +66058,8 @@
       "mcp_uri": "llm-wiki://workflows/ScopedRepairBoundary_validate_plan",
       "outgoing_internal_links": [
         "modules/knowledge_artifacts.md",
+        "modules/knowledge_envelope.md",
+        "modules/knowledge_evidence.md",
         "modules/knowledge_model.md",
         "modules/knowledge_storage.md",
         "modules/scoped_sync_repair.md"
@@ -79051,5 +79054,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:c5c3c2f7df2912dcae6d8a70c4a8baa376f2c6c83e59e76074a95bea3440bf18"
+  "source_hash": "sha256:3de1b78a84a24fe56a07d4476d1ff11424e719016e428d5bedb78e7243e5e30b"
 }

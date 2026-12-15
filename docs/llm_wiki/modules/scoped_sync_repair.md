@@ -27,8 +27,11 @@ Scope does not narrow discovery or bypass normal count/ratio review. Full analys
 | `hashlib` | `hashlib` |
 | `json` | `json` |
 | `llm_wiki_engine` | `analysis_compatibility` |
-| `llm_wiki_engine.contracts` | `SECTION_OWNERSHIP_EXTENSION_KEY` |
+| `llm_wiki_engine.contracts` | `SECTION_OWNERSHIP_EXTENSION_KEY`, `TYPED_GRAPH_EXTENSION_KEY` |
 | `llm_wiki_engine.knowledge_artifacts` | `KnowledgeCommitPlan`, `validate_knowledge_artifacts` |
+| `llm_wiki_engine.knowledge_envelope` | `INVENTORY_HASH_EXTENSION`, `hash_inventory` |
+| `llm_wiki_engine.knowledge_evidence` | `MODULE_OBSERVATION_SCOPE`, `semantic_hash_for_file` |
+| `llm_wiki_engine.knowledge_graph` | `KnowledgeGraphError`, `validate_typed_graph` |
 | `llm_wiki_engine.knowledge_model` | `knowledge_index_to_payload` |
 | `llm_wiki_engine.knowledge_storage` | `canonical_bytes`, `MAX_EXPANDED_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `read_guarded` |
@@ -55,16 +58,16 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (1) |
-| Outbound | `src` (13) |
+| Outbound | `src` (16) |
 
-> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 17 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ScopedRepairError](../entities/ScopedRepairError.md) | 22 | `ValueError` | The requested repair cannot preserve its declared scope. |
-| [ScopedRepairBoundary](../entities/ScopedRepairBoundary.md) | 138 | — | Original global inputs and the only concept pages allowed to change. |
+| [ScopedRepairError](../entities/ScopedRepairError.md) | 25 | `ValueError` | The requested repair cannot preserve its declared scope. |
+| [ScopedRepairBoundary](../entities/ScopedRepairBoundary.md) | 160 | — | Original global inputs and the only concept pages allowed to change. |
 
 ## Functions
 
@@ -82,4 +85,5 @@ flowchart LR
 | `_strip_concept_issuers` | `(concept, *, current_captures = None)` | — | — |
 | `_strip_maintenance_issuer` | `(basis)` | — | — |
 | `_check_maintenance_requalification` | `(left, right, record_id, captures)` | — | — |
+| `_rebind_graph_inventory_for_comparison` | `(before, after, prior_hash, current_hash)` | — | — |
 | `prepare_boundary` | `(options, prepared) -> ScopedRepairBoundary` | — | Accept an adopted unchanged-source repair after complete revalidation. |

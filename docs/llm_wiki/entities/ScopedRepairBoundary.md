@@ -1,6 +1,6 @@
 # ScopedRepairBoundary
 
-**Location:** `src/llm_wiki_cli/services/scoped_sync_repair.py:138`
+**Location:** `src/llm_wiki_cli/services/scoped_sync_repair.py:160`
 **Kind:** Class
 **Bases:** —
 **Module:** [scoped_sync_repair](../modules/scoped_sync_repair.md)
@@ -35,6 +35,7 @@ The boundary rechecks provider/helper/runtime and source inputs at publication c
 | `assert_current` | `() -> None` | — | — |
 | `assert_analysis_current` | `() -> None` | — | — |
 | `validate_markdown` | `(root) -> None` | — | — |
+| `_historical_js_entries_without_exports` | `() -> dict[str, dict[str, Any]]` | — | — |
 | `validate_plan` | `(plan: KnowledgeCommitPlan) -> None` | — | Verify the full candidate, including globals, before root publication. |
 
 ## Relationships
@@ -56,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [scoped_sync_repair](../modules/scoped_sync_repair.md) | 4 | `markdown_hashes`, `options`, `package_hash`, `pages`, `paths`, `prepared_inputs`, `producer`, `wiki_hashes` |
+| [scoped_sync_repair](../modules/scoped_sync_repair.md) | 5 | `markdown_hashes`, `options`, `package_hash`, `pages`, `paths`, `prepared_inputs`, `producer`, `wiki_hashes` |
 
 ### References
 
