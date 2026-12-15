@@ -59,9 +59,9 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [InventoryCacheOptions](../entities/InventoryCacheOptions.md) | 37 | — | Runtime cache controls for inventory-producing commands. |
-| [InventoryCacheStats](../entities/InventoryCacheStats.md) | 51 | — | — |
-| [InventoryCache](../entities/InventoryCache.md) | 373 | — | JSON-backed cache for per-file built-in inventory entries. |
+| [InventoryCacheOptions](../entities/InventoryCacheOptions.md) | 42 | — | Runtime cache controls for inventory-producing commands. |
+| [InventoryCacheStats](../entities/InventoryCacheStats.md) | 56 | — | — |
+| [InventoryCache](../entities/InventoryCache.md) | 381 | — | JSON-backed cache for per-file built-in inventory entries. |
 
 ## Functions
 

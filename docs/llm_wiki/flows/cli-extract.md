@@ -118,9 +118,9 @@ sequenceDiagram
     p0-->>p30: message.startswith('No files found for package')
 ```
 
-> Call sequence diagram shows 30 of 3395 interactions; 3365 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3404 interactions; 3374 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1120 (1119 omitted); unresolved 1 of 1404 (1403 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1124 (1123 omitted); unresolved 1 of 1407 (1406 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -134,7 +134,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/host.py:_publish_message` | 24 | [src/llm_wiki_engine/engine_events.py](../modules/engine_events.md) | internal | 2 |
 | `src/llm_wiki_engine/engine_events.py:current_operation` | 25 | - | unresolved | 1 |
 | `src/llm_wiki_engine/host.py:_publish_message` | 24 | - | unresolved | 1 |
-> Omission summary shows 8 of 767 groups; 759 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 771 groups; 763 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -147,9 +147,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 872; effect analysis evaluated: 716, partial: 37, unavailable: 119. Counts include steps omitted from the displayed trace.
+Source steps: 874; effect analysis evaluated: 718, partial: 37, unavailable: 119. Counts include steps omitted from the displayed trace.
 
-Collector observations for 753 source steps with known totals: observed: 4502, emitted: 4382, omitted: 120. Unavailable totals are excluded.
+Collector observations for 755 source steps with known totals: observed: 4519, emitted: 4399, omitted: 120. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -219,17 +219,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2659 | `getattr(args, 'src_dir', '.')` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2660 | `getattr(args, 'changed', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2661 | `getattr(args, 'summary', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2662 | `getattr(args, 'deep', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2663 | `getattr(args, 'paths', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2664 | `getattr(args, 'package', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2665 | `getattr(args, 'include_empty', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2666 | `getattr(args, 'output', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2667 | `getattr(args, 'read_only', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2668 | `getattr(args, 'allow_external_src', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2669 | `getattr(args, 'helper_cache_dir', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2673 | `getattr(args, 'src_dir', '.')` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2674 | `getattr(args, 'changed', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2675 | `getattr(args, 'summary', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2676 | `getattr(args, 'deep', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2677 | `getattr(args, 'paths', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2678 | `getattr(args, 'package', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2679 | `getattr(args, 'include_empty', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2680 | `getattr(args, 'output', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2681 | `getattr(args, 'read_only', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2682 | `getattr(args, 'allow_external_src', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2683 | `getattr(args, 'helper_cache_dir', None)` |
 
 ### Boundary effects
 
@@ -239,17 +239,17 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 2659 |
-| external_call | `run` | `getattr` | 2660 |
-| external_call | `run` | `getattr` | 2661 |
-| external_call | `run` | `getattr` | 2662 |
-| external_call | `run` | `getattr` | 2663 |
-| external_call | `run` | `getattr` | 2664 |
-| external_call | `run` | `getattr` | 2665 |
-| external_call | `run` | `getattr` | 2666 |
-| external_call | `run` | `getattr` | 2667 |
-| external_call | `run` | `getattr` | 2668 |
-| external_call | `run` | `getattr` | 2669 |
+| external_call | `run` | `getattr` | 2673 |
+| external_call | `run` | `getattr` | 2674 |
+| external_call | `run` | `getattr` | 2675 |
+| external_call | `run` | `getattr` | 2676 |
+| external_call | `run` | `getattr` | 2677 |
+| external_call | `run` | `getattr` | 2678 |
+| external_call | `run` | `getattr` | 2679 |
+| external_call | `run` | `getattr` | 2680 |
+| external_call | `run` | `getattr` | 2681 |
+| external_call | `run` | `getattr` | 2682 |
+| external_call | `run` | `getattr` | 2683 |
 | step_limit | `run` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -1,0 +1,64 @@
+# drift_report Module
+
+**Path:** `src/llm_wiki_cli/services/drift_report.py`
+
+## Description
+
+Build and verify deterministic read-only drift reports from supplied evidence.
+
+The producer supplies normalized facts and the complete trusted rule roster.
+This contract checks internal consistency. A digest neither authenticates the
+producer nor authorizes a write.
+
+## Imports
+
+| Source | Symbols |
+|--------|---------|
+| `__future__` | `annotations` |
+| `copy` | `deepcopy` |
+| `llm_wiki_engine.canonical_json` | `compact_bytes`, `sha256_digest` |
+| `llm_wiki_engine.validation` | `require_exact_fields`, `require_nonnegative_int`, `require_portable_relative_path`, `require_sha256`, `require_trimmed_text` |
+| `re` | `re` |
+| `typing` | `Any` |
+
+## Local dependency map
+
+<!-- Auto-generated local dependency summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["src/llm_wiki_cli/services/drift_report.py"]
+    n1["src/llm_wiki_engine/canonical_json.py"]
+    n2["src/llm_wiki_engine/validation.py"]
+    n0 --> n1
+    n0 --> n2
+    click n0 "../modules/drift_report.md"
+    click n1 "../modules/canonical_json.md"
+    click n2 "../modules/validation.md"
+```
+
+### Internal neighbors
+
+| Direction | Module |
+|---|---|
+| Outbound | [canonical_json](../modules/canonical_json.md) |
+| Outbound | [validation](../modules/validation.md) |
+
+## Functions
+
+| Function | Signature | Decorators | Description |
+|----------|-----------|------------|-------------|
+| `_require` | `(condition: object, message: str) -> None` | — | — |
+| `_fields` | `(value: Any, name: str, *keys: str) -> None` | — | — |
+| `_text` | `(value: Any, name: str) -> None` | — | — |
+| `_count` | `(value: Any, name: str) -> None` | — | — |
+| `_fingerprint` | `(value: Any, name: str) -> None` | — | — |
+| `_path` | `(value: Any, name: str) -> None` | — | — |
+| `_digest` | `(value: object) -> str` | — | — |
+| `_labels` | `(values: list[str], name: str) -> list[str]` | — | — |
+| `_comparison` | `(inputs: dict, rules: dict) -> None` | — | — |
+| `_coverage` | `(rows: list[dict], rules: dict) -> list[dict]` | — | — |
+| `_findings` | `(rows: list[dict], rules: dict, coverage: list[dict]) -> list[dict]` | — | — |
+| `_outcome` | `(comparison: dict, rules: dict, coverage: list[dict], findings: list[dict]) -> tuple[str, int]` | — | — |
+| `_supplementary` | `(writer: dict, display: dict, runtime: dict, exit_code: int) -> None` | — | — |
+| `build_drift_report` | `(*, comparison: dict, rules: dict, coverage: list[dict], findings: list[dict], limitations: list[str], fallbacks: list[str], writer: dict, display: dict, runtime: dict) -> dict[str, Any]` | — | Derive stable IDs, ordering and the decision. Supply findings without IDs. |
+| `validate_drift_report` | `(document: object) -> None` | — | Reject malformed reports, including stale IDs, unsorted rows or a forged verdict. |

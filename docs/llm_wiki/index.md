@@ -7,8 +7,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 | Surface | Count | Start here |
 |---|---:|---|
 | Entities | 795 | [Open section](#entities) |
-| Modules | 327 | [Open section](#modules) |
-| Workflows | 334 | [Open section](#workflows) |
+| Modules | 328 | [Open section](#modules) |
+| Workflows | 335 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 515 | [Open section](#entry-point-flows) |
 | Infrastructure | 5 | [Open section](#infrastructure) |
@@ -883,6 +883,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_wiki_input](modules/documentation_wiki_input.md) - Read-only adoption of an existing canonical LLM Wiki.
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
+- [drift_report](modules/drift_report.md) - Build and verify deterministic read-only drift reports from supplied evidence.
 - [engine](modules/engine.md) - An engine that runs wiki use cases with no application code.
 - [engine___init__](modules/engine___init__.md) - Embeddable engine: run wiki operations on behalf of a host application.
 - [engine_events](modules/engine_events.md) - Structured events an engine reports to its host while an operation runs.
@@ -1247,6 +1248,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [classify_uncovered_python_sources](workflows/classify_uncovered_python_sources.md) - entry: `module_coverage.classify_uncovered_python_sources`
 - [clean_agent_schemas](workflows/clean_agent_schemas.md) - entry: `uninstall_cmd._clean_agent_schemas`
 - [clean_old_schema](workflows/clean_old_schema.md) - entry: `upgrade_runtime._clean_old_schema`
+- [collect_inventory_outcomes](workflows/collect_inventory_outcomes.md) - entry: `extraction_service._collect_inventory_outcomes`
 - [collect_lint_inputs](workflows/collect_lint_inputs.md) - entry: `lint_service._collect_lint_inputs`
 - [collect_recovery_blobs](workflows/collect_recovery_blobs.md) - entry: `maintenance_recovery._collect_recovery_blobs`
 - [collect_runtime](workflows/collect_runtime.md) - entry: `documentation_native._collect_runtime`

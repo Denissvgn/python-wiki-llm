@@ -37,7 +37,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 
 | Source | Symbols |
 |--------|---------|
-| `..extractors.common` | `LANGUAGE_EXTENSIONS`, `filter_bundled_source_inventory`, `normalize_include_tests` |
+| `..extractors.common` | `LANGUAGE_EXTENSIONS`, `chunk_source_files_for_cli`, `filter_bundled_source_inventory`, `normalize_include_tests` |
 | `..extractors.go_extractor` | `GoExtractionRequest` |
 | `..extractors.haskell_extractor` | `HaskellExtractionRequest` |
 | `..extractors.python_bindings` | `valid_python_constructor_facts` |
@@ -57,7 +57,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 | `.helper_runtime` | `current_helper_operation`, `current_helper_operation` |
 | `.implementation_evidence` | `_row` |
 | `.imports` | `build_module_path_resolver`, `stamp_go_import_scopes` |
-| `.inventory_cache` | `InventoryCache`, `InventoryCacheOptions`, `InventoryCacheStats`, `build_inventory_cache_key`, `cache_representation`, `is_valid_cache_entry`, `make_cache_entry`, `extraction_bundle_hash` |
+| `.inventory_cache` | `METADATA_ONLY_LANGUAGES`, `InventoryCache`, `InventoryCacheOptions`, `InventoryCacheStats`, `build_inventory_cache_key`, `cache_representation`, `is_valid_cache_entry`, `make_cache_entry`, `extraction_bundle_hash` |
 | `.packages` | `discover_packages`, `package_for_path`, `stamp_inventory_packages` |
 | `.plugins` | `get_extractor_registry`, `iter_components`, `load_entry_point`, `lock_path`, `parallel_safe_extractor_entry_points`, `runtime_project_plugins_enabled` |
 | `.python_calls` | `PythonCallContext`, `resolve_python_call`, `resolve_python_call_decision` |
@@ -119,15 +119,15 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ExtractorStatus](../entities/ExtractorStatus.md) | 149 | — | — |
-| [InventoryRequest](../entities/InventoryRequest.md) | 157 | — | — |
-| [InventoryResult](../entities/InventoryResult.md) | 189 | — | — |
-| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 231 | — | — |
-| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 251 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
-| [_ExtractionPlan](../entities/ExtractionPlan.md) | 278 | — | — |
-| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 291 | — | — |
-| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 304 | — | — |
-| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 330 | — | — |
+| [ExtractorStatus](../entities/ExtractorStatus.md) | 151 | — | — |
+| [InventoryRequest](../entities/InventoryRequest.md) | 159 | — | — |
+| [InventoryResult](../entities/InventoryResult.md) | 191 | — | — |
+| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 233 | — | — |
+| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 253 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
+| [_ExtractionPlan](../entities/ExtractionPlan.md) | 280 | — | — |
+| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 293 | — | — |
+| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 306 | — | — |
+| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 332 | — | — |
 
 ## Functions
 
@@ -167,7 +167,7 @@ flowchart LR
 | `_fresh_inventory_source_files` | `(context: _InventoryBuildContext, language: str, source_files: list[str] \| None, cached_by_language: dict[str, dict]) -> list[str]` | — | — |
 | `_valid_cached_implementation` | `(context, path, entry, source_hash)` | — | — |
 | `_record_cached_inventory_entry` | `(context: _InventoryBuildContext, cached_by_language: dict[str, dict], language: str, rel_path: str, cached_entry: dict) -> None` | — | — |
-| `_record_stale_cache_entry` | `(cache: InventoryCache, cached_entry: dict, file_hash: str) -> None` | — | — |
+| `_record_stale_cache_entry` | `(cache: InventoryCache, cached_entry: dict, file_hash: str, language: str) -> None` | — | — |
 | `_build_extraction_kwargs` | `(context: _InventoryBuildContext, language: str, is_builtin: bool, fresh_source_files: list[str]) -> dict` | — | — |
 | `_build_builtin_extraction_kwargs` | `(context: _InventoryBuildContext, language: str, fresh_source_files: list[str]) -> dict` | — | — |
 | `_inventory_helper_cache_dir` | `(request: InventoryRequest) -> str \| None` | — | — |

@@ -32,7 +32,7 @@ flowchart TD
 
 | Module | Fan-in | Fan-out |
 |--------|--------|---------|
-| [validation](modules/validation.md) | 89 | 0 |
+| [validation](modules/validation.md) | 90 | 0 |
 | [knowledge_evidence](modules/knowledge_evidence.md) | 62 | 3 |
 | [llm_wiki_engine_contracts](modules/llm_wiki_engine_contracts.md) | 61 | 0 |
 | [io](modules/io.md) | 56 | 3 |
@@ -56,8 +56,8 @@ flowchart TD
 | [analysis_compatibility](modules/analysis_compatibility.md) | 23 | 0 |
 | [extraction_service](modules/extraction_service.md) | 22 | 38 |
 | [maintenance_protocol](modules/maintenance_protocol.md) | 22 | 16 |
+| [canonical_json](modules/canonical_json.md) | 21 | 0 |
 | [markdown_sections](modules/markdown_sections.md) | 21 | 1 |
-| [canonical_json](modules/canonical_json.md) | 20 | 0 |
 | [common](modules/common.md) | 19 | 2 |
 | [bootstrap_runtime](modules/bootstrap_runtime.md) | 19 | 43 |
 | [integrations](modules/integrations.md) | 19 | 0 |
@@ -357,6 +357,7 @@ flowchart TD
 | [styles](modules/styles.md) | 0 | 0 |
 | [extractors___init__](modules/extractors___init__.md) | 0 | 0 |
 | [ts_extractor](modules/ts_extractor.md) | 0 | 4 |
+| [drift_report](modules/drift_report.md) | 0 | 2 |
 | [instruction_ownership](modules/instruction_ownership.md) | 0 | 2 |
 | [knowledge_maintenance](modules/knowledge_maintenance.md) | 0 | 23 |
 
