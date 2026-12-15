@@ -20,6 +20,16 @@ def _write(repository, path, text):
     destination.write_text(text, encoding="utf-8")
 
 
+def _tree(repository, *entries: bytes) -> str:
+    return subprocess.run(
+        ["git", "mktree", "-z"],
+        cwd=repository,
+        input=b"\0".join(entries) + b"\0",
+        capture_output=True,
+        check=True,
+    ).stdout.strip().decode("ascii")
+
+
 def _entry(change):
     return tuple(
         (side.path, side.source_path) if side else None
@@ -254,16 +264,84 @@ def test_unsafe_git_paths_fail_even_outside_requested_source_root(tmp_path, file
     _write(tmp_path, "app.py", "base\n")
     base = _commit(tmp_path, "base")
     blob = git(tmp_path, "rev-parse", "HEAD:app.py").encode("ascii")
-    tree = subprocess.run(
-        ["git", "mktree", "-z"],
-        cwd=tmp_path,
-        input=b"100644 blob " + blob + b"\t" + filename + b"\0",
-        capture_output=True,
-        check=True,
-    ).stdout.strip().decode("ascii")
+    tree = _tree(tmp_path, b"100644 blob " + blob + b"\t" + filename)
     head = git(tmp_path, "commit-tree", tree, "-p", base, "-m", "unsafe path")
     with pytest.raises(ValueError, match="unsafe repository-relative path|not valid UTF-8"):
         select_diff_range(tmp_path, f"{base}..{head}", source_root="safe")
+
+
+@pytest.mark.parametrize("component", [".g\u200cit", ".gi\ufefft", "\u206a.G\u202bIT"])
+def test_hfs_git_alias_rejected_on_either_rename_side_and_scope_inputs(tmp_path, component):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "app.py", "base\n")
+    base = _commit(tmp_path, "base")
+    blob = git(tmp_path, "rev-parse", "HEAD:app.py")
+    leaf = _tree(tmp_path, f"100644 blob {blob}\tapp.py".encode())
+    nested = _tree(tmp_path, f"040000 tree {leaf}\t{component}".encode())
+    tree = _tree(tmp_path, f"040000 tree {nested}\toutside".encode())
+    head = git(tmp_path, "commit-tree", tree, "-p", base, "-m", "metadata alias")
+    assert git(tmp_path, "diff-tree", "-r", "--no-commit-id", "--name-status",
+               "-M100%", base, head).startswith("R100")
+    for diff in (f"{base}..{head}", f"{head}..{base}"):
+        with pytest.raises(ValueError, match="unsafe repository-relative path"):
+            select_diff_range(tmp_path, diff, source_root="safe")
+    with pytest.raises(ValueError, match="unsafe repository-relative path"):
+        select_diff_range(tmp_path, f"{base}..{base}", source_root=f"outside/{component}")
+    with pytest.raises(ValueError, match="unsafe repository-relative path"):
+        select_diff_range(
+            tmp_path, f"{base}..{base}", selection_controls=[f"outside/{component}/control.json"]
+        )
+
+
+def test_hfs_ignorable_character_in_ordinary_name_is_preserved(tmp_path):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "app.py", "base\n")
+    base = _commit(tmp_path, "base")
+    blob = git(tmp_path, "rev-parse", "HEAD:app.py")
+    filename = "نامه\u200cها.py"
+    leaf = _tree(tmp_path, f"100644 blob {blob}\t{filename}".encode())
+    tree = _tree(tmp_path, f"040000 tree {leaf}\t資料".encode())
+    head = git(tmp_path, "commit-tree", tree, "-p", base, "-m", "ordinary Unicode")
+    (change,) = select_diff_range(tmp_path, f"{base}..{head}", source_root="資料").changes
+    assert change.status == "R"
+    assert _entry(change) == (("app.py", None), (f"資料/{filename}", filename))
+
+
+def test_git_range_with_tmpdir_absent(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "app.py", "base\n")
+    base = _commit(tmp_path, "base")
+    monkeypatch.delenv("TMPDIR", raising=False)
+    assert select_diff_range(tmp_path, f"{base}..HEAD").changes == ()
+
+
+def test_deprecated_fsync_config_still_requires_unambiguous_refs(tmp_path):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "app.py", "base\n")
+    base = _commit(tmp_path, "base")
+    git(tmp_path, "config", "core.fsyncObjectFiles", "true")
+    assert select_diff_range(tmp_path, f"{base}..HEAD").changes == ()
+    git(tmp_path, "update-ref", "refs/duplicate", base)
+    git(tmp_path, "tag", "duplicate", base)
+    with pytest.raises(ValueError, match="base .*unambiguous local commit"):
+        select_diff_range(tmp_path, "duplicate..HEAD")
+
+
+def test_other_git_diagnostics_fail_even_with_deprecated_fsync_warning(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "app.py", "base\n")
+    base = _commit(tmp_path, "base")
+    git(tmp_path, "config", "core.fsyncObjectFiles", "true")
+    run = subprocess.run
+
+    def report_unexpected_diagnostic(*args, **kwargs):
+        result = run(*args, **kwargs)
+        result.stderr += b"warning: unexpected diagnostic\n"
+        return result
+
+    monkeypatch.setattr(subprocess, "run", report_unexpected_diagnostic)
+    with pytest.raises(ValueError, match="unexpected diagnostic"):
+        select_diff_range(tmp_path, f"{base}..HEAD")
 
 
 def test_sha256_range_uses_full_object_ids(tmp_path):

@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,13 @@ _GIT_OID = re.compile(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 _DIFF_HEADER = re.compile(
     rb":(000000|100644|100755|120000|160000) (000000|100644|100755|120000|160000)"
     rb" ([0-9a-f]+) ([0-9a-f]+) (A|D|M|T|R100)"
+)
+_AMBIGUOUS_REF_WARNING = re.compile(rb"warning: refname '.+' is ambiguous\.")
+_DEPRECATED_FSYNC_WARNING = b"warning: core.fsyncObjectFiles is deprecated; use core.fsync instead"
+# Git's HFS name comparison skips these code points when checking for .git.
+_HFS_IGNORABLE = str.maketrans(
+    "", "", "\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+    "\u206a\u206b\u206c\u206d\u206e\u206f\ufeff",
 )
 _UNSAFE_DIFF_PATH = "Git range contains an unsafe repository-relative path"
 
@@ -113,6 +121,10 @@ def _range_git(repository: str | Path, *arguments: str, error: str) -> bytes:
         GIT_TERMINAL_PROMPT="0",
         LC_ALL="C",
     )
+    # Apple Git otherwise probes DARWIN_USER_TEMP_DIR and can warn even on
+    # read-only commands in a stripped or sandboxed environment.
+    if sys.platform == "darwin" and not environment.get("TMPDIR") and os.path.isdir("/tmp"):
+        environment["TMPDIR"] = "/tmp"
     try:
         result = host.run(
             [
@@ -131,8 +143,16 @@ def _range_git(repository: str | Path, *arguments: str, error: str) -> bytes:
         )
     except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
         raise ValueError(error) from exc
-    if result.stderr:
-        raise ValueError(error)
+    # This legacy fsync option cannot affect object writes in read-only commands.
+    diagnostics = set(result.stderr.splitlines()) - {_DEPRECATED_FSYNC_WARNING}
+    if diagnostics:
+        if (
+            arguments[0] == "rev-parse"
+            and len(diagnostics) == 1
+            and _AMBIGUOUS_REF_WARNING.fullmatch(next(iter(diagnostics)))
+        ):
+            raise ValueError(error)
+        raise ValueError("Git reported an unexpected diagnostic while reading the local --diff range")
     return result.stdout
 
 
@@ -157,7 +177,8 @@ def _portable_diff_path(path: str) -> str:
 
 def _safe_diff_path(path: str) -> str:
     if not isinstance(path, str) or any(
-        part.casefold() in {".git", "git~1"} for part in path.split("/")
+        part.casefold() == "git~1" or part.translate(_HFS_IGNORABLE).casefold() == ".git"
+        for part in path.split("/")
     ):
         raise ValueError(_UNSAFE_DIFF_PATH)
     return _portable_diff_path(path)
