@@ -13,7 +13,14 @@ from llm_wiki_cli import cli
 from llm_wiki_cli.commands.extract_cmd import get_inventory_result
 from llm_wiki_cli.services import sync_analysis_cache
 from llm_wiki_cli.services.api_contracts import build_static_api_contracts
-from llm_wiki_cli.services.inventory_cache import InventoryCacheOptions, cache_representation
+from llm_wiki_cli.services.inventory_cache import (
+    InventoryCacheOptions,
+    cache_representation,
+    format_cache_stats,
+    is_valid_cache_entry,
+    make_cache_entry,
+)
+from llm_wiki_cli.services.source_snapshot import build_source_snapshot
 from llm_wiki_engine.io import write_json_atomic
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -77,6 +84,47 @@ def test_fresh_inventory_matches_cache_served_inventory_in_order(tmp_path):
     assert _ordered(fresh.inventory) == _ordered(cached.inventory)
     assert _ordered(fresh.data_effect_observations) == _ordered(cached.data_effect_observations)
     assert _ordered(fresh.import_observations) == _ordered(cached.import_observations)
+
+
+def test_matching_source_hash_only_authorizes_file_local_entries(tmp_path):
+    paths = {"app.ts", "app.tsx", "app.js", "app.jsx", "app.mjs", "app.cjs", "app.rs", "app.py", "app.go"}
+    for path in paths:
+        (tmp_path / path).write_text("// source\n", encoding="utf-8")
+    snapshot = build_source_snapshot(tmp_path)
+    reusable = set()
+    examined = set()
+    for sources in snapshot.files_by_language.values():
+        for source in sources:
+            examined.add(source.rel_path)
+            digest = snapshot.captured_content_hashes[source.rel_path]
+            old_entry = make_cache_entry(source, digest, {"classes": [], "functions": []})
+            if is_valid_cache_entry(old_entry, source, digest):
+                reusable.add(source.rel_path)
+    assert examined == paths
+    assert reusable == {"app.go", "app.py"}
+
+
+def assert_fresh_scope(source: Path, cache: Path, language: str, helpers: str | None):
+    """Compare the real helper in its owner lane with per-file caching on and off."""
+    def read(enabled):
+        result = get_inventory_result(
+            source, deep=True, include_plugins=False, helper_cache_dir=helpers,
+            cache_options=InventoryCacheOptions(enabled=enabled, cache_dir=str(cache)),
+        )
+        assert not result.failed
+        return result
+
+    cached = read(True)
+    fresh = read(False)
+    assert cached.statuses[language] == fresh.statuses[language]
+    assert cached.inventory == fresh.inventory
+    assert cached.extraction_cache_hashes == fresh.extraction_cache_hashes
+    stats = cached.cache_stats
+    assert stats is not None and stats.enabled and stats.hits == 0
+    assert stats.fresh_extracted == cached.statuses[language].files_found > 0
+    assert language in cached.extraction_job_plan.parallel_plan_ids
+    assert "prepared helper artifacts" in "\n".join(format_cache_stats(stats))
+    return cached
 
 
 def test_api_contract_analysis_does_not_depend_on_the_cache(tmp_path):

@@ -32,8 +32,8 @@ flowchart TD
 
 | Module | Fan-in | Fan-out |
 |--------|--------|---------|
-| [validation](modules/validation.md) | 89 | 0 |
-| [knowledge_evidence](modules/knowledge_evidence.md) | 62 | 3 |
+| [validation](modules/validation.md) | 90 | 0 |
+| [knowledge_evidence](modules/knowledge_evidence.md) | 63 | 3 |
 | [llm_wiki_engine_contracts](modules/llm_wiki_engine_contracts.md) | 61 | 0 |
 | [io](modules/io.md) | 56 | 3 |
 | [knowledge_storage_io](modules/knowledge_storage_io.md) | 55 | 4 |
@@ -49,15 +49,15 @@ flowchart TD
 | [source_selection](modules/source_selection.md) | 38 | 2 |
 | [knowledge_artifacts](modules/knowledge_artifacts.md) | 37 | 32 |
 | [knowledge_governance](modules/knowledge_governance.md) | 31 | 13 |
-| [knowledge_envelope](modules/knowledge_envelope.md) | 29 | 6 |
+| [knowledge_envelope](modules/knowledge_envelope.md) | 30 | 6 |
 | [path_policy](modules/path_policy.md) | 29 | 4 |
 | [wiki_surface_index](modules/wiki_surface_index.md) | 26 | 6 |
 | [knowledge_consumption](modules/knowledge_consumption.md) | 24 | 10 |
 | [analysis_compatibility](modules/analysis_compatibility.md) | 23 | 0 |
 | [extraction_service](modules/extraction_service.md) | 22 | 38 |
 | [maintenance_protocol](modules/maintenance_protocol.md) | 22 | 16 |
+| [canonical_json](modules/canonical_json.md) | 21 | 0 |
 | [markdown_sections](modules/markdown_sections.md) | 21 | 1 |
-| [canonical_json](modules/canonical_json.md) | 20 | 0 |
 | [common](modules/common.md) | 19 | 2 |
 | [bootstrap_runtime](modules/bootstrap_runtime.md) | 19 | 43 |
 | [integrations](modules/integrations.md) | 19 | 0 |
@@ -68,10 +68,10 @@ flowchart TD
 | [llm_wiki_cli___init__](modules/llm_wiki_cli___init__.md) | 16 | 1 |
 | [helper_runtime](modules/helper_runtime.md) | 16 | 4 |
 | [publication_config](modules/publication_config.md) | 16 | 6 |
+| [knowledge_graph](modules/knowledge_graph.md) | 16 | 6 |
 | [maintenance_state](modules/maintenance_state.md) | 16 | 4 |
 | [paths](modules/paths.md) | 16 | 1 |
 | [immutable](modules/immutable.md) | 15 | 0 |
-| [knowledge_graph](modules/knowledge_graph.md) | 15 | 6 |
 | [knowledge_observability](modules/knowledge_observability.md) | 15 | 11 |
 | [knowledge_packs](modules/knowledge_packs.md) | 15 | 4 |
 | [extractor_helpers](modules/extractor_helpers.md) | 14 | 7 |
@@ -317,7 +317,7 @@ flowchart TD
 | [obsidian](modules/obsidian.md) | 1 | 12 |
 | [plugin_samples](modules/plugin_samples.md) | 1 | 1 |
 | [publication_references](modules/publication_references.md) | 1 | 3 |
-| [scoped_sync_repair](modules/scoped_sync_repair.md) | 1 | 13 |
+| [scoped_sync_repair](modules/scoped_sync_repair.md) | 1 | 16 |
 | [source_path_diagnostics](modules/source_path_diagnostics.md) | 1 | 5 |
 | [storage_usage](modules/storage_usage.md) | 1 | 5 |
 | [sync_analysis_storage](modules/sync_analysis_storage.md) | 1 | 5 |
@@ -357,6 +357,7 @@ flowchart TD
 | [styles](modules/styles.md) | 0 | 0 |
 | [extractors___init__](modules/extractors___init__.md) | 0 | 0 |
 | [ts_extractor](modules/ts_extractor.md) | 0 | 4 |
+| [drift_report](modules/drift_report.md) | 0 | 2 |
 | [instruction_ownership](modules/instruction_ownership.md) | 0 | 2 |
 | [knowledge_maintenance](modules/knowledge_maintenance.md) | 0 | 23 |
 

@@ -1,7 +1,7 @@
 # ScopedRepairBoundary_validate_plan
 
 **Entry point:** `scoped_sync_repair.ScopedRepairBoundary.validate_plan`
-**Modules involved:** [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_model](../modules/knowledge_model.md), [knowledge_storage](../modules/knowledge_storage.md), [scoped_sync_repair](../modules/scoped_sync_repair.md)
+**Modules involved:** [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_envelope](../modules/knowledge_envelope.md), [knowledge_evidence](../modules/knowledge_evidence.md), [knowledge_model](../modules/knowledge_model.md), [knowledge_storage](../modules/knowledge_storage.md), [scoped_sync_repair](../modules/scoped_sync_repair.md)
 
 > Verify the full candidate, including globals, before root publication.
 
@@ -12,20 +12,26 @@
 2. `knowledge_storage.canonical_bytes`
 3. `knowledge_storage.canonical_bytes`
 4. `knowledge_model.knowledge_index_to_payload`
-5. `knowledge_storage.canonical_bytes`
-6. `knowledge_storage.canonical_bytes`
+5. `knowledge_envelope.hash_inventory`
+6. `knowledge_envelope.hash_inventory`
 7. `knowledge_storage.canonical_bytes`
 8. `knowledge_storage.canonical_bytes`
 9. `knowledge_storage.canonical_bytes`
 10. `knowledge_storage.canonical_bytes`
 11. `knowledge_storage.canonical_bytes`
 12. `knowledge_storage.canonical_bytes`
-13. `knowledge_storage.canonical_bytes`
-14. `knowledge_storage.canonical_bytes`
+13. `knowledge_evidence.semantic_hash_for_file`
+14. `knowledge_evidence.semantic_hash_for_file`
+15. `knowledge_storage.canonical_bytes`
+16. `knowledge_storage.canonical_bytes`
+17. `knowledge_storage.canonical_bytes`
+18. `knowledge_storage.canonical_bytes`
 
 ## Touches
 
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
+- [knowledge_envelope](../modules/knowledge_envelope.md)
+- [knowledge_evidence](../modules/knowledge_evidence.md)
 - [knowledge_model](../modules/knowledge_model.md)
 - [knowledge_storage](../modules/knowledge_storage.md)
 - [scoped_sync_repair](../modules/scoped_sync_repair.md)

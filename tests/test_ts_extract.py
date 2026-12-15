@@ -1829,6 +1829,120 @@ class TestTypeScriptExtractorFixes:
         assert data["module_calls"] == [
             {"name": "QueryClient", "target": "queryClient", "line": 4}
         ]
+        for extension in ("js", "jsx", "mjs", "ts", "tsx"):
+            self._check_static_export_names(tmp_path / extension, extension)
+        self._check_type_only_export_names(tmp_path / "type-only")
+
+    def _check_star_target_mutations(self, tmp_path, extension):
+        barrel = f"index.{extension}"
+        target = f"methods.{extension}"
+        _make_ts(tmp_path, barrel, f'export * from "./{target}";\n')
+        for name in ("Greet", "Welcome"):
+            _make_ts(
+                tmp_path, target,
+                f"export function {name}() {{ return privateHelper(); }}\n"
+                "function privateHelper() { return 1; }\n",
+            )
+            inventory = TypeScriptExtractor().extract(str(tmp_path))
+            assert inventory[target]["exports"] == [name]
+            assert inventory[barrel]["exports"] == ["*", name]
+
+        (tmp_path / target).unlink()
+        inventory = TypeScriptExtractor().extract(str(tmp_path))
+        assert set(inventory) == {barrel}
+        assert inventory[barrel]["exports"] == ["*"]
+
+    def _check_static_export_names(self, tmp_path, extension):
+        target = f"source.{extension}"
+        _make_ts(
+            tmp_path, target,
+            """\
+            export function named() { return 1; }
+            export const { first, internal: second } = { first: 1, internal: 2 };
+            function local() { return named(); }
+            export { local as publicAlias };
+            export default function Main() { return null; }
+            """,
+        )
+        barrel = f"barrel.{extension}"
+        _make_ts(
+            tmp_path, barrel,
+            f'export {{ default as main, named as "wire-name" }} from "./{target}";\n'
+            f'export * as namespace from "./{target}";\n',
+        )
+        _make_ts(tmp_path, f"empty.{extension}", "const privateValue = 1; export {};\n")
+        _make_ts(tmp_path, f"default.{extension}", "export default 42;\n")
+
+        inventory = TypeScriptExtractor().extract(str(tmp_path), deep=True)
+
+        assert inventory[target]["exports"] == ["default", "first", "named", "publicAlias", "second"]
+        assert inventory[barrel]["exports"] == ["main", "namespace", "wire-name"]
+        assert inventory[f"empty.{extension}"].get("exports", []) == []
+        assert inventory[f"default.{extension}"]["exports"] == ["default"]
+
+    def _check_type_only_export_names(self, tmp_path):
+        _make_ts(
+            tmp_path, "docs.js",
+            """\
+            /** @typedef {{a: string}} Private */
+            export function read() { return secret(); }
+            /** @callback secret
+             * @returns {boolean}
+             */
+            function secret() { return true; }
+            /** @typedef {string} Label */
+            export const Label = "label";
+            """,
+        )
+        _make_ts(tmp_path, "aliases.js", 'export { Private as commentAlias, read as alias } from "./docs.js";\n')
+        _make_ts(tmp_path, "index.js", 'export * from "./docs.js";\nexport * from "./aliases.js";\n')
+        _make_ts(tmp_path, "values.d.ts", 'declare module "values" {\n'
+                 '  export interface Value { readonly ok: boolean; }\n'
+                 '  export const value: number;\n}\n')
+        _make_ts(tmp_path, "types.ts", 'export type Literal = "ok";\n')
+        _make_ts(tmp_path, "index.ts", 'export * from "values";\nexport * from "./types.js";\n'
+                 'export type { Private as DocType } from "./docs.js";\n')
+
+        inventory = TypeScriptExtractor().extract(str(tmp_path), deep=True)
+
+        assert inventory["docs.js"]["exports"] == ["Label", "read"]
+        assert inventory["aliases.js"]["exports"] == ["alias"]
+        assert inventory["index.js"]["exports"] == ["*", "Label", "alias", "read"]
+        assert inventory["types.ts"]["exports"] == ["Literal"]
+        assert inventory["index.ts"]["exports"] == ["*", "DocType", "Literal", "Value", "value"]
+
+    def _check_runtime_mutations_do_not_add_esm_export_names(self, tmp_path):
+        _make_ts(
+            tmp_path, "legacy.cjs",
+            """\
+            module.exports = { runtimeMember: 1 };
+            module.exports.direct = 2;
+            exports["computedMember"] = 3;
+            exports.nested.member = 4;
+            Object.defineProperty(exports, "definedMember", { value: 5 });
+            """,
+        )
+        _make_ts(
+            tmp_path, "mixed.js",
+            """\
+            export const visible = 1;
+            module.exports = { runtimeMember: 2 };
+            exports.direct = 3;
+            exports["computedMember"] = 4;
+            import(target);
+            """,
+        )
+        _make_ts(
+            tmp_path, "index.mjs",
+            'export * from "./legacy.cjs";\nexport * from "./mixed.js";\n',
+        )
+
+        inventory = TypeScriptExtractor().extract(str(tmp_path), deep=True)
+
+        assert inventory["legacy.cjs"]["exports"] == ["default", "direct"]
+        assert inventory["mixed.js"]["exports"] == ["visible"]
+        assert [imp["reason"] for imp in inventory["mixed.js"]["imports"]] == ["dynamic-import"]
+        assert inventory["index.mjs"]["exports"] == ["*", "visible"]
 
     def test_commonjs_default_assignment_surfaces_top_level_function(self, tmp_path):
         _make_ts(
@@ -1850,6 +1964,7 @@ class TestTypeScriptExtractorFixes:
 
         assert data["exports"] == ["default"]
         assert [fn["name"] for fn in data["functions"]] == ["SimpleRegister"]
+        self._check_runtime_mutations_do_not_add_esm_export_names(tmp_path / "runtime")
 
     def test_plain_js_commonjs_service_surfaces_top_level_functions(self, tmp_path):
         _make_ts(
@@ -1962,6 +2077,8 @@ class TestTypeScriptExtractorFixes:
         assert [fn["name"] for fn in inv["hidden.ts"]["functions"]] == []
         assert [fn["name"] for fn in inv["Hidden.tsx"]["functions"]] == ["PublicTsx"]
         assert [fn["name"] for fn in inv["Hidden.jsx"]["functions"]] == ["PublicJsx"]
+        for extension in ("js", "ts"):
+            self._check_star_target_mutations(tmp_path / extension, extension)
 
     def test_empty_typescript_file_reports_deep_skip_diagnostic(self, tmp_path, capsys):
         _make_ts(tmp_path, "empty.ts", "// comments only\n")

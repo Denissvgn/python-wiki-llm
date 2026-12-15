@@ -1,6 +1,6 @@
 # InventoryCacheOptions
 
-**Location:** `src/llm_wiki_cli/services/inventory_cache.py:37`
+**Location:** `src/llm_wiki_cli/services/inventory_cache.py:42`
 **Kind:** Class
 **Bases:** —
 **Module:** [inventory_cache](../modules/inventory_cache.md)

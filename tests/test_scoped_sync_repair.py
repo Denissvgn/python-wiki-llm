@@ -12,6 +12,8 @@ from llm_wiki_cli import cli
 from llm_wiki_cli.commands import bootstrap_cmd, sync_cmd
 from llm_wiki_cli.services import knowledge_reuse, scoped_sync_repair as scoped
 from llm_wiki_engine import knowledge_evidence as ke
+from llm_wiki_engine.contracts import TYPED_GRAPH_EXTENSION_KEY
+from llm_wiki_engine.knowledge_envelope import INVENTORY_HASH_EXTENSION
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
 from llm_wiki_engine.knowledge_model import knowledge_index_to_payload
 from llm_wiki_engine.maintenance_protocol import snapshot_wiki
@@ -212,7 +214,13 @@ def test_released_250_dynamic_import_repairs_after_explicit_upgrade(
     original = snapshot_wiki('wiki')
     source = Path('src/dyn.mjs').read_bytes()
     repair = ['sync', *bindings, '--no-cache', '--no-plugins', '--repair-evidence', 'src/dyn.mjs']
-    sync_cmd.run(parser.parse_args([*repair, '--dry-run']))
+    preview = parser.parse_args([*repair, '--dry-run'])
+    prior_inventory_hash = before.knowledge.bundle.snapshot.extensions[INVENTORY_HASH_EXTENSION]
+    if fixture_name == 'scoped_repair_2_5_0_mixed.json':
+        _check_export_repair_refuses_other_inventory_changes(
+            preview, prior_inventory_hash, original, monkeypatch, capsys,
+        )
+    sync_cmd.run(preview)
     assert snapshot_wiki('wiki') == original
     sync_cmd.run(parser.parse_args(repair))
     after = load_knowledge_state('wiki')
@@ -220,6 +228,9 @@ def test_released_250_dynamic_import_repairs_after_explicit_upgrade(
     assert knowledge_reuse.REUSE_EXTENSION_KEY not in after.knowledge.extensions
     assert knowledge_reuse.REUSE_INPUT_KEY not in after.manifest_basis.generation_inputs
     assert after.manifest_basis.evidence_baselines['modules/dyn.md'].is_known
+    current_inventory_hash = after.knowledge.bundle.snapshot.extensions[INVENTORY_HASH_EXTENSION]
+    assert current_inventory_hash != prior_inventory_hash
+    assert after.knowledge.extensions[TYPED_GRAPH_EXTENSION_KEY]['input_hashes']['inventory'] == current_inventory_hash
     assert 'llm-wiki/generated-module-bodies' not in after.knowledge.extensions
     assert all(baseline == after.manifest_basis.evidence_baselines[page]
                for page, baseline in before.manifest_basis.evidence_baselines.items() if page != 'modules/dyn.md')
@@ -243,6 +254,99 @@ def test_released_250_dynamic_import_repairs_after_explicit_upgrade(
     lint_cmd.run(parser.parse_args(['lint', '--strict', *bindings, '--no-cache']))
     ci_check_cmd.run(parser.parse_args(['ci-check', '--no-report', '--format', 'json', *bindings, '--no-plugins', '--no-cache']))
     capsys.readouterr()
+    if fixture_name == 'scoped_repair_2_5_0_mixed.json':
+        _check_export_repair_preserves_existing_js_exports(tmp_path / 'mixed-js', cache, monkeypatch)
+
+
+def _check_export_repair_refuses_other_inventory_changes(preview, prior_hash, original, monkeypatch, capsys):
+    from dataclasses import replace
+    from llm_wiki_cli.services import sync_runtime
+
+    extract = sync_runtime._extract_current_inventory
+    validate = scoped.validate_knowledge_artifacts
+
+    def unrelated_inventory(*args, **kwargs):
+        observed = extract(*args, **kwargs)
+        inventory = deepcopy(observed.result.inventory)
+        inventory['src/f000.py']['module_docstring'] = 'Different unselected inventory fact.'
+        return replace(observed, result=replace(observed.result, inventory=inventory))
+
+    def forged_inventory_hash(**kwargs):
+        checked = validate(**kwargs)
+        bundle = checked.knowledge.bundle
+        snapshot = replace(bundle.snapshot, extensions={
+            **bundle.snapshot.extensions, INVENTORY_HASH_EXTENSION: prior_hash,
+        })
+        return replace(checked, knowledge=replace(checked.knowledge, bundle=replace(bundle, snapshot=snapshot)))
+
+    def unrelated_graph(**kwargs):
+        checked = validate(**kwargs)
+        extensions = dict(checked.knowledge.extensions)
+        graph = json.loads(json.dumps(extensions[TYPED_GRAPH_EXTENSION_KEY]))
+        limitations = graph['coverage'][0]['limitations']
+        graph['coverage'][0]['limitations'] = sorted([*limitations, 'different-coverage-fact'])
+        extensions[TYPED_GRAPH_EXTENSION_KEY] = graph
+        return replace(checked, knowledge=replace(checked.knowledge, extensions=extensions))
+
+    for owner, method, replacement, diagnostic in (
+        (sync_runtime, '_extract_current_inventory', unrelated_inventory, 'global source, options or repository basis changed'),
+        (scoped, 'validate_knowledge_artifacts', forged_inventory_hash, 'candidate inventory differs from the checked current analysis'),
+        (scoped, 'validate_knowledge_artifacts', unrelated_graph, 'global graph, custody or unselected sections changed'),
+    ):
+        with monkeypatch.context() as inject:
+            inject.setattr(owner, method, replacement)
+            with pytest.raises(SystemExit) as stopped:
+                sync_cmd.run(preview)
+            assert stopped.value.code == 2
+            assert diagnostic in capsys.readouterr().err
+            assert snapshot_wiki('wiki') == original
+
+
+def _check_export_repair_preserves_existing_js_exports(root, cache, monkeypatch):
+    from llm_wiki_cli.extractors.ts_extractor import TypeScriptExtractor
+
+    source = root / 'src'
+    source.mkdir(parents=True)
+    (source / 'fresh.mjs').write_text(
+        'export async function freshName(n) { return await import(n); }\n', encoding='utf-8',
+    )
+    (source / 'stable.mjs').write_text(
+        'async function stableName(n) { return await import(n); }\nexport {stableName};\n', encoding='utf-8',
+    )
+    monkeypatch.chdir(root)
+    parser = cli._build_parser()
+    bindings = ['--src-dir', 'src', '--wiki-dir', 'wiki', '--helper-cache-dir', cache]
+    extract = TypeScriptExtractor.extract
+
+    def legacy_exports(self, *args, **kwargs):
+        inventory = extract(self, *args, **kwargs)
+        assert inventory['fresh.mjs'].pop('exports') == ['freshName']
+        assert inventory['stable.mjs']['exports'] == ['stableName']
+        return inventory
+
+    def reject_dynamic_import_evidence(_):
+        raise ke._InventoryNormalizationError('invalid-inventory-shape')
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(TypeScriptExtractor, 'extract', legacy_exports)
+        legacy.setattr(ke, '_normalize_module_observation', reject_dynamic_import_evidence)
+        bootstrap_cmd.run(parser.parse_args(['bootstrap', *bindings, '--skip-workflows', '--skip-flows']))
+    before = load_knowledge_state('wiki')
+    assert before.manifest_basis is not None
+    paths = {'modules/fresh.md', 'modules/stable.md'}
+    assert all(before.manifest_basis.evidence_baselines[page].unknown_reason == 'invalid-inventory-shape'
+               for page in paths)
+    repair = ['sync', *bindings, '--no-cache', '--no-plugins', '--jobs', '1',
+              '--repair-evidence', 'fresh.mjs', '--repair-evidence', 'stable.mjs']
+    original = snapshot_wiki('wiki')
+    sync_cmd.run(parser.parse_args([*repair, '--dry-run']))
+    assert snapshot_wiki('wiki') == original
+    sync_cmd.run(parser.parse_args(repair))
+    after = load_knowledge_state('wiki')
+    assert after.manifest_basis is not None
+    assert all(after.manifest_basis.evidence_baselines[page].is_known for page in paths)
+    assert after.manifest_basis.sources['stable.mjs'] == before.manifest_basis.sources['stable.mjs']
+    assert after.manifest_basis.sources['fresh.mjs']['semantic_hash'] != before.manifest_basis.sources['fresh.mjs']['semantic_hash']
 
 
 def test_producer_transition_cannot_discard_opaque_annotations(tmp_path, monkeypatch, capsys):

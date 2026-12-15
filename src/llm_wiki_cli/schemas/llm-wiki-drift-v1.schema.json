@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://llm-wiki.invalid/schemas/llm-wiki-drift-v1.schema.json",
+  "title": "Read-only structural drift report",
+  "description": "Use the semantic validator as well as this shape. It checks row order and uniqueness, rule membership, counts, projections, identities and decision precedence. Neither the digest nor a proposed disposition authorizes writes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "comparison", "rules", "coverage", "findings", "limitations", "decision", "exit_code", "decision_digest", "fallbacks", "writer", "display", "runtime"],
+  "properties": {
+    "schema_version": {"const": "llm-wiki-drift/v1"},
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "base_sha", "head_sha", "source_root", "wiki_root", "baseline", "scope_digest", "policy_digest", "provider", "helpers"],
+      "properties": {
+        "mode": {"enum": ["range", "snapshot", "source-only"]},
+        "base_sha": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]},
+        "head_sha": {"$ref": "#/$defs/sha"},
+        "source_root": {"$ref": "#/$defs/text"},
+        "wiki_root": {"$ref": "#/$defs/text"},
+        "baseline": {"enum": ["verified", "missing", "stale", "unavailable", "unsafe", "incompatible"]},
+        "scope_digest": {"$ref": "#/$defs/digest"},
+        "policy_digest": {
+          "$ref": "#/$defs/digest",
+          "description": "Accepted comparison policy, excluding writer allowances."
+        },
+        "provider": {"$ref": "#/$defs/text", "description": "Pinned provider identity shared by both endpoints."},
+        "helpers": {"$ref": "#/$defs/fingerprints"}
+      },
+      "if": {"properties": {"mode": {"const": "snapshot"}}},
+      "then": {"properties": {"base_sha": {"type": "null"}}},
+      "else": {"properties": {"base_sha": {"$ref": "#/$defs/sha"}}}
+    },
+    "rules": {
+      "description": "All requested rules, including those for which no result was received.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "required"],
+        "properties": {"version": {"$ref": "#/$defs/text"}, "required": {"type": "boolean"}}
+      }
+    },
+    "coverage": {
+      "description": "At least one evidence row per rule. Sort by rule, origin and source. Presentation omissions belong in display.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/evidence"}
+    },
+    "findings": {
+      "description": "All findings, sorted by rule, entity, target path, target section and id. Retain proven findings under partial or unavailable evidence. A finding is invalid if every row for its rule is inapplicable or if the projection row for the same rule and source is inapplicable.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/finding"}
+    },
+    "limitations": {"$ref": "#/$defs/labels", "description": "Semantic caveats. Record evidence gaps explicitly in coverage."},
+    "decision": {
+      "description": "Incomplete (2) takes precedence for source-only mode, any unverified baseline, or any partial or unavailable required rule. Otherwise a structural or policy finding on a required rule yields drift (1). All remaining reports are clean (0), including advisory findings and base debt.",
+      "enum": ["clean", "drift", "incomplete"]
+    },
+    "exit_code": {"type": "integer", "enum": [0, 1, 2]},
+    "decision_digest": {
+      "$ref": "#/$defs/digest",
+      "description": "Hash the report excluding decision_digest, fallbacks, writer, display and runtime. All hashes use SHA-256 over compact UTF-8 JSON with object keys sorted by Unicode code point, no ASCII escaping of non-ASCII text and no trailing newline. Sort report lists as specified before hashing."
+    },
+    "fallbacks": {"$ref": "#/$defs/labels", "description": "Execution alternatives taken, such as a cache miss followed by a full read."},
+    "writer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disposition", "reasons"],
+      "properties": {
+        "disposition": {"enum": ["not-evaluated", "skip", "eligible", "draft", "hold", "blocked"]},
+        "reasons": {"$ref": "#/$defs/labels"}
+      }
+    },
+    "display": {
+      "type": "object",
+      "description": "Counts per presentation surface. Emitted plus omitted equals observed. No effect on evidence coverage.",
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["observed", "emitted", "omitted", "limit"],
+        "properties": {
+          "observed": {"$ref": "#/$defs/count"},
+          "emitted": {"$ref": "#/$defs/count"},
+          "omitted": {"$ref": "#/$defs/count"},
+          "limit": {"$ref": "#/$defs/count"}
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "elapsed_ms": {"$ref": "#/$defs/count"},
+        "cache_hits": {"$ref": "#/$defs/count"},
+        "delivery_id": {"$ref": "#/$defs/text"}
+      }
+    }
+  },
+  "oneOf": [
+    {"properties": {"decision": {"const": "clean"}, "exit_code": {"const": 0}}},
+    {"properties": {"decision": {"const": "drift"}, "exit_code": {"const": 1}, "findings": {"minItems": 1}}},
+    {"properties": {"decision": {"const": "incomplete"}, "exit_code": {"const": 2}, "writer": {"properties": {"disposition": {"not": {"enum": ["eligible", "draft"]}}}}}}
+  ],
+  "if": {"properties": {"comparison": {"properties": {"baseline": {"const": "verified"}, "mode": {"enum": ["range", "snapshot"]}}}}},
+  "else": {"properties": {"decision": {"const": "incomplete"}}},
+  "$defs": {
+    "text": {"type": "string", "description": "Nonempty UTF-8 text without surrounding whitespace.", "pattern": "^\\S(?:[\\s\\S]*\\S)?$"},
+    "optionalText": {"anyOf": [{"$ref": "#/$defs/text"}, {"type": "null"}]},
+    "count": {"type": "integer", "minimum": 0},
+    "optionalCount": {"type": ["integer", "null"], "minimum": 0},
+    "sha": {"type": "string", "pattern": "^(?!0+$)[a-f0-9]{40}(?:[a-f0-9]{24})?$"},
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "optionalDigest": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "fingerprints": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {"$ref": "#/$defs/digest"}
+    },
+    "labels": {
+      "description": "Unique strings sorted by Unicode code point.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "evidence": {
+      "type": "object",
+      "description": "Count observations once at the stage of origin. Known observed equals emitted plus omitted. Unknown totals have null observed and omitted. Partial and unavailable evidence require a reason and recovery.",
+      "additionalProperties": false,
+      "required": ["rule", "origin", "source", "status", "observed", "emitted", "omitted", "unknown", "limit", "reason", "recovery", "continuation"],
+      "properties": {
+        "rule": {"$ref": "#/$defs/text"},
+        "origin": {"$ref": "#/$defs/text", "description": "Analysis stage that owns these counts."},
+        "source": {"$ref": "#/$defs/text", "description": "Stable input identity within the bound comparison."},
+        "status": {"enum": ["complete", "partial", "unavailable", "inapplicable"]},
+        "observed": {"$ref": "#/$defs/optionalCount"},
+        "emitted": {"$ref": "#/$defs/count"},
+        "omitted": {"$ref": "#/$defs/optionalCount"},
+        "unknown": {"type": "boolean"},
+        "limit": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["requested", "effective"],
+          "properties": {"requested": {"$ref": "#/$defs/count"}, "effective": {"$ref": "#/$defs/count"}}
+        },
+        "reason": {"$ref": "#/$defs/optionalText"},
+        "recovery": {"$ref": "#/$defs/optionalText"},
+        "continuation": {"$ref": "#/$defs/optionalText"}
+      },
+      "if": {"properties": {"status": {"enum": ["complete", "inapplicable"]}}},
+      "then": {"properties": {"unknown": {"const": false}, "omitted": {"const": 0}}},
+      "else": {"properties": {"reason": {"$ref": "#/$defs/text"}, "recovery": {"$ref": "#/$defs/text"}}}
+    },
+    "finding": {
+      "type": "object",
+      "description": "Normalized fact text omits incidental locations and formatting. Null means known absence on that side. For structural drift projection digests must differ. A null digest denotes an absent projection or a non-structural finding.",
+      "additionalProperties": false,
+      "required": ["id", "rule", "entity", "kind", "before", "after", "source", "target", "ownership", "expected_digest", "actual_digest", "reason", "repair"],
+      "properties": {
+        "id": {"$ref": "#/$defs/digest", "description": "Hash the object containing only rule, entity, before, after and target."},
+        "rule": {"$ref": "#/$defs/text"},
+        "entity": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["structural", "policy", "review", "base-debt"]},
+        "before": {"$ref": "#/$defs/optionalText"},
+        "after": {"$ref": "#/$defs/optionalText"},
+        "source": {"$ref": "#/$defs/text", "description": "Path relative to the source root."},
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "section"],
+          "properties": {
+            "path": {"$ref": "#/$defs/text", "description": "Path relative to the wiki root."},
+            "section": {"$ref": "#/$defs/text"}
+          }
+        },
+        "ownership": {"$ref": "#/$defs/text"},
+        "expected_digest": {"$ref": "#/$defs/optionalDigest"},
+        "actual_digest": {"$ref": "#/$defs/optionalDigest"},
+        "reason": {"$ref": "#/$defs/text"},
+        "repair": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

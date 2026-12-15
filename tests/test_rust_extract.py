@@ -567,8 +567,10 @@ class TestRustExtractor:
         member_names = {a["name"] for a in cls["attributes"]}
         assert {"Up", "Down", "Left", "Right"} == member_names
 
-    def test_deep_cross_file_impl(self, tmp_path):
+    def test_deep_cross_file_impl(self, tmp_path, monkeypatch, capsys):
         """In deep mode, an impl in a separate file attaches to its struct."""
+        from tests.test_extraction_cache_parity import assert_fresh_scope
+
         _make_rs(
             tmp_path,
             "models.rs",
@@ -601,6 +603,36 @@ class TestRustExtractor:
         assert user is not None
         method_names = [m["name"] for m in user["methods"]]
         assert "greet" in method_names
+
+        def check(expected):
+            result = assert_fresh_scope(tmp_path, tmp_path / "cache", "rust", RUST_HELPER_CACHE_DIR)
+            assert not result.statuses["rust"].message
+            owner, = result.inventory["models.rs"]["classes"]
+            assert owner["name"] == "User"
+            assert [method["name"] for method in owner.get("methods", [])] == expected
+            assert not any(row["functions"] for row in result.inventory.values())
+            assert result.cache_stats is not None
+            return result
+
+        check(["greet"])
+        check(["greet"])
+        # The same two files no longer prove method ownership if the helper
+        # receives them in separate batches, even without any inventory cache.
+        with monkeypatch.context() as split:
+            split.setattr(extractor_common, "MAX_ONLY_FILES_ARG_CHARS", len("methods.rs"))
+            result = assert_fresh_scope(tmp_path, tmp_path / "cache", "rust", RUST_HELPER_CACHE_DIR)
+            message = result.statuses["rust"].message
+            assert "ownership is incomplete across 2 helper batches" in message
+            assert message in capsys.readouterr().err
+
+        methods = tmp_path / "methods.rs"
+        methods.write_text(methods.read_text(encoding="utf-8").replace("greet", "welcome"), encoding="utf-8")
+        renamed = check(["welcome"])
+        assert renamed.cache_stats is not None and renamed.cache_stats.changed == 1
+        methods.unlink()
+        deleted = check([])
+        assert deleted.cache_stats is not None and deleted.cache_stats.deleted == 1
+        assert set(deleted.inventory) == {"models.rs"}
 
     def test_shallow_impl_methods_as_functions(self, tmp_path):
         """In shallow mode, impl methods appear as functions with a receiver field."""

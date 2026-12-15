@@ -24,6 +24,7 @@ from .extractor_registry import EXTRACTOR_REGISTRY
 from llm_wiki_engine.path_policy import PathValidationError, validate_source_paths, validate_source_root
 from ..extractors.common import (
     LANGUAGE_EXTENSIONS,  # noqa: F401 - re-exported through commands.extract_cmd
+    chunk_source_files_for_cli,
     filter_bundled_source_inventory,
     normalize_include_tests,
 )
@@ -72,6 +73,7 @@ from .python_observations import (
     valid_cached_sidecars,
 )
 from .inventory_cache import (
+    METADATA_ONLY_LANGUAGES,
     InventoryCache,
     InventoryCacheOptions,
     InventoryCacheStats,
@@ -1218,7 +1220,7 @@ def _fresh_inventory_source_files(
                 context, cached_by_language, language, rel_path, cached_entry
             )
             continue
-        _record_stale_cache_entry(cache, cached_entry, file_hash)
+        _record_stale_cache_entry(cache, cached_entry, file_hash, language)
         fresh_source_files.append(rel_path)
 
     return fresh_source_files
@@ -1275,11 +1277,13 @@ def _record_cached_inventory_entry(
 
 
 def _record_stale_cache_entry(
-    cache: InventoryCache, cached_entry: dict, file_hash: str
+    cache: InventoryCache, cached_entry: dict, file_hash: str, language: str
 ) -> None:
     cached_hash = cached_entry.get("hash") if isinstance(cached_entry, dict) else None
     if cached_hash != file_hash:
         cache.stats.changed += 1
+    elif language in METADATA_ONLY_LANGUAGES and "inventory" not in cached_entry:
+        cache.stats.misses += 1
     else:
         cache.stats.stale += 1
 
@@ -1460,9 +1464,7 @@ def _collect_inventory_outcomes(
                 continue
             extracted_by_language[plan.language] = outcome.extracted
             continue
-        # A built-in extraction is reusable from the cache, so every consumer
-        # reads it in the cache's representation whether or not this run
-        # extracted it. Analysis then cannot depend on which files were cached.
+        # Normalize all built-ins consistently, even when reuse is disabled.
         extracted = _as_served_from_cache(outcome.extracted) if plan.is_builtin else outcome.extracted
         extracted_by_language[plan.language] = extracted
         if plan.language == "python" and plan.is_builtin:
@@ -1480,8 +1482,17 @@ def _collect_inventory_outcomes(
                     cache_representation(outcome.implementation_observations.get("files", {}))
                 )
         _update_inventory_cache_entries(context, plan, extracted)
+        limitation = ""
+        if context.request.deep and plan.is_builtin and plan.language == "rust":
+            batches = len(chunk_source_files_for_cli(plan.fresh_source_files))
+            if batches > 1:
+                limitation = (
+                    f"Rust method ownership is incomplete across {batches} helper batches. "
+                    "Methods are linked only within each batch."
+                )
+                emit(f"Warning: {limitation}", stream="stderr")
         planning.status_by_language[plan.language] = ExtractorStatus(
-            plan.language, "ok", outcome.files_found
+            plan.language, "ok", outcome.files_found, limitation
         )
     return extracted_by_language
 
@@ -1537,6 +1548,9 @@ def _update_inventory_cache_entries(
                 entry["python_implementation"] = deepcopy(context.python_implementations[rel_path])
         context.raw_bundle_hashes[rel_path] = extraction_bundle_hash(entry)
         if persist:
+            if plan.language in METADATA_ONLY_LANGUAGES:
+                # Track edits and deletions without persisting linked facts.
+                del entry["inventory"]
             context.updated_cache_files[rel_path] = entry
 
 
