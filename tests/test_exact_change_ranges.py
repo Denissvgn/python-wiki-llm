@@ -281,7 +281,7 @@ def test_hfs_git_alias_rejected_on_either_rename_side_and_scope_inputs(tmp_path,
     tree = _tree(tmp_path, f"040000 tree {nested}\toutside".encode())
     head = git(tmp_path, "commit-tree", tree, "-p", base, "-m", "metadata alias")
     assert git(tmp_path, "diff-tree", "-r", "--no-commit-id", "--name-status",
-               "-M100%", base, head).startswith("R100")
+               "--find-renames=100%", base, head).startswith("R100")
     for diff in (f"{base}..{head}", f"{head}..{base}"):
         with pytest.raises(ValueError, match="unsafe repository-relative path"):
             select_diff_range(tmp_path, diff, source_root="safe")
