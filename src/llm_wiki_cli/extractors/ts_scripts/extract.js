@@ -12,7 +12,7 @@
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
-const { Project, SyntaxKind } = require("ts-morph");
+const { Project, SyntaxKind, ts } = require("ts-morph");
 
 // ── Argument parsing ──────────────────────────────────────────────────────────
 
@@ -91,7 +91,11 @@ function findTsConfig(startDir) {
   }
 }
 
-const projectOptions = { skipAddingFilesFromTsConfig: true };
+const projectOptions = {
+  skipAddingFilesFromTsConfig: true,
+  // Parsing JS is possible without allowJs, but export symbols need it.
+  compilerOptions: { allowJs: true },
+};
 // When only specific files are requested, skip loading all tsconfig files to
 // avoid scanning the entire project for an incremental extraction.
 if (!onlyFilesArg) {
@@ -322,23 +326,29 @@ function relativePathFromSrc(filePath) {
 function commonJsExports(sourceFile) {
   const exports = new Set();
   const functionNames = new Set();
+  if (ts.isInJSFile(sourceFile.compilerNode) && ts.isExternalModule(sourceFile.compilerNode)) {
+    return { exports, functionNames };
+  }
 
+  // Recognize direct dotted assignments only. Computed keys, object members
+  // assigned to module.exports, and other runtime mutations are not resolved.
   for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.BinaryExpression)) {
     if (assignment.getOperatorToken().getText() !== "=") continue;
 
-    const left = assignment.getLeft().getText();
-    const right = assignment.getRight();
-    let exportedName = "";
-    if (left === "module.exports") {
+    const left = assignment.getLeft();
+    if (left.getKind() !== SyntaxKind.PropertyAccessExpression) continue;
+    const receiver = left.getExpression().getText();
+    const property = left.getName();
+    let exportedName;
+    if (receiver === "exports" || receiver === "module.exports") {
+      exportedName = property;
+    } else if (receiver === "module" && property === "exports") {
       exportedName = "default";
-    } else if (left.startsWith("exports.")) {
-      exportedName = left.slice("exports.".length);
-    } else if (left.startsWith("module.exports.")) {
-      exportedName = left.slice("module.exports.".length);
     }
 
     if (!exportedName) continue;
-    exports.add(exportedName === "default" ? "default" : exportedName);
+    exports.add(exportedName);
+    const right = assignment.getRight();
     if (right.getKind() === SyntaxKind.Identifier) {
       functionNames.add(right.getText());
     }
@@ -349,19 +359,20 @@ function commonJsExports(sourceFile) {
 
 function extractExports(sourceFile, commonJs) {
   const names = new Set(commonJs.exports);
-  const exportedDeclarations = sourceFile.getExportedDeclarations?.() ?? new Map();
-  for (const name of exportedDeclarations.keys()) {
-    names.add(name);
+  for (const symbol of sourceFile.getExportSymbols()) {
+    // The checker also infers CommonJS members, including through star
+    // re-exports. Keep those claims bounded by the direct assignment heuristic.
+    if (symbol.getDeclarations().some((declaration) =>
+      ts.isExternalModule(declaration.getSourceFile().compilerNode)
+    )) {
+      names.add(symbol.getName());
+    }
   }
 
   for (const exp of sourceFile.getExportDeclarations()) {
-    const namedExports = exp.getNamedExports();
-    if (namedExports.length === 0) {
+    // Preserve the bare-star marker even if the target cannot be resolved.
+    if (exp.isNamespaceExport() && !exp.getNamespaceExport()) {
       names.add("*");
-      continue;
-    }
-    for (const named of namedExports) {
-      names.add(named.getName());
     }
   }
 
@@ -369,7 +380,7 @@ function extractExports(sourceFile, commonJs) {
     names.add(assignment.isExportEquals?.() ? "=" : "default");
   }
 
-  return [...names].filter(Boolean).sort();
+  return [...names].sort();
 }
 
 function extractTopLevelConstants(sourceFile) {
