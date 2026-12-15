@@ -43,7 +43,7 @@ PROJECT_ROOT = Path(__file__).parents[1]
 
 @pytest.fixture
 def qualified_typescript_cache(tmp_path, monkeypatch):
-    """Give fake TypeScript extractors the helper identity required for cache hits."""
+    """Give fake TypeScript extractors a qualified helper for inventory caching."""
     from llm_wiki_cli.services import extractor_helpers as helpers
     from tests.test_helper_preparation import _prepare_fixture
 
@@ -1325,7 +1325,7 @@ class TestGetInventory:
         )
         assert result.extraction_job_plan.sequential_plan_ids == ("alpha", "zeta")
 
-    def test_inventory_plan_records_fully_warm_cache(
+    def test_warm_inventory_plan_reuses_python_and_extracts_typescript(
         self, tmp_path, monkeypatch, qualified_typescript_cache
     ):
         (tmp_path / "app.py").write_text("class App: pass\n", encoding="utf-8")
@@ -1374,11 +1374,12 @@ class TestGetInventory:
             str(tmp_path), cache_options=options, helper_cache_dir=qualified_typescript_cache
         )
 
-        assert result.extraction_job_plan.effective_workers == 0
-        assert result.extraction_job_plan.cache_elided_plan_ids == (
-            "python",
-            "typescript",
-        )
+        assert not result.failed
+        assert result.extraction_job_plan.effective_workers == 1
+        assert result.extraction_job_plan.cache_elided_plan_ids == ("python",)
+        assert result.extraction_job_plan.parallel_plan_ids == ("typescript",)
+        assert result.cache_stats is not None
+        assert result.cache_stats.hits == result.cache_stats.fresh_extracted == 1
 
     def test_resource_failure_is_not_retried(self, tmp_path, monkeypatch):
         (tmp_path / "app.py").write_text("class App: pass\n", encoding="utf-8")
@@ -4585,7 +4586,7 @@ class TestInventoryCache:
         assert result.failed[0].message == "boom"
         assert save_calls == []
 
-    def test_warm_typescript_cache_skips_toolchain_startup(
+    def test_warm_typescript_cache_ignores_old_linked_facts(
         self, tmp_path, monkeypatch, qualified_typescript_cache
     ):
         (tmp_path / "app.ts").write_text("export class App {}\n", encoding="utf-8")
@@ -4619,16 +4620,17 @@ class TestInventoryCache:
             str(tmp_path), deep=True, cache_options=options, helper_cache_dir=qualified_typescript_cache
         )
 
-        def fail_load(_entry_point):
-            raise AssertionError("warm TypeScript cache should avoid extractor startup")
-
-        monkeypatch.setattr(extract_cmd, "_load_extractor", fail_load)
+        # Even a pre-policy entry with the current key and matching source
+        # hash must never substitute for a fresh invocation of the helper.
+        cache_file = tmp_path / "cache" / "llm-wiki-inventory-cache.json"
+        payload = json.loads(cache_file.read_text(encoding="utf-8"))
+        assert "inventory" not in payload["files"]["app.ts"]
+        payload["files"]["app.ts"]["inventory"] = {"classes": [{"name": "Stale"}]}
+        cache_file.write_text(json.dumps(payload), encoding="utf-8")
         monkeypatch.setattr(
             extract_cmd,
             "_instantiate_extractor",
-            lambda _entry_point: pytest.fail(
-                "warm cache should avoid fresh extractor startup"
-            ),
+            lambda _entry_point: FakeTypeScriptExtractor(),
         )
         result = extract_cmd.get_inventory_result(
             str(tmp_path),
@@ -4640,7 +4642,9 @@ class TestInventoryCache:
 
         assert result.inventory["app.ts"]["classes"][0]["name"] == "App"
         assert result.cache_stats is not None
-        assert result.cache_stats.hits == 1
+        assert result.cache_stats.hits == 0
+        assert result.cache_stats.stale == result.cache_stats.fresh_extracted == 1
+        assert "inventory" not in json.loads(cache_file.read_text(encoding="utf-8"))["files"]["app.ts"]
 
 
 class TestSummarizeInventory:

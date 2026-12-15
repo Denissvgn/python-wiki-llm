@@ -32,6 +32,11 @@ CACHE_SCHEMA = "inventory-v4"
 CACHE_VERSION = 4
 ENV_CACHE_DIR = "LLM_WIKI_CACHE_DIR"
 
+# These helpers resolve facts against other files before returning. A hash of
+# the barrel or struct alone cannot validate its exports or attached methods.
+# The TypeScript extractor also owns JavaScript source files.
+METADATA_ONLY_LANGUAGES = frozenset({"typescript", "rust"})
+
 
 @dataclass(frozen=True)
 class InventoryCacheOptions:
@@ -72,6 +77,8 @@ def format_cache_stats(stats: InventoryCacheStats) -> list[str]:
     lines = [
         "",
         "Cache:",
+        "  scope: source inventory (prepared helper artifacts are cached separately)",
+        "  per-file cache: TypeScript/JavaScript and Rust retain metadata only",
         f"  status: {stats.status}",
         f"  enabled: {str(stats.enabled).lower()}",
         f"  path: {path}",
@@ -256,6 +263,7 @@ def build_inventory_cache_key(
         "include_empty": bool(include_empty),
         "python_version": ".".join(str(part) for part in sys.version_info[:3]),
         "extractor_registry": dict(sorted(extractor_registry.items())),
+        "metadata_only_languages": sorted(languages & METADATA_ONLY_LANGUAGES),
         "extractor_fingerprint": _implementation_fingerprint(),
         "filter_fingerprint": _filter_fingerprint(),
         "gitignore_fingerprint": source_snapshot.gitignore_fingerprint,
@@ -494,6 +502,8 @@ def cache_representation(value: Any) -> Any:
 
 
 def is_valid_cache_entry(entry: Any, source_file: SourceFile, file_hash: str) -> bool:
+    if source_file.language in METADATA_ONLY_LANGUAGES:
+        return False
     if not isinstance(entry, dict):
         return False
     if entry.get("language") != source_file.language:

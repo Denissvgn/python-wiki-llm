@@ -17,7 +17,6 @@ from llm_wiki_cli.services import extraction_service, mcp_server
 from llm_wiki_cli.services.dependencies import build_dependency_graph
 from llm_wiki_cli.services.extractor_helpers import get_prepared_typescript_root
 from llm_wiki_cli.services.imports import build_module_path_resolver
-from llm_wiki_cli.services.inventory_cache import InventoryCacheOptions
 from llm_wiki_cli.services.source_snapshot import build_source_snapshot, source_snapshot_matches_current_files
 
 
@@ -234,20 +233,38 @@ def test_module_edits_invalidate_captured_source(project, suffix):
 
 @pytest.mark.parametrize("suffix", ["mjs", "cjs"])
 def test_cached_module_edits_are_reextracted(project, helper, suffix):
-    options = InventoryCacheOptions(enabled=True, cache_dir="inventory-cache")
+    from tests.test_extraction_cache_parity import assert_fresh_scope
+
     path = f"helper.{suffix}"
-    def read():
-        return extraction_service.get_inventory_result(extraction_service.InventoryRequest(
-            src_dir=project, deep=True, cache_options=options,
-        ))
-    first = read()
-    warm = read()
-    assert warm.cache_stats is not None and warm.cache_stats.hits > 0
+    (project / "index.ts").write_text('export * from "./methods";\n')
+    methods = project / "methods.ts"
+    methods.write_text("export function Greet() { return 1; }\n")
+
+    def read(exports):
+        result = assert_fresh_scope(
+            project, project.parent / "inventory-cache", "typescript", os.environ["LLM_WIKI_CACHE_DIR"]
+        )
+        assert result.inventory["index.ts"]["exports"] == ["*", *exports]
+        if exports:
+            assert result.inventory["methods.ts"]["exports"] == exports
+        else:
+            assert "methods.ts" not in result.inventory
+        return result
+
+    first = read(["Greet"])
+    warm = read(["Greet"])
+    assert first.inventory == warm.inventory
     (project / path).write_text((project / path).read_text() + "\nfunction added() {}")
-    changed = read()
+    changed = read(["Greet"])
     assert changed.cache_stats is not None and changed.cache_stats.changed == 1
     assert changed.inventory[path] != first.inventory[path]
     assert "added" in {f["name"] for f in changed.inventory[path]["functions"]}
+    methods.write_text("export function Welcome() { return 1; }\n")
+    renamed = read(["Welcome"])
+    assert renamed.cache_stats.changed == 1
+    methods.unlink()
+    deleted = read([])
+    assert deleted.cache_stats.deleted == 1
 
 
 def test_discovery_keeps_bundle_and_worktree_out_of_inventory(project, helper):
