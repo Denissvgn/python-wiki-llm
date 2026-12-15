@@ -112,6 +112,7 @@ include = ["llm_wiki_cli*"]
     "schemas/llm-wiki-search-result-v1.schema.json",
     "schemas/llm-wiki-surface-index-v1.schema.json",
     "schemas/llm-wiki-extract-v1.schema.json",
+    "schemas/llm-wiki-drift-v1.schema.json",
     "schemas/llm-wiki-maintenance-status-v1.schema.json",
     "schemas/llm-wiki-maintenance-queue-v1.schema.json",
     "schemas/llm-wiki-context-response-v3.schema.json",

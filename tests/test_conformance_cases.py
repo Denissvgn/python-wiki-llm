@@ -17,6 +17,7 @@ from referencing import Registry, Resource
 from llm_wiki_cli import api, cli
 from llm_wiki_cli import api_types
 from llm_wiki_cli.services import context_budget, data_flow, entrypoints, maintenance_queue
+from llm_wiki_cli.services import drift_report
 from llm_wiki_engine import search_service
 from llm_wiki_engine import context_budget_format, context_packet
 from llm_wiki_engine import context_request_format, contracts, extract_format, maintenance_projection, maintenance_queue_format, maintenance_state, maintenance_status, maintenance_status_format, query_result_format, search_lexical, search_rank, surface_index_format, wiki_surface, wiki_surface_index
@@ -111,6 +112,7 @@ PYTHON_VALIDATORS: dict[str, Callable[[object], object]] = {
     query_result_format.SEARCH_RESULT_SCHEMA_VERSION: query_result_format.validate_search_result,
     surface_index_format.SURFACE_INDEX_SCHEMA_VERSION: surface_index_format.validate_surface_index,
     extract_format.EXTRACT_SCHEMA_VERSION: extract_format.validate_extract_payload,
+    drift_report.DRIFT_SCHEMA_VERSION: drift_report.validate_drift_report,
     maintenance_status_format.MAINTENANCE_STATUS_SCHEMA_VERSION: (
         maintenance_status_format.validate_maintenance_status
     ),
@@ -176,6 +178,7 @@ def test_every_case_file_is_well_formed_and_names_its_schema():
         "llm-wiki-context-metadata-details-v1.cases.json",
         "llm-wiki-documentation-query-v1.cases.json",
         "llm-wiki-search-result-v1.cases.json",
+        "llm-wiki-drift-v1.cases.json",
     } <= set(files)
     cases_schema = Draft202012Validator(_schema("llm-wiki-conformance-cases-v1.schema.json"))
     for name in files:

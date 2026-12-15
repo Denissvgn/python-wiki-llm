@@ -1,0 +1,820 @@
+{
+  "schema_version": "llm-wiki-conformance-cases/v1",
+  "format": "llm-wiki-drift/v1",
+  "schema": "llm-wiki-drift-v1.schema.json",
+  "cases": [
+    {
+      "name": "clean-with-size-hold",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "hold",
+          "reasons": [
+            "affected-source-count"
+          ]
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:5a33a8ba662a081d04f26b552a7000053970d5091683136b25c0f71d72f9ed63"
+      }
+    },
+    {
+      "name": "no-wiki",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "source-only",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "missing",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "extraction",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [
+          "No wiki baseline yet. Bootstrap the wiki."
+        ],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "incomplete",
+        "exit_code": 2,
+        "decision_digest": "sha256:a1157c5d7d95fbabff5a50ab5df66f5ce8b9845fb2923d6d5f956c05c4538337"
+      }
+    },
+    {
+      "name": "stale-baseline",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "snapshot",
+          "base_sha": null,
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "stale",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "extraction",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [
+          "Refresh the accepted baseline."
+        ],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "incomplete",
+        "exit_code": 2,
+        "decision_digest": "sha256:785465eaadb561756f95a8a84ff03689188c95ae145248ed41d4c95c568b1b2b"
+      }
+    },
+    {
+      "name": "drift-and-review",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Examples"
+            },
+            "id": "sha256:09cd68d8dcae2d4911a9164e26e28d095093ae97dee9bb89c38a4748e52051eb",
+            "kind": "review",
+            "source": "accounts.py",
+            "ownership": "authored",
+            "expected_digest": null,
+            "actual_digest": null,
+            "reason": "Added a required parameter.",
+            "repair": "Review the example."
+          },
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Methods"
+            },
+            "id": "sha256:357dab3027da0ba4507990b24e590d63735c6d68139f9ca66c2f28f96ba0f4c2",
+            "kind": "structural",
+            "source": "accounts.py",
+            "ownership": "generated",
+            "expected_digest": "sha256:93be716f0ce76a8f469cc12e04ffc38cbb2f08950d5f899c468b7e680014c7a3",
+            "actual_digest": "sha256:351574855b9862b45f3cb455ef48ba5b726ec7097683a46f7c859ac0ecad91e4",
+            "reason": "Added a required parameter.",
+            "repair": "Refresh the generated signature."
+          }
+        ],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {
+          "annotations": {
+            "observed": 2,
+            "emitted": 1,
+            "omitted": 1,
+            "limit": 1
+          }
+        },
+        "runtime": {
+          "elapsed_ms": 42,
+          "cache_hits": 1,
+          "delivery_id": "abc"
+        },
+        "decision": "drift",
+        "exit_code": 1,
+        "decision_digest": "sha256:f8344b58030b7209b61bc6ae117e1fab68d7b0fb7b46016dae05bf2923efbbd6"
+      }
+    },
+    {
+      "name": "required-gap-and-proven-drift",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          },
+          "flow": {
+            "version": "2",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          },
+          {
+            "rule": "flow",
+            "origin": "effects",
+            "source": "accounts.lookup",
+            "status": "partial",
+            "observed": 20,
+            "emitted": 8,
+            "omitted": 12,
+            "unknown": false,
+            "limit": {
+              "requested": 20,
+              "effective": 8
+            },
+            "reason": "Collector limit",
+            "recovery": "Recollect the affected owner",
+            "continuation": null
+          }
+        ],
+        "findings": [
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Examples"
+            },
+            "id": "sha256:09cd68d8dcae2d4911a9164e26e28d095093ae97dee9bb89c38a4748e52051eb",
+            "kind": "review",
+            "source": "accounts.py",
+            "ownership": "authored",
+            "expected_digest": null,
+            "actual_digest": null,
+            "reason": "Added a required parameter.",
+            "repair": "Review the example."
+          },
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Methods"
+            },
+            "id": "sha256:357dab3027da0ba4507990b24e590d63735c6d68139f9ca66c2f28f96ba0f4c2",
+            "kind": "structural",
+            "source": "accounts.py",
+            "ownership": "generated",
+            "expected_digest": "sha256:93be716f0ce76a8f469cc12e04ffc38cbb2f08950d5f899c468b7e680014c7a3",
+            "actual_digest": "sha256:351574855b9862b45f3cb455ef48ba5b726ec7097683a46f7c859ac0ecad91e4",
+            "reason": "Added a required parameter.",
+            "repair": "Refresh the generated signature."
+          }
+        ],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "blocked",
+          "reasons": [
+            "missing-effects"
+          ]
+        },
+        "display": {
+          "annotations": {
+            "observed": 2,
+            "emitted": 1,
+            "omitted": 1,
+            "limit": 1
+          }
+        },
+        "runtime": {
+          "elapsed_ms": 42,
+          "cache_hits": 1,
+          "delivery_id": "abc"
+        },
+        "decision": "incomplete",
+        "exit_code": 2,
+        "decision_digest": "sha256:0d7c7f9b02d0dd2ee0ec146fca5e6feefa67048ad6991eb89bdfbf89b6d1a1f5"
+      }
+    },
+    {
+      "name": "required-gap-hidden-by-drift",
+      "valid": false,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          },
+          "flow": {
+            "version": "2",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          },
+          {
+            "rule": "flow",
+            "origin": "effects",
+            "source": "accounts.lookup",
+            "status": "partial",
+            "observed": 20,
+            "emitted": 8,
+            "omitted": 12,
+            "unknown": false,
+            "limit": {
+              "requested": 20,
+              "effective": 8
+            },
+            "reason": "Collector limit",
+            "recovery": "Recollect the affected owner",
+            "continuation": null
+          }
+        ],
+        "findings": [
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Examples"
+            },
+            "id": "sha256:09cd68d8dcae2d4911a9164e26e28d095093ae97dee9bb89c38a4748e52051eb",
+            "kind": "review",
+            "source": "accounts.py",
+            "ownership": "authored",
+            "expected_digest": null,
+            "actual_digest": null,
+            "reason": "Added a required parameter.",
+            "repair": "Review the example."
+          },
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Methods"
+            },
+            "id": "sha256:357dab3027da0ba4507990b24e590d63735c6d68139f9ca66c2f28f96ba0f4c2",
+            "kind": "structural",
+            "source": "accounts.py",
+            "ownership": "generated",
+            "expected_digest": "sha256:93be716f0ce76a8f469cc12e04ffc38cbb2f08950d5f899c468b7e680014c7a3",
+            "actual_digest": "sha256:351574855b9862b45f3cb455ef48ba5b726ec7097683a46f7c859ac0ecad91e4",
+            "reason": "Added a required parameter.",
+            "repair": "Refresh the generated signature."
+          }
+        ],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "blocked",
+          "reasons": [
+            "missing-effects"
+          ]
+        },
+        "display": {
+          "annotations": {
+            "observed": 2,
+            "emitted": 1,
+            "omitted": 1,
+            "limit": 1
+          }
+        },
+        "runtime": {
+          "elapsed_ms": 42,
+          "cache_hits": 1,
+          "delivery_id": "abc"
+        },
+        "decision": "drift",
+        "exit_code": 1,
+        "decision_digest": "sha256:3dc859c51b038ceb0681fcbdd82aaa5d2264975fda176ef33556902086a44a45"
+      },
+      "schema_valid": true
+    },
+    {
+      "name": "optional-gap-and-review",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          },
+          "flow": {
+            "version": "2",
+            "required": false
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          },
+          {
+            "rule": "flow",
+            "origin": "effects",
+            "source": "accounts.lookup",
+            "status": "partial",
+            "observed": null,
+            "emitted": 8,
+            "omitted": null,
+            "unknown": true,
+            "limit": {
+              "requested": 20,
+              "effective": 8
+            },
+            "reason": "Collector limit",
+            "recovery": "Recollect the affected owner",
+            "continuation": null
+          }
+        ],
+        "findings": [
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, café)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Examples"
+            },
+            "id": "sha256:09cd68d8dcae2d4911a9164e26e28d095093ae97dee9bb89c38a4748e52051eb",
+            "kind": "review",
+            "source": "accounts.py",
+            "ownership": "authored",
+            "expected_digest": null,
+            "actual_digest": null,
+            "reason": "Added a required parameter.",
+            "repair": "Review the example."
+          }
+        ],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "blocked",
+          "reasons": [
+            "missing-effects"
+          ]
+        },
+        "display": {},
+        "runtime": {
+          "elapsed_ms": 42,
+          "cache_hits": 1,
+          "delivery_id": "abc"
+        },
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:5a2b24d0f4515fb30625be74e5a2e57d2a72b85e42bf94c29a667705325172c1"
+      }
+    },
+    {
+      "name": "unresolved-endpoint",
+      "valid": false,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "HEAD",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:860172a9e3f1be2ce57a9f03555343767a51618488de5e828cdca155367d9468"
+      }
+    },
+    {
+      "name": "stale-finding-id",
+      "valid": false,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [
+          {
+            "rule": "api",
+            "entity": "accounts.lookup",
+            "before": "lookup(id)",
+            "after": "lookup(id, currency)",
+            "target": {
+              "path": "entities/Account.md",
+              "section": "Methods"
+            },
+            "id": "sha256:357dab3027da0ba4507990b24e590d63735c6d68139f9ca66c2f28f96ba0f4c2",
+            "kind": "structural",
+            "source": "accounts.py",
+            "ownership": "generated",
+            "expected_digest": "sha256:93be716f0ce76a8f469cc12e04ffc38cbb2f08950d5f899c468b7e680014c7a3",
+            "actual_digest": "sha256:351574855b9862b45f3cb455ef48ba5b726ec7097683a46f7c859ac0ecad91e4",
+            "reason": "Added a required parameter.",
+            "repair": "Refresh the generated signature."
+          }
+        ],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "drift",
+        "exit_code": 1,
+        "decision_digest": "sha256:80364caa20fe47e0b6b5fa4face0a78fa399f295ee5f9cf746db274a7a85139e"
+      },
+      "schema_valid": true
+    },
+    {
+      "name": "missing-baseline-marked-clean",
+      "valid": false,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "missing",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "api": {
+            "version": "1",
+            "required": true
+          }
+        },
+        "coverage": [
+          {
+            "rule": "api",
+            "origin": "projection",
+            "source": "accounts.py",
+            "status": "complete",
+            "observed": 2,
+            "emitted": 2,
+            "omitted": 0,
+            "unknown": false,
+            "limit": null,
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {},
+        "runtime": {},
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:d02d9ded7ef337e775c348394a6f8f407e8b28784a19b0d32eb3db3a609e40b5"
+      }
+    }
+  ]
+}

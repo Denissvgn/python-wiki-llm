@@ -163,6 +163,8 @@ _REQUIRED_HELPERS = {
     "llm_wiki_cli/schemas/conformance/llm-wiki-surface-index-v1.cases.json",
     "llm_wiki_cli/schemas/llm-wiki-extract-v1.schema.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-extract-v1.cases.json",
+    "llm_wiki_cli/schemas/llm-wiki-drift-v1.schema.json",
+    "llm_wiki_cli/schemas/conformance/llm-wiki-drift-v1.cases.json",
     "llm_wiki_cli/schemas/llm-wiki-maintenance-status-v1.schema.json",
     "llm_wiki_cli/schemas/conformance/llm-wiki-maintenance-status-v1.cases.json",
     "llm_wiki_cli/schemas/llm-wiki-maintenance-queue-v1.schema.json",
