@@ -156,8 +156,15 @@ def _coverage(rows: list[dict], rules: dict) -> list[dict]:
     return [indexed[key] for key in sorted(indexed)]
 
 
-def _findings(rows: list[dict], rules: dict) -> list[dict]:
+def _findings(rows: list[dict], rules: dict, coverage: list[dict]) -> list[dict]:
     _require(type(rows) is list, "Invalid findings")
+    # Missing evidence can coexist with proven findings. An explicit exclusion
+    # of the whole rule or this source's projection contradicts the finding.
+    applicable = {row["rule"] for row in coverage if row["status"] != "inapplicable"}
+    excluded_projections = {
+        (row["rule"], row["source"]) for row in coverage
+        if row["origin"] == "projection" and row["status"] == "inapplicable"
+    }
     indexed = {}
     for row in rows:
         _fields(row, "finding", "rule", "entity", "kind", "before", "after", "source",
@@ -172,6 +179,9 @@ def _findings(rows: list[dict], rules: dict) -> list[dict]:
         _path(target["path"], "target path")
         _text(target["section"], "target section")
         _path(row["source"], "source path")
+        _require(row["rule"] in applicable, "Finding for an inapplicable rule")
+        _require((row["rule"], row["source"]) not in excluded_projections,
+                 "Finding for an inapplicable source projection")
         for side in ("before", "after"):
             if row[side] is not None:
                 _text(row[side], side)
@@ -235,7 +245,7 @@ def build_drift_report(
     """Derive stable IDs, ordering and the decision. Supply findings without IDs."""
     _comparison(comparison, rules)
     coverage = _coverage(coverage, rules)
-    findings = _findings(findings, rules)
+    findings = _findings(findings, rules, coverage)
     decision, exit_code = _outcome(comparison, rules, coverage, findings)
     writer = deepcopy(writer)
     _supplementary(writer, display, runtime, exit_code)

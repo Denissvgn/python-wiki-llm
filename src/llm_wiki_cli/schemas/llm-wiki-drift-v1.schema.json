@@ -50,7 +50,7 @@
       "items": {"$ref": "#/$defs/evidence"}
     },
     "findings": {
-      "description": "All findings, sorted by rule, entity, target path, target section and id. Include proven findings even when evidence elsewhere is incomplete.",
+      "description": "All findings, sorted by rule, entity, target path, target section and id. Retain proven findings under partial or unavailable evidence. A finding is invalid if every row for its rule is inapplicable or if the projection row for the same rule and source is inapplicable.",
       "type": "array",
       "items": {"$ref": "#/$defs/finding"}
     },

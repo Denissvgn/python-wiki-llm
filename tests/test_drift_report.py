@@ -102,6 +102,54 @@ def test_missing_rule_response_preserves_proven_findings(required, code):
     validate_drift_report(result)
 
 
+@pytest.mark.parametrize("scope", ["whole-rule", "matching-projection", "reviewer-example"])
+def test_inapplicable_evidence_cannot_support_a_finding_even_after_rehashing(scope):
+    document = _example("drift-and-review")
+    row = document["coverage"][0]
+    if scope == "whole-rule":
+        row.update(origin="analysis", source="scope")
+    elif scope == "matching-projection":
+        document["coverage"].append(dict(row, source="other.py"))
+        document["coverage"].insert(0, dict(row, origin="extraction"))
+    row.update(status="inapplicable", observed=0, emitted=0, reason="No rules apply to this source")
+    document["decision_digest"] = _reference_hash({
+        key: document[key] for key in ("schema_version", "comparison", "rules", "coverage",
+                                       "findings", "limitations", "decision", "exit_code")
+    })
+    with pytest.raises(ValueError, match="inapplicable"):
+        build_drift_report(**_inputs(document))
+    with pytest.raises(ValueError, match="inapplicable"):
+        validate_drift_report(document)
+
+
+@pytest.mark.parametrize("origin, source", [("effects", "accounts.py"), ("projection", "other.py")])
+def test_unrelated_inapplicable_scope_preserves_findings(origin, source):
+    document = _example("drift-and-review")
+    values = _inputs(document)
+    values["coverage"].append(dict(
+        values["coverage"][0], origin=origin, source=source, status="inapplicable",
+        observed=0, emitted=0, reason="Outside the selected scope",
+    ))
+    result = build_drift_report(**values)
+    assert result["exit_code"] == 1
+    assert result["findings"] == document["findings"]
+    validate_drift_report(result)
+
+
+@pytest.mark.parametrize("status", ["partial", "unavailable"])
+def test_incomplete_matching_scope_retains_known_findings(status):
+    document = _example("drift-and-review")
+    values = _inputs(document)
+    values["coverage"][0].update(
+        status=status, observed=None, emitted=0 if status == "unavailable" else 2,
+        omitted=None, unknown=True, reason="Interrupted read", recovery="Repeat the read",
+    )
+    result = build_drift_report(**values)
+    assert result["exit_code"] == 2
+    assert result["findings"] == document["findings"]
+    validate_drift_report(result)
+
+
 @pytest.mark.parametrize("kind, required, code", [
     ("policy", True, 1), ("review", True, 0), ("base-debt", True, 0),
     ("structural", False, 0), ("structural", True, 1),
