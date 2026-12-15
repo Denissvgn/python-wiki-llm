@@ -216,7 +216,9 @@ class ScopedRepairBoundary:
                     or any(not isinstance(name, str) or not name.strip() or name in {"*", "=", "default"}
                            for name in exports)):
                 continue
-            entries[basis.source_path] = {key: value for key, value in entry.items() if key != "exports"}
+            without_exports = {key: value for key, value in entry.items() if key != "exports"}
+            if p.manifest.sources[basis.source_path].get("semantic_hash") == semantic_hash_for_file(without_exports):
+                entries[basis.source_path] = without_exports
         return entries
 
     def validate_plan(self, plan: KnowledgeCommitPlan) -> None:

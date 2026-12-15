@@ -254,6 +254,8 @@ def test_released_250_dynamic_import_repairs_after_explicit_upgrade(
     lint_cmd.run(parser.parse_args(['lint', '--strict', *bindings, '--no-cache']))
     ci_check_cmd.run(parser.parse_args(['ci-check', '--no-report', '--format', 'json', *bindings, '--no-plugins', '--no-cache']))
     capsys.readouterr()
+    if fixture_name == 'scoped_repair_2_5_0_mixed.json':
+        _check_export_repair_preserves_existing_js_exports(tmp_path / 'mixed-js', cache, monkeypatch)
 
 
 def _check_export_repair_refuses_other_inventory_changes(preview, prior_hash, original, monkeypatch, capsys):
@@ -298,6 +300,53 @@ def _check_export_repair_refuses_other_inventory_changes(preview, prior_hash, or
             assert stopped.value.code == 2
             assert diagnostic in capsys.readouterr().err
             assert snapshot_wiki('wiki') == original
+
+
+def _check_export_repair_preserves_existing_js_exports(root, cache, monkeypatch):
+    from llm_wiki_cli.extractors.ts_extractor import TypeScriptExtractor
+
+    source = root / 'src'
+    source.mkdir(parents=True)
+    (source / 'fresh.mjs').write_text(
+        'export async function freshName(n) { return await import(n); }\n', encoding='utf-8',
+    )
+    (source / 'stable.mjs').write_text(
+        'async function stableName(n) { return await import(n); }\nexport {stableName};\n', encoding='utf-8',
+    )
+    monkeypatch.chdir(root)
+    parser = cli._build_parser()
+    bindings = ['--src-dir', 'src', '--wiki-dir', 'wiki', '--helper-cache-dir', cache]
+    extract = TypeScriptExtractor.extract
+
+    def legacy_exports(self, *args, **kwargs):
+        inventory = extract(self, *args, **kwargs)
+        assert inventory['fresh.mjs'].pop('exports') == ['freshName']
+        assert inventory['stable.mjs']['exports'] == ['stableName']
+        return inventory
+
+    def reject_dynamic_import_evidence(_):
+        raise ke._InventoryNormalizationError('invalid-inventory-shape')
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(TypeScriptExtractor, 'extract', legacy_exports)
+        legacy.setattr(ke, '_normalize_module_observation', reject_dynamic_import_evidence)
+        bootstrap_cmd.run(parser.parse_args(['bootstrap', *bindings, '--skip-workflows', '--skip-flows']))
+    before = load_knowledge_state('wiki')
+    assert before.manifest_basis is not None
+    paths = {'modules/fresh.md', 'modules/stable.md'}
+    assert all(before.manifest_basis.evidence_baselines[page].unknown_reason == 'invalid-inventory-shape'
+               for page in paths)
+    repair = ['sync', *bindings, '--no-cache', '--no-plugins', '--jobs', '1',
+              '--repair-evidence', 'fresh.mjs', '--repair-evidence', 'stable.mjs']
+    original = snapshot_wiki('wiki')
+    sync_cmd.run(parser.parse_args([*repair, '--dry-run']))
+    assert snapshot_wiki('wiki') == original
+    sync_cmd.run(parser.parse_args(repair))
+    after = load_knowledge_state('wiki')
+    assert after.manifest_basis is not None
+    assert all(after.manifest_basis.evidence_baselines[page].is_known for page in paths)
+    assert after.manifest_basis.sources['stable.mjs'] == before.manifest_basis.sources['stable.mjs']
+    assert after.manifest_basis.sources['fresh.mjs']['semantic_hash'] != before.manifest_basis.sources['fresh.mjs']['semantic_hash']
 
 
 def test_producer_transition_cannot_discard_opaque_annotations(tmp_path, monkeypatch, capsys):
