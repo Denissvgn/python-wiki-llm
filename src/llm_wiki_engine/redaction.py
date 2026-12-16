@@ -139,11 +139,11 @@ _REDACTION_SENSITIVE_ASSIGNMENT_RE = re.compile(
         \s*(?:=|:)\s*
     )
     (?:
-        "(?P<double_quoted>[^"\r\n]{1,4096})"
+        "(?P<double_quoted>[^"\r\n]+)"
         |
-        '(?P<single_quoted>[^'\r\n]{1,4096})'
+        '(?P<single_quoted>[^'\r\n]+)'
         |
-        (?P<bare>[^\s,;}\r\n]{1,4096})
+        (?P<bare>[^\s,;}\r\n]+)
     )
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -173,11 +173,11 @@ _REDACTION_SENSITIVE_NATURAL_LANGUAGE_RE = re.compile(
         \b
     )
     (?:
-        "(?P<double_quoted>[^"\r\n]{6,4096})"
+        "(?P<double_quoted>[^"\r\n]{6,})"
         |
-        '(?P<single_quoted>[^'\r\n]{6,4096})'
+        '(?P<single_quoted>[^'\r\n]{6,})'
         |
-        (?P<bare>[^\s,;}\r\n]{6,4096})
+        (?P<bare>[^\s,;}\r\n]{6,})
     )
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -192,12 +192,15 @@ PROJECTION_URI_USERINFO_RE = re.compile(
 )
 _REDACTABLE_URI_USERINFO_RE = re.compile(
     r"(?P<scheme>\b[a-z][a-z0-9+.-]{1,31}://)"
-    r"(?!\[REDACTED:)(?P<userinfo>[^/@\s:]+:[^/@\s]+)@",
+    r"(?!\[REDACTED:credential\]@)(?P<userinfo>[^/@\s:]+:[^/@\s]+)@",
     re.IGNORECASE,
 )
 _REDACTABLE_PROJECTION_URI_USERINFO_RE = re.compile(
+    # Start once per scheme-like run, preserving any leading punctuation or
+    # digits that are outside the scheme.
+    r"(?<![A-Za-z0-9+.-])(?P<prefix>[0-9+.-]*)"
     r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*://)"
-    r"(?!\[REDACTED:)[^/\s@]+(?::[^/\s@]*)?@"
+    r"(?!\[REDACTED:credential\]@)[^/\s@]+(?::[^/\s@]*)?@"
 )
 COMMON_TOKEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -331,14 +334,15 @@ def redact_credentials(text: str) -> tuple[str, int]:
     apply(LIKELY_SECRET_RE, _likely_secret_replacement)
     apply(_REDACTION_SENSITIVE_ASSIGNMENT_RE, _assignment_replacement)
     apply(_REDACTION_SENSITIVE_NATURAL_LANGUAGE_RE, _assignment_replacement)
-    apply(
-        _REDACTABLE_URI_USERINFO_RE,
-        lambda match: str(match.group("scheme")) + REDACTED_CREDENTIAL + "@",
-    )
-    apply(
-        _REDACTABLE_PROJECTION_URI_USERINFO_RE,
-        lambda match: str(match.group("scheme")) + REDACTED_CREDENTIAL + "@",
-    )
+    if "://" in redacted:
+        apply(
+            _REDACTABLE_URI_USERINFO_RE,
+            lambda match: match.group("scheme") + REDACTED_CREDENTIAL + "@",
+        )
+        apply(
+            _REDACTABLE_PROJECTION_URI_USERINFO_RE,
+            lambda match: match.group("prefix") + match.group("scheme") + REDACTED_CREDENTIAL + "@",
+        )
     return redacted, count
 
 

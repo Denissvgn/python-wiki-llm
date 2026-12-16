@@ -144,6 +144,7 @@
     "services/documentation_wiki_input.py",
     "services/documentation_worklist.py",
     "services/drift_evidence.py",
+    "services/drift_render.py",
     "services/drift_report.py",
     "services/entrypoints.py",
     "services/evidence_diagnostics.py",
