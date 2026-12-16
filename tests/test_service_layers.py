@@ -255,6 +255,7 @@ PRODUCT_SERVICES = frozenset(
         "drift_facts",
         "drift_lookups",
         "drift_openapi",
+        "drift_owners",
         "drift_python",
         "drift_reachability",
         "drift_render",
