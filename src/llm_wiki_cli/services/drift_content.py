@@ -55,7 +55,7 @@ class ContentMismatch:
 
 @dataclass(frozen=True)
 class ContentVerification:
-    """Base debt requires the same qualified owner, section and both digests."""
+    """Carry identical mismatches or proven subsets for the same owner."""
 
     mapping: SectionImpact
     introduced: tuple[ContentMismatch, ...]
@@ -188,6 +188,22 @@ def _row_mismatches(item: ContentMismatch) -> tuple[ContentMismatch, ...]:
             section.locator, section.heading_path, "obsolete-row", None, digest,
         ))
         for digest in section.obsolete_rows
+    )
+
+
+def _partial_repair(item: ContentMismatch, prior: ContentMismatch | None) -> bool:
+    """The owner and expected content must be unchanged for a live section."""
+    if prior is None or replace(item, difference=prior.difference) != prior:
+        return False
+    before, after = prior.difference, item.difference
+    if before.reason == "missing-page":
+        return after.reason == "missing-section" or (
+            after.row_delta is not None and bool(after.row_delta.missing) and not after.row_delta.extra
+        )
+    return (
+        before.expected_hash == after.expected_hash
+        and before.row_delta is not None and after.row_delta is not None
+        and after.row_delta.reduces(before.row_delta)
     )
 
 
@@ -351,6 +367,11 @@ def verify_generated_content(
         previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys(),
     )
     debt = set(baseline.mismatches)
+    by_section = {(row.path, row.difference.locator): row for row in baseline.mismatches}
+    absent = {
+        row.path: row for row in baseline.mismatches
+        if row.difference.reason == "missing-page" and before.pages.get(row.path) == after.pages.get(row.path)
+    }
     # A baseline section can span several obsolete rows. A partial fix may
     # leave a smaller section, or just a single row under another heading.
     for existing in baseline.mismatches:
@@ -359,8 +380,10 @@ def verify_generated_content(
     introduced, inherited, unknown = [], [], []
     for item in candidate.mismatches:
         remaining = _row_mismatches(item) if item.difference.reason == "obsolete-section" else ()
+        earlier = by_section.get((item.path, item.difference.locator), absent.get(item.path))
         if item.path in baseline.checked and (
-            item in debt or (remaining and len(set(remaining)) == len(remaining) and all(r in debt for r in remaining))
+            item in debt or _partial_repair(item, earlier)
+            or (remaining and len(set(remaining)) == len(remaining) and all(r in debt for r in remaining))
         ):
             inherited.append(item)
         elif item.path in baseline.checked or (

@@ -199,6 +199,48 @@ def test_repairing_one_section_keeps_the_other_as_existing_debt(repo):
     assert page.read_text(encoding="utf-8") != original
 
 
+@pytest.mark.parametrize(("expected", "base_rows", "head_rows", "inherited"), [
+    ("abc", "a", "ab", True),
+    ("a", "abc", "ab", True),
+    ("ab", "", "a", True),
+    ("abc", "ab", "ac", False),
+    ("abcd", "a", "ba", False),
+    ("a", "abc", "ad", False),
+])
+def test_partial_repair_requires_only_old_missing_or_extra_rows_in_order(
+    repo, expected, base_rows, head_rows, inherited,
+):
+    def source(names):
+        return "class Entry: pass\n" + "".join(f"\ndef {name}(): pass\n" for name in names)
+
+    _write(repo, f"{_SRC}/app.py", source(base_rows))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/app.py", source(expected))
+    _commit(repo, "stale baseline")
+    _write(repo, f"{_SRC}/app.py", source(head_rows))
+    api.sync_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/app.py", source(expected))
+    _commit(repo, "same source with intermediate wiki")
+    result = _check(repo)
+    assert result.complete, _errors(result)
+    assert bool(_functions(result.base_debt)) is inherited
+    assert bool(_functions(result.introduced)) is not inherited
+    assert not _functions(result.resolved) and not result.unclassified
+
+
+def test_restoring_a_missing_page_can_leave_existing_row_debt(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / _PATH
+    partial = page.read_text(encoding="utf-8")
+    page.unlink()
+    _write(repo, f"{_SRC}/app.py", _OLD + "\ndef another(): pass\n")
+    _commit(repo, "both functions absent with the missing page")
+    page.write_text(partial, encoding="utf-8")
+    _commit(repo, "restore a structurally valid subset")
+    result = _check(repo)
+    assert _functions(result.base_debt) and not result.introduced and not result.resolved
+
+
 def test_move_and_collision_check_old_new_and_unchanged_owners(repo):
     _write(repo, f"{_SRC}/fixed/name.py", "class Fixed: pass\n")
     api.bootstrap_wiki(_SRC, _WIKI)

@@ -26,6 +26,23 @@ from llm_wiki_engine.wiki_surface import PageKind
 
 
 @dataclass(frozen=True)
+class _RowDelta:
+    missing: frozenset[str]
+    extra: frozenset[str]
+    observed: tuple[str, ...]
+
+    def reduces(self, old: _RowDelta) -> bool:
+        """Only additions of missing rows and removals of extra rows qualify."""
+        if not (self.missing <= old.missing and self.extra <= old.extra):
+            return False
+        if (self.missing, self.extra) == (old.missing, old.extra):
+            return False
+        shared = set(self.observed).intersection(old.observed)
+        return ([row for row in self.observed if row in shared]
+                == [row for row in old.observed if row in shared])
+
+
+@dataclass(frozen=True)
 class SectionDifference:
     locator: str
     heading_path: tuple[str, ...]
@@ -35,6 +52,7 @@ class SectionDifference:
     # A partial repair can leave just one of a section's obsolete entries.
     # Keep only structural commitments, never authored cell contents.
     obsolete_rows: tuple[str, ...] = ()
+    row_delta: _RowDelta | None = None
 
 
 @dataclass(frozen=True)
@@ -222,6 +240,7 @@ class _RetiredEntry:
     digest: str
     authored: bool = False
     table: int = 0
+    line: int = -1
 
 
 def _comparison_entries(
@@ -241,7 +260,7 @@ def _comparison_entries(
         # Keep the optional entry field. Module docstring summaries are prose.
         link = re.match(r"^(?:[-*+]|\d+\.) +(\[[^]]+\]\([^)]+\.md\)(?: - entry: `[^`]+`)?)", line)
         if link:
-            entries.append(_RetiredEntry(hash_json(["link", link[1]])))
+            entries.append(_RetiredEntry(hash_json(["link", link[1]]), line=i - 1))
             continue
         if not line.startswith("|") or i >= len(lines) or not is_table_separator(split_table_row(lines[i])):
             continue
@@ -274,9 +293,39 @@ def _comparison_entries(
                 authored = not is_placeholder_description(row[description])
                 row[description] = ""
             normalized = _comparison_row(kind, title, headers, row)
-            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table))
+            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, i - 1))
     # Other projection types (graphs, etc.) still require a body match.
     return entries or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
+
+
+def _row_delta(
+    kind: PageKind, expected: MarkdownSection, actual: MarkdownSection | None,
+) -> _RowDelta | None:
+    """Prove that only the rows differ, retaining the table and list positions."""
+    def sequence(section: MarkdownSection) -> tuple[str, tuple[str, ...]] | None:
+        entries = _comparison_entries(kind, section, {})
+        if any(e.line < 0 for e in entries):
+            return None
+        positions = {e.line for e in entries}
+        frame = [line for i, line in enumerate(section.body.rstrip().split("\n")) if i not in positions]
+        # A row's position among the non-row lines identifies its containing
+        # table or list even when the previous table has gained or lost rows.
+        rows = tuple(hash_json([e.line - i, e.digest]) for i, e in enumerate(entries))
+        if len(set(rows)) != len(rows):
+            return None
+        return hash_json([section.heading_text, frame]), rows
+
+    target = sequence(expected)
+    if target is None:
+        return None
+    observed = sequence(actual) if actual else (target[0], ())
+    if observed is None or target[0] != observed[0]:
+        return None
+    required, present = target[1], observed[1]
+    wanted, found = frozenset(required), frozenset(present)
+    if [r for r in required if r in found] != [r for r in present if r in wanted]:
+        return None
+    return _RowDelta(wanted - found, found - wanted, present)
 
 
 def _comparison_retired(
@@ -437,7 +486,9 @@ def compare_page(
                 entry.digest for entry in _comparison_entries(kind, present[0].section, {})
                 if entry.digest not in live
             )
+        delta = (_row_delta(kind, section, present[0].section if present else None)
+                 if reason in {"stale-section", "missing-section"} else None)
         differences.append(SectionDifference(
-            section.locator, section.heading_path, reason, expected_hash, actual_hash, obsolete_rows,
+            section.locator, section.heading_path, reason, expected_hash, actual_hash, obsolete_rows, delta,
         ))
     return PageComparison(tuple(differences), tuple(sorted(gaps)))
