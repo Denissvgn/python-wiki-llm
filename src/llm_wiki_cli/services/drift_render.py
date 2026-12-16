@@ -123,15 +123,13 @@ def _redacted_report(report: dict) -> tuple[dict, bool]:
     # Only the decision inputs determine v1 identities.
     inputs, inputs_marked = _redact_fields(decision_inputs, paths)
     metadata, metadata_marked = _redact_fields(supplementary, set())
-    if inputs is decision_inputs:
-        safe = {**report, **metadata}
-        safe["display"] = dict(safe["display"])
-        return safe, inputs_marked or metadata_marked
+    if inputs is decision_inputs and metadata is supplementary:
+        return {**report, "display": dict(report["display"])}, inputs_marked or metadata_marked
 
-    # Rebuild from the redacted evidence so the output still validates as v1.
-    for row in inputs["findings"]:
-        del row["id"]
-    return build_drift_report(**inputs, **metadata), True
+    # Canonicalize aliases after redaction, including reordered metadata.
+    findings = [{key: value for key, value in row.items() if key != "id"}
+                for row in inputs["findings"]]
+    return build_drift_report(**{**inputs, "findings": findings}, **metadata), True
 
 
 def _clip(text: str, limit: int, suffix: str = "…") -> str:

@@ -200,7 +200,7 @@ _REDACTABLE_PROJECTION_URI_USERINFO_RE = re.compile(
     # digits that are outside the scheme.
     r"(?<![A-Za-z0-9+.-])(?P<prefix>[0-9+.-]*)"
     r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*://)"
-    r"(?!\[REDACTED:credential\]@)[^/\s@]+(?::[^/\s@]*)?@"
+    r"(?!\[REDACTED:credential\]@)[^/\s@]+@"
 )
 COMMON_TOKEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (

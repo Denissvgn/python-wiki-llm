@@ -194,6 +194,29 @@ def test_supplementary_redaction_cannot_change_decision_aliases(surface, value):
     validate_drift_report(after)
 
 
+@pytest.mark.parametrize("surface", ["writer", "fallbacks"])
+def test_metadata_only_redaction_canonicalizes_label_order(surface):
+    values = _inputs(_example("drift-and-review"))
+    credential = "ghp_" + "H" * 32
+    labels = ["aaa", credential]
+    if surface == "writer":
+        values["writer"]["reasons"] = labels
+    else:
+        values["fallbacks"] = labels
+    report = build_drift_report(**values)
+    before = deepcopy(report)
+
+    rendered = render_drift_reports(report)
+    payload = json.loads(rendered.json)
+    redacted_labels = payload["writer"]["reasons"] if surface == "writer" else payload["fallbacks"]
+    assert redacted_labels == [REDACTED_CREDENTIAL, "aaa"]
+    assert report == before
+    assert payload["findings"] == report["findings"]
+    assert payload["decision_digest"] == report["decision_digest"]
+    assert render_drift_reports(payload) == rendered
+    validate_drift_report(payload)
+
+
 def test_invalid_report_is_rejected_before_rendering():
     document = _example("required-gap-and-proven-drift")
     document.update(decision="clean", exit_code=0)

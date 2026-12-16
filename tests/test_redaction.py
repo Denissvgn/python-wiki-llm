@@ -144,6 +144,14 @@ def test_long_benign_text_and_late_uri():
     )
 
 
+def test_long_colon_text_without_uri_userinfo_keeps_later_credential_redaction():
+    prefix = "https://x" + ":" * 131_072
+    source = prefix + " https://opaque:part:extra@host"
+    assert redact_credentials(source) == (
+        prefix + " https://[REDACTED:credential]@host", 1,
+    )
+
+
 @pytest.mark.parametrize("prefix, wrapper", [("password=", ""), ("password is ", '"')])
 def test_long_credential_value_is_removed_in_full(prefix, wrapper):
     secret = ("a" if not wrapper else "a ") * 6000 + "suffix"
