@@ -37,7 +37,7 @@ flowchart LR
     n10["src/llm_wiki_cli/services/documentation_query_builder.py"]
     n11["src/llm_wiki_cli/services/documentation_run/dependencies.py"]
     n12["src/llm_wiki_cli/services/documentation_wiki_input.py"]
-    n13["_source_snapshot_for_inventory_request (src/llm_wiki_cli/services/extraction_service.py)"]
+    n13["src/llm_wiki_cli/services/drift_dependencies.py"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -63,7 +63,7 @@ flowchart LR
     click n10 "../modules/documentation_query_builder.md"
     click n11 "../modules/documentation_run_dependencies.md"
     click n12 "../modules/documentation_wiki_input.md"
-    click n13 "../modules/extraction_service.md"
+    click n13 "../modules/drift_dependencies.md"
 ```
 
 ### Summary
@@ -93,6 +93,6 @@ flowchart LR
 | `documentation_query_builder` | import | [documentation_query_builder](../modules/documentation_query_builder.md) | — |
 | `dependencies` | import | [documentation_run_dependencies](../modules/documentation_run_dependencies.md) | — |
 | `documentation_wiki_input` | import | [documentation_wiki_input](../modules/documentation_wiki_input.md) | — |
-| `_source_snapshot_for_inventory_request` | call | [extraction_service](../modules/extraction_service.md) | 2 |
+| `drift_dependencies` | import | [drift_dependencies](../modules/drift_dependencies.md) | — |
 
-> References: showing 12 of 50 logical references; 38 omitted by the 12-row generated summary limit.
+> References: showing 12 of 52 logical references; 40 omitted by the 12-row generated summary limit.

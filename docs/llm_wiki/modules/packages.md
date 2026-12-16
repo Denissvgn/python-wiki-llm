@@ -33,18 +33,17 @@ source root).  Each discovered package is represented as a
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/extraction_service.py"]
-    n1["src/llm_wiki_cli/services/imports.py"]
-    n2["src/llm_wiki_cli/services/packages.py"]
-    n3["src/llm_wiki_cli/services/python_imports.py"]
-    n4["src/llm_wiki_cli/services/source_snapshot.py"]
-    n5["src/llm_wiki_engine/path_policy.py"]
-    n6["src/llm_wiki_engine/validation.py"]
-    n0 --> n1
+    n0["src/llm_wiki_cli/services/drift_dependencies.py"]
+    n1["src/llm_wiki_cli/services/extraction_service.py"]
+    n2["src/llm_wiki_cli/services/imports.py"]
+    n3["src/llm_wiki_cli/services/packages.py"]
+    n4["src/llm_wiki_cli/services/python_imports.py"]
+    n5["src/llm_wiki_cli/services/source_snapshot.py"]
+    n6["src/llm_wiki_engine/path_policy.py"]
+    n7["src/llm_wiki_engine/validation.py"]
     n0 --> n2
     n0 --> n3
-    n0 --> n4
-    n0 --> n5
+    n0 --> n7
     n1 --> n2
     n1 --> n3
     n1 --> n4
@@ -54,21 +53,28 @@ flowchart LR
     n2 --> n4
     n2 --> n5
     n2 --> n6
-    n4 --> n5
-    n4 --> n6
-    click n0 "../modules/extraction_service.md"
-    click n1 "../modules/imports.md"
-    click n2 "../modules/packages.md"
-    click n3 "../modules/python_imports.md"
-    click n4 "../modules/source_snapshot.md"
-    click n5 "../modules/path_policy.md"
-    click n6 "../modules/validation.md"
+    n2 --> n7
+    n3 --> n4
+    n3 --> n5
+    n3 --> n6
+    n3 --> n7
+    n5 --> n6
+    n5 --> n7
+    click n0 "../modules/drift_dependencies.md"
+    click n1 "../modules/extraction_service.md"
+    click n2 "../modules/imports.md"
+    click n3 "../modules/packages.md"
+    click n4 "../modules/python_imports.md"
+    click n5 "../modules/source_snapshot.md"
+    click n6 "../modules/path_policy.md"
+    click n7 "../modules/validation.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_dependencies](../modules/drift_dependencies.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Inbound | [imports](../modules/imports.md) |
 | Outbound | [python_imports](../modules/python_imports.md) |

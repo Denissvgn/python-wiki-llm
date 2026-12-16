@@ -1,6 +1,6 @@
 # DriftSnapshotError
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:51`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:52`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -82,14 +82,14 @@ flowchart LR
 |---|---|---|---:|
 | `_accepted_tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
-| `_checked_inputs` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
+| `_checked_inputs` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
 | `_endpoint` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_ExtractorHost.run` | call | [drift_snapshots](../modules/drift_snapshots.md) | 2 |
-| `_inventory` | call | [drift_snapshots](../modules/drift_snapshots.md) | 6 |
+| `_inventory` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_NodeRuntime.capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_Objects.__init__` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_Objects._git` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
-| `_Objects.read` | call | [drift_snapshots](../modules/drift_snapshots.md) | 6 |
+| `_Objects.read` | call | [drift_snapshots](../modules/drift_snapshots.md) | 7 |
 | `_Objects.tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 5 |
 | `_validate_helper` | call | [drift_snapshots](../modules/drift_snapshots.md) | 2 |
 

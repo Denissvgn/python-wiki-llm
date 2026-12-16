@@ -10,12 +10,12 @@
 - [api](../modules/api.md)
 - [canonical_json](../modules/canonical_json.md)
 - [common](../modules/common.md)
-- [concept_identity](../modules/concept_identity.md)
 - [context_packet](../modules/context_packet.md)
 - [context_packet_builder](../modules/context_packet_builder.md)
 - [documentation_queries](../modules/documentation_queries.md)
 - [documentation_query_builder](../modules/documentation_query_builder.md)
 - [domain_pack](../modules/domain_pack.md)
+- [drift_lookups](../modules/drift_lookups.md)
 - [evidence_explanation](../modules/evidence_explanation.md)
 - [extractor_helpers](../modules/extractor_helpers.md)
 - [filesystem_guard](../modules/filesystem_guard.md)
@@ -31,12 +31,12 @@
 - [knowledge_evidence](../modules/knowledge_evidence.md)
 - [knowledge_freshness](../modules/knowledge_freshness.md)
 - [knowledge_governance](../modules/knowledge_governance.md)
+- [knowledge_graph](../modules/knowledge_graph.md)
 - [knowledge_loader](../modules/knowledge_loader.md)
 - [knowledge_model](../modules/knowledge_model.md)
 - [knowledge_packs](../modules/knowledge_packs.md)
 - [knowledge_reuse](../modules/knowledge_reuse.md)
 - [knowledge_storage](../modules/knowledge_storage.md)
-- [knowledge_storage_access](../modules/knowledge_storage_access.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [knowledge_verification](../modules/knowledge_verification.md)
 - [maintenance_evidence](../modules/maintenance_evidence.md)
@@ -132,9 +132,9 @@ sequenceDiagram
     p0-->>p30: request.get (src/llm_wiki_cli/api.py:query_documentation)('source')
 ```
 
-> Call sequence diagram shows 30 of 2848 interactions; 2818 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2987 interactions; 2957 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1052 (1051 omitted); unresolved 1 of 810 (809 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1077 (1076 omitted); unresolved 1 of 815 (814 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -148,7 +148,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/api.py:_normalize_query_input` | 17 | [src/llm_wiki_cli/api.py](../modules/api.md) | internal | 1 |
 | `src/llm_wiki_cli/api.py:_normalize_query_input` | 17 | - | external | 1 |
 | `src/llm_wiki_cli/api.py:_normalize_query_limit` | 16 | [src/llm_wiki_engine/query_request_format.py](../modules/query_request_format.md) | internal | 1 |
-> Omission summary shows 8 of 682 groups; 674 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 718 groups; 710 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -161,9 +161,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 987; effect analysis evaluated: 644, partial: 41, unavailable: 302. Counts include steps omitted from the displayed trace.
+Source steps: 1096; effect analysis evaluated: 729, partial: 52, unavailable: 315. Counts include steps omitted from the displayed trace.
 
-Collector observations for 685 source steps with known totals: observed: 4166, emitted: 3888, omitted: 278. Unavailable totals are excluded.
+Collector observations for 781 source steps with known totals: observed: 4757, emitted: 4394, omitted: 363. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -244,35 +244,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| query_documentation | _validate_documentation_query_request | 3743 | `_validate_documentation_query_request(request)` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3086 | `isinstance(request, Mapping)` |
-| _validate_documentation_query_request | InvalidRequestError | 3087 | `InvalidRequestError('request must be an object.', code='invalid-request', details={...})` |
-| _validate_documentation_query_request | next (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3092 | `next(..., None)` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3092 | `isinstance(key, str)` |
-| _validate_documentation_query_request | InvalidRequestError | 3094 | `InvalidRequestError('request fields must be strings.', code='invalid-request', details={...})` |
-| _validate_documentation_query_request | request.get (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3099 | `request.get('operation')` |
-| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3100 | `isinstance(operation, str)` |
-| _validate_documentation_query_request | ', '.join (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3101 | `', '.join(...)` |
-| _validate_documentation_query_request | repr (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3101 | `repr(item)` |
-| _validate_documentation_query_request | InvalidRequestError | 3102 | `InvalidRequestError(..., code='invalid-request', details={...})` |
+| query_documentation | _validate_documentation_query_request | 3573 | `_validate_documentation_query_request(request)` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3071 | `isinstance(request, Mapping)` |
+| _validate_documentation_query_request | InvalidRequestError | 3072 | `InvalidRequestError('request must be an object.', code='invalid-request', details={...})` |
+| _validate_documentation_query_request | next (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3077 | `next(..., None)` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3077 | `isinstance(key, str)` |
+| _validate_documentation_query_request | InvalidRequestError | 3079 | `InvalidRequestError('request fields must be strings.', code='invalid-request', details={...})` |
+| _validate_documentation_query_request | request.get (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3084 | `request.get('operation')` |
+| _validate_documentation_query_request | isinstance (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3085 | `isinstance(operation, str)` |
+| _validate_documentation_query_request | ', '.join (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3086 | `', '.join(...)` |
+| _validate_documentation_query_request | repr (src/llm_wiki_cli/api.py:_…cumentation_query_request) | 3086 | `repr(item)` |
+| _validate_documentation_query_request | InvalidRequestError | 3087 | `InvalidRequestError(..., code='invalid-request', details={...})` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `payload.update` | `query_documentation` | 3896 |
-| mutation | `payload.update` | `query_documentation` | 3922 |
+| mutation | `payload.update` | `query_documentation` | 3726 |
+| mutation | `payload.update` | `query_documentation` | 3752 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3086 |
-| external_call | `_validate_documentation_query_request` | `next` | 3092 |
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3092 |
-| unresolved_call | `_validate_documentation_query_request` | `request.get` | 3099 |
-| external_call | `_validate_documentation_query_request` | `isinstance` | 3100 |
-| unresolved_call | `_validate_documentation_query_request` | `', '.join` | 3101 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3071 |
+| external_call | `_validate_documentation_query_request` | `next` | 3077 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3077 |
+| unresolved_call | `_validate_documentation_query_request` | `request.get` | 3084 |
+| external_call | `_validate_documentation_query_request` | `isinstance` | 3085 |
+| unresolved_call | `_validate_documentation_query_request` | `', '.join` | 3086 |
 | step_limit | `query_documentation` | `first 12 steps` | 0 |
 | truncated_flow | `query_documentation` | `depth limit` | 0 |
 

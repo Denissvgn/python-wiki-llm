@@ -180,7 +180,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1379; effect analysis evaluated: 921, partial: 61, unavailable: 397. Counts include steps omitted from the displayed trace.
 
-Collector observations for 982 source steps with known totals: observed: 5977, emitted: 5684, omitted: 293. Unavailable totals are excluded.
+Collector observations for 982 source steps with known totals: observed: 5981, emitted: 5685, omitted: 296. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -263,10 +263,10 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| adopt_maintenance | type (src/llm_wiki_cli/api.py:adopt_maintenance) | 1904 | `type(allow_external_src)` |
-| adopt_maintenance | ValueError (src/llm_wiki_cli/api.py:adopt_maintenance) | 1905 | `ValueError('Unsupported maintenance adoption options')` |
-| adopt_maintenance | cast (src/llm_wiki_cli/api.py:adopt_maintenance) | 1906 | `cast(MaintenanceAdoptionResult, adopt_maintenance_authority(...))` |
-| adopt_maintenance | adopt_maintenance_authority | 1906 | `adopt_maintenance_authority(src_dir, _validate_wiki_dir(...), recovery_dir=recovery_dir, manifest_format=manifest_format, source_selection=source_selection, helper_cache_dir=helper_cache_dir, allow_external_src=allow_external_src)` |
+| adopt_maintenance | type (src/llm_wiki_cli/api.py:adopt_maintenance) | 1902 | `type(allow_external_src)` |
+| adopt_maintenance | ValueError (src/llm_wiki_cli/api.py:adopt_maintenance) | 1903 | `ValueError('Unsupported maintenance adoption options')` |
+| adopt_maintenance | cast (src/llm_wiki_cli/api.py:adopt_maintenance) | 1904 | `cast(MaintenanceAdoptionResult, adopt_maintenance_authority(...))` |
+| adopt_maintenance | adopt_maintenance_authority | 1904 | `adopt_maintenance_authority(src_dir, _validate_wiki_dir(...), recovery_dir=recovery_dir, manifest_format=manifest_format, source_selection=source_selection, helper_cache_dir=helper_cache_dir, allow_external_src=allow_external_src)` |
 | adopt_maintenance_authority | _absolute_path | 95 | `_absolute_path(wiki_dir)` |
 | _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
 | _absolute_path | os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `os.path.abspath(path)` |
@@ -287,9 +287,9 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `adopt_maintenance` | `type` | 1904 |
-| external_call | `adopt_maintenance` | `ValueError` | 1905 |
-| external_call | `adopt_maintenance` | `cast` | 1906 |
+| external_call | `adopt_maintenance` | `type` | 1902 |
+| external_call | `adopt_maintenance` | `ValueError` | 1903 |
+| external_call | `adopt_maintenance` | `cast` | 1904 |
 | external_call | `_absolute_path` | `os.path.abspath` | 49 |
 | external_call | `first_unsafe_path_component` | `os.fspath` | 52 |
 | step_limit | `adopt_maintenance` | `first 12 steps` | 0 |

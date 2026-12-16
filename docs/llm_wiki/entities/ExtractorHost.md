@@ -1,6 +1,6 @@
 # _ExtractorHost
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:406`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:427`
 **Kind:** Class
 **Bases:** `_PrivateHost`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -17,7 +17,7 @@ Grant only the prepared extractors for the current source root.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(work, env, host, handles, source, tree, node_runtime: _NodeRuntime \| None)` | — | — |
+| `__init__` | `(work, env, host, handles, source, tree, node_runtime, plan)` | — | — |
 | `run` | `(args, **options)` | — | — |
 
 ## Relationships

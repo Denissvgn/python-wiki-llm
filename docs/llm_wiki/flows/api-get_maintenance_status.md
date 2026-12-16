@@ -177,7 +177,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1088; effect analysis evaluated: 677, partial: 64, unavailable: 347. Counts include steps omitted from the displayed trace.
 
-Collector observations for 741 source steps with known totals: observed: 4775, emitted: 4504, omitted: 271. Unavailable totals are excluded.
+Collector observations for 741 source steps with known totals: observed: 4779, emitted: 4505, omitted: 274. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -250,15 +250,15 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| get_maintenance_status | type (src/llm_wiki_cli/api.py:get_maintenance_status) | 1923 | `type(live)` |
-| get_maintenance_status | type (src/llm_wiki_cli/api.py:get_maintenance_status) | 1923 | `type(allow_external_src)` |
-| get_maintenance_status | ValueError (src/llm_wiki_cli/api.py:get_maintenance_status) | 1924 | `ValueError('Maintenance status boolean options must be booleans')` |
-| get_maintenance_status | validate_queue_limit | 1925 | `validate_queue_limit(limit)` |
+| get_maintenance_status | type (src/llm_wiki_cli/api.py:get_maintenance_status) | 1921 | `type(live)` |
+| get_maintenance_status | type (src/llm_wiki_cli/api.py:get_maintenance_status) | 1921 | `type(allow_external_src)` |
+| get_maintenance_status | ValueError (src/llm_wiki_cli/api.py:get_maintenance_status) | 1922 | `ValueError('Maintenance status boolean options must be booleans')` |
+| get_maintenance_status | validate_queue_limit | 1923 | `validate_queue_limit(limit)` |
 | validate_queue_limit | isinstance (src/llm_wiki_cli/services…e.py:validate_queue_limit) | 60 | `isinstance(limit, bool)` |
 | validate_queue_limit | isinstance (src/llm_wiki_cli/services…e.py:validate_queue_limit) | 61 | `isinstance(limit, int)` |
 | validate_queue_limit | ValueError (src/llm_wiki_cli/services…e.py:validate_queue_limit) | 64 | `ValueError(...)` |
-| get_maintenance_status | cast (src/llm_wiki_cli/api.py:get_maintenance_status) | 1926 | `cast(MaintenanceStatusResult, get_maintenance_status_authority(...))` |
-| get_maintenance_status | get_maintenance_status_authority | 1926 | `get_maintenance_status_authority(src_dir, _validate_wiki_dir(...), live=live, record_id=record_id, limit=limit, source_selection=source_selection, helper_cache_dir=helper_cache_dir, allow_external_src=allow_external_src)` |
+| get_maintenance_status | cast (src/llm_wiki_cli/api.py:get_maintenance_status) | 1924 | `cast(MaintenanceStatusResult, get_maintenance_status_authority(...))` |
+| get_maintenance_status | get_maintenance_status_authority | 1924 | `get_maintenance_status_authority(src_dir, _validate_wiki_dir(...), live=live, record_id=record_id, limit=limit, source_selection=source_selection, helper_cache_dir=helper_cache_dir, allow_external_src=allow_external_src)` |
 | get_maintenance_status_authority | _validate_status_request | 416 | `_validate_status_request(live, record_id, limit)` |
 | _validate_status_request | type (src/llm_wiki_cli/services…:_validate_status_request) | 343 | `type(live)` |
 
@@ -270,12 +270,12 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `get_maintenance_status` | `type` | 1923 |
-| external_call | `get_maintenance_status` | `ValueError` | 1924 |
+| external_call | `get_maintenance_status` | `type` | 1921 |
+| external_call | `get_maintenance_status` | `ValueError` | 1922 |
 | external_call | `validate_queue_limit` | `isinstance` | 60 |
 | external_call | `validate_queue_limit` | `isinstance` | 61 |
 | external_call | `validate_queue_limit` | `ValueError` | 64 |
-| external_call | `get_maintenance_status` | `cast` | 1926 |
+| external_call | `get_maintenance_status` | `cast` | 1924 |
 | external_call | `_validate_status_request` | `type` | 343 |
 | step_limit | `get_maintenance_status` | `first 12 steps` | 0 |
 | truncated_flow | `get_maintenance_status` | `depth limit` | 0 |

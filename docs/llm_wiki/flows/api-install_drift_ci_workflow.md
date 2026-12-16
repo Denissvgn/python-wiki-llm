@@ -126,7 +126,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 400; effect analysis evaluated: 201, partial: 17, unavailable: 182. Counts include steps omitted from the displayed trace.
 
-Collector observations for 218 source steps with known totals: observed: 1276, emitted: 1222, omitted: 54. Unavailable totals are excluded.
+Collector observations for 218 source steps with known totals: observed: 1277, emitted: 1223, omitted: 54. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -134,7 +134,7 @@ Collector observations for 218 source steps with known totals: observed: 1276, e
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `install_drift_ci_workflow` | `available` | `evaluated` | `available` | `10` | `10` | `0` |
+| `install_drift_ci_workflow` | `available` | `evaluated` | `available` | `11` | `11` | `0` |
 | `normalize_action_ref` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `isinstance (src/llm_wiki_cli/services…r.py:normalize_action_ref)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_ACTION_REF_RE.fullmatch` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -187,7 +187,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `install_drift_ci_workflow` | `action_ref: str`, `src_dir: str`, `wiki_dir: str`, `dry_run: bool`, `project_root: str \| Path \| None` | `DRIFT_PROVIDER_REF`, `DRIFT_PROVIDER_REF`, `DRIFT_WORKFLOW_PATH`, `DRIFT_WORKFLOW_SCHEMA` | - | `_install_workflow(...)` |
+| `install_drift_ci_workflow` | `action_ref: str`, `src_dir: str`, `wiki_dir: str`, `dry_run: bool`, `project_root: str \| Path \| None` | `DRIFT_PROVIDER_REF`, `DRIFT_PROVIDER_REF`, `DEFAULT_LAYOUT`, `DRIFT_WORKFLOW_PATH`, `DRIFT_WORKFLOW_SCHEMA` | - | `_install_workflow(...)` |
 | `normalize_action_ref` | `value: object` | - | - | `value.lower(...)` |
 | `isinstance (src/llm_wiki_cli/services…r.py:normalize_action_ref)` | - | - | - | - |
 | `_ACTION_REF_RE.fullmatch` | - | - | - | - |

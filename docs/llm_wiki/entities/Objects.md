@@ -1,6 +1,6 @@
 # _Objects
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:105`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:108`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -17,7 +17,7 @@ Read raw typed objects, verifying the hash chain from commit to bytes.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(repository: Path, work: Path, env: dict[str, str], sha: str, host)` | — | — |
+| `__init__` | `(repository: Path, work: Path, env: dict[str, str], sha: str, host, budget)` | — | — |
 | `_git` | `(*args: str, data: bytes = b'') -> bytes` | — | — |
 | `_batch` | `(option: str, ids: list[str]) -> bytes` | — | — |
 | `read` | `(kind: str, ids: list[str]) -> Iterator[bytes]` | — | — |

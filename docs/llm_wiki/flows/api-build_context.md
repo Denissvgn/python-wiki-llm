@@ -235,16 +235,16 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_context | _normalise_focus | 1527 | `_normalise_focus(focus)` |
-| _normalise_focus | isinstance (src/llm_wiki_cli/api.py:_normalise_focus) | 3943 | `isinstance(focus, str)` |
-| _normalise_focus | list (src/llm_wiki_cli/api.py:_normalise_focus) | 3949 | `list(focus)` |
-| build_context | _normalize_optional_knowledge_mode | 1528 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
-| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 419 | `isinstance(value, str)` |
-| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `', '.join(...)` |
-| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 420 | `repr(item)` |
-| _normalize_optional_knowledge_mode | InvalidRequestError | 421 | `InvalidRequestError(..., code='invalid-request', details={...})` |
-| _normalize_optional_knowledge_mode | cast (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 426 | `cast(KnowledgeMode, value)` |
-| build_context | _validate_protocol_request | 1544 | `context_cmd._validate_protocol_request(request)` |
+| build_context | _normalise_focus | 1525 | `_normalise_focus(focus)` |
+| _normalise_focus | isinstance (src/llm_wiki_cli/api.py:_normalise_focus) | 3773 | `isinstance(focus, str)` |
+| _normalise_focus | list (src/llm_wiki_cli/api.py:_normalise_focus) | 3779 | `list(focus)` |
+| build_context | _normalize_optional_knowledge_mode | 1526 | `_normalize_optional_knowledge_mode(knowledge_mode)` |
+| _normalize_optional_knowledge_mode | isinstance (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 417 | `isinstance(value, str)` |
+| _normalize_optional_knowledge_mode | ', '.join (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 418 | `', '.join(...)` |
+| _normalize_optional_knowledge_mode | repr (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 418 | `repr(item)` |
+| _normalize_optional_knowledge_mode | InvalidRequestError | 419 | `InvalidRequestError(..., code='invalid-request', details={...})` |
+| _normalize_optional_knowledge_mode | cast (src/llm_wiki_cli/api.py:_…e_optional_knowledge_mode) | 424 | `cast(KnowledgeMode, value)` |
+| build_context | _validate_protocol_request | 1542 | `context_cmd._validate_protocol_request(request)` |
 | _validate_protocol_request | isinstance (src/llm_wiki_engine/conte…validate_protocol_request) | 144 | `isinstance(data, dict)` |
 
 ### Boundary effects
@@ -255,10 +255,10 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_normalise_focus` | `isinstance` | 3943 |
-| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 419 |
-| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 420 |
-| external_call | `_normalize_optional_knowledge_mode` | `cast` | 426 |
+| external_call | `_normalise_focus` | `isinstance` | 3773 |
+| external_call | `_normalize_optional_knowledge_mode` | `isinstance` | 417 |
+| unresolved_call | `_normalize_optional_knowledge_mode` | `', '.join` | 418 |
+| external_call | `_normalize_optional_knowledge_mode` | `cast` | 424 |
 | external_call | `_validate_protocol_request` | `isinstance` | 144 |
 | step_limit | `build_context` | `first 12 steps` | 0 |
 | truncated_flow | `build_context` | `depth limit` | 0 |

@@ -29,35 +29,23 @@ callable's effect counts are independent of how often its callers visit it.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/data_flow.py"]
+    n0["src"]
     n1["src/llm_wiki_cli/services/drift_evidence.py"]
-    n2["src/llm_wiki_cli/services/entrypoints.py"]
-    n3["src/llm_wiki_cli/services/flow_overview.py"]
-    n4["src/llm_wiki_cli/services/python_observations.py"]
-    n5["src/llm_wiki_engine/canonical_json.py"]
+    n0 --> n1
     n1 --> n0
-    n1 --> n2
-    n1 --> n3
-    n1 --> n4
-    n1 --> n5
-    n4 --> n0
-    click n0 "../modules/data_flow.md"
     click n1 "../modules/drift_evidence.md"
-    click n2 "../modules/entrypoints.md"
-    click n3 "../modules/flow_overview.md"
-    click n4 "../modules/python_observations.md"
-    click n5 "../modules/canonical_json.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Outbound | [data_flow](../modules/data_flow.md) |
-| Outbound | [entrypoints](../modules/entrypoints.md) |
-| Outbound | [flow_overview](../modules/flow_overview.md) |
-| Outbound | [python_observations](../modules/python_observations.md) |
-| Outbound | [canonical_json](../modules/canonical_json.md) |
+| Inbound | `src` (7) |
+| Outbound | `src` (5) |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

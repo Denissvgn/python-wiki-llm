@@ -18,7 +18,7 @@ Graph expansion resolves anchor concepts as internal dependencies even when the 
 | `.knowledge_model` | `_parse_bundle`, `parse_knowledge_index` |
 | `.knowledge_packs` | `PACKED_SCHEMAS`, `open_knowledge_store` |
 | `.knowledge_storage` | `LOGICAL_SCHEMA`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_ROOT_BYTES`, `ROOT_FILENAME`, `STORE_SCHEMA`, `KnowledgeSlice`, `KnowledgeStorageError`, `KnowledgeStoreReader`, `canonical_bytes`, `digest`, `_selected_collections` |
-| `.knowledge_storage_io` | `StorageReadSession` |
+| `.knowledge_storage_io` | `StorageReadSession`, `_absolute_path` |
 | `.maintenance_projection` | `BINDING_KEY`, `validate_maintenance_binding`, `RECORD_KEY`, `BINDING_KEY`, `BINDING_KEY`, `RECORD_KEY`, `validate_maintenance_projection`, `RECORD_KEY` |
 | `.maintenance_protocol` | `ADOPTION_FILENAME` |
 | `.maintenance_state` | `validate_maintenance_adoption` |
@@ -69,6 +69,6 @@ flowchart LR
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
-| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections)` | — | — |
+| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None, session: StorageReadSession \| None = None, observe_reader = None, max_selected_records: int \| None = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
+| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections, observe_reader, max_selected_records)` | — | — |
 | `_captured_adoption_marker` | `(session) -> dict[str, Any] \| None` | — | — |

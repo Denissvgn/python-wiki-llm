@@ -1,0 +1,335 @@
+"""Static impact must not be inferred from the bounded legacy trace."""
+
+from contextlib import contextmanager
+
+import pytest
+
+from llm_wiki_cli.services import drift_reachability as reach
+from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.drift_evidence import display_counts
+from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
+from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
+from llm_wiki_cli.services.entrypoints import build_flow, get_entry_points
+from llm_wiki_cli.services.extraction_service import resolve_call_edges
+from tests.test_change_selection import git
+from tests.test_drift_evidence import _inputs_with_plan
+from tests.test_exact_change_ranges import _commit, _write
+
+
+@contextmanager
+def _pair(repo, base, changes, **kwargs):
+    repo.mkdir()
+    git(repo, "init", "-q")
+    for path, text in base.items():
+        _write(repo, path, text)
+    accepted = _commit(repo, "before")
+    for path, text in changes.items():
+        if text is None:
+            (repo / path).unlink()
+        else:
+            _write(repo, path, text)
+    _commit(repo, "after")
+    selection = select_diff_range(repo, "HEAD~..HEAD")
+    with open_drift_snapshots(repo, selection, policy_sha=accepted, **kwargs) as snapshots:
+        yield snapshots
+
+
+def _legacy(endpoint):
+    inventory = endpoint.accepted.inventory.inventory
+    entry, = get_entry_points(inventory, include_plugins=False)
+    return build_flow(entry, resolve_call_edges(inventory))
+
+
+def _report(result, *, required=True, diagram=30, findings=False):
+    values = _inputs_with_plan(result.evidence.collectors, required=required, findings=findings)
+    values["coverage"].extend(result.evidence.coverage)
+    values["limitations"].extend(result.evidence.limitations)
+    values["display"]["diagram"] = display_counts(
+        observed=40, emitted=diagram, requested=diagram, effective=diagram,
+    )
+    report = build_drift_report(**values)
+    validate_drift_report(report, trusted_rules=values["rules"])
+    return report
+
+
+def _chain(hops):
+    return ('from tail import leaf\n__all__ = ["f0"]\n'
+            + "".join(f"def f{i}(): f{i+1}()\n" for i in range(hops - 1))
+            + f"def f{hops - 1}(): leaf()\n")
+
+
+@pytest.mark.parametrize("hops", [5, 6, 7, 9])
+def test_body_edit_reaches_root_beyond_display(tmp_path, hops):
+    # Literal-only edits need a source commitment even when callable
+    # inventory summaries are equal.
+    before = {"app.py": _chain(hops), "tail.py": "def leaf(): total = 10; return total\n"}
+    after = {"tail.py": "def leaf(): total = 20; return total\n"}
+    with _pair(tmp_path / "repo", before, after) as pair:
+        assert pair.base.accepted.inventory.inventory == pair.head.accepted.inventory.inventory
+        trace = _legacy(pair.base)
+        assert trace == _legacy(pair.head)
+        assert len(trace["steps"]) == min(hops, 6) + 1 and trace["truncated"] == (hops > 6)
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.seeds == {("tail.py", "leaf")}
+        assert side.conservative == side.seeds
+        assert len(side.affected) == hops + 1
+        assert [root.owner for root in side.roots] == [("app.py", "f0")]
+    assert len(result.evidence.limitations) == 2 and not result.evidence.changes
+    report = _report(result)
+    assert report["exit_code"] == 0
+    assert _report(result, diagram=1)["decision_digest"] == report["decision_digest"]
+
+
+def test_ninth_hop_move_and_removed_base_only_edge(tmp_path):
+    app = _chain(8).replace("from tail import leaf", "from bridge import leaf")
+    before = {
+        "app.py": app,
+        "bridge.py": "from old import emit\ndef leaf(): emit()\n",
+        "old.py": "def emit(): pass\n",
+        "other.py": "def emit(): pass\n",
+    }
+    after = {"bridge.py": "from new import emit\ndef leaf(): emit()\n",
+             "old.py": None, "new.py": "def emit(): pass\n"}
+    with _pair(tmp_path / "repo", before, after) as pair:
+        assert _legacy(pair.base) == _legacy(pair.head)
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side, module in ((result.base, "old.py"), (result.head, "new.py")):
+        assert side.seeds == {("bridge.py", "leaf"), (module, "emit")}
+        assert [root.owner for root in side.roots] == [("app.py", "f0")]
+        assert len(side.affected) == 10
+        assert [c.target for c in side.calls if c.caller == ("bridge.py", "leaf")] == [(module, "emit")]
+    assert _report(result)["exit_code"] == 0
+
+
+def test_only_reexport_changes_retarget_identical_callers(tmp_path):
+    before = {
+        "app.py": _chain(9),
+        "tail.py": "from first import leaf\n",
+        "first.py": "def leaf(): pass\n",
+        "second.py": "def leaf(): pass\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "from second import leaf\n"}) as pair:
+        assert _legacy(pair.base) == _legacy(pair.head)
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side, module in ((result.base, "first.py"), (result.head, "second.py")):
+        assert side.seeds == {("app.py", "f8")} and not side.conservative
+        assert [root.owner for root in side.roots] == [("app.py", "f0")]
+        assert [site.target for site in side.calls if site.caller in side.seeds] == [(module, "leaf")]
+    assert result.evidence.complete
+
+
+def test_shared_node_both_orders_and_cycle_preserve_distinct_call_sites(tmp_path):
+    for index, first in enumerate(("f1(); f6()", "f6(); f1()")):
+        app = _chain(7).replace("def f0(): f1()", f"def f0(): {first}").replace(
+            "def f6(): leaf()", "def f6(): leaf(); leaf(); f1()",
+        )
+        with _pair(tmp_path / str(index), {"app.py": app, "tail.py": "def leaf(): pass\n"},
+                   {"tail.py": "def leaf(): return True\n"}) as pair:
+            assert ("leaf" in [s["symbol"] for s in _legacy(pair.base)["steps"]]) == bool(index)
+            result = reach.discover_flow_impact(pair, rule="flow")
+        for side in (result.base, result.head):
+            assert [r.owner for r in side.roots] == [("app.py", "f0")]
+            assert len(side.affected) == 8
+            sites = [s for s in side.calls if s.target == ("tail.py", "leaf")]
+            assert len(set(sites)) == 2 and sites[0].line == sites[1].line
+        assert _report(result)["exit_code"] == 0
+
+
+def test_reverse_walk_iterative_even_for_a_deep_cycle():
+    nodes = [("a.py", str(i)) for i in range(5000)]
+    reverse = {node: {nodes[i-1]} for i, node in enumerate(nodes)}
+    assert reach._walk(reverse, {nodes[-1]}) == set(nodes)
+
+
+def test_missing_call_or_collector_response_never_certifies_an_empty_graph(tmp_path, monkeypatch):
+    original = reach.resolve_call_observations
+
+    def clipped(inventory):
+        response = original(inventory)
+        response["observations"].pop()
+        response["coverage"].update(omitted=1, emitted=1, truncated=True)
+        return response
+
+    with _pair(tmp_path / "repo", {"app.py": _chain(2), "tail.py": "def leaf(): pass\n"},
+               {"tail.py": "def leaf(): return False\n"}) as pair:
+        complete = reach.discover_flow_impact(pair, rule="flow")
+        monkeypatch.setattr(reach, "resolve_call_observations", clipped)
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert complete.evidence.complete and not result.evidence.complete
+    gaps = [r for r in result.evidence.coverage if r["status"] == "partial"]
+    assert {r["source"] for r in gaps} == {"base/edges", "head/edges"}
+    assert all(r["omitted"] == 1 for r in gaps) and _report(result)["exit_code"] == 2
+    values = _inputs_with_plan(complete.evidence.collectors, findings=False)
+    values["coverage"].extend(r for r in complete.evidence.coverage if r["source"] != "base/edges")
+    assert build_drift_report(**values)["exit_code"] == 2
+
+
+def test_dropped_edge_to_unchanged_leaf_uses_base_callers(tmp_path):
+    before = {"app.py": _chain(8).replace("from tail", "from bridge"),
+              "bridge.py": "from tail import send\ndef leaf(): send()\n",
+              "tail.py": "def send(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"bridge.py": "def leaf(): pass\n"}) as pair:
+        assert _legacy(pair.base) == _legacy(pair.head)
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert result.base.roots == result.head.roots and len(result.head.roots) == 1
+    assert any(site.target == ("tail.py", "send") for site in result.base.calls)
+    assert all(site.target != ("tail.py", "send") for site in result.head.calls)
+    assert result.base.seeds == result.head.seeds == {("bridge.py", "leaf")}
+
+
+def test_discovery_includes_last_entry_and_external_leaves(tmp_path):
+    names = [f"entry{i:03}" for i in range(101)]
+    app = (f"from tail import leaf\n__all__ = {names!r}\n"
+           + "".join(f"def {name}(): pass\n" for name in names[:-1])
+           + f"def {names[-1]}(): leaf()\n")
+    with _pair(tmp_path / "repo", {"app.py": app, "tail.py": "def leaf(): print(1)\n"},
+               {"tail.py": "def leaf(): print(2)\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert [r.owner for r in result.head.roots] == [("app.py", names[-1])]
+    assert [c.kind for c in result.head.calls if c.target is None] == ["external"]
+    assert _report(result)["exit_code"] == 0
+
+
+def test_unresolved_and_ambiguous_paths_never_promote_candidates(tmp_path):
+    before = {
+        "app.py": _chain(2),
+        "other.py": ('__all__ = ["unknown", "caller"]\ndef unknown(fn): fn()\n'
+                     'def caller(): repeated()\ndef repeated(): pass\ndef repeated(): pass\n'),
+        "tail.py": "def leaf(): pass\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert [e.owner for e in side.roots] == [("app.py", "f0")]
+        assert {e.owner for e in side.uncertain_roots} == {
+            ("other.py", "unknown"), ("other.py", "caller"),
+        }
+        assert side.ambiguous_owners == {("other.py", "repeated")}
+        assert len([c for c in side.calls if c.uncertain]) == 2
+    assert _report(result)["exit_code"] == 2
+    assert _report(result, required=False)["exit_code"] == 0
+
+
+@pytest.mark.parametrize("value", [True, -1, 0, 1.0, 10**20])
+def test_invalid_graph_limits(value):
+    with pytest.raises(ValueError, match="graph limit"):
+        reach.GraphLimits(nodes=value)
+    with pytest.raises(ValueError, match="graph limit"):
+        reach.GraphLimits(edges=value)
+
+
+@pytest.mark.parametrize("nodes,edges,gap", [(10, 9, None), (9, 9, "owners"), (10, 8, "edges")])
+def test_budget_before_resolution_and_required_exit(tmp_path, monkeypatch, nodes, edges, gap):
+    before = {"app.py": _chain(9), "tail.py": "def leaf(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        if gap:
+            monkeypatch.setattr(reach, "resolve_call_observations",
+                                lambda _: pytest.fail("over-budget graph reached resolver"))
+        result = reach.discover_flow_impact(pair, rule="flow", limits=reach.GraphLimits(nodes, edges))
+    report = _report(result, findings=True)
+    assert report["findings"] and report["exit_code"] == (2 if gap else 1)
+    if gap:
+        for scope in ("base", "head"):
+            row, = [r for r in result.evidence.coverage if r["source"] == f"{scope}/{gap}"]
+            assert row["status"] == "partial" and row["reason"] == "Work budget exhausted"
+            assert row["limit"]["effective"] == (edges if gap == "edges" else nodes)
+            if gap == "edges":
+                assert row["observed"] == row["omitted"] == 9
+            else:
+                assert row["unknown"] and row["omitted"] is None
+    else:
+        assert len(result.head.roots) == 1
+
+
+def test_partial_capture_keeps_known_routes_without_proving_absence(tmp_path):
+    before = {"app.py": _chain(9), "tail.py": "def leaf(): pass\n", "bad.py": "def old(): pass\n",
+              "caller.py": "from bad import old\ndef caller(): old()\n"}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n", "bad.py": "def ("},
+               allow_partial=True) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert result.head.roots == result.base.roots and len(result.head.roots) == 1
+    for side in (result.base, result.head):
+        assert ("tail.py", "leaf") in side.seeds - side.conservative
+        assert ("caller.py", "caller") in side.conservative
+    assert ("bad.py", "old") in result.base.conservative
+    gap, = [r for r in result.evidence.coverage if r["origin"] == "extraction" and r["status"] == "partial"]
+    assert "bad.py" in gap["source"] and gap["recovery"]
+    assert _report(result)["exit_code"] == 2
+
+
+def test_process_projection_tracks_guard_and_displayed_owner_separately(tmp_path):
+    before = {
+        "run.py": ('from tail import leaf\ndef main(): pass\ndef tool(): pass\n'
+                   'if __name__ == "__main__":\n    leaf()\n    main()\n'),
+        "pyproject.toml": '[project.scripts]\nother = "run:tool"\n',
+        "tail.py": "def leaf(): return 1\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 2\n"}) as pair:
+        trace = _legacy(pair.base)
+        assert trace == _legacy(pair.head)
+        assert [step["symbol"] for step in trace["steps"]] == ["main"]
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.affected == {("run.py", "__main__"), ("tail.py", "leaf")}
+        root, = side.roots
+        assert root.entry_id == trace["entry"]["id"] == "process-run"
+        assert root.owner == ("run.py", "main")
+    assert result.evidence.complete
+
+
+def test_process_guard_uncertainty_preserves_independent_displayed_owner_route(tmp_path):
+    before = {
+        "run.py": ('from tail import leaf\ndef main(): leaf()\n'
+                   'if __name__ == "__main__":\n    unknown()\n'),
+        "tail.py": "def leaf(): return 1\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 2\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.roots == side.uncertain_roots
+        assert [r.owner for r in side.roots] == [("run.py", "main")]
+    assert _report(result)["exit_code"] == 2
+
+
+@pytest.mark.parametrize("scripts", [
+    '[project.scripts] # commands\ntool = "tool:run" # command\n',
+    'project.scripts = { "tool" = "tool:run" }\n',
+    '[project.scripts]\ntool = "tool:run"\n',
+])
+def test_console_scripts_use_captured_toml(tmp_path, scripts):
+    before = {"tool.py": "from tail import leaf\ndef run(): leaf()\n",
+              "tail.py": "def leaf(): pass\n", "pyproject.toml": scripts}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.roots == (reach.FlowRoot(("tool.py", "run"), "process", "process-tool"),)
+    assert result.evidence.complete
+
+
+@pytest.mark.parametrize("scripts", [
+    '[project.scripts\n', 'project.scripts = false\n',
+    '[project]\ndynamic = ["scripts"]\n',
+])
+def test_unavailable_script_discovery_retains_independent_roots(tmp_path, scripts):
+    before = {"app.py": _chain(2), "tail.py": "def leaf(): pass\n"}
+    with _pair(tmp_path / "repo", before,
+               {"tail.py": "def leaf(): return 1\n", "pyproject.toml": scripts}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert [entry.owner for entry in side.roots] == [("app.py", "f0")]
+    gap, = [r for r in result.evidence.coverage if r["status"] != "complete"]
+    assert gap["source"] == "head/pyproject.toml" and gap["unknown"] and gap["recovery"]
+    assert _report(result)["exit_code"] == 2
+
+
+def test_bad_script_does_not_hide_valid_target(tmp_path):
+    before = {"tool.py": "from tail import leaf\ndef run(): leaf()\n",
+              "tail.py": "def leaf(): pass\n",
+              "pyproject.toml": '[project.scripts]\nbroken = 42\ntool = "tool:run"\n'}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert [r.entry_id for r in result.head.roots] == ["process-tool"]
+    gaps = [r for r in result.evidence.coverage if r["status"] != "complete"]
+    assert len(gaps) == 2 and all(r["omitted"] == r["emitted"] == 1 for r in gaps)
+    assert _report(result)["exit_code"] == 2

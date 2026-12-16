@@ -511,13 +511,15 @@ class KnowledgeStoreReader:
 
     def __init__(self, root_bytes: bytes, read_object: Callable[[str, int], bytes], *,
                  max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS,
-                 max_expanded_bytes: int = MAX_EXPANDED_BYTES):
+                 max_expanded_bytes: int = MAX_EXPANDED_BYTES,
+                 max_selected_records: int | None = None):
         self.root = parse_store_root(root_bytes)
         self.root_bytes = root_bytes
         self.read_object = read_object
         self.max_bytes = _integer(max_bytes, "max_bytes", MAX_EXPANDED_BYTES, 1)
         self.max_objects = _integer(max_objects, "max_objects", MAX_READ_OBJECTS, 1)
         self.max_expanded_bytes = _integer(max_expanded_bytes, "max_expanded_bytes", MAX_EXPANDED_BYTES, 1)
+        self.max_selected_records = max_selected_records
         self.bytes_read = len(root_bytes)
         self.expanded_bytes = 0
         self.objects: MutableMapping[str, bytes] = {}
@@ -532,6 +534,19 @@ class KnowledgeStoreReader:
     def _check_budget(self) -> None:
         if self.bytes_read > self.max_bytes or len(self.objects) > self.max_objects:
             _fail("read", "storage inspection budget exhausted", "storage-budget-exhausted")
+
+    @property
+    def selected_record_count(self) -> int:
+        """Include records validated as dependencies of the selected output."""
+        return sum(len(rows) for rows in self._validated_records.values())
+
+    def _admit_selected_record(self, collection: str, owner: str, record_id: str) -> None:
+        rows = self._validated_records[collection]
+        identity = owner, record_id
+        if (self.max_selected_records is not None and identity not in rows
+                and self.selected_record_count >= self.max_selected_records):
+            _fail("records", "selected records exceed the request budget", "storage-budget-exhausted")
+        rows.add(identity)
 
     def statistics(self) -> dict[str, Any]:
         """Statistics from the captured wire nodes; no second parse or audit."""
@@ -794,6 +809,7 @@ class KnowledgeStoreReader:
                 _fail("lookup", "source concept ownership is missing or ambiguous")
             ref = matched[0]
             row = self.record("concepts", _text(ref["owner"], "owner"), _text(ref["id"], "concept.id"))
+            self._admit_selected_record("concepts", row["owner"], row["id"])
             value = self.expand_record(row)
             _validate_selected_record("concepts", row, value, producer=self.root["bundle"]["producer"])
             from llm_wiki_engine.contracts import GOVERNANCE_EXTENSION_KEY
@@ -802,7 +818,6 @@ class KnowledgeStoreReader:
             uid = governance.get("uid") if isinstance(governance, dict) else None
             if locator != value["locator"] and locator != uid:
                 _fail("lookup", "source concept identity does not match its coordinate")
-            self._validated_records["concepts"].add((row["owner"], row["id"]))
             self._concept_owners[locator] = _owner(value)
             self._concept_owners[value["locator"]] = _owner(value)
             self.consumed_concepts[value["locator"]] = value
@@ -866,11 +881,11 @@ class KnowledgeStoreReader:
         records: dict[str, list[Any]] = {key: [] for key in COLLECTIONS[:5]}
         for collection, owner, rid in sorted(refs):
             row = self.record(collection, owner, rid)
+            self._admit_selected_record(collection, owner, rid)
             value = self.expand_record(row)
             _validate_selected_record(collection, row, value, producer=self.root["bundle"]["producer"])
             if not requested_aliases[(collection, owner, rid)] <= self._record_aliases(collection, row, value):
                 _fail("lookup", "selected record does not match the requested selector")
-            self._validated_records[collection].add((owner, rid))
             records[collection].append({"id": rid, "owner": owner, "value": value})
         if records["edges"]:
             from llm_wiki_engine.knowledge_graph import validate_typed_graph_slice

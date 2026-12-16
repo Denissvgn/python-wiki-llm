@@ -5584,3 +5584,40 @@ Existing permissions, validation bounds and native authority remain separate.
 - Workflow pages created: 2
 - Dependency pages initialized: 0
 - Surface policy updated: no
+
+## 2026-12-16
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:da9273dd523d11ca321b6dcd11308f8765aa3dc6426455845168332ad8367100`
+- Pages created: 42
+- Pages updated: 184
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 1822
+- Pages deprecated: 1
+- Semantic fields preserved: 15
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 8
+- Dependency pages initialized: 0
+- Surface policy updated: no
+- Generated surface pages retired: 1
+
+## 2026-12-16
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:842f83895dae5ee20c56cfdd96a4348b77788fb28bdb2ed9d93865014a9cb2ef`
+- Pages created: 0
+- Pages updated: 3
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2045
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none

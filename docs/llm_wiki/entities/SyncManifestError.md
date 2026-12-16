@@ -30,14 +30,14 @@ flowchart LR
     n3["src/llm_wiki_cli/services/bootstrap_runtime.py"]
     n4["src/llm_wiki_cli/services/ci_installer.py"]
     n5["src/llm_wiki_cli/services/documentation_wiki_input.py"]
-    n6["src/llm_wiki_cli/services/knowledge_generation.py"]
-    n7["src/llm_wiki_cli/services/lint_service.py"]
-    n8["src/llm_wiki_cli/services/team.py"]
-    n9["src/llm_wiki_engine/knowledge_artifacts.py"]
-    n10["src/llm_wiki_engine/knowledge_loader.py"]
-    n11["src/llm_wiki_engine/query_request_format.py"]
-    n12["src/llm_wiki_engine/source_retirement.py"]
-    n13["_basis_from_payload (src/llm_wiki_engine/sync_manifest.py)"]
+    n6["lookup_gap (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n7["src/llm_wiki_cli/services/knowledge_generation.py"]
+    n8["src/llm_wiki_cli/services/lint_service.py"]
+    n9["src/llm_wiki_cli/services/team.py"]
+    n10["src/llm_wiki_engine/knowledge_artifacts.py"]
+    n11["src/llm_wiki_engine/knowledge_loader.py"]
+    n12["src/llm_wiki_engine/query_request_format.py"]
+    n13["src/llm_wiki_engine/source_retirement.py"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -56,14 +56,14 @@ flowchart LR
     click n3 "../modules/bootstrap_runtime.md"
     click n4 "../modules/ci_installer.md"
     click n5 "../modules/documentation_wiki_input.md"
-    click n6 "../modules/knowledge_generation.md"
-    click n7 "../modules/lint_service.md"
-    click n8 "../modules/team.md"
-    click n9 "../modules/knowledge_artifacts.md"
-    click n10 "../modules/knowledge_loader.md"
-    click n11 "../modules/query_request_format.md"
-    click n12 "../modules/source_retirement.md"
-    click n13 "../modules/sync_manifest.md"
+    click n6 "../modules/drift_lookups.md"
+    click n7 "../modules/knowledge_generation.md"
+    click n8 "../modules/lint_service.md"
+    click n9 "../modules/team.md"
+    click n10 "../modules/knowledge_artifacts.md"
+    click n11 "../modules/knowledge_loader.md"
+    click n12 "../modules/query_request_format.md"
+    click n13 "../modules/source_retirement.md"
 ```
 
 ### Summary
@@ -86,6 +86,7 @@ flowchart LR
 | `bootstrap_runtime` | import | [bootstrap_runtime](../modules/bootstrap_runtime.md) | — |
 | `ci_installer` | import | [ci_installer](../modules/ci_installer.md) | — |
 | `documentation_wiki_input` | import | [documentation_wiki_input](../modules/documentation_wiki_input.md) | — |
+| `lookup_gap` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `knowledge_generation` | import | [knowledge_generation](../modules/knowledge_generation.md) | — |
 | `lint_service` | import | [lint_service](../modules/lint_service.md) | — |
 | `team` | import | [team](../modules/team.md) | — |
@@ -93,6 +94,5 @@ flowchart LR
 | `knowledge_loader` | import | [knowledge_loader](../modules/knowledge_loader.md) | — |
 | `query_request_format` | import | [query_request_format](../modules/query_request_format.md) | — |
 | `source_retirement` | import | [source_retirement](../modules/source_retirement.md) | — |
-| `_basis_from_payload` | call | [sync_manifest](../modules/sync_manifest.md) | 1 |
 
-> References: showing 12 of 37 logical references; 25 omitted by the 12-row generated summary limit.
+> References: showing 12 of 38 logical references; 26 omitted by the 12-row generated summary limit.

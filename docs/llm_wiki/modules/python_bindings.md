@@ -26,18 +26,22 @@ Conservative syntax-only binding facts for captured Python calls.
 flowchart LR
     n0["src/llm_wiki_cli/extractors/python_bindings.py"]
     n1["src/llm_wiki_cli/extractors/python_extractor.py"]
-    n2["src/llm_wiki_cli/services/extraction_service.py"]
-    n3["src/llm_wiki_cli/services/python_calls.py"]
+    n2["src/llm_wiki_cli/services/drift_python.py"]
+    n3["src/llm_wiki_cli/services/extraction_service.py"]
+    n4["src/llm_wiki_cli/services/python_calls.py"]
     n1 --> n0
-    n1 --> n3
+    n1 --> n4
     n2 --> n0
     n2 --> n1
-    n2 --> n3
     n3 --> n0
+    n3 --> n1
+    n3 --> n4
+    n4 --> n0
     click n0 "../modules/python_bindings.md"
     click n1 "../modules/python_extractor.md"
-    click n2 "../modules/extraction_service.md"
-    click n3 "../modules/python_calls.md"
+    click n2 "../modules/drift_python.md"
+    click n3 "../modules/extraction_service.md"
+    click n4 "../modules/python_calls.md"
 ```
 
 ### Internal neighbors
@@ -45,6 +49,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [python_extractor](../modules/python_extractor.md) |
+| Inbound | [drift_python](../modules/drift_python.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Inbound | [python_calls](../modules/python_calls.md) |
 

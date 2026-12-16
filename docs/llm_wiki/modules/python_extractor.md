@@ -40,69 +40,23 @@ Lexical imports are collected inside class bodies, methods and nested scopes wit
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/extractors/common.py"]
-    n1["src/llm_wiki_cli/extractors/fastapi_contracts.py"]
-    n2["src/llm_wiki_cli/extractors/python_bindings.py"]
-    n3["src/llm_wiki_cli/extractors/python_contracts.py"]
-    n4["src/llm_wiki_cli/extractors/python_extractor.py"]
-    n5["src/llm_wiki_cli/services/extraction_service.py"]
-    n6["src/llm_wiki_cli/services/imports.py"]
-    n7["src/llm_wiki_cli/services/module_coverage.py"]
-    n8["src/llm_wiki_cli/services/python_calls.py"]
-    n9["src/llm_wiki_cli/services/python_implementation.py"]
-    n10["src/llm_wiki_cli/services/python_observations.py"]
-    n11["src/llm_wiki_engine/gitignore.py"]
-    n0 --> n11
-    n4 --> n0
-    n4 --> n1
-    n4 --> n2
-    n4 --> n3
-    n4 --> n6
-    n4 --> n8
-    n4 --> n9
-    n4 --> n10
-    n4 --> n11
-    n5 --> n0
-    n5 --> n2
-    n5 --> n3
-    n5 --> n4
-    n5 --> n6
-    n5 --> n8
-    n5 --> n9
-    n5 --> n10
-    n6 --> n0
-    n7 --> n4
-    n8 --> n2
-    n8 --> n6
-    click n0 "../modules/common.md"
-    click n1 "../modules/fastapi_contracts.md"
-    click n2 "../modules/python_bindings.md"
-    click n3 "../modules/python_contracts.md"
-    click n4 "../modules/python_extractor.md"
-    click n5 "../modules/extraction_service.md"
-    click n6 "../modules/imports.md"
-    click n7 "../modules/module_coverage.md"
-    click n8 "../modules/python_calls.md"
-    click n9 "../modules/python_implementation.md"
-    click n10 "../modules/python_observations.md"
-    click n11 "../modules/gitignore.md"
+    n0["src"]
+    n1["src/llm_wiki_cli/extractors/python_extractor.py"]
+    n0 --> n1
+    n1 --> n0
+    click n1 "../modules/python_extractor.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [extraction_service](../modules/extraction_service.md) |
-| Inbound | [module_coverage](../modules/module_coverage.md) |
-| Outbound | [common](../modules/common.md) |
-| Outbound | [fastapi_contracts](../modules/fastapi_contracts.md) |
-| Outbound | [python_bindings](../modules/python_bindings.md) |
-| Outbound | [python_contracts](../modules/python_contracts.md) |
-| Outbound | [imports](../modules/imports.md) |
-| Outbound | [python_calls](../modules/python_calls.md) |
-| Outbound | [python_implementation](../modules/python_implementation.md) |
-| Outbound | [python_observations](../modules/python_observations.md) |
-| Outbound | [gitignore](../modules/gitignore.md) |
+| Inbound | `src` (3) |
+| Outbound | `src` (9) |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

@@ -17,11 +17,12 @@ the returned inventories and trees are valid only inside the context manager.
 | `.` | `analysis_capture` |
 | `.change_selection` | `GitRangeSelection`, `_DEPRECATED_FSYNC_WARNING`, `_safe_diff_path` |
 | `.domain_pack` | `CODE_DOCS_PACK`, `using_pack` |
+| `.drift_admission` | `Admission`, `CaptureBudget`, `ExtractionPlan`, `PathOutcome`, `spec_outcomes` |
 | `.extraction_service` | `InventoryRequest`, `InventoryResult`, `get_inventory_result` |
 | `.extractor_registry` | `EXTRACTOR_REGISTRY` |
 | `.helper_cache` | `_executable_identity`, `validate_handle` |
-| `.helper_runtime` | `PreparedHelperHandle`, `helper_operation`, `helper_policy`, `prepared_helper_operation`, `required_helper_languages` |
-| `.source_snapshot` | `SourceSnapshot`, `build_source_snapshot`, `source_snapshot_matches_current_files` |
+| `.helper_runtime` | `PreparedHelperHandle`, `helper_operation`, `helper_policy`, `prepared_helper_operation` |
+| `.source_snapshot` | `SourceSnapshot`, `SourceSnapshotError`, `build_source_snapshot`, `source_snapshot_matches_current_files` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Iterator`, `Mapping` |
 | `contextlib` | `contextmanager` |
@@ -32,7 +33,7 @@ the returned inventories and trees are valid only inside the context manager.
 | `llm_wiki_engine.canonical_json` | `compact_bytes`, `sha256_digest` |
 | `llm_wiki_engine.host` | `HostCapabilityError`, `NoProcessHost`, `current_host`, `using_host` |
 | `llm_wiki_engine.progress` | `with_progress` |
-| `llm_wiki_engine.source_selection` | `SOURCE_SELECTION_PATH` |
+| `llm_wiki_engine.source_selection` | `SOURCE_SELECTION_PATH`, `SourceSelectionError` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `os` | `os` |
 | `pathlib` | `Path` |
@@ -50,6 +51,7 @@ the returned inventories and trees are valid only inside the context manager.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_snapshots.md"
 ```
@@ -60,23 +62,24 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Outbound | `src` (15) |
+| Inbound | `src` (4) |
+| Outbound | `src` (16) |
 
-> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [DriftSnapshotError](../entities/DriftSnapshotError.md) | 51 | `ValueError` | Missing, unsafe or unverifiable input. No comparison can be certified. |
-| [DriftSource](../entities/DriftSource.md) | 58 | — | — |
-| [DriftEndpoint](../entities/DriftEndpoint.md) | 64 | — | — |
-| [DriftSnapshots](../entities/DriftSnapshots.md) | 74 | — | — |
-| [_Objects](../entities/Objects.md) | 105 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 277 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 371 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 392 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 406 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [DriftSnapshotError](../entities/DriftSnapshotError.md) | 52 | `ValueError` | Missing, unsafe or unverifiable input. No comparison can be certified. |
+| [DriftSource](../entities/DriftSource.md) | 59 | — | — |
+| [DriftEndpoint](../entities/DriftEndpoint.md) | 66 | — | — |
+| [DriftSnapshots](../entities/DriftSnapshots.md) | 77 | — | — |
+| [_Objects](../entities/Objects.md) | 108 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 292 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 392 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 413 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 427 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 
@@ -91,7 +94,7 @@ flowchart LR
 | `_runtime_stamp` | `(path: Path) -> tuple` | — | — |
 | `_validate_providers` | `(repository: Path) -> None` | — | — |
 | `_validate_helper` | `(handle: PreparedHelperHandle, repository: Path) -> None` | — | — |
-| `_inventory` | `(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime) -> DriftSource` | — | — |
-| `_capture` | `(repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...], source_selection: str \| None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees) -> tuple[DriftSnapshots, _NodeRuntime \| None]` | — | — |
+| `_inventory` | `(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime, budget: CaptureBudget) -> DriftSource` | — | — |
+| `_capture` | `(repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...], source_selection: str \| None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees, required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget) -> tuple[DriftSnapshots, _NodeRuntime \| None]` | — | — |
 | `_checked_inputs` | `()` | `@contextmanager` | — |
-| `open_drift_snapshots` | `(repository: str \| Path, selection: GitRangeSelection, *, policy_sha: str, policy_paths: tuple[str, ...] = (), source_selection: str \| None = None, include_tests: tuple[str, ...] = (), trusted_helpers: tuple[PreparedHelperHandle, ...] = (), scratch_parent: Path \| None = None) -> Iterator[DriftSnapshots]` | `@contextmanager` | Bind both complete endpoint trees and an independently accepted policy. |
+| `open_drift_snapshots` | `(repository: str \| Path, selection: GitRangeSelection, *, policy_sha: str, policy_paths: tuple[str, ...] = (), source_selection: str \| None = None, include_tests: tuple[str, ...] = (), trusted_helpers: tuple[PreparedHelperHandle, ...] = (), scratch_parent: Path \| None = None, required_specs: tuple[str, ...] = (), allow_partial: bool = False, timeout_seconds: float \| None = None) -> Iterator[DriftSnapshots]` | `@contextmanager` | Bind both complete endpoint trees and an independently accepted policy. |

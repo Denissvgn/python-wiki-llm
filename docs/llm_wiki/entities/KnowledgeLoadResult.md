@@ -36,14 +36,14 @@ flowchart LR
     n0["KnowledgeLoadResult (src/llm_wiki_engine/knowledge_loader.py)"]
     n1["_build_context_knowledge_view (src/llm_wiki_cli/services/context_service.py)"]
     n2["_knowledge_error_view (src/llm_wiki_cli/services/context_service.py)"]
-    n3["_reliably_missing_source_paths (src/llm_wiki_cli/services/lint_service.py)"]
-    n4["_validate_load_result (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n5["build_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n6["load_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n7["_load_once (src/llm_wiki_engine/knowledge_loader.py)"]
-    n8["load_knowledge_state (src/llm_wiki_engine/knowledge_loader.py)"]
-    n9["_degraded_snapshot_view (src/llm_wiki_engine/knowledge_observability.py)"]
-    n10["_snapshot_error_view (src/llm_wiki_engine/knowledge_observability.py)"]
+    n3["_full_records (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n4["_reliably_missing_source_paths (src/llm_wiki_cli/services/lint_service.py)"]
+    n5["_validate_load_result (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n6["build_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n7["load_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n8["_load_once (src/llm_wiki_engine/knowledge_loader.py)"]
+    n9["load_knowledge_state (src/llm_wiki_engine/knowledge_loader.py)"]
+    n10["_degraded_snapshot_view (src/llm_wiki_engine/knowledge_observability.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -57,13 +57,13 @@ flowchart LR
     click n0 "../modules/knowledge_loader.md"
     click n1 "../modules/context_service.md"
     click n2 "../modules/context_service.md"
-    click n3 "../modules/lint_service.md"
-    click n4 "../modules/knowledge_consumption.md"
+    click n3 "../modules/drift_lookups.md"
+    click n4 "../modules/lint_service.md"
     click n5 "../modules/knowledge_consumption.md"
     click n6 "../modules/knowledge_consumption.md"
-    click n7 "../modules/knowledge_loader.md"
+    click n7 "../modules/knowledge_consumption.md"
     click n8 "../modules/knowledge_loader.md"
-    click n9 "../modules/knowledge_observability.md"
+    click n9 "../modules/knowledge_loader.md"
     click n10 "../modules/knowledge_observability.md"
 ```
 
@@ -79,6 +79,7 @@ flowchart LR
 |---|---|---|---:|
 | `_build_context_knowledge_view` | call | [context_service](../modules/context_service.md) | 1 |
 | `_knowledge_error_view` | call | [context_service](../modules/context_service.md) | 2 |
+| `_full_records` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `_reliably_missing_source_paths` | type_reference | [lint_service](../modules/lint_service.md) | — |
 | `_validate_load_result` | type_reference | [knowledge_consumption](../modules/knowledge_consumption.md) | — |
 | `build_knowledge_read_view` | type_reference | [knowledge_consumption](../modules/knowledge_consumption.md) | — |
@@ -88,6 +89,5 @@ flowchart LR
 | `load_knowledge_state` | call | [knowledge_loader](../modules/knowledge_loader.md) | 2 |
 | `load_knowledge_state` | type_reference | [knowledge_loader](../modules/knowledge_loader.md) | — |
 | `_degraded_snapshot_view` | call | [knowledge_observability](../modules/knowledge_observability.md) | 1 |
-| `_snapshot_error_view` | call | [knowledge_observability](../modules/knowledge_observability.md) | 2 |
 
-> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.
+> References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.

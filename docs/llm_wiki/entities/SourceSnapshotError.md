@@ -30,15 +30,15 @@ flowchart LR
     n3["src/llm_wiki_cli/api.py"]
     n4["src/llm_wiki_cli/services/context_packet_builder.py"]
     n5["src/llm_wiki_cli/services/documentation_native.py"]
-    n6["_git_changed_files (src/llm_wiki_cli/services/extraction_service.py)"]
-    n7["_git_name_status_paths (src/llm_wiki_cli/services/extraction_service.py)"]
-    n8["src/llm_wiki_cli/services/scoped_sync_repair.py"]
-    n9["_bounded_source_walk (src/llm_wiki_cli/services/source_snapshot.py)"]
-    n10["_build_source_snapshot (src/llm_wiki_cli/services/source_snapshot.py)"]
-    n11["_captured_snapshot_inputs (src/llm_wiki_cli/services/source_snapshot.py)"]
-    n12["_confirmed_source_path (src/llm_wiki_cli/services/source_snapshot.py)"]
-    n13["_language_selection_for_path (src/llm_wiki_cli/services/source_snapshot.py)"]
-    n14["_prune_dirnames (src/llm_wiki_cli/services/source_snapshot.py)"]
+    n6["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n7["_git_changed_files (src/llm_wiki_cli/services/extraction_service.py)"]
+    n8["_git_name_status_paths (src/llm_wiki_cli/services/extraction_service.py)"]
+    n9["src/llm_wiki_cli/services/scoped_sync_repair.py"]
+    n10["_bounded_source_walk (src/llm_wiki_cli/services/source_snapshot.py)"]
+    n11["_build_source_snapshot (src/llm_wiki_cli/services/source_snapshot.py)"]
+    n12["_captured_snapshot_inputs (src/llm_wiki_cli/services/source_snapshot.py)"]
+    n13["_confirmed_source_path (src/llm_wiki_cli/services/source_snapshot.py)"]
+    n14["_language_selection_for_path (src/llm_wiki_cli/services/source_snapshot.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -58,10 +58,10 @@ flowchart LR
     click n3 "../modules/api.md"
     click n4 "../modules/context_packet_builder.md"
     click n5 "../modules/documentation_native.md"
-    click n6 "../modules/extraction_service.md"
+    click n6 "../modules/drift_snapshots.md"
     click n7 "../modules/extraction_service.md"
-    click n8 "../modules/scoped_sync_repair.md"
-    click n9 "../modules/source_snapshot.md"
+    click n8 "../modules/extraction_service.md"
+    click n9 "../modules/scoped_sync_repair.md"
     click n10 "../modules/source_snapshot.md"
     click n11 "../modules/source_snapshot.md"
     click n12 "../modules/source_snapshot.md"
@@ -89,6 +89,7 @@ flowchart LR
 | `api` | import | [api](../modules/api.md) | — |
 | `context_packet_builder` | import | [context_packet_builder](../modules/context_packet_builder.md) | — |
 | `documentation_native` | import | [documentation_native](../modules/documentation_native.md) | — |
+| `drift_snapshots` | import | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `_git_changed_files` | call | [extraction_service](../modules/extraction_service.md) | 1 |
 | `_git_name_status_paths` | call | [extraction_service](../modules/extraction_service.md) | 3 |
 | `scoped_sync_repair` | import | [scoped_sync_repair](../modules/scoped_sync_repair.md) | — |
@@ -97,6 +98,5 @@ flowchart LR
 | `_captured_snapshot_inputs` | call | [source_snapshot](../modules/source_snapshot.md) | 2 |
 | `_confirmed_source_path` | call | [source_snapshot](../modules/source_snapshot.md) | 1 |
 | `_language_selection_for_path` | call | [source_snapshot](../modules/source_snapshot.md) | 1 |
-| `_prune_dirnames` | call | [source_snapshot](../modules/source_snapshot.md) | 2 |
 
-> References: showing 12 of 23 logical references; 11 omitted by the 12-row generated summary limit.
+> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.

@@ -36,25 +36,34 @@ One expected stage and stable input within a rule, including its bounds.
 ```mermaid
 flowchart LR
     n0["Collector (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n1["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n2["call_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n3["discovery_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n4["effect_collectors (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n5["effect_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n6["lookup_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n1["Admission._requests (src/llm_wiki_cli/services/drift_admission.py)"]
+    n2["Admission.collectors (src/llm_wiki_cli/services/drift_admission.py)"]
+    n3["_manifest_row (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n4["_request (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n5["_resolve_graph (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n6["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n7["call_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n8["discovery_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n9["effect_collectors (src/llm_wiki_cli/services/drift_evidence.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
     n6 --> n0
+    n7 --> n0
+    n8 --> n0
+    n9 --> n0
     click n0 "../modules/drift_evidence.md"
-    click n1 "../modules/drift_evidence.md"
-    click n2 "../modules/drift_evidence.md"
-    click n3 "../modules/drift_evidence.md"
-    click n4 "../modules/drift_evidence.md"
-    click n5 "../modules/drift_evidence.md"
+    click n1 "../modules/drift_admission.md"
+    click n2 "../modules/drift_admission.md"
+    click n3 "../modules/drift_dependencies.md"
+    click n4 "../modules/drift_dependencies.md"
+    click n5 "../modules/drift_dependencies.md"
     click n6 "../modules/drift_evidence.md"
+    click n7 "../modules/drift_evidence.md"
+    click n8 "../modules/drift_evidence.md"
+    click n9 "../modules/drift_evidence.md"
 ```
 
 ### Summary
@@ -67,11 +76,17 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `Admission._requests` | call | [drift_admission](../modules/drift_admission.md) | 2 |
+| `Admission.collectors` | type_reference | [drift_admission](../modules/drift_admission.md) | — |
+| `_manifest_row` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
+| `_request` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
+| `_request` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
+| `_resolve_graph` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `call_collector` | call | [drift_evidence](../modules/drift_evidence.md) | 1 |
 | `call_collector` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 | `call_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 | `discovery_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 | `effect_collectors` | call | [drift_evidence](../modules/drift_evidence.md) | 1 |
 | `effect_collectors` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
-| `effect_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
-| `lookup_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
+
+> References: showing 12 of 23 logical references; 11 omitted by the 12-row generated summary limit.
