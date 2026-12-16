@@ -39,13 +39,13 @@ flowchart LR
     n3["run (src/llm_wiki_cli/commands/reference_cmd.py)"]
     n4["inspect_targets (src/llm_wiki_cli/services/analysis_targets.py)"]
     n5["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n6["_read_originals (src/llm_wiki_cli/services/historical_release.py)"]
-    n7["check_prior_pages (src/llm_wiki_cli/services/historical_retirement.py)"]
-    n8["plan_retirement (src/llm_wiki_cli/services/historical_retirement.py)"]
-    n9["preflight (src/llm_wiki_cli/services/knowledge_maintenance.py)"]
-    n10["maintenance_reuse_check (src/llm_wiki_cli/services/knowledge_reuse.py)"]
-    n11["_historical_pages_for_lint (src/llm_wiki_cli/services/lint_service.py)"]
-    n12["inspect_deselections (src/llm_wiki_cli/services/module_retirement.py)"]
+    n6["_bound (src/llm_wiki_cli/services/drift_sections.py)"]
+    n7["_join (src/llm_wiki_cli/services/drift_sections.py)"]
+    n8["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
+    n9["discover_sections (src/llm_wiki_cli/services/drift_sections.py)"]
+    n10["read_recorded_ownership (src/llm_wiki_cli/services/drift_sections.py)"]
+    n11["_observe (src/llm_wiki_cli/services/drift_views.py)"]
+    n12["_read_originals (src/llm_wiki_cli/services/historical_release.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -64,13 +64,13 @@ flowchart LR
     click n3 "../modules/reference_cmd.md"
     click n4 "../modules/analysis_targets.md"
     click n5 "../modules/drift_lookups.md"
-    click n6 "../modules/historical_release.md"
-    click n7 "../modules/historical_retirement.md"
-    click n8 "../modules/historical_retirement.md"
-    click n9 "../modules/knowledge_maintenance.md"
-    click n10 "../modules/knowledge_reuse.md"
-    click n11 "../modules/lint_service.md"
-    click n12 "../modules/module_retirement.md"
+    click n6 "../modules/drift_sections.md"
+    click n7 "../modules/drift_sections.md"
+    click n8 "../modules/drift_sections.md"
+    click n9 "../modules/drift_sections.md"
+    click n10 "../modules/drift_sections.md"
+    click n11 "../modules/drift_views.md"
+    click n12 "../modules/historical_release.md"
 ```
 
 ### Summary
@@ -88,12 +88,12 @@ flowchart LR
 | `run` | call | [reference_cmd](../modules/reference_cmd.md) | 1 |
 | `inspect_targets` | call | [analysis_targets](../modules/analysis_targets.md) | 1 |
 | `_Capture.__init__` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_bound` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
+| `_join` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
+| `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
+| `discover_sections` | call | [drift_sections](../modules/drift_sections.md) | 1 |
+| `read_recorded_ownership` | call | [drift_sections](../modules/drift_sections.md) | 1 |
+| `_observe` | call | [drift_views](../modules/drift_views.md) | 1 |
 | `_read_originals` | call | [historical_release](../modules/historical_release.md) | 1 |
-| `check_prior_pages` | call | [historical_retirement](../modules/historical_retirement.md) | 1 |
-| `plan_retirement` | call | [historical_retirement](../modules/historical_retirement.md) | 1 |
-| `preflight` | call | [knowledge_maintenance](../modules/knowledge_maintenance.md) | 1 |
-| `maintenance_reuse_check` | call | [knowledge_reuse](../modules/knowledge_reuse.md) | 1 |
-| `_historical_pages_for_lint` | call | [lint_service](../modules/lint_service.md) | 1 |
-| `inspect_deselections` | call | [module_retirement](../modules/module_retirement.md) | 1 |
 
-> References: showing 12 of 42 logical references; 30 omitted by the 12-row generated summary limit.
+> References: showing 12 of 48 logical references; 36 omitted by the 12-row generated summary limit.

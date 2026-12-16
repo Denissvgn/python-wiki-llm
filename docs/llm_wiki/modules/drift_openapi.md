@@ -36,35 +36,43 @@ flowchart LR
     n2["src/llm_wiki_cli/services/change_selection.py"]
     n3["src/llm_wiki_cli/services/drift_evidence.py"]
     n4["src/llm_wiki_cli/services/drift_facts.py"]
-    n5["src/llm_wiki_cli/services/drift_openapi.py"]
-    n6["src/llm_wiki_cli/services/drift_snapshots.py"]
-    n7["src/llm_wiki_engine/canonical_json.py"]
+    n5["src/llm_wiki_cli/services/drift_mapping.py"]
+    n6["src/llm_wiki_cli/services/drift_openapi.py"]
+    n7["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n8["src/llm_wiki_engine/canonical_json.py"]
     n1 --> n0
-    n3 --> n7
+    n3 --> n8
     n4 --> n3
-    n5 --> n0
-    n5 --> n1
     n5 --> n2
     n5 --> n3
     n5 --> n4
     n5 --> n6
     n5 --> n7
+    n6 --> n0
+    n6 --> n1
     n6 --> n2
+    n6 --> n3
+    n6 --> n4
     n6 --> n7
+    n6 --> n8
+    n7 --> n2
+    n7 --> n8
     click n0 "../modules/api_contracts.md"
     click n1 "../modules/api_diff.md"
     click n2 "../modules/change_selection.md"
     click n3 "../modules/drift_evidence.md"
     click n4 "../modules/drift_facts.md"
-    click n5 "../modules/drift_openapi.md"
-    click n6 "../modules/drift_snapshots.md"
-    click n7 "../modules/canonical_json.md"
+    click n5 "../modules/drift_mapping.md"
+    click n6 "../modules/drift_openapi.md"
+    click n7 "../modules/drift_snapshots.md"
+    click n8 "../modules/canonical_json.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_mapping](../modules/drift_mapping.md) |
 | Outbound | [api_contracts](../modules/api_contracts.md) |
 | Outbound | [api_diff](../modules/api_diff.md) |
 | Outbound | [change_selection](../modules/change_selection.md) |

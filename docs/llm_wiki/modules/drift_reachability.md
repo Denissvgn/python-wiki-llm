@@ -29,38 +29,53 @@ a claim of runtime execution or a finding about the contents of a page.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_evidence.py"]
-    n1["src/llm_wiki_cli/services/drift_facts.py"]
-    n2["src/llm_wiki_cli/services/drift_reachability.py"]
-    n3["src/llm_wiki_cli/services/drift_snapshots.py"]
-    n4["src/llm_wiki_cli/services/entrypoints.py"]
-    n5["src/llm_wiki_cli/services/extraction_service.py"]
-    n6["src/llm_wiki_engine/canonical_json.py"]
+    n0["src/llm_wiki_cli/services/drift_dependents.py"]
+    n1["src/llm_wiki_cli/services/drift_evidence.py"]
+    n2["src/llm_wiki_cli/services/drift_facts.py"]
+    n3["src/llm_wiki_cli/services/drift_mapping.py"]
+    n4["src/llm_wiki_cli/services/drift_reachability.py"]
+    n5["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n6["src/llm_wiki_cli/services/entrypoints.py"]
+    n7["src/llm_wiki_cli/services/extraction_service.py"]
+    n8["src/llm_wiki_engine/canonical_json.py"]
+    n0 --> n1
+    n0 --> n2
     n0 --> n4
-    n0 --> n6
-    n1 --> n0
-    n2 --> n0
+    n0 --> n5
+    n1 --> n6
+    n1 --> n8
     n2 --> n1
-    n2 --> n3
-    n2 --> n4
-    n2 --> n5
-    n2 --> n6
+    n3 --> n0
+    n3 --> n1
+    n3 --> n2
+    n3 --> n4
     n3 --> n5
-    n3 --> n6
-    n5 --> n4
-    click n0 "../modules/drift_evidence.md"
-    click n1 "../modules/drift_facts.md"
-    click n2 "../modules/drift_reachability.md"
-    click n3 "../modules/drift_snapshots.md"
-    click n4 "../modules/entrypoints.md"
-    click n5 "../modules/extraction_service.md"
-    click n6 "../modules/canonical_json.md"
+    n4 --> n1
+    n4 --> n2
+    n4 --> n5
+    n4 --> n6
+    n4 --> n7
+    n4 --> n8
+    n5 --> n7
+    n5 --> n8
+    n7 --> n6
+    click n0 "../modules/drift_dependents.md"
+    click n1 "../modules/drift_evidence.md"
+    click n2 "../modules/drift_facts.md"
+    click n3 "../modules/drift_mapping.md"
+    click n4 "../modules/drift_reachability.md"
+    click n5 "../modules/drift_snapshots.md"
+    click n6 "../modules/entrypoints.md"
+    click n7 "../modules/extraction_service.md"
+    click n8 "../modules/canonical_json.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_dependents](../modules/drift_dependents.md) |
+| Inbound | [drift_mapping](../modules/drift_mapping.md) |
 | Outbound | [drift_evidence](../modules/drift_evidence.md) |
 | Outbound | [drift_facts](../modules/drift_facts.md) |
 | Outbound | [drift_snapshots](../modules/drift_snapshots.md) |

@@ -36,13 +36,16 @@ declaration retain its policy identity across a move.
 ```mermaid
 flowchart LR
     n0["PythonExport (src/llm_wiki_cli/services/drift_python.py)"]
-    n1["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
-    n2["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
+    n1["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
+    n2["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
+    n3["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/drift_python.md"
-    click n1 "../modules/drift_python.md"
+    click n1 "../modules/drift_mapping.md"
     click n2 "../modules/drift_python.md"
+    click n3 "../modules/drift_python.md"
 ```
 
 ### Summary
@@ -55,5 +58,6 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_extract_symbol` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `compare_python` | type_reference | [drift_python](../modules/drift_python.md) | — |

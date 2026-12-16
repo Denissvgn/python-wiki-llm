@@ -25,49 +25,23 @@ the actual wiki can establish that a generated section is missing or stale.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_dependencies.py"]
-    n1["src/llm_wiki_cli/services/drift_evidence.py"]
-    n2["src/llm_wiki_cli/services/drift_facts.py"]
-    n3["src/llm_wiki_cli/services/drift_openapi.py"]
-    n4["src/llm_wiki_cli/services/drift_python.py"]
-    n5["src/llm_wiki_cli/services/drift_reachability.py"]
-    n6["src/llm_wiki_cli/services/drift_report.py"]
-    n7["src/llm_wiki_engine/validation.py"]
+    n0["src"]
+    n1["src/llm_wiki_cli/services/drift_facts.py"]
     n0 --> n1
-    n0 --> n2
-    n0 --> n7
-    n2 --> n1
-    n2 --> n6
-    n2 --> n7
-    n3 --> n1
-    n3 --> n2
-    n4 --> n1
-    n4 --> n2
-    n4 --> n7
-    n5 --> n1
-    n5 --> n2
-    n6 --> n7
-    click n0 "../modules/drift_dependencies.md"
-    click n1 "../modules/drift_evidence.md"
-    click n2 "../modules/drift_facts.md"
-    click n3 "../modules/drift_openapi.md"
-    click n4 "../modules/drift_python.md"
-    click n5 "../modules/drift_reachability.md"
-    click n6 "../modules/drift_report.md"
-    click n7 "../modules/validation.md"
+    n1 --> n0
+    click n1 "../modules/drift_facts.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [drift_dependencies](../modules/drift_dependencies.md) |
-| Inbound | [drift_openapi](../modules/drift_openapi.md) |
-| Inbound | [drift_python](../modules/drift_python.md) |
-| Inbound | [drift_reachability](../modules/drift_reachability.md) |
-| Outbound | [drift_evidence](../modules/drift_evidence.md) |
-| Outbound | [drift_report](../modules/drift_report.md) |
-| Outbound | [validation](../modules/validation.md) |
+| Inbound | `src` (9) |
+| Outbound | `src` (3) |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
