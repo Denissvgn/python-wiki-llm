@@ -31,6 +31,10 @@ _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _RECOVER_API = "Restore admitted extraction or narrow the protected policy to uniquely supported declarations"
 
 
+def _export_path(path: str) -> str:
+    return require_portable_relative_path(path, required_suffix=".py")
+
+
 @dataclass(frozen=True)
 class PythonExport:
     """One trusted public identity and the places to look for its declaration.
@@ -53,7 +57,7 @@ class PythonExport:
             raise ValueError("Expected a Python declaration or Class.member name")
         if isinstance(self.paths, (str, bytes)):
             raise ValueError("Expected a collection of public Python candidate paths")
-        paths = tuple(sorted(require_portable_relative_path(path, required_suffix=".py") for path in self.paths))
+        paths = tuple(sorted(_export_path(path) for path in self.paths))
         if len(set(paths)) != len(paths):
             raise ValueError("Duplicate public Python candidate path")
         object.__setattr__(self, "paths", paths)
