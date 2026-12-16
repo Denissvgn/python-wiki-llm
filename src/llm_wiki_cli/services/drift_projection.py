@@ -1,4 +1,4 @@
-"""Expected deep code-docs pages from the captured source inventory.
+"""Expected code-docs pages from the captured source inventory.
 
 A staged sync may preserve prose or skip a page on the strength of a manifest.
 Project the inputs to that simulation, before merging or skipping any pages.
@@ -14,7 +14,9 @@ from pathlib import Path
 from types import MappingProxyType
 
 from llm_wiki_engine.io import read_md
+from llm_wiki_engine.knowledge_evidence import UNKNOWN_INSUFFICIENT_INVENTORY
 from llm_wiki_engine.markdown_sections import normalize_markdown
+from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages, mcp_uri
 
@@ -25,6 +27,7 @@ from .drift_facts import RuleFacts
 from .drift_mapping import EndpointMapping
 from .drift_owners import OwnedPage, _generator_inventory, _sections
 from .drift_snapshots import DriftEndpoint
+from .knowledge_orchestration import runtime_generation_options
 from .source_snapshot import SourceSnapshot
 
 
@@ -52,6 +55,46 @@ def staged_source_pages(wiki: Path) -> Mapping[str, str]:
     })
 
 
+def accepted_source_depth(manifest: SyncManifest | None) -> str:
+    """Only the committed base can establish a shallow generation profile."""
+    if manifest is None:
+        return "full"
+    # A shallow bootstrap marks every active page's observation basis. A later
+    # sync may have regenerated only some pages with full inventory detail.
+    active = manifest.evidence_baselines.values()
+    if not any(row.unknown_reason == UNKNOWN_INSUFFICIENT_INVENTORY for row in active):
+        return "full"
+    if any(row.basis is None or row.basis.unknown_reason != UNKNOWN_INSUFFICIENT_INVENTORY for row in active):
+        return "unknown"
+    options = runtime_generation_options(
+        surfaces=manifest.surfaces, generation_inputs=manifest.generation_inputs,
+        include_tests=(), preserve_semantic=True,
+    )
+    return "unknown" if any(v for k, v in options.items() if k.endswith("_enabled")) else "shallow"
+
+
+def _shallow_python_inventory(inventory: dict) -> dict | None:
+    """Recover the Python extractor's slim records without re-reading source."""
+    slim = {}
+    for path, data in inventory.items():
+        if data.get("language") != "python":
+            return None
+        # Model kinds can propagate through imports only in a deep capture.
+        # A linked classification cannot reliably identify its original owner.
+        if any(cls.get("model_kind") for cls in data.get("classes", ())):
+            return None
+        classes = [{key: cls[key] for key in ("name", "bases", "line", "kind", "inferred") if key in cls}
+                   for cls in data.get("classes", ())]
+        functions = [{"name": fn["name"], "line": fn["line"]} for fn in data.get("functions", ())
+                     if not fn.get("private")]
+        # Import-only, private-only and side-effect-only modules may disappear
+        # entirely. That would change page names and links across the wiki.
+        if not (classes or functions or data.get("constants") or data.get("has_all")):
+            return None
+        slim[path] = {"language": "python", "classes": classes, "functions": functions}
+    return slim
+
+
 def _source_projection(scope: str, pages: dict[str, str], gaps: set[str], count: int | None) -> SourceProjection:
     rule = "source-projection-" + scope
     request = Collector("source-pages", scope)
@@ -66,7 +109,7 @@ def _source_projection(scope: str, pages: dict[str, str], gaps: set[str], count:
 def _render_sources(
     inventory: dict, snapshot: SourceSnapshot, selected: set[str],
     expected: Mapping[str, OwnedPage] | None, pages: dict[str, str], gaps: set[str],
-    *, dependencies_enabled: bool,
+    *, dependencies_enabled: bool, deep: bool,
 ) -> None:
     maps = generator._prepare_bootstrap_page_maps(inventory)
     modules = maps.module_page_map
@@ -86,8 +129,9 @@ def _render_sources(
     if dependencies_enabled:
         analysis = generator.analyze_dependencies(inventory, str(snapshot.root), source_snapshot=snapshot)
         dependencies = generator.build_module_dependency_maps(analysis)
-    relationships = generator._build_relationships(inventory, modules)
-    summaries = generator._build_entity_relationship_summary_map(inventory, generator.resolve_call_edges(inventory))
+    relationships = generator._build_relationships(inventory, modules) if deep else {}
+    summaries = (generator._build_entity_relationship_summary_map(inventory, generator.resolve_call_edges(inventory))
+                 if deep else None)
 
     def add(source: str, kind: PageKind, stem: str, text: str, symbol=None, occurrence=None) -> None:
         path = canonical_path(kind, stem)
@@ -118,17 +162,25 @@ def _render_sources(
             stem = entities[name, source, seen[name]]
             add(source, PageKind.ENTITIES, stem, generator._generate_entity_md(
                 cls, source, relationships, modules[source], module_page_map=modules,
-                relationship_summary=summaries[name, source], diagram_style={},
+                relationship_summary=summaries[name, source] if summaries is not None else None, diagram_style={},
             ), name, seen[name])
 
 
 def project_inventory(
     inventory: dict, snapshot: SourceSnapshot, *, scope: str, mapping: EndpointMapping | None = None,
-    dependencies_enabled: bool = True,
+    dependencies_enabled: bool = True, depth: str = "full",
 ) -> SourceProjection:
     """Render a prepared full inventory, optionally restricted to mapped pages."""
     pages: dict[str, str] = {}
     gaps: set[str] = set()
+    if depth == "shallow":
+        slim = _shallow_python_inventory(inventory)
+        if slim is None:
+            return _source_projection(scope, {}, {"Unsupported shallow inventory or changed page roster"}, None)
+        inventory = slim
+        dependencies_enabled = False
+    elif depth != "full":
+        return _source_projection(scope, {}, {"Mixed or unknown accepted generation depth"}, None)
     selected = set(inventory)
     expected = None
     if mapping is not None:
@@ -141,7 +193,12 @@ def project_inventory(
                     or target.source != target.expected.source):
                 gaps.add("Ambiguous source mapping")
             page = target.expected
-            if not dependencies_enabled and page.kind is PageKind.MODULES:
+            if depth == "shallow":
+                titles = {"Attributes", "Methods", "Relationships", "Classes"}
+                if inventory.get(page.source, {}).get("functions"):
+                    titles.add("Functions")
+                page = replace(page, sections=tuple(s for s in page.sections if s.title in titles))
+            elif not dependencies_enabled and page.kind is PageKind.MODULES:
                 # Discovery assumes the full deep profile. Only this heading is
                 # conditional on the accepted dependency generation policy.
                 page = replace(page, sections=tuple(s for s in page.sections if s.title != "Local dependency map"))
@@ -154,15 +211,17 @@ def project_inventory(
         try:
             with using_pack(CODE_DOCS_PACK):
                 _render_sources(inventory, snapshot, selected, expected, pages, gaps,
-                                dependencies_enabled=dependencies_enabled)
+                                dependencies_enabled=dependencies_enabled, deep=depth == "full")
         except (KeyError, TypeError, ValueError, IndexError, AttributeError, OSError, RecursionError, OverflowError):
             gaps.add("Incomplete source generation inputs")
+    if depth == "shallow" and gaps:
+        pages.clear()
     return _source_projection(scope, pages, gaps, count)
 
 
 def project_sources(
     endpoint: DriftEndpoint, mapping: EndpointMapping, *, retained_paths: frozenset[str], scope: str,
-    dependencies_enabled: bool = True,
+    dependencies_enabled: bool = True, depth: str = "full",
 ) -> SourceProjection:
     """Project only accepted sources, with retention supplied by the prior basis."""
     source = endpoint.accepted
@@ -174,4 +233,4 @@ def project_sources(
     with using_pack(CODE_DOCS_PACK):
         inventory = _generator_inventory(source, retained_paths)
     return project_inventory(inventory, source.snapshot, scope=scope, mapping=mapping,
-                             dependencies_enabled=dependencies_enabled)
+                             dependencies_enabled=dependencies_enabled, depth=depth)

@@ -226,3 +226,61 @@ def test_generated_index_aliases_stay_with_their_targets_across_excluded_section
     assert check(actual) == _CLEAN
     for anchor in ("user-flows", "api-contracts"):
         assert check(actual.replace(f'id="{anchor}"', 'id="forged"')).differences
+
+
+def test_retired_function_table_cannot_be_hidden_by_renaming_its_heading():
+    with using_pack(CODE_DOCS_PACK):
+        previous = _generate_module_md("app.py", {
+            "functions": [{"name": "weight", "return_type": "int"}],
+        })
+        expected = _generate_module_md("app.py", {})
+
+    def check(actual):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected,
+                            previous=previous, actual=actual)
+
+    renamed = previous.replace("## Functions", "## Available functions")
+    retired = check(previous)
+    assert retired == check(renamed)
+    item, = retired.differences
+    assert item.reason == "obsolete-section" and item.heading_path[-1] == "Functions"
+    assert not retired.limitations
+    assert check(expected) == _CLEAN
+    assert check(expected + "\n## Available functions\n\nSee the release notes.") == _CLEAN
+    assert check(renamed.replace("weight", "unrelated")) == _CLEAN
+
+
+def test_retired_body_masks_line_numbers_and_descriptions_without_claiming_unrelated_prose():
+    expected = _INTRO + _IMPORTS
+
+    def check(actual):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected,
+                            previous=_MODULE, actual=actual)
+
+    renamed = _MODULE.replace("## Classes", "## Our classes").replace("| 9 |", "| 93 |")
+    assert check(renamed) == check(_MODULE)
+    edited = check(renamed.replace("—", "Keep my notes"))
+    assert edited.differences == check(_MODULE).differences
+    assert edited.limitations
+    assert check(renamed.replace("Item.md", "Example.md")) == _CLEAN
+    assert check(expected + "\n## Guidance\n\n```md\n" + _CLASS + "```\n") == _CLEAN
+    assert check(_MODULE + "## Secondary\n\n" + _CLASS.partition("\n\n")[2]).limitations
+
+
+def test_unattributable_renamed_retirement_keeps_independent_drift():
+    expected = "# Dependencies\n\n## Module graph\n\nGraph\n\n"
+    links = "- [app](modules/app.md)\n\n"
+    result = compare_page(kind=PageKind.DEPENDENCIES, locator=mcp_uri(PageKind.DEPENDENCIES),
+                          previous=expected + "## Cycles\n\n" + links + "## Fan-in / Fan-out\n\n" + links,
+                          expected=expected, actual=expected.replace("Graph", "Old") + "## History\n\n" + links)
+    assert result.limitations
+    assert result.differences[0].reason == "stale-section"
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~", " ````"])
+def test_html_examples_in_authored_fences_do_not_hide_generated_headings(fence):
+    example = f"An example.\n\n{fence}html\n<!--\n## Imports\n{fence}\n"
+    assert _compared(_MODULE.replace("Overview", example)) == _CLEAN
+    hidden = _MODULE.replace("Overview", example + "\n<!--\n")
+    assert "Generated heading inside an HTML comment" in _compared(hidden).limitations
+    assert "Generated heading inside an HTML comment" in _compared(hidden + "-->\n").limitations

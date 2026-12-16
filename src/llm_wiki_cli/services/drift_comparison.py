@@ -21,6 +21,7 @@ from llm_wiki_engine.markdown_sections import (
     split_table_row,
 )
 from llm_wiki_engine.section_ownership import SectionOwnership, classify_section_ownership
+from llm_wiki_engine.wiki_media import mask_fenced_code_blocks
 from llm_wiki_engine.wiki_surface import PageKind
 
 
@@ -51,6 +52,7 @@ class _ComparedPage:
     header: str
     # Insertion order is the order of owned sections. Keep every occurrence.
     sections: dict[str, list[_ComparedSection]]
+    custom: tuple[MarkdownSection, ...]
 
 
 _OWNED = {SectionOwnership.GENERATED, SectionOwnership.MIXED}
@@ -166,11 +168,13 @@ def _comparison_page(
 ) -> _ComparedPage:
     document = parse_markdown_document(markdown, locator)
     sections: dict[str, list[_ComparedSection]] = defaultdict(list)
+    custom: list[MarkdownSection] = []
     if sum(s.level == 1 for s in document.sections) > 1:
         gaps.add("Ambiguous repeated page title")
     # The shared parser masks fences but does not model HTML comments. A
     # generated heading hidden inside one cannot establish visible ownership.
-    comments = iter(re.finditer(r"<!--.*?(?:-->|\Z)", document.normalized_markdown, re.S))
+    prose = mask_fenced_code_blocks(document.normalized_markdown)
+    comments = iter(re.finditer(r"<!--.*?(?:-->|\Z)", prose, re.S))
     comment = next(comments, None)
     # Index aliases immediately precede the heading they name. Bind them to
     # that heading even if its predecessor is an excluded or custom section.
@@ -190,6 +194,7 @@ def _comparison_page(
         # classifier deliberately marks later duplicates UNKNOWN.
         ownership = classify_section_ownership(kind, section, canonical_occurrence=1)
         if ownership not in _OWNED:
+            custom.append(section)
             bare = re.sub(r"<!--.*?(?:-->|\Z)", "", section.title).strip()
             if "llm-wiki-generated:" in key or (
                 bare != section.title and classify_section_ownership(
@@ -206,17 +211,60 @@ def _comparison_page(
             gaps.add("Ambiguous repeated generated heading")
         text = document.normalized_markdown[starts[i]:min(starts[i + 1], section.end)]
         sections[key].append(_comparison_section(section, text, kind, ownership is SectionOwnership.MIXED, gaps))
-    return _ComparedPage(_comparison_header(document, kind), dict(sections))
+    return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
+
+
+def _comparison_retired(
+    kind: PageKind, prior: _ComparedPage, target: _ComparedPage, observed: _ComparedPage, gaps: set[str],
+) -> None:
+    """Recover a former obligation only from a matching source-derived body.
+
+    Compare once per normalization policy, not once per retired heading. A
+    contracts page may have thousands of operation headings with the same
+    policy. Never interpret unmatched authored tables as generator output.
+    """
+    bodies: dict[tuple[bool, str], dict[str, list[_ComparedSection]]] = defaultdict(lambda: defaultdict(list))
+    for key in prior.sections.keys() - target.sections.keys():
+        for former in prior.sections[key]:
+            section = former.section
+            if not section.body.strip():
+                continue
+            mixed = classify_section_ownership(kind, section, canonical_occurrence=1) is SectionOwnership.MIXED
+            # Only these headings have title-specific coordinate or prose handling.
+            title = section.title if section.title in {"Modules", "Imports", "Applications"} else ""
+            body = _comparison_section(section, section.body, kind, mixed, set())
+            bodies[mixed, title][body.digest].append(former)
+
+    for custom in observed.custom:
+        matches: list[_ComparedSection] = []
+        for (mixed, title), candidates in bodies.items():
+            body = _comparison_section(replace(custom, title=title), custom.body, kind, mixed, set())
+            # Two matches already establish ambiguity. Do not copy a large
+            # list of indistinguishable retired bodies per custom heading.
+            matches.extend(candidates.get(body.digest, ())[:2])
+        if len(matches) > 1:
+            gaps.add("Ambiguous ownership of a renamed retired section")
+        elif matches:
+            former = matches[0].section
+            mixed = classify_section_ownership(kind, former, canonical_occurrence=1) is SectionOwnership.MIXED
+            # Restore only the heading. Retain the actual rows, including any
+            # human descriptions that cannot safely be attributed on removal.
+            item = _comparison_section(former, former.heading_text + custom.body, kind, mixed, gaps)
+            entries = observed.sections.setdefault(former.title.casefold(), [])
+            if entries:
+                gaps.add("Ambiguous repeated generated heading")
+            entries.append(item)
 
 
 def compare_page(
     *, kind: PageKind, locator: str, expected: str, actual: str | None,
-    excluded_headings: frozenset[str] = frozenset(),
+    excluded_headings: frozenset[str] = frozenset(), previous: str | None = None,
 ) -> PageComparison:
     """Compare two renderings without consulting the filesystem or manifests.
 
     Top-level owned sections include all their descendants. Only the index
     may abstain from a whole heading, with coverage reported by the caller.
+    The optional previous rendering comes from trusted prior source.
     """
     gaps: set[str] = set()
     excluded = frozenset(heading.casefold() for heading in excluded_headings)
@@ -230,6 +278,9 @@ def compare_page(
         return PageComparison((missing,), tuple(sorted(gaps)))
 
     observed = _comparison_page(actual, kind, locator, excluded, gaps)
+    if previous is not None and previous != expected and observed.custom:
+        prior = _comparison_page(previous, kind, locator, excluded, set())
+        _comparison_retired(kind, prior, target, observed, gaps)
     differences: list[SectionDifference] = []
     if target.header != observed.header:
         differences.append(SectionDifference(locator, (), "stale-header", target.header, observed.header))

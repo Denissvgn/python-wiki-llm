@@ -7,8 +7,10 @@ import pytest
 from llm_wiki_cli import api
 from llm_wiki_cli.services import bootstrap_runtime, drift_snapshots, sync_runtime
 from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
+from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_mapping import map_affected_sections
-from llm_wiki_cli.services.drift_projection import SyncProjection, project_sources
+from llm_wiki_cli.services.drift_projection import SyncProjection, accepted_source_depth, project_sources
+from llm_wiki_engine.sync_manifest import SyncManifest
 from tests.test_change_selection import git
 from tests.test_drift_owners import _capture
 from tests.test_drift_snapshots import _forbidden, _protect, _read_only, _state
@@ -182,3 +184,64 @@ def test_incomplete_or_ambiguous_evidence_cannot_certify_source_pages(repo):
         ):
             projected = project_sources(endpoint, mapping, retained_paths=frozenset(), scope="source")
             assert not projected.evidence.complete and projected.evidence.limitations
+
+
+def test_accepted_shallow_bootstrap_line_shift_has_no_generated_debt(repo):
+    source = "class Shelf:\n    def weight(self, x: int): return x\n"
+    _write(repo, "src/measure.py", source)
+    api.bootstrap_wiki("target/src", "target/wiki", depth="shallow")
+    _commit(repo, "shallow bootstrap")
+    _write(repo, "src/measure.py", "\n\n" + source)
+    _commit(repo, "line shift")
+    with _capture(repo) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    assert result.complete and not result.base_debt and not result.introduced
+    assert not result.unclassified and not result.resolved
+    _write(repo, "src/measure.py", source.replace("Shelf", "Bookcase"))
+    _commit(repo, "change a class name visible in the shallow profile")
+    with _capture(repo) as pair:
+        stale = verify_generated_content(pair, wiki_dir="wiki")
+    assert not stale.base_debt
+    assert any(item.path == "modules/measure.md" and item.difference.heading_path[-1:] == ("Classes",)
+               for item in stale.introduced)
+
+
+def test_shallow_records_match_bootstrap_and_are_distinct_from_disabled_deep_views(repo):
+    source = ('"""Description."""\nimport math\nclass Stock:\n    count: int\n'
+              '    def take(self, n: int): pass\ndef _hidden(): pass\nasync def weight(item: Stock): pass\n')
+    _write(repo, "src/stock.py", source)
+    api.bootstrap_wiki("target/src", "target/wiki", depth="shallow")
+    api.bootstrap_wiki("target/src", "full", skip_dependencies=True, skip_flows=True, skip_workflows=True)
+    shallow = SyncManifest.load(repo / "wiki")
+    full = SyncManifest.load(repo.parent / "full")
+    assert shallow and full
+    assert accepted_source_depth(SyncManifest()) == accepted_source_depth(full) == "full"
+    assert accepted_source_depth(shallow) == "shallow"
+    _commit(repo, "shallow inventory with a public and a private declaration")
+    _write(repo, "src/stock.py", source + "\n")
+    _commit(repo, "whitespace")
+    with _capture(repo) as pair:
+        side = map_affected_sections(pair).head
+        slim = project_sources(pair.head, side, scope="head", retained_paths=frozenset(), depth="shallow")
+        deep = project_sources(pair.head, side, scope="head", retained_paths=frozenset(), dependencies_enabled=False)
+        assert slim.evidence.complete and slim.pages == _pages(repo / "wiki")
+        assert deep.evidence.complete and deep.pages == _pages(repo.parent / "full")
+        shallow.evidence_baselines["entities/Stock.md"] = full.evidence_baselines["entities/Stock.md"]
+        mixed = project_sources(pair.head, side, scope="head", retained_paths=frozenset(),
+                                depth=accepted_source_depth(shallow))
+        assert not mixed.evidence.complete and not mixed.pages
+
+
+def test_shallow_roster_disagreement_is_partial_without_spurious_pages(repo):
+    _write(repo, "src/app.py", "class App: pass\n")
+    _write(repo, "src/private.py", "def _private(): pass\n")
+    api.bootstrap_wiki("target/src", "target/wiki", depth="shallow")
+    assert not (repo / "wiki/modules/private.md").exists()
+    _commit(repo, "private-only source omitted from shallow inventory")
+    _write(repo, "src/private.py", "\ndef _private(): pass\n")
+    _commit(repo, "line shift")
+    with _capture(repo) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    assert not result.complete and not result.base_debt and not result.introduced and not result.unclassified
+    gaps = {r.rule for r in result.rules if not r.complete}
+    assert {"source-projection-base", "source-projection-head"} <= gaps

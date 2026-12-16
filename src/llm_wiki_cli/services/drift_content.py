@@ -25,7 +25,7 @@ from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
 from .drift_mapping import EndpointMapping, SectionImpact, map_affected_sections
 from .drift_owners import OwnedPage, _generator_inventory
-from .drift_projection import project_sources
+from .drift_projection import accepted_source_depth, project_sources
 from .drift_python import PythonExport
 from .drift_reachability import GraphLimits
 from .drift_sections import _owners, _wiki_root
@@ -131,10 +131,15 @@ def _expected_content(
     *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits,
 ) -> _Expected:
     enabled, data_flow, detail = _enabled_views(wiki)
+    depth = accepted_source_depth(wiki.manifest)
     modules = project_sources(
         endpoint, mapping, retained_paths=retained, scope=scope,
-        dependencies_enabled=PageKind.DEPENDENCIES in enabled,
+        dependencies_enabled=PageKind.DEPENDENCIES in enabled, depth=depth,
     )
+    if depth != "full" and not modules.evidence.complete:
+        # An uncertain shallow roster cannot justify a full-depth index
+        # comparison or prove that a former view was retired.
+        enabled = frozenset()
     views = project_views(
         endpoint, mapping, retained_paths=retained, scope=scope, enabled=enabled,
         prior=prior if wiki.root else None, accepted_manifest=wiki.manifest, wiki_dir=wiki_dir,
@@ -185,6 +190,7 @@ class _Inspection:
 def _inspect_content(
     scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
     prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
+    previous: Mapping[str, str] | None = None,
 ) -> _Inspection:
     """Bound the read and its mandatory recheck together, separately per endpoint."""
     rule = "generated-" + scope
@@ -240,6 +246,7 @@ def _inspect_content(
                     result = compare_page(
                         kind=owner.kind, locator=owner.locator,
                         expected=expected.pages[path], actual=text,
+                        previous=previous.get(path) if previous is not None else None,
                         excluded_headings=expected.views.excluded_headings
                         if owner.kind is PageKind.INDEX else frozenset(),
                     )
@@ -280,10 +287,13 @@ def verify_generated_content(
     prior = _committed_wiki(snapshots.base, wiki_dir, lookup_limits)
     wiki = _committed_wiki(snapshots.head, wiki_dir, lookup_limits)
     prefix = "" if wiki_dir == "." else wiki_dir + "/"
+    # Guide prose is authored. Its title can change the generated index.
+    # Keep infrastructure destinations themselves in the obligation set,
+    # even when only their index roster can currently be reconstructed.
     changed = frozenset(
         canonical_path(PageKind.INDEX) if kind is PageKind.GUIDES else path
         for path, kind in {**prior.pages, **wiki.pages}.items()
-        if prefix + path in snapshots.changed_paths and kind not in {PageKind.INFRASTRUCTURE, PageKind.LOG}
+        if prefix + path in snapshots.changed_paths and kind is not PageKind.LOG
     )
     mapping = map_affected_sections(
         snapshots, wiki_dir=wiki_dir, public_api=public_api, boundaries=boundaries,
@@ -314,7 +324,7 @@ def verify_generated_content(
     baseline = _inspect_content("base", prior, before, limits=lookup_limits,
                                 prior=prior, retired={}, unowned=set())
     candidate = _inspect_content(
-        "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired,
+        "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, previous=before.pages,
         unowned=changed - after.owners.keys() - retired.keys(),
     )
     debt = set(baseline.mismatches)

@@ -236,6 +236,43 @@ def test_guide_only_edit_updates_the_expected_generated_index(repo):
     assert not current.introduced and not current.base_debt, current.introduced
 
 
+def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nEXPOSE 8080\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "index links to the Dockerfile")
+    destination = "infrastructure/Dockerfile.md"
+    assert destination in (repo / _WIKI / "index.md").read_text(encoding="utf-8")
+    (repo / _WIKI / destination).unlink()
+    _commit(repo, "remove only a generated destination")
+    result = _check(repo)
+    assert not result.complete
+    assert any(rule == "view-projection-head" and "infrastructure" in reason
+               for rule, reason in _errors(result))
+    assert any(rule == "generated-head" and destination in reason for rule, reason in _errors(result))
+
+
+def test_renamed_retired_table_with_refreshed_metadata_cannot_pass(repo):
+    _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "active function and class")
+    page = repo / _WIKI / _PATH
+    table = page.read_text(encoding="utf-8").partition("## Functions")[2]
+    _write(repo, f"{_SRC}/app.py", "class Entry: pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "retire the final function")
+    clean = _check(repo, base=start)
+    assert clean.complete and not clean.introduced, _errors(clean)
+    _write(repo, f"{_WIKI}/{_PATH}",
+           page.read_text(encoding="utf-8").rstrip() + "\n\n## Available functions" + table)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh metadata with a disguised obsolete table")
+    assert "`run`" in page.read_text(encoding="utf-8")
+    check = _check(repo, base=start)
+    retired, = _functions(check.introduced)
+    assert retired.difference.reason == "obsolete-section"
+    assert not check.resolved
+
+
 def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     for name in "abc":
         _write(repo, f"{_SRC}/{name}.py", "def read(): pass\n")
