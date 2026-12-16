@@ -115,9 +115,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 886; effect analysis evaluated: 550, partial: 18, unavailable: 318. Counts include steps omitted from the displayed trace.
+Source steps: 886; effect analysis evaluated: 552, partial: 19, unavailable: 315. Counts include steps omitted from the displayed trace.
 
-Collector observations for 568 source steps with known totals: observed: 2712, emitted: 2632, omitted: 80. Unavailable totals are excluded.
+Collector observations for 571 source steps with known totals: observed: 2752, emitted: 2665, omitted: 87. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -127,7 +127,7 @@ Collector observations for 568 source steps with known totals: observed: 2712, e
 |---|---|---|---|---:|---:|---:|
 | `admit_calibration_run` | `available` | `partial` | `available` | `20` | `13` | `7` |
 | `_open_store` | `available` | `evaluated` | `available` | `3` | `3` | `0` |
-| `ProtectedArtifactStore` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `ProtectedArtifactStore` | `available` | `evaluated` | `available` | `8` | `8` | `0` |
 | `P0CalibrationIntegrityError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `str (src/llm_wiki_cli/services…controller.py:_open_store)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `store.lock` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -179,7 +179,7 @@ flowchart LR
 |---|---|---|---|---|
 | `admit_calibration_run` | `root: str \| Path`, `authority_grant: Mapping[str, Any]`, `broker_attestation: Mapping[str, Any] \| None` | `timezone`, `P0CalibrationError` | - | `_terminal_transition_locked(...)`, `_terminal_transition_locked(...)`, `run`, `_terminal_transition_locked(...)`, `_terminal_transition_locked(...)`, `_terminal_transition_locked(...)`, `_terminal_transition_locked(...)`, `_terminal_transition_locked(...)` |
 | `_open_store` | `root: str \| Path` | `ProtectedArtifactError` | - | `ProtectedArtifactStore(...)` |
-| `ProtectedArtifactStore` | - | - | - | - |
+| `ProtectedArtifactStore` | `root: str \| Path`, `create: bool`, `max_root_bytes: int \| None` | - | `self._root`, `self._root_identity`, `self._max_root_bytes`, `self._thread_lock`, `self._lock_depth` | - |
 | `P0CalibrationIntegrityError` | - | - | - | - |
 | `str (src/llm_wiki_cli/services…controller.py:_open_store)` | - | - | - | - |
 | `store.lock` | - | - | - | - |

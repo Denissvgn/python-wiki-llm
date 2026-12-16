@@ -65,7 +65,7 @@ flowchart LR
 |-------|------|-------|-------------|
 | [ObservedSection](../entities/ObservedSection.md) | 44 | — | One exact page/section coordinate. A governance UID belongs to the page. |
 | [SectionDiscovery](../entities/SectionDiscovery.md) | 61 | — | Only verified negative lookups appear in missing. Failed reads stay unknown. |
-| [RecordedOwnership](../entities/RecordedOwnership.md) | 137 | — | — |
+| [RecordedOwnership](../entities/RecordedOwnership.md) | 140 | — | — |
 
 ## Functions
 

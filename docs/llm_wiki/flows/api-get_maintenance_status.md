@@ -2,7 +2,7 @@
 
 **Entry point:** `get_maintenance_status` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 65 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 66 more
 
 **Complete modules touched:**
 
@@ -59,6 +59,7 @@
 - [markdown_sections](../modules/markdown_sections.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
+- [python_bindings](../modules/python_bindings.md)
 - [python_calls](../modules/python_calls.md)
 - [python_implementation](../modules/python_implementation.md)
 - [python_imports](../modules/python_imports.md)
@@ -146,9 +147,9 @@ sequenceDiagram
     p1-->>p30: prior.assert_current
 ```
 
-> Call sequence diagram shows 30 of 2563 interactions; 2533 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2583 interactions; 2553 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 845 (844 omitted); unresolved 1 of 631 (630 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 848 (847 omitted); unresolved 1 of 645 (644 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -162,7 +163,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/maintenance_state.py:_identity` | 15 | [src/llm_wiki_engine/maintenance_shapes.py](../modules/maintenance_shapes.md) | internal | 2 |
 | `src/llm_wiki_engine/maintenance_shapes.py:require` | 18 | [src/llm_wiki_engine/maintenance_shapes.py](../modules/maintenance_shapes.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_absolute_path` | 21 | - | external | 4 |
-> Omission summary shows 8 of 629 groups; 621 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 633 groups; 625 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -175,9 +176,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1088; effect analysis evaluated: 677, partial: 64, unavailable: 347. Counts include steps omitted from the displayed trace.
+Source steps: 1091; effect analysis evaluated: 685, partial: 70, unavailable: 336. Counts include steps omitted from the displayed trace.
 
-Collector observations for 741 source steps with known totals: observed: 4779, emitted: 4505, omitted: 274. Unavailable totals are excluded.
+Collector observations for 755 source steps with known totals: observed: 4930, emitted: 4625, omitted: 305. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

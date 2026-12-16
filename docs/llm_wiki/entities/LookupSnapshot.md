@@ -1,6 +1,6 @@
 # LookupSnapshot
 
-**Location:** `src/llm_wiki_cli/services/drift_lookups.py:110`
+**Location:** `src/llm_wiki_cli/services/drift_lookups.py:125`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_lookups](../modules/drift_lookups.md)
@@ -29,7 +29,7 @@ _Auto-generated from `LookupSnapshot` in `src/llm_wiki_cli/services/drift_lookup
 ```mermaid
 flowchart LR
     n0["LookupSnapshot (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n1["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n1["_capture_impact (src/llm_wiki_cli/services/drift_lookups.py)"]
     n2["exhaust_lookup_pages (src/llm_wiki_cli/services/drift_lookups.py)"]
     n3["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
     n1 --> n0
@@ -51,7 +51,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `capture_impact_lookup` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_capture_impact` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `exhaust_lookup_pages` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `_owners` | call | [drift_sections](../modules/drift_sections.md) | 1 |
 | `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |

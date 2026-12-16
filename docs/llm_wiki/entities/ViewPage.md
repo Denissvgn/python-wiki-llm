@@ -1,6 +1,6 @@
 # ViewPage
 
-**Location:** `src/llm_wiki_cli/services/drift_views.py:30`
+**Location:** `src/llm_wiki_cli/services/drift_views.py:29`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_views](../modules/drift_views.md)

@@ -108,4 +108,4 @@ flowchart LR
 | `compare_page` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_enabled_views` | type_reference | [drift_content](../modules/drift_content.md) | — |
 
-> References: showing 12 of 59 logical references; 47 omitted by the 12-row generated summary limit.
+> References: showing 12 of 60 logical references; 48 omitted by the 12-row generated summary limit.

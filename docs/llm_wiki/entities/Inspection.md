@@ -19,6 +19,7 @@ _Auto-generated from `_Inspection` in `src/llm_wiki_cli/services/drift_content.p
 | `mismatches` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `evidence` | `RuleFacts` | *required* | — |
 | `observed` | `Mapping[str, str]` | *required* | — |
+| `index_omissions` | `Mapping[str, frozenset[str]]` | *required* | — |
 
 ## Methods
 
@@ -42,7 +43,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_content](../modules/drift_content.md) | 1 | `evidence`, `excluded`, `mismatches`, `observed` |
+| [drift_content](../modules/drift_content.md) | 1 | `evidence`, `excluded`, `index_omissions`, `mismatches`, `observed` |
 
 ### References
 

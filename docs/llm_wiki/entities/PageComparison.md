@@ -1,6 +1,6 @@
 # PageComparison
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:59`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:65`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)

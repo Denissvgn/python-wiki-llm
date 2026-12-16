@@ -82,8 +82,8 @@ flowchart LR
 | [TargetPage](../entities/TargetPage.md) | 134 | — | A canonical page generated from the current source inventory. |
 | [MigrationPlan](../entities/MigrationPlan.md) | 147 | — | Computed migration operations, shared by apply and dry-run paths. |
 | [MigrationChunk](../entities/MigrationChunk.md) | 175 | — | A bounded subset of currently pending migration work. |
-| [MigrateAborted](../entities/MigrateAborted.md) | 1746 | `SystemExit` | Migration stopped with an exit status; ``message`` is what it reported. |
-| [MigrateRequestAborted](../entities/MigrateRequestAborted.md) | 1754 | `MigrateAborted` | The request's options were rejected before any work started. |
+| [MigrateAborted](../entities/MigrateAborted.md) | 1750 | `SystemExit` | Migration stopped with an exit status; ``message`` is what it reported. |
+| [MigrateRequestAborted](../entities/MigrateRequestAborted.md) | 1758 | `MigrateAborted` | The request's options were rejected before any work started. |
 
 ## Functions
 

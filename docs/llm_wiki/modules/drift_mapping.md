@@ -26,7 +26,7 @@ the contents of the section.
 | `.drift_reachability` | `GraphLimits` |
 | `.drift_sections` | `ObservedSection`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
-| `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views` |
+| `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views`, `paired_workflow_rosters` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
 | `collections.abc` | `Iterable`, `Mapping` |

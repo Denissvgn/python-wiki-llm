@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [trigger_cmd](../modules/trigger_cmd.md)
-**Modules touched:** [common](../modules/common.md), [domain_pack](../modules/domain_pack.md), [extraction_service](../modules/extraction_service.md), [filesystem_guard](../modules/filesystem_guard.md), and 24 more
+**Modules touched:** [common](../modules/common.md), [domain_pack](../modules/domain_pack.md), [extraction_service](../modules/extraction_service.md), [filesystem_guard](../modules/filesystem_guard.md), and 25 more
 
 **Complete modules touched:**
 
@@ -34,6 +34,7 @@
 - [trigger_cmd](../modules/trigger_cmd.md)
 - [validation](../modules/validation.md)
 - [wiki_git_policy](../modules/wiki_git_policy.md)
+- [wiki_surface](../modules/wiki_surface.md)
 
 ## Call sequence
 
@@ -105,9 +106,9 @@ sequenceDiagram
     p0-->>p30: circuit_breaker.reset_breaker(GIT_DIR)
 ```
 
-> Call sequence diagram shows 30 of 820 interactions; 790 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 806 interactions; 776 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 291 (290 omitted); unresolved 1 of 203 (202 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 288 (287 omitted); unresolved 1 of 190 (189 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -121,7 +122,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/path_policy.py:validate_path` | 19 | - | unresolved | 5 |
 | `src/llm_wiki_engine/path_policy.py:validate_path` | 19 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 2 |
 | `src/llm_wiki_engine/host.py:current_host` | 23 | - | unresolved | 1 |
-> Omission summary shows 8 of 223 groups; 215 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 219 groups; 211 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -134,9 +135,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 327; effect analysis evaluated: 233, partial: 15, unavailable: 79. Counts include steps omitted from the displayed trace.
+Source steps: 329; effect analysis evaluated: 238, partial: 16, unavailable: 75. Counts include steps omitted from the displayed trace.
 
-Collector observations for 248 source steps with known totals: observed: 1572, emitted: 1522, omitted: 50. Unavailable totals are excluded.
+Collector observations for 254 source steps with known totals: observed: 1585, emitted: 1532, omitted: 53. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -152,7 +153,7 @@ Collector observations for 248 source steps with known totals: observed: 1572, e
 | `print (src/llm_wiki_cli/commands/trigger_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `print (src/llm_wiki_cli/commands/trigger_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `sys.exit` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `WikiLock` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `WikiLock` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
 | `_lock_wait_seconds` | `available` | `evaluated` | `available` | `3` | `3` | `0` |
 | `os.environ.get (src/llm_wiki_cli/commands…cmd.py:_lock_wait_seconds)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `raw_value.strip` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -218,7 +219,7 @@ flowchart LR
 | `print (src/llm_wiki_cli/commands/trigger_cmd.py:run)` | - | - | - | - |
 | `print (src/llm_wiki_cli/commands/trigger_cmd.py:run)` | - | - | - | - |
 | `sys.exit` | - | - | - | - |
-| `WikiLock` | - | - | - | - |
+| `WikiLock` | `git_dir: Path`, `wait_seconds: float` | - | `self._lock_path`, `self._wait_seconds`, `self._fd` | - |
 | `_lock_wait_seconds` | - | - | - | `0.0`, `wait_seconds` |
 | `os.environ.get (src/llm_wiki_cli/commands…cmd.py:_lock_wait_seconds)` | - | - | - | - |
 | `raw_value.strip` | - | - | - | - |

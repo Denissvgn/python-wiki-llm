@@ -15,9 +15,10 @@ bounded static observations rather than runtime guarantees.
 | Source | Symbols |
 |--------|---------|
 | `__future__` | `annotations` |
-| `collections` | `defaultdict`, `deque` |
+| `collections` | `Counter`, `defaultdict`, `deque` |
 | `collections.abc` | `Iterable`, `Mapping` |
 | `dataclasses` | `dataclass`, `field` |
+| `llm_wiki_cli.extractors.python_bindings` | `valid_python_constructor_facts` |
 | `llm_wiki_engine.validation` | `positive_int_or_none` |
 
 ## Local dependency map
@@ -25,51 +26,56 @@ bounded static observations rather than runtime guarantees.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/bootstrap_runtime.py"]
-    n1["src/llm_wiki_cli/services/data_flow.py"]
-    n2["src/llm_wiki_cli/services/documentation_native.py"]
-    n3["src/llm_wiki_cli/services/drift_evidence.py"]
-    n4["src/llm_wiki_cli/services/extraction_service.py"]
-    n5["src/llm_wiki_cli/services/flow_followup.py"]
-    n6["src/llm_wiki_cli/services/lint_service.py"]
-    n7["src/llm_wiki_cli/services/python_observations.py"]
-    n8["src/llm_wiki_cli/services/sync_runtime.py"]
-    n9["src/llm_wiki_engine/validation.py"]
-    n0 --> n1
-    n0 --> n4
-    n0 --> n9
-    n1 --> n9
+    n0["src/llm_wiki_cli/extractors/python_bindings.py"]
+    n1["src/llm_wiki_cli/services/bootstrap_runtime.py"]
+    n2["src/llm_wiki_cli/services/data_flow.py"]
+    n3["src/llm_wiki_cli/services/documentation_native.py"]
+    n4["src/llm_wiki_cli/services/drift_evidence.py"]
+    n5["src/llm_wiki_cli/services/extraction_service.py"]
+    n6["src/llm_wiki_cli/services/flow_followup.py"]
+    n7["src/llm_wiki_cli/services/lint_service.py"]
+    n8["src/llm_wiki_cli/services/python_observations.py"]
+    n9["src/llm_wiki_cli/services/sync_runtime.py"]
+    n10["src/llm_wiki_engine/validation.py"]
+    n1 --> n2
+    n1 --> n5
+    n1 --> n10
     n2 --> n0
-    n2 --> n1
-    n2 --> n4
-    n2 --> n9
+    n2 --> n10
     n3 --> n1
-    n3 --> n7
-    n4 --> n1
-    n4 --> n7
-    n5 --> n1
-    n5 --> n9
-    n6 --> n0
-    n6 --> n1
-    n6 --> n4
-    n6 --> n5
-    n6 --> n9
+    n3 --> n2
+    n3 --> n5
+    n3 --> n10
+    n4 --> n2
+    n4 --> n8
+    n5 --> n0
+    n5 --> n2
+    n5 --> n8
+    n5 --> n10
+    n6 --> n2
+    n6 --> n10
     n7 --> n1
-    n8 --> n0
-    n8 --> n1
-    n8 --> n4
-    n8 --> n6
-    n8 --> n9
-    click n0 "../modules/bootstrap_runtime.md"
-    click n1 "../modules/data_flow.md"
-    click n2 "../modules/documentation_native.md"
-    click n3 "../modules/drift_evidence.md"
-    click n4 "../modules/extraction_service.md"
-    click n5 "../modules/flow_followup.md"
-    click n6 "../modules/lint_service.md"
-    click n7 "../modules/python_observations.md"
-    click n8 "../modules/sync_runtime.md"
-    click n9 "../modules/validation.md"
+    n7 --> n2
+    n7 --> n5
+    n7 --> n6
+    n7 --> n10
+    n8 --> n2
+    n9 --> n1
+    n9 --> n2
+    n9 --> n5
+    n9 --> n7
+    n9 --> n10
+    click n0 "../modules/python_bindings.md"
+    click n1 "../modules/bootstrap_runtime.md"
+    click n2 "../modules/data_flow.md"
+    click n3 "../modules/documentation_native.md"
+    click n4 "../modules/drift_evidence.md"
+    click n5 "../modules/extraction_service.md"
+    click n6 "../modules/flow_followup.md"
+    click n7 "../modules/lint_service.md"
+    click n8 "../modules/python_observations.md"
+    click n9 "../modules/sync_runtime.md"
+    click n10 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -84,13 +90,14 @@ flowchart LR
 | Inbound | [lint_service](../modules/lint_service.md) |
 | Inbound | [python_observations](../modules/python_observations.md) |
 | Inbound | [sync_runtime](../modules/sync_runtime.md) |
+| Outbound | [python_bindings](../modules/python_bindings.md) |
 | Outbound | [validation](../modules/validation.md) |
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [DataFlowAnalysisContext](../entities/DataFlowAnalysisContext.md) | 169 | — | Precomputed indexes shared by all data-flow analyses in one run. |
+| [DataFlowAnalysisContext](../entities/DataFlowAnalysisContext.md) | 201 | — | Precomputed indexes shared by all data-flow analyses in one run. |
 
 ## Functions
 
@@ -99,6 +106,7 @@ flowchart LR
 | `data_flow_effective_limits` | `(*, flow_depth: int, flow_limit: int = DEFAULT_DATA_FLOW_DETAILS_FLOW_LIMIT) -> dict[str, int]` | — | Return the public static-analysis limits used by detailed flow output. |
 | `_iter_callables` | `(inventory: dict) -> Iterable[tuple[str, str, dict]]` | — | — |
 | `_callable_index` | `(inventory: dict) -> dict[tuple[str \| None, str \| None], dict]` | — | — |
+| `_initializer_targets` | `(inventory: dict, observations: Mapping \| None) -> dict[tuple[str, str], str]` | — | Bind class calls to captured initializer bodies without changing the trace. |
 | `_incoming_edge_queues` | `(edges: list[dict]) -> dict[tuple, tuple[dict, ...]]` | — | — |
 | `_coverage_count` | `(value: object, field_name: str) -> int` | — | — |
 | `_effect_counts` | `(raw_record: object, kind_field: str) -> dict` | — | — |
@@ -111,8 +119,8 @@ flowchart LR
 | `_target_matches` | `(call: dict, edge: dict) -> bool` | — | — |
 | `_find_call` | `(edge: dict, index: dict[tuple[str \| None, str \| None], dict]) -> dict \| None` | — | — |
 | `_call_label` | `(edge: dict, call: dict \| None) -> tuple[str, list[str]]` | — | — |
-| `_step_summary` | `(step: dict, index: dict[tuple[str \| None, str \| None], dict], step_index: int, effect_coverage: dict[tuple[str, str], dict[str, dict]] \| None = None) -> dict` | — | — |
-| `_step_analysis` | `(step: Mapping, index: dict, effect_coverage: dict \| None) -> dict` | — | — |
+| `_step_summary` | `(step: dict, context: DataFlowAnalysisContext, step_index: int) -> dict` | — | — |
+| `_step_analysis` | `(step: Mapping, context: DataFlowAnalysisContext) -> dict` | — | — |
 | `_analysis_summary` | `(steps: Iterable[Mapping], context: DataFlowAnalysisContext) -> dict` | — | — |
 | `_boundary_rows` | `(step_summary: dict) -> list[dict]` | — | — |
 | `_edge_is_explained_by_boundary` | `(edge: dict, boundaries: list[dict]) -> bool` | — | — |
@@ -124,7 +132,7 @@ flowchart LR
 | `_edge_sort_key` | `(edge: Mapping) -> tuple` | — | — |
 | `_detailed_context` | `(inventory: dict, edges: list[dict], context: DataFlowAnalysisContext \| None, data_effect_observations: Mapping \| None) -> DataFlowAnalysisContext` | — | — |
 | `_flow_edge_observations` | `(flow: Mapping, incoming: dict[tuple, tuple[dict, ...]]) -> list[tuple[int, dict, int \| None]]` | — | — |
-| `_raw_effects` | `(steps: Iterable[Mapping], index: dict[tuple[str \| None, str \| None], dict], effect_coverage: dict[tuple[str, str], dict[str, dict]] \| None) -> tuple[dict[str, int], bool, set[str]]` | — | — |
+| `_raw_effects` | `(steps: Iterable[Mapping], context: DataFlowAnalysisContext) -> tuple[dict[str, int], bool, set[str]]` | — | — |
 | `_emitted_effects` | `(steps: Iterable[Mapping]) -> dict[str, int]` | — | — |
 | `_positive_source_line` | `(value: object) -> int \| None` | — | — |
 | `_normalize_detailed_value` | `(value: object, *, key: str \| None = None) -> object` | — | — |

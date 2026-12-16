@@ -44,6 +44,7 @@ flowchart LR
     n8["discover_flow_impact (src/llm_wiki_cli/services/drift_reachability.py)"]
     n9["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n10["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n11["paired_workflow_rosters (src/llm_wiki_cli/services/drift_views.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -54,6 +55,7 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_dependencies.md"
@@ -65,6 +67,7 @@ flowchart LR
     click n8 "../modules/drift_reachability.md"
     click n9 "../modules/drift_snapshots.md"
     click n10 "../modules/drift_snapshots.md"
+    click n11 "../modules/drift_views.md"
 ```
 
 ### Summary
@@ -88,3 +91,4 @@ flowchart LR
 | `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_capture` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `open_drift_snapshots` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
+| `paired_workflow_rosters` | type_reference | [drift_views](../modules/drift_views.md) | — |

@@ -96,4 +96,4 @@ flowchart LR
 | `discover_sections` | call | [drift_sections](../modules/drift_sections.md) | 1 |
 | `read_recorded_ownership` | call | [drift_sections](../modules/drift_sections.md) | 1 |
 
-> References: showing 12 of 51 logical references; 39 omitted by the 12-row generated summary limit.
+> References: showing 12 of 52 logical references; 40 omitted by the 12-row generated summary limit.

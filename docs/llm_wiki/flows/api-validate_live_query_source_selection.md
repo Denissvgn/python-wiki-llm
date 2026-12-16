@@ -118,9 +118,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 265; effect analysis evaluated: 139, partial: 10, unavailable: 116. Counts include steps omitted from the displayed trace.
+Source steps: 265; effect analysis evaluated: 141, partial: 11, unavailable: 113. Counts include steps omitted from the displayed trace.
 
-Collector observations for 149 source steps with known totals: observed: 747, emitted: 705, omitted: 42. Unavailable totals are excluded.
+Collector observations for 152 source steps with known totals: observed: 784, emitted: 739, omitted: 45. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -136,7 +136,7 @@ Collector observations for 149 source steps with known totals: observed: 747, em
 | `manifest_path.read_text` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `StorageReadSession` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `StorageReadSession` | `available` | `partial` | `available` | `17` | `14` | `3` |
 | `StorageReadSession.read` | `available` | `evaluated` | `available` | `10` | `10` | `0` |
 | `_require_relative_name` | `available` | `evaluated` | `available` | `1` | `1` | `0` |
 | `is_portable_relative_path` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
@@ -190,7 +190,7 @@ flowchart LR
 | `manifest_path.read_text` | - | - | - | - |
 | `isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | - | - | - | - |
 | `data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | - | - | - | - |
-| `StorageReadSession` | - | - | - | - |
+| `StorageReadSession` | `wiki_dir: str \| Path`, `max_bytes: int`, `max_handles: int`, `cancelled`, `coalesce_rechecks: bool` | `MAX_EXPANDED_BYTES` | `self.root`, `self.maximum`, `self.bytes_read`, `self.reads`, `self.observations`, `self.range_observations`, `self._range_files`, `self.max_handles` | - |
 | `StorageReadSession.read` | `relative: str`, `maximum: int` | `self.maximum`, `self.bytes_read`, `self.root`, `KnowledgeStorageError` | `self.bytes_read`, `self.reads`, `self.observations[...]` | `observed.content` |
 | `_require_relative_name` | `relative: str` | - | - | - |
 | `is_portable_relative_path` | `value: object`, `normalize_backslashes: bool` | `SharedValidationError` | - | `False`, `True` |

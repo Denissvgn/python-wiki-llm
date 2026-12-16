@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [knowledge_cmd](../modules/knowledge_cmd.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 80 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 81 more
 
 **Complete modules touched:**
 
@@ -66,6 +66,7 @@
 - [markdown_sections](../modules/markdown_sections.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
+- [python_bindings](../modules/python_bindings.md)
 - [python_calls](../modules/python_calls.md)
 - [python_implementation](../modules/python_implementation.md)
 - [python_imports](../modules/python_imports.md)
@@ -161,9 +162,9 @@ sequenceDiagram
     p5-->>p30: prepare
 ```
 
-> Call sequence diagram shows 30 of 4993 interactions; 4963 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 5019 interactions; 4989 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1434 (1433 omitted); unresolved 1 of 1255 (1254 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1438 (1437 omitted); unresolved 1 of 1271 (1270 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -177,7 +178,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/host.py:current_host` | 12 | - | unresolved | 1 |
 | `src/llm_wiki_cli/commands/knowledge_cmd.py:_wiki_root` | 3 | [src/llm_wiki_engine/knowledge_governance.py](../modules/knowledge_governance.md) | internal | 3 |
 | `src/llm_wiki_cli/commands/knowledge_cmd.py:_wiki_root` | 3 | - | unresolved | 2 |
-> Omission summary shows 8 of 1265 groups; 1257 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 1269 groups; 1261 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -190,9 +191,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 2305; effect analysis evaluated: 1528, partial: 97, unavailable: 680. Counts include steps omitted from the displayed trace.
+Source steps: 2311; effect analysis evaluated: 1540, partial: 111, unavailable: 660. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1625 source steps with known totals: observed: 9973, emitted: 9331, omitted: 642. Unavailable totals are excluded.
+Collector observations for 1651 source steps with known totals: observed: 10286, emitted: 9574, omitted: 712. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

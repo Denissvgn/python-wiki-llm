@@ -114,9 +114,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 116; effect analysis evaluated: 67, partial: 9, unavailable: 40. Counts include steps omitted from the displayed trace.
+Source steps: 116; effect analysis evaluated: 68, partial: 9, unavailable: 39. Counts include steps omitted from the displayed trace.
 
-Collector observations for 76 source steps with known totals: observed: 425, emitted: 403, omitted: 22. Unavailable totals are excluded.
+Collector observations for 77 source steps with known totals: observed: 427, emitted: 405, omitted: 22. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -130,7 +130,7 @@ Collector observations for 76 source steps with known totals: observed: 425, emi
 | `TypeError` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `TypeError` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `GitIgnoreMatcher` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `GitIgnoreMatcher` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `list` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `set` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_confirmed_source_path` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
@@ -184,7 +184,7 @@ flowchart LR
 | `TypeError` | - | - | - | - |
 | `isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths)` | - | - | - | - |
 | `TypeError` | - | - | - | - |
-| `GitIgnoreMatcher` | - | - | - | - |
+| `GitIgnoreMatcher` | `rules: list[_GitignoreRule]` | - | `self._rules` | - |
 | `list` | - | - | - | - |
 | `set` | - | - | - | - |
 | `_confirmed_source_path` | `value: object` | - | - | `require_repository_relative_path(...)` |

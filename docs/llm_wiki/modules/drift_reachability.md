@@ -72,6 +72,7 @@ flowchart LR
     n7 --> n5
     n7 --> n6
     n7 --> n8
+    n7 --> n9
     n9 --> n8
     click n0 "../modules/drift_content.md"
     click n1 "../modules/drift_dependents.md"

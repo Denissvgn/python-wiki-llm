@@ -68,6 +68,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 | `.source_snapshot` | `SourceFile`, `SourceSnapshot`, `SourceSnapshotError`, `build_source_snapshot`, `format_unsupported_source_summary`, `unsupported_source_summary`, `SourceSnapshotMutationError` |
 | `.yaml_syntax` | `load_yaml_documents` |
 | `__future__` | `annotations` |
+| `collections` | `Counter` |
 | `collections.abc` | `Mapping` |
 | `concurrent.futures` | `ThreadPoolExecutor` |
 | `contextvars` | `copy_context` |
@@ -85,6 +86,9 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 | `llm_wiki_engine.path_policy` | `PathValidationError`, `validate_source_paths`, `validate_source_root` |
 | `llm_wiki_engine.progress` | `observed_phase`, `current_progress`, `with_progress`, `record_counts` |
 | `llm_wiki_engine.source_selection` | `SourceSelectionError`, `SourceSelectionPolicy`, `path_is_selected`, `resolve_source_selection`, `selection_may_contain_path` |
+| `llm_wiki_engine.sync_ownership` | `SyncOwnershipError` |
+| `llm_wiki_engine.validation` | `portable_path_key` |
+| `llm_wiki_engine.wiki_surface` | `is_safe_page_id` |
 | `pathlib` | `Path` |
 | `re` | `re` |
 | `shlex` | `shlex` |
@@ -110,24 +114,25 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (27) |
-| Outbound | `src` (38) |
+| Inbound | `src` (28) |
+| Outbound | `src` (41) |
 
-> All 65 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 69 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ExtractorStatus](../entities/ExtractorStatus.md) | 151 | — | — |
-| [InventoryRequest](../entities/InventoryRequest.md) | 159 | — | — |
-| [InventoryResult](../entities/InventoryResult.md) | 191 | — | — |
-| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 233 | — | — |
-| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 253 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
-| [_ExtractionPlan](../entities/extraction_service_ExtractionPlan.md) | 280 | — | — |
-| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 293 | — | — |
-| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 306 | — | — |
-| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 332 | — | — |
+| [ExtractorStatus](../entities/ExtractorStatus.md) | 155 | — | — |
+| [InventoryRequest](../entities/InventoryRequest.md) | 163 | — | — |
+| [InventoryResult](../entities/InventoryResult.md) | 195 | — | — |
+| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 237 | — | — |
+| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 257 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
+| [_ExtractionPlan](../entities/extraction_service_ExtractionPlan.md) | 284 | — | — |
+| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 297 | — | — |
+| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 310 | — | — |
+| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 336 | — | — |
+| [AmbiguousWorkflowOwner](../entities/AmbiguousWorkflowOwner.md) | 3036 | `SyncOwnershipError` | Multiple workflow declarations have the same source and qualified symbol. |
 
 ## Functions
 
@@ -216,8 +221,11 @@ flowchart LR
 | `_iter_callable_components` | `(data: dict)` | — | — |
 | `_workflow_call_chain` | `(fn: dict, filepath: str, data: dict, class_name: str \| None, imported_candidates: dict[str, tuple[tuple[str, str], ...]], inventory: dict, module_resolver) -> tuple[set[str], list[str], list[dict]]` | — | Project direct, resolved body calls in their captured source order. |
 | `_workflow_name` | `(fn_name: str, module_name: str) -> str` | — | — |
+| `_legacy_workflow_name` | `(source: str, symbol: str) -> str` | — | — |
 | `_workflow_entry` | `(filepath: str, module_name: str, fn: dict, touched_module_paths: set[str], chain: list[str]) -> tuple[str, dict]` | — | — |
-| `_workflow_entries_for_file` | `(filepath: str, data: dict, inventory: dict, symbol_to_files: dict[str, set[str]], module_resolver) -> dict[str, dict]` | — | — |
+| `_workflow_entries_for_file` | `(filepath: str, data: dict, inventory: dict, symbol_to_files: dict[str, set[str]], module_resolver)` | — | — |
+| `_qualified_workflow_name` | `(name: str, source: str, symbol: str) -> str` | — | — |
+| `_allocated_workflows` | `(inventory: dict)` | — | Reserve unique legacy names before qualifying every colliding owner. |
 | `get_call_graph` | `(inventory: dict) -> dict` | — | Build cross-module call chains from a deep inventory. |
 | `_file_local_symbols` | `(data: dict) -> set[str]` | — | Names of functions and classes defined in a single file entry. |
 | `_caller_components` | `(data: dict)` | — | Yield ``(caller_symbol, fn, class_name)`` for every callable in a file. |

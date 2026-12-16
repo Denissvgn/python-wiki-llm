@@ -1,6 +1,6 @@
 # ViewDiscovery
 
-**Location:** `src/llm_wiki_cli/services/drift_views.py:41`
+**Location:** `src/llm_wiki_cli/services/drift_views.py:40`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_views](../modules/drift_views.md)

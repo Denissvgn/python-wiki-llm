@@ -146,9 +146,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 974; effect analysis evaluated: 521, partial: 48, unavailable: 405. Counts include steps omitted from the displayed trace.
+Source steps: 974; effect analysis evaluated: 523, partial: 53, unavailable: 398. Counts include steps omitted from the displayed trace.
 
-Collector observations for 569 source steps with known totals: observed: 3430, emitted: 3142, omitted: 288. Unavailable totals are excluded.
+Collector observations for 576 source steps with known totals: observed: 3549, emitted: 3238, omitted: 311. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

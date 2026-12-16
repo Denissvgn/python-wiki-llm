@@ -66,7 +66,7 @@ flowchart LR
 |-------|------|-------|-------------|
 | [EntryPointDetectionResult](../entities/EntryPointDetectionResult.md) | 59 | — | — |
 | [_PluginEntryPointDetectionResult](../entities/PluginEntryPointDetectionResult.md) | 65 | — | — |
-| [FlowAnalysisContext](../entities/FlowAnalysisContext.md) | 1201 | — | Read-only adjacency indexes for flows over one caller-owned edge list. |
+| [FlowAnalysisContext](../entities/FlowAnalysisContext.md) | 1203 | — | Read-only adjacency indexes for flows over one caller-owned edge list. |
 
 ## Functions
 

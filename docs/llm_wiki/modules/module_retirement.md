@@ -75,5 +75,6 @@ flowchart LR
 | `inspect_deselections` | `(wiki_dir, manifest, committed, paths) -> DeselectedPageEvidence` | — | Inspect prior mappings before pruning. This does not select pages for deletion. |
 | `plan` | `(options, manifest, committed, snapshot, inventory, transitions, generation_inputs) -> ModuleRetirementPlan` | — | Select exact preimages before sync can change either pages or source mappings. |
 | `confirm_absence` | `(snapshot, sources)` | — | — |
-| `_retained_documents` | `(surface, reader)` | — | — |
+| `retained_documents` | `(content_by_path, reader)` | — | Include nested and root Markdown outside the generated page registry. |
+| `local_alias_resolver` | `(live_wiki_dir, candidates)` | — | Require an actual filesystem alias before treating a spelling as a retained link. |
 | `retire` | `(wiki_dir, candidates, snapshot, surface, live_wiki_dir)` | — | Check links in the final projected pages, then unlink against the planned bytes. |

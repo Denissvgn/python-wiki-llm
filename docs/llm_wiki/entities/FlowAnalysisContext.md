@@ -1,6 +1,6 @@
 # FlowAnalysisContext
 
-**Location:** `src/llm_wiki_cli/services/entrypoints.py:1201`
+**Location:** `src/llm_wiki_cli/services/entrypoints.py:1203`
 **Kind:** Class
 **Bases:** —
 **Module:** [entrypoints](../modules/entrypoints.md)

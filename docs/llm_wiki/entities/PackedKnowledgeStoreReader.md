@@ -30,7 +30,7 @@ Reads selected authenticated member ranges or fully captures indexed ZIP storage
 | `_node` | `(desc, collection, prefix)` | — | — |
 | `materialize` | `(*, audit_routes: bool = True) -> dict[str, Any]` | — | — |
 | `audit_containers` | `() -> None` | — | Reconcile all captured logical members with complete archive routing. |
-| `select` | `(selectors, *, max_records: int = 1000, collections = None) -> KnowledgeSlice` | — | — |
+| `select` | `(selectors, *, max_records: int = 1000, collections = None, selector_collections = None) -> KnowledgeSlice` | — | — |
 | `statistics` | `() -> dict[str, Any]` | — | — |
 | `release_capture` | `() -> None` | — | — |
 

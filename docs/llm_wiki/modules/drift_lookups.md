@@ -64,25 +64,27 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [LookupLimits](../entities/LookupLimits.md) | 93 | — | Maximum cumulative work for a lookup and its single possible fallback. |
-| [LookupSnapshot](../entities/LookupSnapshot.md) | 110 | — | — |
-| [LookupPage](../entities/LookupPage.md) | 117 | — | — |
-| [DriftLookups](../entities/DriftLookups.md) | 126 | — | — |
-| [ImpactLookup](../entities/ImpactLookup.md) | 135 | — | — |
-| [_Capture](../entities/Capture.md) | 154 | — | — |
+| [LookupBudgetError](../entities/LookupBudgetError.md) | 82 | `KnowledgeStorageError` | Keep actual spent work separate from rejected reservations. |
+| [LookupLimits](../entities/LookupLimits.md) | 108 | — | Maximum cumulative work for a lookup and its single possible fallback. |
+| [LookupSnapshot](../entities/LookupSnapshot.md) | 125 | — | — |
+| [LookupPage](../entities/LookupPage.md) | 132 | — | — |
+| [DriftLookups](../entities/DriftLookups.md) | 141 | — | — |
+| [ImpactLookup](../entities/ImpactLookup.md) | 150 | — | — |
+| [_Capture](../entities/Capture.md) | 169 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `_budget` | `(field: str) -> KnowledgeStorageError` | — | — |
+| `_budget` | `(field: str) -> LookupBudgetError` | — | — |
 | `_invalid_page` | `(message: str) -> KnowledgeStorageError` | — | — |
 | `_verify_markdown` | `(content: bytes, path: str, expected_hash: str) -> str` | — | — |
 | `_source_rows` | `(paths: Sequence[str]) -> Iterable[Row]` | — | — |
 | `_ordered_rows` | `(rows: Iterable[Row]) -> tuple[Row, ...]` | — | — |
 | `_full_records` | `(capture: _Capture, artifacts: ValidatedKnowledgeArtifacts, manifest: SyncManifest, paths: Sequence[str], *, include_sections: bool, compact: bool) -> tuple[dict[str, Iterable[Row]], Row]` | — | — |
 | `capture_impact_lookup` | `(wiki_root: Path, paths: Sequence[str], *, limits: LookupLimits = LookupLimits(), include_sections: bool = False, compact_fallback: bool = False) -> ImpactLookup` | — | Read the source selectors and all attributed rows on one committed basis. |
-| `exhaust_lookup_pages` | `(read: Callable[[int, int], LookupPage], *, snapshot: LookupSnapshot, expected_records: Mapping[str, Sequence[Row]], paths: Sequence[str], page_size: int, limits: LookupLimits) -> tuple[dict[str, tuple[Row, ...]], dict[str, int]]` | — | Reconcile every result page with the capture that owns its snapshot. |
+| `_capture_impact` | `(capture: _Capture, paths: Sequence[str], include_sections: bool, compact_fallback: bool) -> ImpactLookup` | — | — |
+| `exhaust_lookup_pages` | `(read: Callable[[int, int], LookupPage], *, snapshot: LookupSnapshot, expected_records: Mapping[str, Sequence[Row]], paths: Sequence[str], page_size: int, limits: LookupLimits, progress: dict[str, int] \| None = None) -> tuple[dict[str, tuple[Row, ...]], dict[str, int]]` | — | Reconcile every result page with the capture that owns its snapshot. |
 | `_match_row_bytes` | `(row: Row, expected: Row) -> int` | — | — |
 | `collect_drift_lookups` | `(wiki_root: Path, paths: Iterable[str], *, rule: str, request: Collector, scope: str, page_size: int = 100, limits: LookupLimits = LookupLimits()) -> DriftLookups` | — | Collect required path and section evidence for the entire supplied scope. |
 | `lookup_gap` | `(rule: str, request: Collector, error: KnowledgeStorageError \| KnowledgeArtifactError \| SyncManifestError) -> Row` | — | Translate a typed lookup failure into an explicit F01 coverage gap. |

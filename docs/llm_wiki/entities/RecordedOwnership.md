@@ -1,6 +1,6 @@
 # RecordedOwnership
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:137`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:140`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)

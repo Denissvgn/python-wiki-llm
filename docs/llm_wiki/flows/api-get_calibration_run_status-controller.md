@@ -114,9 +114,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 518; effect analysis evaluated: 298, partial: 10, unavailable: 210. Counts include steps omitted from the displayed trace.
+Source steps: 518; effect analysis evaluated: 299, partial: 10, unavailable: 209. Counts include steps omitted from the displayed trace.
 
-Collector observations for 308 source steps with known totals: observed: 1346, emitted: 1313, omitted: 33. Unavailable totals are excluded.
+Collector observations for 309 source steps with known totals: observed: 1354, emitted: 1321, omitted: 33. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -126,7 +126,7 @@ Collector observations for 308 source steps with known totals: observed: 1346, e
 |---|---|---|---|---:|---:|---:|
 | `get_calibration_run_status` | `available` | `evaluated` | `available` | `4` | `4` | `0` |
 | `_open_store` | `available` | `evaluated` | `available` | `3` | `3` | `0` |
-| `ProtectedArtifactStore` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
+| `ProtectedArtifactStore` | `available` | `evaluated` | `available` | `8` | `8` | `0` |
 | `P0CalibrationIntegrityError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `str (src/llm_wiki_cli/services…controller.py:_open_store)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `store.lock` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -178,7 +178,7 @@ flowchart LR
 |---|---|---|---|---|
 | `get_calibration_run_status` | `root: str \| Path` | `CALIBRATION_TERMINAL_STATES`, `CALIBRATION_TERMINAL_STATES` | - | `_status_from_run(...)` |
 | `_open_store` | `root: str \| Path` | `ProtectedArtifactError` | - | `ProtectedArtifactStore(...)` |
-| `ProtectedArtifactStore` | - | - | - | - |
+| `ProtectedArtifactStore` | `root: str \| Path`, `create: bool`, `max_root_bytes: int \| None` | - | `self._root`, `self._root_identity`, `self._max_root_bytes`, `self._thread_lock`, `self._lock_depth` | - |
 | `P0CalibrationIntegrityError` | - | - | - | - |
 | `str (src/llm_wiki_cli/services…controller.py:_open_store)` | - | - | - | - |
 | `store.lock` | - | - | - | - |

@@ -10,6 +10,11 @@
 2. `wiki_surface.canonical_path`
 3. `validation.portable_path_key`
 4. `extraction_service.get_call_graph`
+5. `extraction_service._allocated_workflows`
+6. `validation.portable_path_key`
+7. `wiki_surface.canonical_path`
+8. `validation.portable_path_key`
+9. `wiki_surface.canonical_path`
 
 ## Touches
 

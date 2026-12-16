@@ -25,7 +25,7 @@ Graph expansion resolves anchor concepts as internal dependencies even when the 
 | `.manifest_storage` | `ValidatedManifestHeader`, `read_manifest_header`, `ManifestStoreReader` |
 | `.sync_manifest` | `MANIFEST_FILENAME` |
 | `__future__` | `annotations` |
-| `collections.abc` | `Iterable` |
+| `collections.abc` | `Iterable`, `Mapping` |
 | `dataclasses` | `dataclass`, `field` |
 | `json` | `json` |
 | `llm_wiki_engine.concept_identity` | `natural_key_for` |
@@ -69,6 +69,6 @@ flowchart LR
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None, session: StorageReadSession \| None = None, observe_reader = None, max_selected_records: int \| None = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
-| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections, observe_reader, max_selected_records)` | — | — |
+| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None, session: StorageReadSession \| None = None, observe_reader = None, max_selected_records: int \| None = None, max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES, previous: ScopedKnowledgeRead \| None = None, selector_collections: Mapping[str, str] \| None = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
+| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections, observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections)` | — | — |
 | `_captured_adoption_marker` | `(session) -> dict[str, Any] \| None` | — | — |

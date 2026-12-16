@@ -15,6 +15,7 @@ bodies need comparison, never the live roster used for links and retirements.
 |--------|---------|
 | `.` | `bootstrap_runtime` |
 | `.domain_pack` | `CODE_DOCS_PACK`, `using_pack` |
+| `.drift_comparison` | `infrastructure_adapter_headings` |
 | `.drift_evidence` | `Collector`, `discovery_evidence` |
 | `.drift_facts` | `RuleFacts` |
 | `.drift_lookups` | `LookupLimits` |
@@ -25,11 +26,12 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.drift_snapshots` | `DriftEndpoint` |
 | `.drift_views` | `ViewPage`, `_workflows` |
 | `.entrypoints` | `build_flow_context` |
+| `.extraction_service` | `AmbiguousWorkflowOwner`, `_allocated_workflows` |
 | `.sync_analysis` | `compute_sync_diff` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
 | `collections.abc` | `Mapping` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine.io` | `decode_markdown_bytes` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_OBJECT_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
@@ -63,15 +65,15 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (1) |
-| Outbound | `src` (24) |
+| Outbound | `src` (26) |
 
-> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewProjection](../entities/ViewProjection.md) | 46 | — | — |
+| [ViewProjection](../entities/ViewProjection.md) | 48 | — | — |
 
 ## Functions
 
@@ -79,10 +81,11 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_index_retirements` | `(manifest: SyncManifest \| None, wiki: Path \| None, endpoint: DriftEndpoint, inventory: dict, maps: generator._BootstrapPageMaps) -> list[str]` | — | — |
 | `_view_contracts` | `(endpoint: DriftEndpoint, inventory: dict, manifest: SyncManifest \| None) -> dict` | — | — |
-| `_view_entries` | `(endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path \| None) -> tuple[list[dict], dict[str, dict]]` | — | — |
-| `_view_workflows` | `(inventory: dict) -> tuple[dict[str, dict], set[str]]` | — | — |
+| `_view_entries` | `(endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path \| None, *, uncertain: set[str]) -> tuple[list[dict], dict[str, dict]]` | — | — |
+| `_view_workflows` | `(inventory: dict, *, uncertain: set[str] \| None = None) -> tuple[dict[str, dict], set[str]]` | — | — |
 | `_view_architecture` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path \| None, enabled: frozenset[PageKind], detail: str) -> dict[PageKind, str]` | — | — |
 | `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool)` | — | Share one graph across the affected entries without limiting the input roster. |
+| `_view_effect_coverage` | `(rule: str, request: Collector, summary: Mapping, unbound: int) -> dict` | — | Count captured observations across all steps before shortening the display. |
 | `_view_guide_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]` | — | Only authored guide titles and names feed sync's generated guide list. |
 | `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str]) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
 | `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, log_present: bool) -> str` | — | — |

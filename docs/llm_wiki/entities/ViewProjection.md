@@ -1,6 +1,6 @@
 # ViewProjection
 
-**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:46`
+**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:48`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_view_projection](../modules/drift_view_projection.md)
@@ -20,10 +20,15 @@ _Auto-generated from `ViewProjection` in `src/llm_wiki_cli/services/drift_view_p
 | `excluded_headings` | `frozenset[str]` | *required* | — |
 | `active` | `frozenset[str] \| None` | *required* | — |
 | `infrastructure` | `tuple[ViewPage, ...]` | `()` | — |
+| `enumerated` | `frozenset[PageKind]` | `frozenset()` | — |
+| `occupied` | `frozenset[str]` | `frozenset()` | — |
+| `index_omissions` | `Mapping[str, frozenset[str]]` | `field(default_factory=dict)` | — |
 
 ## Methods
 
-*No declared methods.*
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `proves_absent` | `(kind: PageKind, path: str) -> bool` | — | A missing projection alone cannot prove a destination was retired. |
 
 ## Relationships
 
@@ -44,7 +49,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_view_projection](../modules/drift_view_projection.md) | 0 | `active`, `evidence`, `excluded_headings`, `infrastructure`, `pages` |
+| [drift_view_projection](../modules/drift_view_projection.md) | 1 | `active`, `enumerated`, `evidence`, `excluded_headings`, `index_omissions`, `infrastructure`, `occupied`, `pages` |
 
 ### References
 

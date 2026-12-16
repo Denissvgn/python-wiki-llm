@@ -1,6 +1,6 @@
 # ImpactLookup
 
-**Location:** `src/llm_wiki_cli/services/drift_lookups.py:135`
+**Location:** `src/llm_wiki_cli/services/drift_lookups.py:150`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_lookups](../modules/drift_lookups.md)
@@ -33,10 +33,13 @@ _Auto-generated from `ImpactLookup` in `src/llm_wiki_cli/services/drift_lookups.
 ```mermaid
 flowchart LR
     n0["ImpactLookup (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n1["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n1["_capture_impact (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n2["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
     n1 --> n0
+    n2 --> n0
     click n0 "../modules/drift_lookups.md"
     click n1 "../modules/drift_lookups.md"
+    click n2 "../modules/drift_lookups.md"
 ```
 
 ### Summary
@@ -49,5 +52,6 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `capture_impact_lookup` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_capture_impact` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_capture_impact` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `capture_impact_lookup` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |

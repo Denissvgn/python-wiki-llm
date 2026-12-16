@@ -1,6 +1,6 @@
 # MigrateAborted
 
-**Location:** `src/llm_wiki_cli/services/migrate_runtime.py:1746`
+**Location:** `src/llm_wiki_cli/services/migrate_runtime.py:1750`
 **Kind:** Class
 **Bases:** `SystemExit`
 **Module:** [migrate_runtime](../modules/migrate_runtime.md)

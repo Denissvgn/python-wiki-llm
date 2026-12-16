@@ -24,9 +24,10 @@
 14. `wiki_surface.canonical_path`
 15. `bootstrap_runtime._generate_api_contracts_md`
 16. `api_contracts.link_entry_point_flows`
-17. `source_selection.locate_exact_repository_path`
-18. `drift_sections._wiki_root`
-19. `wiki_surface.canonical_path`
+17. `drift_evidence.Collector`
+18. `source_selection.locate_exact_repository_path`
+19. `drift_sections._wiki_root`
+20. `wiki_surface.canonical_path`
 
 ## Touches
 

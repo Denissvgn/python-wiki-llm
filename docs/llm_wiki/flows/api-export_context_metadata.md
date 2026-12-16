@@ -2,7 +2,7 @@
 
 **Entry point:** `export_context_metadata` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), and 56 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), and 57 more
 
 **Complete modules touched:**
 
@@ -50,6 +50,7 @@
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
 - [publication_snapshot](../modules/publication_snapshot.md)
+- [python_bindings](../modules/python_bindings.md)
 - [python_calls](../modules/python_calls.md)
 - [python_implementation](../modules/python_implementation.md)
 - [python_imports](../modules/python_imports.md)
@@ -137,9 +138,9 @@ sequenceDiagram
     p1-->>p30: Path(…).expanduser (src/llm_wiki_cli/services…y:export_context_metadata)
 ```
 
-> Call sequence diagram shows 30 of 2281 interactions; 2251 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2301 interactions; 2271 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 839 (838 omitted); unresolved 1 of 579 (578 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 842 (841 omitted); unresolved 1 of 593 (592 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -153,7 +154,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/canonical_json.py:compact_text` | 19 | - | external | 1 |
 | `src/llm_wiki_engine/context_budget_format.py:validate_budgeted_context_response` | 27 | [src/llm_wiki_engine/context_budget_format.py](../modules/context_budget_format.md) | internal | 2 |
 | `src/llm_wiki_engine/context_budget_format.py:_validate` | 28 | [src/llm_wiki_engine/context_budget_format.py](../modules/context_budget_format.md) | internal | 6 |
-> Omission summary shows 8 of 599 groups; 591 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 603 groups; 595 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -166,9 +167,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 864; effect analysis evaluated: 589, partial: 40, unavailable: 235. Counts include steps omitted from the displayed trace.
+Source steps: 867; effect analysis evaluated: 596, partial: 42, unavailable: 229. Counts include steps omitted from the displayed trace.
 
-Collector observations for 629 source steps with known totals: observed: 3731, emitted: 3527, omitted: 204. Unavailable totals are excluded.
+Collector observations for 638 source steps with known totals: observed: 3794, emitted: 3579, omitted: 215. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

@@ -21,6 +21,7 @@ Only verified negative lookups appear in missing. Failed reads stay unknown.
 | `snapshot` | `LookupSnapshot \| None` | *required* | — |
 | `fallback` | `str \| None` | *required* | — |
 | `work` | `Mapping[str, int]` | *required* | — |
+| `exhausted` | `str \| None` | `None` | — |
 
 ## Methods
 
@@ -45,7 +46,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_sections](../modules/drift_sections.md) | 0 | `evidence`, `fallback`, `missing`, `sections`, `snapshot`, `work` |
+| [drift_sections](../modules/drift_sections.md) | 0 | `evidence`, `exhausted`, `fallback`, `missing`, `sections`, `snapshot`, `work` |
 
 ### References
 
