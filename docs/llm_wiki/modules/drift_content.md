@@ -69,7 +69,7 @@ flowchart LR
 | [ContentVerification](../entities/ContentVerification.md) | 57 | — | Carry identical mismatches or proven subsets for the same owner. |
 | [_Wiki](../entities/Wiki.md) | 73 | — | — |
 | [_Expected](../entities/Expected.md) | 122 | — | — |
-| [_Inspection](../entities/Inspection.md) | 211 | — | — |
+| [_Inspection](../entities/Inspection.md) | 212 | — | — |
 
 ## Functions
 

@@ -1,6 +1,6 @@
 # ViewProjection
 
-**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:45`
+**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:46`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_view_projection](../modules/drift_view_projection.md)
@@ -19,6 +19,7 @@ _Auto-generated from `ViewProjection` in `src/llm_wiki_cli/services/drift_view_p
 | `evidence` | `RuleFacts` | *required* | — |
 | `excluded_headings` | `frozenset[str]` | *required* | — |
 | `active` | `frozenset[str] \| None` | *required* | — |
+| `infrastructure` | `tuple[ViewPage, ...]` | `()` | — |
 
 ## Methods
 
@@ -43,7 +44,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_view_projection](../modules/drift_view_projection.md) | 0 | `active`, `evidence`, `excluded_headings`, `pages` |
+| [drift_view_projection](../modules/drift_view_projection.md) | 0 | `active`, `evidence`, `excluded_headings`, `infrastructure`, `pages` |
 
 ### References
 

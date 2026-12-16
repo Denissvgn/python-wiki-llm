@@ -18,6 +18,7 @@ Read-only comparison of trusted renderings with observed Markdown.
 | `llm_wiki_engine.section_ownership` | `SectionOwnership`, `classify_section_ownership` |
 | `llm_wiki_engine.wiki_media` | `mask_fenced_code_blocks`, `mask_markdown_code` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
+| `markdown_it` | `MarkdownIt` |
 | `re` | `re` |
 
 ## Local dependency map
@@ -63,6 +64,12 @@ flowchart LR
 | Outbound | [wiki_media](../modules/wiki_media.md) |
 | Outbound | [wiki_surface](../modules/wiki_surface.md) |
 
+### External packages
+
+| Language | Used packages | Undeclared packages |
+|---|---:|---:|
+| python | 1 | 1 |
+
 ## Classes
 
 | Class | Line | Bases | Description |
@@ -83,6 +90,7 @@ flowchart LR
 | `_comparison_section` | `(section: MarkdownSection, text: str, kind: PageKind, mixed: bool, gaps: set[str]) -> _ComparedSection` | — | — |
 | `_comparison_attribution` | `(reference: _ComparedSection \| None, present: _ComparedSection, gaps: set[str]) -> None` | — | — |
 | `_comparison_page` | `(markdown: str, kind: PageKind, locator: str, excluded: frozenset[str], gaps: set[str]) -> _ComparedPage` | — | — |
+| `_comparison_tables` | `(markdown: str) -> dict[int, list[tuple[int, list[str]]]]` | — | Read GFM table rows and their source positions without rendering inline markup. |
 | `_comparison_entries` | `(kind: PageKind, section: MarkdownSection, schemas: dict[str, tuple[str, bool] \| None], *, custom_gaps: set[str] \| None = None) -> list[_RetiredEntry]` | — | Bind each row to its column names and the source heading's cell policy. |
 | `_row_delta` | `(kind: PageKind, expected: MarkdownSection, actual: MarkdownSection \| None) -> _RowDelta \| None` | — | Prove that only the rows differ, retaining the table and list positions. |
 | `_comparison_retired` | `(kind: PageKind, prior: _ComparedPage, baseline: _ComparedPage \| None, target: _ComparedPage, observed: _ComparedPage, gaps: set[str]) -> list[SectionDifference]` | — | Match retired entries, including debt from the verified base wiki. |

@@ -34,15 +34,18 @@ An owned obligation. Human prose is absent from both comparison hashes.
 flowchart LR
     n0["ContentMismatch (src/llm_wiki_cli/services/drift_content.py)"]
     n1["_difference (src/llm_wiki_cli/services/drift_content.py)"]
-    n2["_partial_repair (src/llm_wiki_cli/services/drift_content.py)"]
-    n3["_row_mismatches (src/llm_wiki_cli/services/drift_content.py)"]
+    n2["_Inspection.covers (src/llm_wiki_cli/services/drift_content.py)"]
+    n3["_partial_repair (src/llm_wiki_cli/services/drift_content.py)"]
+    n4["_row_mismatches (src/llm_wiki_cli/services/drift_content.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
+    n4 --> n0
     click n0 "../modules/drift_content.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_content.md"
     click n3 "../modules/drift_content.md"
+    click n4 "../modules/drift_content.md"
 ```
 
 ### Summary
@@ -57,5 +60,6 @@ flowchart LR
 |---|---|---|---:|
 | `_difference` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_difference` | type_reference | [drift_content](../modules/drift_content.md) | — |
+| `_Inspection.covers` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_partial_repair` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_row_mismatches` | type_reference | [drift_content](../modules/drift_content.md) | — |

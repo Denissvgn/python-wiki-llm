@@ -7,10 +7,9 @@
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `drift_views._workflows`
-2. `extraction_service.get_call_graph`
+2. `wiki_surface.canonical_path`
 3. `validation.portable_path_key`
-4. `wiki_surface.canonical_path`
-5. `wiki_surface.canonical_path`
+4. `extraction_service.get_call_graph`
 
 ## Touches
 

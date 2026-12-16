@@ -11,14 +11,10 @@
 1. `wiki_media.mask_fenced_code_blocks`
 2. `section_ownership.classify_section_ownership`
 3. `knowledge_evidence.hash_json`
-4. `markdown_sections.is_table_separator`
-5. `markdown_sections.split_table_row`
-6. `markdown_sections.split_table_row`
+4. `knowledge_evidence.hash_json`
+5. `markdown_sections.is_placeholder_description`
+6. `knowledge_evidence.hash_json`
 7. `knowledge_evidence.hash_json`
-8. `markdown_sections.split_table_row`
-9. `markdown_sections.is_placeholder_description`
-10. `knowledge_evidence.hash_json`
-11. `knowledge_evidence.hash_json`
 
 ## Touches
 

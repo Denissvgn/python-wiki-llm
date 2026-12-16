@@ -69,12 +69,12 @@ flowchart TD
 | [plugins](modules/plugins.md) | 17 | 3 |
 | [immutable](modules/immutable.md) | 17 | 0 |
 | [paths](modules/paths.md) | 17 | 1 |
+| [section_ownership](modules/section_ownership.md) | 17 | 5 |
 | [change_selection](modules/change_selection.md) | 16 | 6 |
 | [publication_config](modules/publication_config.md) | 16 | 6 |
 | [knowledge_graph](modules/knowledge_graph.md) | 16 | 6 |
 | [knowledge_packs](modules/knowledge_packs.md) | 16 | 4 |
 | [maintenance_state](modules/maintenance_state.md) | 16 | 4 |
-| [section_ownership](modules/section_ownership.md) | 16 | 5 |
 | [domain_pack](modules/domain_pack.md) | 15 | 6 |
 | [drift_evidence](modules/drift_evidence.md) | 15 | 5 |
 | [knowledge_observability](modules/knowledge_observability.md) | 15 | 11 |
@@ -327,7 +327,7 @@ flowchart TD
 | [documentation_run_prepare](modules/documentation_run_prepare.md) | 1 | 9 |
 | [drift_comparison](modules/drift_comparison.md) | 1 | 5 |
 | [drift_openapi](modules/drift_openapi.md) | 1 | 7 |
-| [drift_view_projection](modules/drift_view_projection.md) | 1 | 23 |
+| [drift_view_projection](modules/drift_view_projection.md) | 1 | 24 |
 | [evidence_explanation](modules/evidence_explanation.md) | 1 | 5 |
 | [historical_release](modules/historical_release.md) | 1 | 21 |
 | [mcp_server](modules/mcp_server.md) | 1 | 35 |

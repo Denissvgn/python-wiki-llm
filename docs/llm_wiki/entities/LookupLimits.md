@@ -95,4 +95,4 @@ flowchart LR
 | `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `discover_sections` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 
-> References: showing 12 of 17 logical references; 5 omitted by the 12-row generated summary limit.
+> References: showing 12 of 18 logical references; 6 omitted by the 12-row generated summary limit.

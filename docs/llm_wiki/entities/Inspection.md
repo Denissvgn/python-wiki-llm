@@ -1,6 +1,6 @@
 # _Inspection
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:211`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:212`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)
@@ -15,14 +15,16 @@ _Auto-generated from `_Inspection` in `src/llm_wiki_cli/services/drift_content.p
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
-| `checked` | `frozenset[str]` | *required* | — |
+| `excluded` | `Mapping[str, frozenset[str]]` | *required* | — |
 | `mismatches` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `evidence` | `RuleFacts` | *required* | — |
 | `observed` | `Mapping[str, str]` | *required* | — |
 
 ## Methods
 
-*No declared methods.*
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `covers` | `(item: ContentMismatch) -> bool` | — | — |
 
 ## Relationships
 
@@ -40,7 +42,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_content](../modules/drift_content.md) | 0 | `checked`, `evidence`, `mismatches`, `observed` |
+| [drift_content](../modules/drift_content.md) | 1 | `evidence`, `excluded`, `mismatches`, `observed` |
 
 ### References
 

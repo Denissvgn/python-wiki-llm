@@ -54639,6 +54639,7 @@
       "outgoing_internal_links": [
         "modules/drift_comparison.md",
         "modules/drift_owners.md",
+        "modules/drift_view_projection.md",
         "modules/drift_views.md",
         "modules/maintenance_evidence.md",
         "modules/section_ownership.md",
@@ -69096,12 +69097,18 @@
       "kind": "workflows",
       "mcp_uri": "llm-wiki://workflows/view_infrastructure_entries",
       "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
         "modules/drift_sections.md",
         "modules/drift_view_projection.md",
+        "modules/drift_views.md",
         "modules/extraction_service.md",
         "modules/infrastructure_inventory.md",
         "modules/infrastructure_sync.md",
-        "modules/source_selection.md"
+        "modules/section_ownership.md",
+        "modules/source_selection.md",
+        "modules/source_snapshot.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
@@ -81461,5 +81468,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:f0b614e1fae0a2077317885e0647a71f830fb0da0d74676bcde964578f8eaf27"
+  "source_hash": "sha256:ec5530bfa5bd6bfbc045fb785be6a8d4eefd87a859bdcda0e3c4de4eae0bb2d1"
 }
