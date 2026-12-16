@@ -616,3 +616,29 @@ def test_workflow_migration_cannot_orphan_a_rendered_reference_definition(repo, 
         sync_runtime._workflow_link_updates(repo / "wiki", {"workflows/ship.md": "workflows/ship__123.md"})
     assert (repo / "wiki/guides/shipping.md").read_text() == guide
     assert (repo / "wiki/workflows/ship.md").exists()
+
+
+@pytest.mark.parametrize(("path", "target"), [
+    ("README.md", "workflows/ship.md"),
+    ("guides/ops/shipping.md", "../../workflows/ship.md"),
+    ("guides/shipping.md", "../workflows/SHIP.md"),
+])
+def test_workflow_move_checks_other_retained_documents_and_confirmed_aliases(repo, path, target, monkeypatch):
+    wiki = repo / "wiki"
+    old = "workflows/ship.md"
+    _write(repo, f"wiki/{old}", "# Ship\n")
+    _write(repo, f"wiki/{path}", f"# Shipping\n\n[Run][id]\n\n[id]: {target}#behavior\n")
+    if target.endswith("SHIP.md") and not (wiki / "workflows/SHIP.md").exists():
+        # A distinct spelling on a case-sensitive filesystem is insufficient.
+        assert not sync_runtime._workflow_link_updates(wiki, {old: "workflows/ship__123.md"})
+        original = type(wiki).samefile
+
+        def confirmed(left, right):
+            if left.name == "SHIP.md" and right == wiki / old:
+                return True
+            return original(left, right)
+
+        monkeypatch.setattr(type(wiki), "samefile", confirmed)
+    assert ((wiki / path).parent / target).samefile(wiki / old)
+    with pytest.raises(sync_runtime.GeneratedSurfacePruneError, match="unresolved workflow reference"):
+        sync_runtime._workflow_link_updates(wiki, {old: "workflows/ship__123.md"})

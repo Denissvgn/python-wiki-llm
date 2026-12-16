@@ -154,15 +154,36 @@ def confirm_absence(snapshot, sources):
         raise SourceRetirementError("A module source returned during retirement. Preview sync again.")
 
 
-def _retained_documents(surface, reader):
-    yield from surface.content_by_path.items()
-    for page in reader.root.rglob("*.md"):
+def retained_documents(content_by_path, reader):
+    """Include nested and root Markdown outside the generated page registry."""
+    yield from content_by_path.items()
+    for page in reader.root.rglob("*"):
+        if page.suffix.casefold() != ".md":
+            continue
         relative = page.relative_to(reader.root)
         if (relative.parts[0] == "legacy" or relative.parts[0].startswith(DEFAULT_LAYOUT.page_move_recovery_prefix)
-                or relative.as_posix() in surface.content_by_path):
+                or relative.as_posix() in content_by_path):
             continue
         path = relative.as_posix()
         yield path, decode_markdown_bytes(reader.read(path, MAX_EXPANDED_BYTES), page=str(page))
+
+
+def local_alias_resolver(live_wiki_dir, candidates):
+    """Require an actual filesystem alias before treating a spelling as a retained link."""
+    candidate_spellings = {portable_path_key(path): path for path in candidates}
+
+    def resolve_local_alias(path):
+        canonical = candidate_spellings.get(portable_path_key(path))
+        if canonical is not None:
+            # A staged preview can be on a volume with different casing rules.
+            try:
+                if (live_wiki_dir / path).samefile(live_wiki_dir / canonical):
+                    return canonical
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+        return None
+
+    return resolve_local_alias
 
 
 def retire(wiki_dir, candidates, snapshot, surface, live_wiki_dir):
@@ -180,24 +201,12 @@ def retire(wiki_dir, candidates, snapshot, surface, live_wiki_dir):
             for record in environment.get("references", {}).values():
                 yield record["href"]
 
-    candidate_spellings = {portable_path_key(path): path for path in candidates}
-
-    def resolve_local_alias(path):
-        canonical = candidate_spellings.get(portable_path_key(path))
-        if canonical is not None:
-            # A staged preview can be on a volume with different casing rules.
-            try:
-                if (live_wiki_dir / path).samefile(live_wiki_dir / canonical):
-                    return canonical
-            except (FileNotFoundError, NotADirectoryError):
-                pass
-        return None
-
+    resolve_local_alias = local_alias_resolver(live_wiki_dir, candidates)
     links = defaultdict(set)
     protected = set()
     with StorageReadSession(wiki_dir).phase() as reader:
         for origin, target in iter_retained_page_links(
-            surface.pages, _retained_documents(surface, reader),
+            surface.pages, retained_documents(surface.content_by_path, reader),
             reference_destinations=reference_destinations, resolve_local_alias=resolve_local_alias,
         ):
             if target in candidates:

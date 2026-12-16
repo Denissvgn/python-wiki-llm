@@ -3362,6 +3362,8 @@ def _rendered_workflow_targets(text: str):
 
 def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]:
     """Rewrite only parsed workflow destinations. Keep ambiguous references for review."""
+    from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+
     pages = collect_wiki_pages(wiki_dir)
     destinations = {portable_path_key(old): new for old, new in moves.items()}
     updates = []
@@ -3375,12 +3377,18 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
             updates.append((page.path, rewritten))
     # Reference definitions may span lines or occur inside containers. Parse
     # every retained document before allowing removal of an old destination.
-    targets = ((path, _rendered_workflow_targets(text)) for path, text in documents.items())
-    for source, target in iter_resolved_page_links(pages, targets):
-        if portable_path_key(target) in destinations:
-            raise GeneratedSurfacePruneError(
-                f"Review unresolved workflow reference from {source} to {target}"
-            )
+    session = StorageReadSession(wiki_dir)
+    with session.phase() as reader:
+        retained = module_retirement.retained_documents(documents, reader)
+        targets = ((path, _rendered_workflow_targets(text)) for path, text in retained)
+        for source, target in iter_resolved_page_links(
+            pages, targets, resolve_local_alias=module_retirement.local_alias_resolver(wiki_dir, moves),
+        ):
+            if portable_path_key(target) in destinations:
+                raise GeneratedSurfacePruneError(
+                    f"Review unresolved workflow reference from {source} to {target}"
+                )
+    session.recheck()
     return updates
 
 
