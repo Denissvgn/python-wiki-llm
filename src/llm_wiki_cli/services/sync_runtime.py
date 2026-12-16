@@ -19,6 +19,7 @@ from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_maintenance_page
 from llm_wiki_engine.knowledge_links import iter_retained_page_links
 from llm_wiki_engine.sync_retained_links import _rewrite_region
+from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
 
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
@@ -3341,24 +3342,50 @@ def _apply_source_selection_prune(
             emit(f"  REMOVE retired generated surface page: {relative}")
 
 
+def _rendered_workflow_targets(text: str):
+    """Distinguish literal examples from rendered links in a suspected stale page."""
+    from markdown_it import MarkdownIt
+
+    parser = MarkdownIt("commonmark", {"maxNesting": 64}).enable("table")
+    environment = {}
+    for token in parser.parse(text, environment):
+        if token.type == "fence" and token.info.strip().casefold() == "mermaid":
+            diagram = f"{token.markup}mermaid\n{token.content}{token.markup}\n"
+            for click in iter_mermaid_click_targets(diagram):
+                yield click.target
+        for child in token.children or ():
+            if child.type in {"link_open", "image"}:
+                yield child.attrGet("href" if child.type == "link_open" else "src")
+    for record in environment.get("references", {}).values():
+        yield record["href"]
+
+
 def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]:
     """Rewrite only parsed workflow destinations. Keep ambiguous references for review."""
     pages = collect_wiki_pages(wiki_dir)
     destinations = {portable_path_key(old): new for old, new in moves.items()}
     updates = []
-    documents = []
+    documents = {}
     for page in pages:
         relative = page.relative_path
         text = read_md(page.path)
         rewritten = _rewrite_region(text, relative, destinations, mermaid=True)
-        documents.append((relative, rewritten))
+        documents[relative] = rewritten
         if relative not in moves and rewritten != text:
             updates.append((page.path, rewritten))
-    for source, target in iter_retained_page_links(pages, documents):
-        if portable_path_key(target) in destinations:
-            raise GeneratedSurfacePruneError(
-                f"Review unresolved workflow reference from {source} to {target}"
-            )
+    # The broad link scan also observes inline and indented code. Recheck
+    # suspects with CommonMark, retaining the canonical resolver for all URLs.
+    suspects = {source for source, target in iter_retained_page_links(pages, documents.items())
+                if portable_path_key(target) in destinations}
+    for source in sorted(suspects):
+        targets = tuple(_rendered_workflow_targets(documents[source]))
+        for _, target in iter_retained_page_links(
+            pages, [(source, "")], reference_destinations=lambda _, links=targets: links,
+        ):
+            if portable_path_key(target) in destinations:
+                raise GeneratedSurfacePruneError(
+                    f"Review unresolved workflow reference from {source} to {target}"
+                )
     return updates
 
 

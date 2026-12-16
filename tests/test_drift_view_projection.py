@@ -120,7 +120,12 @@ def test_workflow_owner_migration_preserves_behavior_and_references_across_colli
     legacy = wiki / "workflows/launch.md"
     behavior = "\n\nOnly the first owner can receive this prose.\n"
     legacy.write_text(legacy.read_text() + behavior)
-    _write(repo, "wiki/guides/start.md", "# Start\n\n[run](../workflows/launch.md#behavior)\n")
+    example = "[example](../workflows/launch.md)"
+    samples = (f"\nSample: `{example}`.\n\n    {example}\n\n\t{example}\n"
+               f"\n```markdown\n{example}\n```\n")
+    guide = ("# Start\n\n[run](../workflows/launch.md#behavior)\n"
+             '\n```mermaid\nflowchart LR\nclick Run "../workflows/launch.md#behavior"\n```\n' + samples)
+    _write(repo, "wiki/guides/start.md", guide)
     api.sync_wiki("src", "wiki")
     _write(repo, "src/second.py", _program())
     api.sync_wiki("src", "wiki", dry_run=True)
@@ -131,7 +136,7 @@ def test_workflow_owner_migration_preserves_behavior_and_references_across_colli
     first, = (name for name, text in pages.items() if "`first.launch`" in text)
     assert pages[first].endswith(behavior)
     assert sum(behavior in text for text in pages.values()) == 1
-    assert f"../workflows/{first}#behavior" in (wiki / "guides/start.md").read_text()
+    assert (wiki / "guides/start.md").read_text() == guide.replace("launch.md#behavior", first + "#behavior")
     assert all(f"(workflows/{name})" in (wiki / "index.md").read_text() for name in pages)
     api.sync_wiki("src", "wiki")
     assert pages == {p.name: p.read_text() for p in (wiki / "workflows").glob("*.md")}
@@ -139,7 +144,7 @@ def test_workflow_owner_migration_preserves_behavior_and_references_across_colli
     api.sync_wiki("src", "wiki")
     assert list((wiki / "workflows").glob("*.md")) == [legacy]
     assert legacy.read_text().endswith(behavior)
-    assert "../workflows/launch.md#behavior" in (wiki / "guides/start.md").read_text()
+    assert (wiki / "guides/start.md").read_text() == guide
 
 
 def test_stored_legacy_workflow_moves_even_without_source_changes(repo, monkeypatch):
@@ -160,6 +165,22 @@ def test_stored_legacy_workflow_moves_even_without_source_changes(repo, monkeypa
     assert {p.stem for p in (wiki / "workflows").glob("*.md")} == graph.keys()
     assert all(f"(workflows/{name}.md)" in (wiki / "index.md").read_text() for name in graph)
     assert "(workflows/launch.md)" not in (wiki / "index.md").read_text()
+
+
+@pytest.mark.parametrize("live", [
+    "- Continue here\n\n    [run](../workflows/launch.md)\n",
+    "[run][id]\n\n[id]: ../workflows/launch.md\n",
+    '```mermaid\nflowchart LR\nclick Run "../workflows/launch.md"\n```\n',
+])
+def test_workflow_migration_still_rejects_live_targets_next_to_code(repo, monkeypatch, live):
+    old = "workflows/launch.md"
+    _write(repo, "wiki/" + old, "# Launch\n")
+    _write(repo, "wiki/guides/start.md", "# Start\n\n`[example](../workflows/launch.md)`\n\n" + live)
+    # Simulate a destination that the writer could not repair. In particular,
+    # a four-space list continuation can be a rendered link, not a code block.
+    monkeypatch.setattr(sync_runtime, "_rewrite_region", lambda text, *args, **kwargs: text)
+    with pytest.raises(sync_runtime.GeneratedSurfacePruneError, match="unresolved workflow reference"):
+        sync_runtime._workflow_link_updates(repo / "wiki", {old: "workflows/launch__123.md"})
 
 
 @pytest.mark.parametrize("adding", [True, False])
