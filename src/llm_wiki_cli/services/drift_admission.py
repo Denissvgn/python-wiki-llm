@@ -1,0 +1,255 @@
+"""Reconcile a cold drift capture against the selected paths and helper batches."""
+
+from __future__ import annotations
+
+import math
+import subprocess
+import time
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from pathlib import Path
+from types import MappingProxyType
+
+from llm_wiki_engine.canonical_json import compact_bytes
+
+from ..extractors.common import chunk_source_files_for_cli
+from .api_contracts import _OPENAPI_INPUT_LIMIT
+from .drift_evidence import Collector
+from .extraction_service import ExtractorStatus, InventoryResult
+from .extractor_registry import EXTRACTOR_REGISTRY
+from .helper_runtime import required_helper_languages
+from .source_snapshot import SourceSnapshot
+
+
+@dataclass(frozen=True)
+class PathOutcome:
+    language: str
+    state: str
+    batch: int | None = None  # One-based, within the language and snapshot.
+    reason: str | None = None
+    recovery: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        return self.state in {"extracted", "no-documentable-content", "admitted"}
+
+
+@dataclass(frozen=True)
+class Admission:
+    """One outcome for every requested path, including every absent response."""
+
+    paths: Mapping[str, PathOutcome]
+
+    @property
+    def complete(self) -> bool:
+        return all(item.complete for item in self.paths.values())
+
+    def _requests(self, scope, languages):
+        if not isinstance(scope, str) or not scope.strip() or isinstance(languages, (str, bytes)):
+            raise ValueError("Expected a snapshot scope and collection of languages")
+        selected = None if languages is None else set(languages)
+        found = False
+        for path, outcome in self.paths.items():
+            if selected is None or outcome.language in selected:
+                found = True
+                source = compact_bytes([scope, outcome.language, path]).decode()
+                yield Collector("extraction", source), outcome
+        if not found:
+            # Only a verified empty selection can reach this branch. Even an
+            # extractor that returned no diagnostics has planned path rows.
+            source = compact_bytes([scope, sorted(selected) if selected is not None else None, None])
+            yield Collector("extraction", source.decode()), None
+
+    def collectors(
+        self, *, scope: str, languages: Iterable[str] | None = None,
+    ) -> list[Collector]:
+        """The roster depends only on source selection, independent of responses."""
+        return [request for request, _ in self._requests(scope, languages)]
+
+    def evidence(
+        self, rule: str, *, scope: str, languages: Iterable[str] | None = None,
+    ) -> list[dict]:
+        return [
+            request.row(rule, observed=0, emitted=0) if item is None else
+            request.row(rule, observed=1, emitted=int(item.complete),
+                        reason=item.reason, recovery=item.recovery)
+            for request, item in self._requests(scope, languages)
+        ]
+
+
+def spec_outcomes(
+    root: Path, files: Mapping[str, str], required: tuple[str, ...],
+) -> Mapping[str, PathOutcome]:
+    """Admit bytes from the verified Git tree. Parsing belongs to the API rule."""
+    outcomes = {}
+    for path in required:
+        if path not in files:
+            outcomes[path] = PathOutcome(
+                "openapi", "unavailable", reason="Missing required OpenAPI input",
+                recovery="Restore the required spec or review the configured path",
+            )
+        elif (size := (root / path).stat().st_size) > _OPENAPI_INPUT_LIMIT:
+            outcomes[path] = PathOutcome(
+                "openapi", "unavailable",
+                reason=f"OpenAPI input is {size} bytes, limit {_OPENAPI_INPUT_LIMIT} bytes",
+                recovery="Reduce the required spec within the input limit and repeat",
+            )
+        else:
+            outcomes[path] = PathOutcome("openapi", "admitted")
+    return MappingProxyType(outcomes)
+
+
+class CaptureBudget:
+    """Charge all Git reads, preparation and repeated helper runs to one deadline."""
+
+    def __init__(self, seconds: float | None):
+        if seconds is not None and (type(seconds) not in (int, float)
+                                    or not math.isfinite(seconds) or seconds <= 0):
+            raise ValueError("Expected a positive finite capture timeout in seconds")
+        self.seconds = seconds
+        self.deadline = None if seconds is None else time.monotonic() + seconds
+
+    def remaining(self) -> float:
+        if self.deadline is None:
+            return math.inf
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"Snapshot capture exceeded the {self.seconds}s job budget")
+        return remaining
+
+
+class ExtractionPlan:
+    """Compare actual invocations and per-path diagnostics with the cold plan."""
+
+    def __init__(self, snapshot: SourceSnapshot, helpers, budget: CaptureBudget):
+        self.budget = budget
+        self.snapshot = snapshot
+        self.chunks = {
+            language: chunk_source_files_for_cli(snapshot.language_paths(language))
+            for language in required_helper_languages(snapshot, EXTRACTOR_REGISTRY)
+        }
+        self.blocked = {
+            language: (f"Missing trusted prepared {language} helper",
+                       "Supply a verified helper prepared outside the target repository")
+            for language in self.chunks if language not in helpers
+        }
+        if any("," in path for path in snapshot.language_paths("typescript")):
+            self.blocked["typescript"] = (
+                "TypeScript helper cannot safely address a comma-containing path",
+                "Rename the path or supply a qualified extractor with literal path support",
+            )
+        self.languages = {
+            name for name, files in snapshot.files_by_language.items()
+            if files and name not in self.blocked
+        }
+        self.attempted = dict.fromkeys(self.chunks, 0)
+        self.timeouts: dict[tuple[str, int], str] = {}
+
+    def run(self, host, language: str, args: list[str], options: dict):
+        """Check the exact batch before launching a previously verified helper."""
+        index = self.attempted[language]
+        if language == "typescript":
+            paths = args[args.index("--only-files") + 1].split(",")
+        else:
+            first = args.index("--diagnostics-v1") + 1
+            paths = []
+            while first < len(args) and args[first] == "--file-v1":
+                paths.append(args[first + 1])
+                first += 2
+        if index >= len(self.chunks[language]) or paths != self.chunks[language][index]:
+            self.blocked[language] = (
+                "Helper batch differs from the selected paths",
+                "Verify helper chunking and repeat the complete capture",
+            )
+            raise ValueError("Unexpected drift helper batch")
+        self.attempted[language] += 1
+        cap = options["timeout"]
+        try:
+            options["timeout"] = min(cap, self.budget.remaining())
+            return host.run(args, **options)
+        except (TimeoutError, subprocess.TimeoutExpired) as exc:
+            self.timeouts[language, index + 1] = (
+                f"{self.budget.seconds}s job budget"
+                if options["timeout"] < cap or (isinstance(exc, TimeoutError)
+                                                and self.budget.deadline is not None)
+                else f"{cap}s helper limit"
+            )
+            if isinstance(exc, TimeoutError):
+                raise subprocess.TimeoutExpired(args, options["timeout"]) from exc
+            raise
+
+    def _outcome(self, result, language, path, batch, count) -> PathOutcome:
+        def gap(reason, recovery="Repair the input or helper and repeat the full capture",
+                state="unavailable"):
+            return PathOutcome(language, state, batch, reason, recovery)
+
+        if language in self.blocked:
+            return gap(*self.blocked[language])
+        if batch is not None:
+            if batch > self.attempted[language]:
+                return gap(f"{language} helper batch {batch}/{count} not attempted",
+                           state="not-attempted")
+            if timeout := self.timeouts.get((language, batch)):
+                return gap(f"{language} helper batch {batch}/{count} timed out ({timeout})",
+                           "Repeat within an approved time budget", "failed")
+        row = result.path_outcomes.get(path, {})
+        state = row.get("extraction_state")
+        if state not in {"extracted", "no-documentable-content"}:
+            cause = row.get("reason", "outcome-not-reported")
+            prefix = f"{language} helper batch {batch}/{count}" if batch else language
+            return gap(f"{prefix} extraction incomplete ({cause})",
+                       state="failed" if state == "failed" else "unavailable")
+        if (state == "extracted") != (path in result.inventory):
+            return gap("Extraction outcome and inventory entry disagree")
+        if language == "rust" and count > 1:
+            return gap(f"Rust method ownership is incomplete across {count} helper batches",
+                       "Use an extractor qualified for cross-batch Rust ownership")
+        return PathOutcome(language, state, batch)
+
+    def reconcile(self, result: InventoryResult) -> tuple[InventoryResult, Admission]:
+        outcomes: dict[str, PathOutcome] = {}
+        statuses = dict(result.statuses)
+        for language, files in self.snapshot.files_by_language.items():
+            if not files:
+                continue
+            chunks = self.chunks.get(language)
+            batches = chunks or [self.snapshot.language_paths(language)]
+            records = {
+                path: self._outcome(result, language, path, index if chunks else None, len(batches))
+                for index, batch in enumerate(batches, 1) for path in batch
+            }
+            status = statuses.get(language)
+            if (not status or status.files_found != len(files) or status.state != "ok"
+                    or status.message) and all(item.complete for item in records.values()):
+                # An unattributed failure cannot certify even apparently valid rows.
+                records = {
+                    path: PathOutcome(language, "unavailable", item.batch,
+                                      "Incomplete extractor status", "Repeat the full capture")
+                    for path, item in records.items()
+                }
+            outcomes.update(records)
+        if outcomes.keys() != set(self.snapshot.all_source_paths):
+            raise ValueError("Selected source paths differ from the extraction plan")
+        for language, files in self.snapshot.unsupported_files_by_language.items():
+            for source in files:
+                outcomes[source.rel_path] = PathOutcome(
+                    language, "unsupported", reason=f"Unsupported source language: {language}",
+                    recovery="Review coverage or use a qualified language extractor",
+                )
+
+        diagnostics = dict(result.path_outcomes)
+        failed = set()
+        for path, item in outcomes.items():
+            if item.complete:
+                continue
+            diagnostics[path] = {"extraction_state": item.state, "reason": item.reason}
+            if item.language not in failed:
+                failed.add(item.language)
+                files = (self.snapshot.files_by_language.get(item.language)
+                         or self.snapshot.unsupported_files_by_language[item.language])
+                statuses[item.language] = ExtractorStatus(
+                    item.language, "failed", len(files), item.reason or "Incomplete extraction",
+                )
+        admitted = {path: entry for path, entry in result.inventory.items() if outcomes[path].complete}
+        return (replace(result, statuses=statuses, inventory=admitted, path_outcomes=diagnostics),
+                Admission(MappingProxyType(outcomes)))

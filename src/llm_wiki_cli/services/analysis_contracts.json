@@ -143,6 +143,7 @@
     "services/documentation_run/workspace.py",
     "services/documentation_wiki_input.py",
     "services/documentation_worklist.py",
+    "services/drift_admission.py",
     "services/drift_evidence.py",
     "services/drift_facts.py",
     "services/drift_render.py",

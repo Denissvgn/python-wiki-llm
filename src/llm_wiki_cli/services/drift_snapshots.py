@@ -25,12 +25,13 @@ import llm_wiki_engine
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from llm_wiki_engine.host import HostCapabilityError, NoProcessHost, current_host, using_host
 from llm_wiki_engine.progress import with_progress
-from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH
+from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH, SourceSelectionError
 from llm_wiki_engine.validation import portable_path_key
 
 from . import analysis_capture
 from .change_selection import GitRangeSelection, _DEPRECATED_FSYNC_WARNING, _safe_diff_path
 from .domain_pack import CODE_DOCS_PACK, using_pack
+from .drift_admission import Admission, CaptureBudget, ExtractionPlan, PathOutcome, spec_outcomes
 from .extraction_service import InventoryRequest, InventoryResult, get_inventory_result
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .helper_cache import _executable_identity, validate_handle
@@ -39,10 +40,10 @@ from .helper_runtime import (
     helper_operation,
     helper_policy,
     prepared_helper_operation,
-    required_helper_languages,
 )
 from .source_snapshot import (
     SourceSnapshot,
+    SourceSnapshotError,
     build_source_snapshot,
     source_snapshot_matches_current_files,
 )
@@ -58,6 +59,7 @@ class DriftSnapshotError(ValueError):
 class DriftSource:
     snapshot: SourceSnapshot
     inventory: InventoryResult
+    admission: Admission
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,7 @@ class DriftEndpoint:
     accepted: DriftSource  # Endpoint sources under accepted selection controls.
     proposed: DriftSource  # Same sources under this endpoint's own controls.
     changed_controls: tuple[str, ...]
+    specs: Mapping[str, PathOutcome]
 
 
 @dataclass(frozen=True)
@@ -105,8 +108,9 @@ def _environment(work: Path) -> dict[str, str]:
 class _Objects:
     """Read raw typed objects, verifying the hash chain from commit to bytes."""
 
-    def __init__(self, repository: Path, work: Path, env: dict[str, str], sha: str, host):
+    def __init__(self, repository: Path, work: Path, env: dict[str, str], sha: str, host, budget):
         self.host = host
+        self.budget = budget
         git = shutil.which("git", path=self.host.environ.get("PATH", os.defpath))
         if not git or Path(git).resolve().is_relative_to(repository):
             raise DriftSnapshotError("Git must be available outside the target repository")
@@ -145,7 +149,7 @@ class _Objects:
             [self.git, "--no-pager", "--no-replace-objects", "-c", "core.fsmonitor=false",
              "-c", f"core.hooksPath={os.devnull}", *args],
             cwd=self.directory, env=self.env.copy(), input=data, capture_output=True,
-            check=True, timeout=30,
+            check=True, timeout=min(30, self.budget.remaining()),
         )
         if set(result.stderr.splitlines()) - {_DEPRECATED_FSYNC_WARNING}:
             raise DriftSnapshotError("Git reported a diagnostic while reading snapshot inputs")
@@ -169,8 +173,16 @@ class _Objects:
                 raise DriftSnapshotError(f"Missing or invalid Git {kind}")
             sizes.append(int(size))
         self.remaining -= sum(sizes)
-        if self.remaining < 0 or max(sizes) > _MAX_OBJECT_BYTES:
-            raise DriftSnapshotError("Snapshot exceeds Git object byte budget")
+        if max(sizes) > _MAX_OBJECT_BYTES:
+            raise DriftSnapshotError(
+                f"Git {kind} exceeds single object byte budget of {_MAX_OBJECT_BYTES} bytes. "
+                "Reduce the oversized object before repeating capture"
+            )
+        if self.remaining < 0:
+            raise DriftSnapshotError(
+                f"Snapshot exceeds Git object byte budget of {_MAX_BYTES} bytes. "
+                "Review full-tree capacity before repeating capture"
+            )
         start = 0
         while start < len(ids):
             end, total = start + 1, sizes[start]
@@ -213,7 +225,10 @@ class _Objects:
                 while offset < len(raw):
                     count += 1
                     if count > _MAX_ENTRIES:
-                        raise DriftSnapshotError("Snapshot exceeds Git tree entry budget")
+                        raise DriftSnapshotError(
+                            f"Snapshot exceeds Git tree entry budget of {_MAX_ENTRIES} entries. "
+                            "Review full-tree capacity before repeating capture"
+                        )
                     separator = raw.index(b"\0", offset)
                     mode, _, name = raw[offset:separator].partition(b" ")
                     offset = separator + 1 + len(sha) // 2
@@ -308,12 +323,18 @@ def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dic
                 break
             entries[key] = entry
             if len(entries) > _MAX_ENTRIES:
-                raise DriftSnapshotError("Accepted tree exceeds entry budget")
+                raise DriftSnapshotError(
+                    f"Accepted tree exceeds entry budget of {_MAX_ENTRIES} entries. "
+                    "Review the combined source and control tree"
+                )
             entry = entry.rpartition("/")[0]
         data = policy[path] if path in controls else (root / path).read_bytes()
         remaining -= len(data)
         if remaining < 0:
-            raise DriftSnapshotError("Accepted tree exceeds byte budget")
+            raise DriftSnapshotError(
+                f"Accepted tree exceeds byte budget of {_MAX_BYTES} bytes. "
+                "Review the combined source and control tree"
+            )
         _write(overlay, path, data)
     _verify_tree(overlay, effective)
     return overlay, effective
@@ -406,13 +427,14 @@ class _NodeRuntime:
 class _ExtractorHost(_PrivateHost):
     """Grant only the prepared extractors for the current source root."""
 
-    def __init__(self, work, env, host, handles, source, tree, node_runtime: _NodeRuntime | None):
+    def __init__(self, work, env, host, handles, source, tree, node_runtime, plan):
         super().__init__(work, env)
         self.host = host
         self.source = str(source)
         self.tree = tree
         self.handles = handles
         self.node_runtime = node_runtime
+        self.plan = plan
 
     def run(self, args, **options):
         for handle in self.handles:
@@ -438,7 +460,10 @@ class _ExtractorHost(_PrivateHost):
                     args = [args[0], "--permission", *(f"--allow-fs-read={path}" for path in roots),
                             *args[1:]]
                 options.update(cwd=self.work, env=dict(self.environ))
-                return self.host.run(args, **options)
+                if probe:
+                    options["timeout"] = min(options["timeout"], self.plan.budget.remaining())
+                    return self.host.run(args, **options)
+                return self.plan.run(self.host, handle.language, args, options)
         raise HostCapabilityError("Only pinned drift helpers may run")
 
 
@@ -469,18 +494,17 @@ def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
             raise DriftSnapshotError("Expected an independent prepared Node runtime")
 
 
-def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime) -> DriftSource:
-    operation_handles = []
-    languages = {language for language, files in snapshot.files_by_language.items() if files}
-    for language in required_helper_languages(snapshot, EXTRACTOR_REGISTRY):
-        if language not in helpers:
-            raise DriftSnapshotError(f"Missing trusted prepared {language} helper")
-        operation_handles.append(helpers[language])
-    if any("," in path for path in snapshot.language_paths("typescript")):
-        raise DriftSnapshotError("TypeScript helper cannot safely address a comma-containing path")
+def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components,
+               node_runtime, budget: CaptureBudget) -> DriftSource:
+    budget.remaining()
+    plan = ExtractionPlan(snapshot, helpers, budget)
+    languages = plan.languages
+    operation_handles = [helpers[key] for key in plan.chunks if key in languages]
+    extractor = _ExtractorHost(work, env, host, operation_handles, snapshot.root, tree,
+                               node_runtime, plan)
     with (
         prepared_helper_operation(snapshot.root, operation_handles),
-        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root, tree, node_runtime)),
+        using_host(extractor),
     ):
         captured = analysis_capture.capture_analysis(
             EXTRACTOR_REGISTRY, source_root=snapshot.root, languages=languages,
@@ -492,33 +516,32 @@ def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, c
         for key, identity in captured.items():
             if components.setdefault(key, identity) != identity:
                 raise DriftSnapshotError("Analysis provider changed between snapshots")
+        budget.remaining()
         result = get_inventory_result(InventoryRequest(
             src_dir=snapshot.root, source_snapshot=snapshot, include_tests=snapshot.include_tests,
+            only_files=([p for key in sorted(languages) for p in snapshot.language_paths(key)]
+                        if plan.blocked else None),
             include_plugins=False, cache_options=None,
             deep=True, include_empty=True, capture_path_outcomes=True,
             capture_data_effect_observations=True, capture_import_observations=True,
         ))
-    if (result.failed or result.plugin_components or result.producer_plugin_components
+    if not plan.timeouts:
+        budget.remaining()
+    if (result.plugin_components or result.producer_plugin_components
             or result.extractor_registry != EXTRACTOR_REGISTRY or result.cache_stats is not None
             or result.source_snapshot is not snapshot or not result.analysis_components
             or any(captured.get(key) != value for key, value in result.analysis_components.items())
-            or any(result.statuses[key].state != "ok" or result.statuses[key].message
-                   for key in languages)
-            or result.path_outcomes.keys() != set(snapshot.all_source_paths)
-            or not result.inventory.keys() <= result.path_outcomes.keys()):
+            or not (result.path_outcomes.keys() | result.inventory.keys())
+            <= set(snapshot.all_source_paths)):
         raise DriftSnapshotError("Incomplete or inconsistent source extraction")
-    for path, row in result.path_outcomes.items():
-        state = row["extraction_state"]
-        if state not in {"extracted", "no-documentable-content"} or (
-            state == "extracted" and path not in result.inventory
-        ):
-            raise DriftSnapshotError("Incomplete source extraction for selected file")
-    return DriftSource(snapshot, result)
+    result, admission = plan.reconcile(result)
+    return DriftSource(snapshot, result, admission)
 
 
 def _capture(
     repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
     source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
+    required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget,
 ) -> tuple[DriftSnapshots, _NodeRuntime | None]:
     _validate_providers(repository)
     helpers = {}
@@ -537,13 +560,17 @@ def _capture(
         if (not isinstance(sha, str) or not _OID.fullmatch(sha)
                 or len(sha) != len(selection.base_sha) or not sha.strip("0")):
             raise DriftSnapshotError("Expected full, compatible Git commit identities")
-    objects = _Objects(repository, work, env, policy_sha, host)
+    specs = tuple(sorted({_safe_diff_path(path) for path in required_specs}))
+    objects = _Objects(repository, work, env, policy_sha, host, budget)
     policy_ids = {
         path: oid for path, oid in objects.tree(policy_sha).items()
         if path in required or _control(path, prefix, selection_path)
     }
     if not required.issubset(policy_ids):
-        raise DriftSnapshotError("Missing required accepted policy input")
+        raise DriftSnapshotError(
+            f"Missing required accepted policy input {min(required - policy_ids.keys())!r}. "
+            "Restore the accepted policy or review its configured path"
+        )
     content = objects.read("blob", list(policy_ids.values()))
     policy = dict(zip(policy_ids, content, strict=True))
     digest = sha256_digest(compact_bytes({path: sha256_digest(data) for path, data in policy.items()}))
@@ -563,16 +590,29 @@ def _capture(
         node_runtime = _NodeRuntime.capture(Path(helpers["typescript"].runtime_executables["node"]))
 
     def analyze(endpoint: _Trees) -> DriftEndpoint:
+        def require_complete(outcomes):
+            if not allow_partial:
+                for path, item in outcomes.items():
+                    if not item.complete:
+                        raise DriftSnapshotError(
+                            f"{endpoint.sha} {path!r}: {item.reason}. {item.recovery}"
+                        )
+
         def collect(snapshot: SourceSnapshot) -> DriftSource:
             tree = next((root for root in trees if root / source_root == snapshot.root), None)
             if tree is None:
                 raise DriftSnapshotError("Unbound source tree")
-            return _inventory(snapshot, tree, helpers, host, work, env, components, node_runtime)
+            source = _inventory(snapshot, tree, helpers, host, work, env, components,
+                                node_runtime, budget)
+            require_complete(source.admission.paths)
+            return source
 
+        inputs = spec_outcomes(endpoint.root, trees[endpoint.root], specs)
+        require_complete(inputs)
         accepted = collect(endpoint.accepted)
         proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
         return DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
-                             endpoint.changed_controls)
+                             endpoint.changed_controls, inputs)
 
     base, head = map(analyze, endpoints)
     provider_inputs = {
@@ -596,6 +636,16 @@ def _checked_inputs():
         yield
     except DriftSnapshotError:
         raise
+    except (SourceSelectionError, SourceSnapshotError) as exc:
+        raise DriftSnapshotError(
+            f"{exc.field}: {exc.message}. Correct the source selection or review a narrower scope"
+        ) from exc
+    except TimeoutError as exc:
+        raise DriftSnapshotError(f"{exc}. Repeat within an approved job budget") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise DriftSnapshotError(
+            "Git snapshot read timed out. Check the 30s command limit and approved job budget"
+        ) from exc
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, MemoryError,
             subprocess.SubprocessError) as exc:
         raise DriftSnapshotError("Cannot verify all drift snapshot inputs") from exc
@@ -612,19 +662,28 @@ def open_drift_snapshots(
     include_tests: tuple[str, ...] = (),
     trusted_helpers: tuple[PreparedHelperHandle, ...] = (),
     scratch_parent: Path | None = None,
+    required_specs: tuple[str, ...] = (),
+    allow_partial: bool = False,
+    timeout_seconds: float | None = None,
 ) -> Iterator[DriftSnapshots]:
     """Bind both complete endpoint trees and an independently accepted policy.
 
     Explicit policy paths are required, repository-relative opaque inputs.
     Selection paths are relative to the selected source root. The accepted
     controls always come from policy_sha, even for an endpoint that edits them.
+    Required specs are repository-relative paths checked on both endpoints.
+    With allow_partial, consult each source's admission and the endpoint's specs
+    before interpreting missing records. The timeout covers both captures.
     Use the result only after a successful context exit verifies the trees.
     """
     with _checked_inputs():
         if not isinstance(selection, GitRangeSelection):
             raise DriftSnapshotError("Expected a resolved Git range")
-        if isinstance(policy_paths, (str, bytes)) or isinstance(include_tests, (str, bytes)):
-            raise DriftSnapshotError("Expected policy paths and test languages as collections")
+        if any(isinstance(v, (str, bytes)) for v in (policy_paths, include_tests, required_specs)):
+            raise DriftSnapshotError("Expected policy paths, specs and test languages as collections")
+        if type(allow_partial) is not bool:
+            raise DriftSnapshotError("Expected a boolean partial capture policy")
+        budget = CaptureBudget(timeout_seconds)
         trusted_helpers = tuple(trusted_helpers)
         include_tests = tuple(include_tests)
         if any(not isinstance(handle, PreparedHelperHandle) for handle in trusted_helpers):
@@ -654,6 +713,7 @@ def open_drift_snapshots(
                 result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
+                    tuple(required_specs), allow_partial, budget,
                 )
             yield result
             with _checked_inputs():
