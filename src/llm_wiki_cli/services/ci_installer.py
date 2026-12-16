@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes, ensure_guarded_directory
 from llm_wiki_engine.io import first_unsafe_path_component
 from .publication_config import (
@@ -319,7 +321,10 @@ def is_unmodified_managed_workflow(
     match = _MANAGED_HEADER_RE.match(text)
     if match is None:
         return False
-    if workflow_path is not None and match.group(1) != _WORKFLOW_SCHEMAS.get(workflow_path):
+    if (
+        workflow_path is not None
+        and match.group(1) != _WORKFLOW_SCHEMAS.get(workflow_path)
+    ):
         return False
     body = text[match.end() :].encode("utf-8")
     actual = hashlib.sha256(body).hexdigest()
@@ -421,10 +426,13 @@ def install_drift_ci_workflow(
     root = _project_root(project_root)
     _validate_managed_wiki_roots(root, source_path, wiki_path)
     body = _DRIFT_CALLER_TEMPLATE.replace("__PROVIDER_SHA__", canonical_ref)
-    if source_path != ".":
-        body = body.replace("          src-dir: .\n", f"          src-dir: {json.dumps(source_path, ensure_ascii=False)}\n")
-    if wiki_path != "docs/llm_wiki":
-        body = body.replace("          wiki-dir: docs/llm_wiki\n", f"          wiki-dir: {json.dumps(wiki_path, ensure_ascii=False)}\n")
+    for key, default, path in (
+        ("src-dir", ".", source_path),
+        ("wiki-dir", "docs/llm_wiki", wiki_path),
+    ):
+        if path != default:
+            value = yaml.safe_dump(path, default_style='"', width=10 * len(path) + 2)
+            body = body.replace(f"          {key}: {default}\n", f"          {key}: {value}")
     return _install_workflow(
         root,
         DRIFT_WORKFLOW_PATH,

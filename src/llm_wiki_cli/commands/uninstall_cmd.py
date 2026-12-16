@@ -59,6 +59,12 @@ RUNTIME_ARTIFACTS = [
     ".git/llm-wiki-sync.log",
 ]
 
+_MANAGED_CI_WORKFLOWS = (
+    MANAGED_WORKFLOW_PATH,
+    DOCUMENTATION_WORKFLOW_PATH,
+    DRIFT_WORKFLOW_PATH,
+)
+
 
 class UnsafeUninstallPathError(ValueError):
     """Raised when an uninstall-owned path could escape the project tree."""
@@ -806,13 +812,6 @@ def _remove_ci_workflow(
             return 0
         print(f"  REMOVED: {display_project_path(path)}")
     return 1
-
-
-_MANAGED_CI_WORKFLOWS = (
-    MANAGED_WORKFLOW_PATH,
-    DOCUMENTATION_WORKFLOW_PATH,
-    DRIFT_WORKFLOW_PATH,
-)
 
 
 def run(args):

@@ -67,12 +67,18 @@ def run(args) -> None:
                         "locally edited and unmanaged workflows."
                     )
                 result = install_drift_ci_workflow(
-                    action_ref=args.action_ref, src_dir=source, wiki_dir=wiki, dry_run=dry_run
+                    action_ref=args.action_ref,
+                    src_dir=source,
+                    wiki_dir=wiki,
+                    dry_run=dry_run,
                 )
             else:
                 result = install_ci_workflow(
-                    action_ref=args.action_ref, src_dir=source, wiki_dir=wiki,
-                    dry_run=dry_run, force=force,
+                    action_ref=args.action_ref,
+                    src_dir=source,
+                    wiki_dir=wiki,
+                    dry_run=dry_run,
+                    force=force,
                 )
     except InstallCiError as exc:
         print(f"Error: {exc}", file=sys.stderr)

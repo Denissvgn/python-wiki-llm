@@ -808,7 +808,7 @@ def test_drift_profile_installs_the_reviewed_caller_and_preserves_integrity(tmp_
 def test_drift_cli_previews_a_root_change_and_validates_disappeared_roots(
     tmp_path, monkeypatch, capsys
 ):
-    source = "source tree"
+    source = "source tree 🧪"
     wiki = "project docs/wiki"
     root = _managed_project(tmp_path, src_dir=source, wiki_dir=wiki)
     default_wiki = root / "docs/llm_wiki"
@@ -819,8 +819,16 @@ def test_drift_cli_previews_a_root_change_and_validates_disappeared_roots(
     original = target.read_bytes()
     monkeypatch.chdir(root)
     args = [
-        "llm-wiki", "install-ci", "--profile", "drift", "--action-ref", DRIFT_PROVIDER_REF,
-        "--src-dir", source, "--wiki-dir", wiki,
+        "llm-wiki",
+        "install-ci",
+        "--profile",
+        "drift",
+        "--action-ref",
+        DRIFT_PROVIDER_REF,
+        "--src-dir",
+        source,
+        "--wiki-dir",
+        wiki,
     ]
     monkeypatch.setattr(sys, "argv", args + ["--dry-run"])
 
