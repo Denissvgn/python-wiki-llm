@@ -142,7 +142,7 @@ def _pages(
     return tuple(pages)
 
 
-def _capture(
+def _capture_page_owners(
     source: DriftSource, scope: str, retained: frozenset[str], rule: str,
     collectors: list[Collector], rows: list[dict],
 ) -> EndpointOwnership:
@@ -200,9 +200,10 @@ def build_page_ownership(
     collectors: list[Collector] = []
     rows: list[dict] = []
     with using_pack(CODE_DOCS_PACK):
-        base = _capture(snapshots.base.accepted, "base", retained_paths, rule, collectors, rows)
-        head = _capture(snapshots.head.accepted, "head", retained_paths.union(base.pages),
-                        rule, collectors, rows)
+        base = _capture_page_owners(snapshots.base.accepted, "base", retained_paths, rule, collectors, rows)
+        head = _capture_page_owners(
+            snapshots.head.accepted, "head", retained_paths.union(base.pages), rule, collectors, rows,
+        )
     changed = frozenset(
         source for source in base.pages.keys() | head.pages.keys()
         if _destinations(base.pages.get(source, ())) != _destinations(head.pages.get(source, ()))
