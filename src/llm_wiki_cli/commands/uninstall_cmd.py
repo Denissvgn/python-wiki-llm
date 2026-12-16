@@ -8,6 +8,7 @@ from pathlib import Path
 from ..config import DEFAULT_WIKI_DIR, get_agent_config_path, validate_path
 from ..services.ci_installer import (
     DOCUMENTATION_WORKFLOW_PATH,
+    DRIFT_WORKFLOW_PATH,
     MANAGED_WORKFLOW_PATH,
     is_unmodified_managed_workflow,
 )
@@ -350,7 +351,7 @@ def _preflight_wiki_removal(
     }
     protected_paths = {
         *protected_roots,
-        Path(MANAGED_WORKFLOW_PATH).absolute(),
+        *(path.absolute() for path in _MANAGED_CI_WORKFLOWS),
         *(Path(filename).absolute() for filename in AGENT_SCHEMA_FILES),
     }
 
@@ -807,6 +808,13 @@ def _remove_ci_workflow(
     return 1
 
 
+_MANAGED_CI_WORKFLOWS = (
+    MANAGED_WORKFLOW_PATH,
+    DOCUMENTATION_WORKFLOW_PATH,
+    DRIFT_WORKFLOW_PATH,
+)
+
+
 def run(args):
     wiki_dir_arg = getattr(args, "wiki_dir", DEFAULT_WIKI_DIR)
     validate_path(str(wiki_dir_arg), "--wiki-dir")
@@ -830,10 +838,7 @@ def run(args):
             wiki_removal=wiki_plan.removable,
             preserved_reference_roots=preserved_reference_roots,
         )
-        ci_plans = [
-            _preflight_ci_workflow(path)
-            for path in (MANAGED_WORKFLOW_PATH, DOCUMENTATION_WORKFLOW_PATH)
-        ]
+        ci_plans = [_preflight_ci_workflow(path) for path in _MANAGED_CI_WORKFLOWS]
     except (
         ManagedSchemaBlockError,
         ManagedSchemaPathError,

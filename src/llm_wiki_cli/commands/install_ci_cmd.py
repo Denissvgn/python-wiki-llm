@@ -9,6 +9,7 @@ from ..services.ci_installer import (
     InstallCiError,
     install_ci_workflow,
     install_documentation_ci_workflow,
+    install_drift_ci_workflow,
 )
 from ..services.publication_config import PUBLICATION_CONFIG_PATH
 
@@ -23,7 +24,7 @@ def run(args) -> None:
         if profile == "documentation":
             if getattr(args, "wiki_dir", DEFAULT_WIKI_DIR) != DEFAULT_WIKI_DIR:
                 raise InstallCiError(
-                    "--wiki-dir applies to the integrity profile; set architecture.root in --config"
+                    "For the documentation profile, set architecture.root in --config"
                 )
             result = install_documentation_ci_workflow(
                 action_ref=args.action_ref,
@@ -57,16 +58,33 @@ def run(args) -> None:
                 raise InstallCiError(
                     "Publication options require --profile documentation"
                 )
-            result = install_ci_workflow(
-                action_ref=args.action_ref,
-                src_dir="." if src_dir is None else src_dir,
-                dry_run=dry_run,
-                force=force,
-                wiki_dir=getattr(args, "wiki_dir", DEFAULT_WIKI_DIR),
-            )
+            source = "." if src_dir is None else src_dir
+            wiki = getattr(args, "wiki_dir", DEFAULT_WIKI_DIR)
+            if profile == "drift":
+                if force:
+                    raise InstallCiError(
+                        "Remove --force for the drift profile. The installer preserves "
+                        "locally edited and unmanaged workflows."
+                    )
+                result = install_drift_ci_workflow(
+                    action_ref=args.action_ref, src_dir=source, wiki_dir=wiki, dry_run=dry_run
+                )
+            else:
+                result = install_ci_workflow(
+                    action_ref=args.action_ref, src_dir=source, wiki_dir=wiki,
+                    dry_run=dry_run, force=force,
+                )
     except InstallCiError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
+
+    if profile == "drift":
+        print(f"Drift roots are --src-dir {source!r} and --wiki-dir {wiki!r}.")
+        print(f"Pinned reusable action commit: {result.action_ref}")
+        print(
+            "The drift job is advisory and reports incomplete while analysis is unavailable. "
+            "Use a protected workflow definition targeting main."
+        )
 
     if result.operation == "unchanged":
         print(f"CI workflow is already current: {result.path}")
@@ -80,7 +98,8 @@ def run(args) -> None:
 
     completed = "Created" if result.operation == "create" else "Updated"
     print(f"{completed} LLM Wiki {profile} workflow: {result.path}")
-    print(f"Pinned reusable action commit: {result.action_ref}")
+    if profile != "drift":
+        print(f"Pinned reusable action commit: {result.action_ref}")
 
 
 __all__ = ["run"]

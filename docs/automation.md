@@ -45,6 +45,32 @@ its declared edit location. See the
 [candidate action](../integrations/wiki-candidate/README.md) for direct use,
 policy inputs and artifact outputs.
 
+## Preview the read-only drift workflow
+
+The optional `drift` profile verifies which Git revisions a pull request or
+merge queue run would compare against `main`. **The pinned Action returns
+`incomplete` and exits with code 2 even when the revisions are valid.**
+It cannot yet determine architectural drift. Leave this job out of required
+checks and keep the [full integrity gate](#install-the-full-integrity-gate)
+for blocking validation.
+
+From a project with an initialized managed wiki, preview the workflow using
+the supported provider commit.
+
+```bash
+llm-wiki install-ci --profile drift \
+  --action-ref 23481c67d91b0a699476e58591dde1a162c8ab37 --dry-run
+```
+
+Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit
+`--dry-run` to write `.github/workflows/llm-wiki-drift.yml` locally.
+Installing the same profile again preserves an unchanged file. If the file
+contains local edits or belongs to another workflow, the installer stops.
+The drift profile does not accept `--force`.
+
+The job uses read-only repository access. Protect the workflow definition
+and target branch so pull requests cannot choose their own policy.
+
 ## Install the full integrity gate
 
 After `bootstrap` has created a managed wiki, install its dedicated workflow:
