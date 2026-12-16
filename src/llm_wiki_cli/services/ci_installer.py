@@ -428,7 +428,7 @@ def install_drift_ci_workflow(
     body = _DRIFT_CALLER_TEMPLATE.replace("__PROVIDER_SHA__", canonical_ref)
     for key, default, path in (
         ("src-dir", ".", source_path),
-        ("wiki-dir", "docs/llm_wiki", wiki_path),
+        ("wiki-dir", DEFAULT_LAYOUT.wiki_dir, wiki_path),
     ):
         if path != default:
             value = yaml.safe_dump(path, default_style='"', width=10 * len(path) + 2)
