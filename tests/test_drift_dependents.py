@@ -1,0 +1,199 @@
+"""Both accepted graphs contribute candidates even when the head has lost a provider."""
+
+from dataclasses import replace
+
+import pytest
+
+from llm_wiki_cli.services import drift_reachability as reach
+from llm_wiki_cli.services.drift_dependents import _links, discover_dependents
+from llm_wiki_cli.services.drift_evidence import Collector
+from llm_wiki_cli.services.entrypoints import build_flow, get_entry_points
+from llm_wiki_cli.services.extraction_service import resolve_call_edges
+from tests.test_drift_reachability import _pair, _report
+
+
+def test_reverse_reexports_cycle_and_unchanged_consumers(tmp_path):
+    before = {
+        "provider.py": "class Token: pass\n",
+        "api/__init__.py": "from .alias import Name\n",
+        "api/alias.py": "from provider import Token as Name\n",
+        "client.py": "from api import Name\nimport other\n",
+        "other.py": "import client\n",
+        "unrelated.py": "class Token: pass\n",
+    }
+    with _pair(tmp_path / "repo", before, {"provider.py": "class Token: value = 2\n"}) as pair:
+        # Discovery must never fall back to a later worktree.
+        (tmp_path / "repo/client.py").write_text("pass\n")
+        result = discover_dependents(pair)
+    assert result.evidence.complete and not result.evidence.changes
+    assert result.base.paths == result.head.paths == before.keys() - {"unrelated.py"}
+
+
+def test_removed_provider_reaches_surviving_importers_on_both_sides(tmp_path):
+    before = {"old.py": "class Token: pass\n", "alias.py": "from old import Token\n",
+              "user.py": "import alias\n", "app.py": "import user\n"}
+    with _pair(tmp_path / "repo", before, {"old.py": None}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert result.base.paths == before.keys()
+    assert result.head.paths == before.keys() - {"old.py"}
+    assert _report(result)["exit_code"] == 2
+    assert any(row["source"] == "head/bindings" and row["reason"] == "Unresolved imports"
+               for row in result.evidence.coverage)
+
+
+def test_move_and_changed_importer_keep_their_own_consumers(tmp_path):
+    before = {"old.py": "class Token: pass\n", "alias.py": "from old import Token\n",
+              "client.py": "import alias\n", "user.py": "import client\n",
+              "elsewhere.py": "class Token: pass\n"}
+    changes = {"old.py": None, "new.py": before["old.py"], "alias.py": "from new import Token\n"}
+    with _pair(tmp_path / "repo", before, changes) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete
+    assert result.base.paths == {"old.py", "alias.py", "client.py", "user.py"}
+    assert result.head.paths == {"new.py", "alias.py", "client.py", "user.py"}
+
+
+def test_retargeted_import_updates_both_inbound_tables_without_other_clients(tmp_path):
+    before = {"first.py": "class Token: pass\n", "second.py": "class Token: pass\n",
+              "alias.py": "from first import Token\n", "user.py": "import alias\n",
+              "other.py": "import first\nimport second\n"}
+    with _pair(tmp_path / "repo", before, {"alias.py": "from second import Token\n"}) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete
+    assert result.base.paths == result.head.paths == before.keys() - {"other.py"}
+
+
+def test_only_last_root_reaches_a_leaf_beyond_both_displays(tmp_path):
+    names = [f"entry{i:03}" for i in range(101)]
+    app = (f"from leaf import run\n__all__ = {names!r}\n"
+           + "".join(f"def {name}(): pass\n" for name in names[:-1])
+           + f"def {names[-1]}(): f0()\n"
+           + "".join(f"def f{i}(): f{i+1}()\n" for i in range(12))
+           + "def f12(): run()\n")
+    with _pair(tmp_path / "repo", {"app.py": app, "leaf.py": "def run(): return 1\n"},
+               {"leaf.py": "def run(): return 2\n"}) as pair:
+        inventory = pair.head.accepted.inventory.inventory
+        entry = get_entry_points(inventory, include_plugins=False)[-1]
+        trace = build_flow(entry, resolve_call_edges(inventory))
+        assert trace["truncated"] and not any(step["file"] == "leaf.py" for step in trace["steps"])
+        result = discover_dependents(pair, rule="flow", seeds=["leaf.py"])
+    for side in (result.base, result.head):
+        assert len(side.entries) == 101
+        assert [e.owner for e in side.flows] == [("app.py", names[-1])]
+    assert _report(result)["decision_digest"] == _report(result, diagram=1)["decision_digest"]
+
+
+def test_unchanged_owner_seed_and_global_fallback(tmp_path):
+    before = {"lib.py": "def run(): pass\n",
+              "app.py": 'from lib import run\n__all__ = ["start"]\ndef start(): run()\n',
+              "other.py": '__all__ = ["run"]\ndef run(): pass\n'}
+    with _pair(tmp_path / "repo", before, {"notes.md": "unrelated\n"}) as pair:
+        assert not discover_dependents(pair).base.paths
+        owners = discover_dependents(pair, seeds=iter(["lib.py"]))
+        global_change = discover_dependents(pair, seeds=["contracts/api.json"])
+        for bad in ("lib.py", ["../outside.py"]):
+            with pytest.raises(ValueError):
+                discover_dependents(pair, seeds=bad)
+    assert owners.evidence.complete
+    for side in (owners.base, owners.head):
+        assert side.paths == {"lib.py", "app.py"}
+        assert [root.owner for root in side.flows] == [("app.py", "start")]
+    for side in (global_change.base, global_change.head):
+        assert side.paths == before.keys()
+        assert len(side.flows) == 2
+
+
+@pytest.mark.parametrize("path", ["poetry.lock", ".gitignore", "setup.py"])
+def test_changed_global_input_expands_to_all_accepted_sources(tmp_path, path):
+    with _pair(tmp_path / "repo", {"a.py": "class A: pass\n", "b.py": "class B: pass\n"},
+               {path: "# updated\n"}) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete
+    assert {"a.py", "b.py"} <= result.base.paths & result.head.paths
+    assert any("expanded" in reason for reason in result.evidence.limitations)
+
+
+def test_ambiguous_providers_preserve_all_candidates(tmp_path):
+    before = {
+        "one/pyproject.toml": '[project]\nname="one"\n',
+        "two/pyproject.toml": '[project]\nname="two"\n',
+        "one/shared/client.py": "class Token: pass\n",
+        "two/shared/client.py": "class Token: pass\n",
+        "api.py": "import shared.client\n", "consumer.py": "import api\n",
+    }
+    with _pair(tmp_path / "repo", before, {"one/shared/client.py": "class Token: value = 2\n"}) as pair:
+        result = discover_dependents(pair)
+    assert not result.evidence.complete
+    assert {"api.py", "consumer.py", "one/shared/client.py", "two/shared/client.py"} <= result.head.paths
+    assert any(row["reason"] == "Ambiguous import providers" for row in result.evidence.coverage)
+
+
+def test_exhausted_binding_budget_retains_candidates_and_exposes_gap(tmp_path):
+    before = {"lib.py": "def value(): pass\n", "app.py": "import lib\n",
+              "consumer.py": "import app\n"}
+    with _pair(tmp_path / "repo", before, {"lib.py": "def value(): return 1\n"}) as pair:
+        complete = discover_dependents(pair, limits=reach.GraphLimits(edges=2))
+        partial = discover_dependents(pair, limits=reach.GraphLimits(edges=1))
+    assert complete.evidence.complete and not partial.evidence.complete
+    assert partial.head.paths == complete.head.paths == before.keys()
+    gaps = [row for row in partial.evidence.coverage if row["status"] != "complete"]
+    assert {row["source"] for row in gaps} == {"base/bindings", "head/bindings"}
+    assert all(row["emitted"] == 1 and row["unknown"] and row["recovery"] for row in gaps)
+
+
+def test_incomplete_capture_preserves_known_candidates(tmp_path):
+    before = {"broken.py": "pass\n", "lib.py": "def run(): pass\n",
+              "app.py": 'from lib import run\n__all__ = ["start"]\ndef start(): run()\n'}
+    with _pair(tmp_path / "repo", before, {"broken.py": "def (", "lib.py": "def run(): return 1\n"},
+               allow_partial=True) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert result.head.paths == before.keys()
+    assert [root.owner for root in result.head.flows] == [("app.py", "start")]
+    assert _report(result, findings=True)["exit_code"] == 2
+
+
+def test_runtime_module_resolution_keeps_candidate_and_unknown_count(tmp_path):
+    before = {"lib.py": "def run(): pass\n",
+              "user.py": "from importlib import import_module as load\nservice = load(name)\n"}
+    with _pair(tmp_path / "repo", before, {"lib.py": "def run(): return 1\n"}) as pair:
+        result = discover_dependents(pair)
+    assert result.head.paths == result.base.paths == before.keys()
+    gaps = [row for row in result.evidence.coverage if row["source"].endswith("/bindings")]
+    assert len(gaps) == 2
+    assert all(row["unknown"] and row["reason"] == "Runtime imports" for row in gaps)
+
+
+def test_missing_call_observation_keeps_candidate_and_reports_omission(tmp_path, monkeypatch):
+    before = {"lib.py": "def run(): pass\n",
+              "app.py": 'from lib import run\n__all__ = ["start"]\ndef start(): run()\n'}
+    original = reach.resolve_call_observations
+
+    def omit(inventory):
+        response = original(inventory)
+        response["observations"].pop()
+        response["coverage"].update(omitted=1, emitted=0, truncated=True)
+        return response
+
+    with _pair(tmp_path / "repo", before, {"lib.py": "def run(): return 1\n"}) as pair:
+        monkeypatch.setattr(reach, "resolve_call_observations", omit)
+        result = discover_dependents(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    assert [root.owner for root in result.head.flows] == [("app.py", "start")]
+    gaps = [row for row in result.evidence.coverage if row["status"] != "complete"]
+    assert {row["source"] for row in gaps} == {"base/edges", "head/edges"}
+    assert all(row["omitted"] == 1 for row in gaps)
+
+
+def test_receiver_links_are_bidirectional_and_orphans_are_incomplete(tmp_path):
+    with _pair(tmp_path / "repo", {"a.py": "pass\n"}, {"a.py": "# changed\n"}) as pair:
+        source = pair.base.accepted
+        inventory = {
+            "type.go": {"language": "go", "classes": [
+                {"name": "Token", "methods": [{"name": "Run", "source_file": "run.go"}]},
+            ]},
+            "run.go": {"language": "go", "functions": [{"name": "Greet", "receiver": "Missing"}]},
+        }
+        synthetic = replace(source, inventory=replace(source.inventory, inventory=inventory))
+        links, row = _links(synthetic, Collector("dependency-resolution", "base"), "test", 10)
+    assert links == {("run.go", "type.go"), ("type.go", "run.go")}
+    assert row["status"] == "partial" and row["reason"] == "Unattached Go receiver"
