@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from urllib.parse import unquote
 
 from llm_wiki_engine.knowledge_evidence import hash_json
 from llm_wiki_engine.markdown_sections import (
@@ -21,7 +24,8 @@ from llm_wiki_engine.markdown_sections import (
     split_table_row,
 )
 from llm_wiki_engine.section_ownership import SectionOwnership, classify_section_ownership
-from llm_wiki_engine.wiki_media import mask_fenced_code_blocks, mask_markdown_code
+from llm_wiki_engine.validation import portable_path_key
+from llm_wiki_engine.wiki_media import mask_markdown_code
 from llm_wiki_engine.wiki_surface import PageKind
 
 
@@ -53,6 +57,7 @@ class SectionDifference:
     # Keep only structural commitments, never authored cell contents.
     obsolete_rows: tuple[str, ...] = ()
     row_delta: _RowDelta | None = None
+    row_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -184,8 +189,19 @@ def _comparison_attribution(
                      else "Unattributed Description cell in a retired row")
 
 
+def infrastructure_adapter_headings(rendered: str) -> frozenset[str]:
+    """Only an independently rendered source can establish adapter ownership."""
+    header = rendered.partition("\n## ")[0]
+    if re.search(r"^\*\*Format:\*\* `github_action`$", header, re.M):
+        known = {"inputs", "runtime", "steps", "action references", "image", "entry points"}
+        return frozenset(line[3:].casefold() for line in rendered.splitlines()
+                         if line.startswith("## ") and line[3:].casefold() in known)
+    return frozenset()
+
+
 def _comparison_page(
     markdown: str, kind: PageKind, locator: str, excluded: frozenset[str], gaps: set[str],
+    adapter: frozenset[str] = frozenset(),
 ) -> _ComparedPage:
     document = parse_markdown_document(markdown, locator)
     sections: dict[str, list[_ComparedSection]] = defaultdict(list)
@@ -214,6 +230,8 @@ def _comparison_page(
         # Classify the policy name once per occurrence. Ordinarily the
         # classifier deliberately marks later duplicates UNKNOWN.
         ownership = classify_section_ownership(kind, section, canonical_occurrence=1)
+        if key in adapter:
+            ownership = SectionOwnership.GENERATED
         if ownership not in _OWNED:
             custom.append(section)
             bare = re.sub(r"<!--.*?(?:-->|\Z)", "", section.title).strip()
@@ -241,6 +259,33 @@ class _RetiredEntry:
     authored: bool = False
     table: int = 0
     line: int = -1
+    destination: str | None = None
+
+
+def _comparison_links(markdown: str) -> list[_RetiredEntry]:
+    """Track local page destinations inside rendered list items, including nested lists."""
+    if "[" not in markdown:
+        return []
+    from markdown_it import MarkdownIt
+
+    entries = []
+    items: list[int] = []
+    for token in MarkdownIt("commonmark").enable("table").parse(markdown):
+        if token.type == "list_item_open" and token.map:
+            items.append(token.map[0])
+        elif token.type == "list_item_close":
+            items.pop()
+        elif items and token.type == "inline":
+            for child in token.children or ():
+                if child.type != "link_open":
+                    continue
+                href = str(child.attrGet("href") or "")
+                path = unquote(href.split("#", 1)[0].split("?", 1)[0])
+                if path.endswith(".md") and not path.startswith("/") and ":" not in path:
+                    destination = posixpath.normpath(path)
+                    entries.append(_RetiredEntry(hash_json(["link", destination]), line=items[-1],
+                                                 destination=portable_path_key(destination)))
+    return entries
 
 
 def _comparison_tables(markdown: str) -> dict[int, list[tuple[int, list[str]]]]:
@@ -274,26 +319,12 @@ def _comparison_entries(
     *, custom_gaps: set[str] | None = None,
 ) -> list[_RetiredEntry]:
     """Bind each row to its column names and the source heading's cell policy."""
-    lines = mask_fenced_code_blocks(section.body).split("\n")
     tables = _comparison_tables(section.body)
     policy = classify_section_ownership(kind, section, canonical_occurrence=1)
-    entries: list[_RetiredEntry] = []
+    entries = _comparison_links(section.body)
     table = 0
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        i += 1
-        # A generated reference remains identifiable beside unrelated prose.
-        # Keep the optional entry field. Module docstring summaries are prose.
-        link = re.match(r"^(?:[-*+]|\d+\.) +(\[[^]]+\]\([^)]+\.md\)(?: - entry: `[^`]+`)?)", line)
-        rows = tables.get(i - 1)
-        if link and not rows:
-            entries.append(_RetiredEntry(hash_json(["link", link[1]]), line=i - 1))
-            continue
-        if not rows:
-            continue
+    for rows in tables.values():
         headers = rows[0][1]
-        i = rows[-1][0] + 1
         schema = hash_json(headers)
         if custom_gaps is None:
             # Unknown headings must not decide which columns can be ignored.
@@ -317,7 +348,7 @@ def _comparison_entries(
             normalized = _comparison_row(kind, title, headers, row)
             entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, line_number))
     # Other projection types (graphs, etc.) still require a body match.
-    return entries or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
+    return sorted(entries, key=lambda e: e.line) or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
 
 
 def _row_delta(
@@ -329,10 +360,16 @@ def _row_delta(
         if any(e.line < 0 for e in entries):
             return None
         positions = {e.line for e in entries}
-        frame = [line for i, line in enumerate(section.body.rstrip().split("\n")) if i not in positions]
+        if len(positions) != len(entries):
+            return None
+        lines = section.body.rstrip().split("\n")
+        frame = [line for i, line in enumerate(lines) if i not in positions]
         # A row's position among the non-row lines identifies its containing
         # table or list even when the previous table has gained or lost rows.
-        rows = tuple(hash_json([e.line - i, e.digest]) for i, e in enumerate(entries))
+        # Retirement follows the destination. A partial repair also needs
+        # the surviving list labels and entry fields to be unchanged.
+        rows = tuple(hash_json([e.line - i, e.digest if e.table else lines[e.line]])
+                     for i, e in enumerate(entries))
         if len(set(rows)) != len(rows):
             return None
         return hash_json([section.heading_text, frame]), rows
@@ -438,10 +475,69 @@ def _comparison_retired(
     return differences
 
 
+def _index_row_differences(
+    reference: _ComparedSection | None, present: _ComparedSection | None,
+    omitted: frozenset[str], gaps: set[str],
+) -> list[SectionDifference]:
+    """Compare the known portion of one index section on a stable row identity."""
+    section = (reference or present)
+    assert section is not None
+    anchor = section.section
+
+    def rows(item: _ComparedSection | None) -> tuple[dict[str, list[str]], list[str], list[str]]:
+        values: dict[str, list[str]] = defaultdict(list)
+        order: list[str] = []
+        if item is None:
+            return {}, [], []
+        body = item.section.body
+        lines = body.rstrip().split("\n")
+        keys: dict[int, str] = {}
+        if anchor.title.casefold() == "surface overview":
+            for table in _comparison_tables(body).values():
+                for number, cells in table[1:]:
+                    keys[number] = cells[0].casefold()
+        else:
+            for entry in _comparison_links(body):
+                if entry.line in keys:
+                    gaps.add("Ambiguous index list item with multiple destinations")
+                if entry.destination:
+                    keys[entry.line] = entry.destination
+        for line, key in keys.items():
+            if key not in omitted:
+                values[key].append(lines[line])
+                order.append(key)
+        frame = [line for n, line in enumerate(lines) if n not in keys and line.strip()]
+        return values, order, frame
+
+    required, expected_order, expected_frame = rows(reference)
+    found, actual_order, actual_frame = rows(present)
+    differences = []
+    for key in sorted(required.keys() | found.keys()):
+        wanted, actual = required.get(key), found.get(key)
+        if wanted == actual:
+            continue
+        reason = "obsolete-row" if not wanted else "missing-row" if not actual else "stale-row"
+        differences.append(SectionDifference(
+            anchor.locator, anchor.heading_path, reason,
+            hash_json(wanted) if wanted else None, hash_json(actual) if actual else None, row_key=key,
+        ))
+    shared = required.keys() & found.keys()
+    if reference and present and (
+        expected_frame != actual_frame
+        or [k for k in expected_order if k in shared] != [k for k in actual_order if k in shared]
+    ):
+        differences.append(SectionDifference(
+            anchor.locator, anchor.heading_path, "stale-section",
+            hash_json([expected_frame, expected_order]), hash_json([actual_frame, actual_order]),
+        ))
+    return differences
+
+
 def compare_page(
     *, kind: PageKind, locator: str, expected: str, actual: str | None,
     excluded_headings: frozenset[str] = frozenset(), previous: str | None = None,
     previous_actual: str | None = None,
+    index_rows: Mapping[str, frozenset[str]] | None = None,
 ) -> PageComparison:
     """Compare two renderings without consulting the filesystem or manifests.
 
@@ -452,7 +548,8 @@ def compare_page(
     """
     gaps: set[str] = set()
     excluded = frozenset(heading.casefold() for heading in excluded_headings)
-    target = _comparison_page(expected, kind, locator, excluded, gaps)
+    adapter = infrastructure_adapter_headings(expected) if kind is PageKind.INFRASTRUCTURE else frozenset()
+    target = _comparison_page(expected, kind, locator, excluded, gaps, adapter)
     # A module can expose only its header when dependency maps are disabled.
     if not target.sections and not (kind is PageKind.MODULES and "**Path:** " in expected):
         gaps.add("Missing source-derived generated sections")
@@ -461,14 +558,16 @@ def compare_page(
         missing = SectionDifference(locator, (), "missing-page", digest, None)
         return PageComparison((missing,), tuple(sorted(gaps)))
 
-    observed = _comparison_page(actual, kind, locator, excluded, gaps)
+    observed = _comparison_page(actual, kind, locator, excluded, gaps, adapter)
     differences: list[SectionDifference] = []
     if observed.custom and previous_actual != actual and (
         previous_actual is not None or previous is not None and previous != expected
     ):
-        prior = (_comparison_page(previous, kind, locator, excluded, set())
+        prior_adapter = (infrastructure_adapter_headings(previous)
+                         if previous and kind is PageKind.INFRASTRUCTURE else adapter)
+        prior = (_comparison_page(previous, kind, locator, excluded, set(), prior_adapter)
                  if previous is not None and previous != expected else target)
-        baseline = (_comparison_page(previous_actual, kind, locator, excluded, set())
+        baseline = (_comparison_page(previous_actual, kind, locator, excluded, set(), prior_adapter)
                     if previous_actual is not None else None)
         differences.extend(_comparison_retired(kind, prior, baseline, target, observed, gaps))
     if target.header != observed.header:
@@ -489,6 +588,11 @@ def compare_page(
             # There is no unique reference for this heading.
             continue
         reference = wanted[0] if wanted else None
+        if kind is PageKind.INDEX and index_rows and key in index_rows and len(present) <= 1:
+            differences.extend(_index_row_differences(
+                reference, present[0] if present else None, index_rows[key], gaps,
+            ))
+            continue
         section = (reference or present[0]).section
         expected_hash = reference.digest if reference else None
         actual_hash = present[0].digest if present else None

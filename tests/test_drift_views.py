@@ -1,6 +1,7 @@
 """Global and graph view discovery on both committed trees."""
 
 from dataclasses import replace
+import random
 
 from llm_wiki_cli import api
 from llm_wiki_cli.services.change_selection import select_diff_range
@@ -9,7 +10,8 @@ from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_sections import RecordedOwnership, read_recorded_ownership
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_cli.services.drift_views import discover_views
-from llm_wiki_cli.services.extraction_service import get_call_graph
+from llm_wiki_cli.services.extraction_service import get_call_graph, get_inventory
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, collect_wiki_pages
 from tests.test_change_selection import git
 from tests.test_drift_reachability import _pair
@@ -20,6 +22,36 @@ def _program(entry="launch", modules="abc"):
     return ("".join(f"import {name}\n" for name in modules)
             + f"__all__ = ['{entry}']\ndef {entry}():\n"
             + "".join(f"    {name}.work()\n" for name in modules))
+
+
+def test_workflow_allocation_retains_every_owner_across_permutations(tmp_path):
+    for name in "abc":
+        _write(tmp_path, f"{name}.py", "def work(): pass\n")
+    for name, count in (("_prepare", 2), ("run_request", 3), ("_write", 2)):
+        for i in range(count):
+            _write(tmp_path, f"pkg{i}/{name}.py", _program(name))
+    for i in range(2):
+        _write(tmp_path, f"pkg{i}/engine.py", "import a, b, c\nclass Engine:\n"
+               "    def operation(self): a.work(); b.work(); c.work()\n")
+    _write(tmp_path, "same.py", _program("save") + "def _save(): a.work(); b.work(); c.work()\n")
+    _write(tmp_path, "other.py", _program("Save"))
+    _write(tmp_path, "single.py", _program("only"))
+    inventory = get_inventory(str(tmp_path), deep=True)
+    graph = get_call_graph(inventory)
+    assert len(graph) == len({portable_path_key(name) for name in graph}) == 13
+    assert {row["entry_module_path"] for row in graph.values()} == set(inventory) - {"a.py", "b.py", "c.py"}
+    assert {row["entry"] for row in graph.values() if row["entry_module_path"] == "same.py"} == {
+        "same.save", "same._save",
+    }
+    assert graph["only"]["entry"] == "single.only"
+    items = list(inventory.items())
+    assert get_call_graph(dict(reversed(items))) == graph
+    random.Random(239).shuffle(items)
+    assert get_call_graph(dict(items)) == graph
+    _write(tmp_path, "natural.py", _program(next(name for name in graph if name.startswith("save__"))))
+    reserved = get_call_graph(get_inventory(str(tmp_path), deep=True))
+    assert len(reserved) == len({portable_path_key(name) for name in reserved}) == 14
+    assert any(row["entry"] == f"natural.{name}" for name, row in reserved.items())
 
 
 def _discover(endpoint, affected, *, full=False, wiki="wiki", limits=LookupLimits()):
@@ -71,12 +103,15 @@ def test_overwritten_workflows_keep_both_owners_and_flow_ids_resolve_against_all
     base.update({"first.py": _program(), "second.py": _program()})
     with _pair(tmp_path / "repo", base, {"first.py": _program() + "# changed\n"}) as pair:
         side = discover_dependents(pair).head
-        assert len(get_call_graph(pair.head.accepted.inventory.inventory)) == 1
+        graph = get_call_graph(pair.head.accepted.inventory.inventory)
+        assert len(graph) == 2
         result = _discover(pair.head, side)
     assert not result.evidence.complete
-    assert {p.source for p in result.pages if p.path == "workflows/launch.md"} == {"first.py", "second.py"}
+    assert {p.path: p.source for p in result.pages if p.kind is PageKind.WORKFLOWS} == {
+        f"workflows/{name}.md": row["entry_module_path"] for name, row in graph.items()
+    }
     assert {p.path for p in result.pages if p.kind is PageKind.FLOWS} == {"flows/api-launch-first.md"}
-    assert any("Colliding" in reason for reason in result.evidence.limitations)
+    assert not any("Colliding" in reason for reason in result.evidence.limitations)
     assert all(not page.sections for page in result.pages)
 
 
@@ -88,8 +123,11 @@ def test_same_file_workflow_collision_before_dictionary_merge(tmp_path):
         affected = discover_dependents(pair)
         before = _discover(pair.base, affected.base)
         after = _discover(pair.head, affected.head)
-    assert before.evidence.complete and not after.evidence.complete
-    assert "Colliding generated destinations at workflows/launch.md" in after.evidence.limitations
+    assert before.evidence.complete and after.evidence.complete
+    assert {p.path for p in before.pages if p.kind is PageKind.WORKFLOWS} == {"workflows/launch.md"}
+    pages = [p for p in after.pages if p.kind is PageKind.WORKFLOWS]
+    assert {p.symbol for p in pages} == {"_launch", "launch"}
+    assert len({portable_path_key(p.path) for p in pages}) == 2
 
 
 def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):

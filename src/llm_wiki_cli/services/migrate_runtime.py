@@ -603,6 +603,10 @@ def _workflow_link_sources(
     must not create new workflows or be rendered as an execution sequence.
     """
     workflows = get_call_graph(inventory)
+    allocated = {
+        (row["entry_module_path"], row["entry"].removeprefix(row["entry_module"] + ".")): name
+        for name, row in workflows.items()
+    }
     paths = {
         name: set(workflow.get("modules_touched_paths", []))
         for name, workflow in workflows.items()
@@ -611,7 +615,7 @@ def _workflow_link_sources(
     definitions: dict[str, set[str]] = {}
     for source, data in inventory.items():
         for function in data.get("functions", []):
-            name = _workflow_name(function["name"], Path(source).stem)
+            name = allocated.get((source, function["name"]), _workflow_name(function["name"], Path(source).stem))
             definitions.setdefault(name, set()).add(source)
     for (_, target), references in _build_relationships(inventory, module_page_map).items():
         for reference in references:
@@ -619,7 +623,7 @@ def _workflow_link_sources(
             if not function:
                 continue
             source = reference["module_path"]
-            name = _workflow_name(function, reference["module"])
+            name = allocated.get((source, function), _workflow_name(function, reference["module"]))
             entries = candidates.setdefault(name, {})
             entries.setdefault(source, {source}).add(target)
     for name, entries in candidates.items():

@@ -6,13 +6,14 @@ from dataclasses import replace
 import pytest
 
 from llm_wiki_cli import api
-from llm_wiki_cli.services import bootstrap_runtime, entrypoints
+from llm_wiki_cli.services import bootstrap_runtime, entrypoints, sync_runtime
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_mapping import map_affected_sections
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
-from llm_wiki_cli.services.drift_view_projection import project_views
+from llm_wiki_cli.services.drift_view_projection import _view_workflows, project_views
+from llm_wiki_cli.services.extraction_service import AmbiguousWorkflowOwner, get_inventory
 from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.wiki_surface import PageKind, collect_wiki_pages
 from tests.test_change_selection import git
@@ -110,6 +111,117 @@ def test_new_and_retired_workflow_threshold_and_retired_entity_use_base_custody(
     assert after.pages["index.md"] == (repo / "wiki/index.md").read_text(encoding="utf-8")
 
 
+def test_workflow_owner_migration_preserves_behavior_and_references_across_collisions(repo):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    _write(repo, "src/first.py", _program())
+    api.bootstrap_wiki("src", "wiki", skip_flows=True)
+    wiki = repo / "wiki"
+    legacy = wiki / "workflows/launch.md"
+    behavior = "\n\nOnly the first owner can receive this prose.\n"
+    legacy.write_text(legacy.read_text() + behavior)
+    _write(repo, "wiki/guides/start.md", "# Start\n\n[run](../workflows/launch.md#behavior)\n")
+    api.sync_wiki("src", "wiki")
+    _write(repo, "src/second.py", _program())
+    api.sync_wiki("src", "wiki", dry_run=True)
+    assert legacy.read_text().endswith(behavior)
+    api.sync_wiki("src", "wiki")
+    pages = {p.name: p.read_text() for p in (wiki / "workflows").glob("*.md")}
+    assert len(pages) == 2 and not legacy.exists()
+    first, = (name for name, text in pages.items() if "`first.launch`" in text)
+    assert pages[first].endswith(behavior)
+    assert sum(behavior in text for text in pages.values()) == 1
+    assert f"../workflows/{first}#behavior" in (wiki / "guides/start.md").read_text()
+    assert all(f"(workflows/{name})" in (wiki / "index.md").read_text() for name in pages)
+    api.sync_wiki("src", "wiki")
+    assert pages == {p.name: p.read_text() for p in (wiki / "workflows").glob("*.md")}
+    _write(repo, "src/second.py", _program(modules="ab"))
+    api.sync_wiki("src", "wiki")
+    assert list((wiki / "workflows").glob("*.md")) == [legacy]
+    assert legacy.read_text().endswith(behavior)
+    assert "../workflows/launch.md#behavior" in (wiki / "guides/start.md").read_text()
+
+
+def test_stored_legacy_workflow_moves_even_without_source_changes(repo, monkeypatch):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    for owner in ("alpha", "beta"):
+        _write(repo, f"src/{owner}.py", _program())
+    graph = bootstrap_runtime.get_call_graph(get_inventory("src", deep=True))
+    owner, = (name for name, row in graph.items() if row["entry_module_path"] == "beta.py")
+    with monkeypatch.context() as legacy:
+        legacy.setattr(bootstrap_runtime, "get_call_graph", lambda _: {"launch": graph[owner]})
+        legacy.setattr(sync_runtime, "get_call_graph", bootstrap_runtime.get_call_graph)
+        api.bootstrap_wiki("src", "wiki", skip_flows=True)
+        api.sync_wiki("src", "wiki")
+    wiki = repo / "wiki"
+    assert (wiki / "workflows/launch.md").exists()
+    api.sync_wiki("src", "wiki")
+    assert {p.stem for p in (wiki / "workflows").glob("*.md")} == graph.keys()
+    assert all(f"(workflows/{name}.md)" in (wiki / "index.md").read_text() for name in graph)
+    assert "(workflows/launch.md)" not in (wiki / "index.md").read_text()
+
+
+@pytest.mark.parametrize("adding", [True, False])
+def test_workflow_peer_changes_classify_moved_destinations_in_both_directions(repo, adding):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    _write(repo, "src/first.py", _program())
+    _write(repo, "src/other.py", _program(modules="ab" if adding else "abc"))
+    api.bootstrap_wiki("src", "wiki", skip_flows=True)
+    _commit(repo, "baseline")
+    old = {f"workflows/{p.name}" for p in (repo / "wiki/workflows").glob("*.md")}
+    _write(repo, "src/other.py", _program(modules="abc" if adding else "ab"))
+    _commit(repo, "only the peer changed")
+    new = {f"workflows/{name}.md" for name in bootstrap_runtime.get_call_graph(get_inventory("src", deep=True))}
+    assert old.isdisjoint(new) and len(old | new) == 3
+    selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    assert {issue.path: issue.difference.reason for issue in result.introduced
+            if issue.kind is PageKind.WORKFLOWS} == {
+        **dict.fromkeys(old, "obsolete-page"), **dict.fromkeys(new, "missing-page"),
+    }
+
+
+@pytest.mark.parametrize("reason", ["entry", "occupied", "reference"])
+def test_uncertain_workflow_moves_stop_before_writing_even_with_force(repo, reason):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    _write(repo, "src/first.py", _program())
+    api.bootstrap_wiki("src", "wiki", skip_flows=True)
+    _write(repo, "src/other.py", _program())
+    wiki = repo / "wiki"
+    if reason == "entry":
+        old = wiki / "workflows/launch.md"
+        old.write_text(old.read_text().replace("`first.launch`", "`other.launch`"))
+    elif reason == "reference":
+        _write(repo, "wiki/guides/start.md", "# Start\n\n[run][id]\n\n[id]: ../workflows/launch.md\n")
+    else:
+        graph = bootstrap_runtime.get_call_graph(get_inventory("src", deep=True))
+        target, = (name for name, row in graph.items() if row["entry_module_path"] == "first.py")
+        _write(repo, f"wiki/workflows/{target}.md", "# Authored\n")
+    before = {p: p.read_bytes() for p in wiki.rglob("*.md")}
+    with pytest.raises(api.WorkspaceStateError, match="workflow"):
+        api.sync_wiki("src", "wiki", force=True)
+    assert {p: p.read_bytes() for p in wiki.rglob("*.md")} == before
+
+
+def test_repeated_exact_workflow_declaration_only_blocks_its_own_destination(repo):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    _write(repo, "src/app.py", _program() + "def launch(): a.work(); b.work(); c.work()\n")
+    _write(repo, "src/safe.py", _program("publish"))
+    inventory = get_inventory("src", deep=True)
+    with pytest.raises(AmbiguousWorkflowOwner):
+        bootstrap_runtime.get_call_graph(inventory)
+    uncertain = set()
+    pages, gaps = _view_workflows(inventory, uncertain=uncertain)
+    assert pages.keys() == {"workflows/publish.md"}
+    assert len(uncertain) == len(gaps) == 1
+    assert next(iter(uncertain)) in next(iter(gaps))
+
+
 def test_last_of_101_flows_uses_full_index_and_accepted_categories(repo):
     names = [f"entry{i:03}" for i in range(101)]
     content = (f"__all__ = {names!r}\n" + "".join(f"def {name}(): pass\n" for name in names[:-1])
@@ -150,10 +262,11 @@ def test_missing_export_and_overwritten_workflow_do_not_certify_an_empty_roster(
     with _views(repo, ("src/api.json",)) as (project, _):
         result = project()
     assert not result.evidence.complete and result.active is None
-    assert {"index.md", "dependencies.md", "load-order.md"} == result.pages.keys()
-    assert {"surface overview", "workflows"} <= result.excluded_headings
+    assert {"index.md", "dependencies.md", "load-order.md"} <= result.pages.keys()
+    assert len([p for p in result.pages if p.startswith("workflows/launch__")]) == 2
+    assert "workflows" not in result.excluded_headings
     assert any("OpenAPI" in reason for reason in result.evidence.limitations)
-    assert any("workflow" in reason for reason in result.evidence.limitations)
+    assert not any("workflow" in reason for reason in result.evidence.limitations)
 
 
 def test_colliding_workflows_keep_independent_stale_and_matching_pages(repo, monkeypatch):
@@ -178,9 +291,10 @@ def test_colliding_workflows_keep_independent_stale_and_matching_pages(repo, mon
     selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
     with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
         result = verify_generated_content(pair, wiki_dir="wiki")
-        assert not result.complete
-        assert [(issue.path, issue.difference.heading_path[-1]) for issue in result.introduced
-                if issue.kind is PageKind.WORKFLOWS] == [(stale, "Sequence")]
+        issues = [issue for issue in result.introduced if issue.kind is PageKind.WORKFLOWS]
+        assert [(issue.path, issue.difference.heading_path[-1]) for issue in issues
+                if issue.difference.heading_path] == [(stale, "Sequence")]
+        assert len({issue.path for issue in issues if "__" in issue.path}) == 6
         assert not any(issue.path == clean for issue in result.unclassified)
         assert not any(clean in gap or stale in gap for rule in result.rules
                        if rule.rule == "generated-head" for gap in rule.limitations)
@@ -192,19 +306,18 @@ def test_colliding_workflows_keep_independent_stale_and_matching_pages(repo, mon
             )
 
         views = projected()
-        assert not views.evidence.complete and views.active is None
-        assert views.pages.keys() == {"index.md", stale, clean}
-        assert views.pages[stale] == expected[stale] and views.pages[clean] == expected[clean]
-        assert {"surface overview", "workflows"} <= views.excluded_headings
-        for name in ("dispatch", "launch", "save"):
-            assert f"Colliding workflow owners at workflows/{name}.md" in views.evidence.limitations
-
+        assert views.evidence.complete and views.active is not None
         graph = bootstrap_runtime.get_call_graph(pair.head.accepted.inventory.inventory)
+        assert views.pages.keys() == {"index.md"} | {f"workflows/{name}.md" for name in graph}
+        assert views.pages[stale] == expected[stale] and views.pages[clean] == expected[clean]
+        assert "workflows" not in views.excluded_headings
+        for name in graph:
+            assert f"(workflows/{name}.md)" in views.pages["index.md"]
         graph["publish"]["entry_module_path"] = "elsewhere.py"
         monkeypatch.setattr(bootstrap_runtime, "get_call_graph", lambda inventory: graph)
         mismatched = projected()
         assert not mismatched.evidence.complete and mismatched.active is None
-        assert mismatched.pages.keys() == {"index.md", clean}
+        assert mismatched.pages.keys() == views.pages.keys() - {stale}
         assert any(stale in gap for gap in mismatched.evidence.limitations)
 
 
@@ -244,10 +357,78 @@ def test_incomplete_collectors_and_unsupported_sections_preserve_independent_res
         assert any("collector-limit-reached" in reason for reason in result.evidence.limitations)
         assert result.excluded_headings == {"surface overview", "infrastructure"}
         assert result.active is not None and "flows/api-run.md" in result.active
+        path = "flows/api-run.md"
+        assert path in result.pages
+        effects_only = project(enabled=enabled)
+        rows = {(row["origin"], row["source"]): row for row in effects_only.evidence.coverage}
+        assert rows["projected-views", "head"]["status"] == "complete"
+        effects = rows["flow-effects", path]
+        assert effects["status"] == "partial" and effects["omitted"] > 0
         monkeypatch.setattr(bootstrap_runtime, "resolve_call_edges", lambda inventory: [])
         incomplete = project(enabled=enabled)
         assert not incomplete.evidence.complete
         assert incomplete.pages.keys() == {"index.md", "dependencies.md", "load-order.md"}
+        assert any(row["origin"] == "flow-effects" and row["source"] == path and row["observed"] is None
+                   for row in incomplete.evidence.coverage)
+
+
+def test_unbound_initializer_does_not_hide_known_effect_omissions_or_structural_drift(repo):
+    source = "__all__ = ['run']\nclass Client: pass\ndef run():\n    Client()\n" + "    print('data')\n" * 20
+    _write(repo, "src/app.py", source)
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "unsupported class body with a separately limited callable")
+    path = "flows/api-run.md"
+    markdown = (repo / "wiki" / path).read_text(encoding="utf-8")
+    _write(repo, "wiki/" + path, markdown.replace("## Call sequence", "## Call sequence\n\nStale sequence"))
+    _commit(repo, "independent structural change")
+    selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    assert not result.complete and {item.path for item in result.introduced} == {path}
+    rule = next(rule for rule in result.rules if rule.rule == "view-projection-head")
+    row = next(row for row in rule.coverage if row["origin"] == "flow-effects" and row["source"] == path)
+    assert row["status"] == "partial" and row["unknown"]
+    assert "unverified initializer" in row["reason"] and "12 known omissions" in row["reason"]
+
+
+@pytest.mark.parametrize("broken", ["first", "middle", "zlast"])
+@pytest.mark.parametrize("failure", ["owner", "renderer"])
+def test_invalid_flow_isolated_from_other_committed_mismatches(repo, monkeypatch, broken, failure):
+    from llm_wiki_cli.services import drift_mapping
+
+    names = ("first", "middle", "zlast")
+    _write(repo, "src/app.py", f"__all__ = {names!r}\n" + "".join(f"def {name}(): pass\n" for name in names))
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "three flow pages")
+    paths = {name: f"flows/api-{name}.md" for name in names}
+    for path in paths.values():
+        markdown = (repo / "wiki" / path).read_text(encoding="utf-8")
+        _write(repo, "wiki/" + path, markdown.replace("## Call sequence", "## Call sequence\n\nStale sequence"))
+    _commit(repo, "three independently stale sections")
+    discover = drift_mapping.discover_views
+    render = bootstrap_runtime._generate_flow_md
+
+    def changed_owner(*args, **kwargs):
+        views = discover(*args, **kwargs)
+        return replace(views, pages=tuple(replace(p, source="other.py") if p.path == paths[broken] else p
+                                          for p in views.pages))
+
+    def failed_render(flow, *args, **kwargs):
+        if flow["entry"]["symbol"] == broken:
+            raise ValueError("unavailable")
+        return render(flow, *args, **kwargs)
+
+    if failure == "owner":
+        monkeypatch.setattr(drift_mapping, "discover_views", changed_owner)
+    else:
+        monkeypatch.setattr(bootstrap_runtime, "_generate_flow_md", failed_render)
+    selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    assert not result.complete
+    assert {item.path for item in result.introduced} == set(paths.values()) - {paths[broken]}
+    assert any(paths[broken] in gap for rule in result.rules if rule.rule == "view-projection-head"
+               for gap in rule.limitations)
 
 
 def test_guide_titles_use_each_committed_roster_and_charged_rechecks(repo):
@@ -374,13 +555,23 @@ def test_new_infrastructure_roster_over_budget_cannot_certify_an_empty_index(rep
     assert {"infrastructure", "surface overview"} <= partial.excluded_headings
 
 
-def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo):
+def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo, monkeypatch):
     _write(repo, "src/app.py", "def service(): return 1\n")
     api.bootstrap_wiki("src", "wiki")
     base = _commit(repo, "no infrastructure")
     _write(repo, "src/Dockerfile", "FROM scratch\n")
     _write(repo, "src/action.yml", "name: Build\nruns:\n  using: node20\n  main: index.js\n")
-    _commit(repo, "supported Dockerfile and YAML with unknown Runtime heading")
+    _commit(repo, "supported Dockerfile and GitHub Action")
+    supported = _check_infrastructure(repo, base)
+    assert supported.complete, [(r.rule, r.limitations) for r in supported.rules if not r.complete]
+    assert any(item.path == "infrastructure/action_yml.md" for item in supported.introduced)
+    original = bootstrap_runtime._generate_infrastructure_md
+
+    def extended(path, *args, **kwargs):
+        markdown = original(path, *args, **kwargs)
+        return markdown + ("\n## New adapter section\n\n- value\n" if path == "action.yml" else "")
+
+    monkeypatch.setattr(bootstrap_runtime, "_generate_infrastructure_md", extended)
     result = _check_infrastructure(repo, base)
     assert not result.complete
     assert any("infrastructure/action_yml.md" in reason for rule in result.rules

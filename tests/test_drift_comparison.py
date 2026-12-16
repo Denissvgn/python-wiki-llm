@@ -514,3 +514,41 @@ def test_non_table_code_examples_cannot_create_a_renamed_retirement(prefix):
     assert compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=previous,
                         previous_actual=previous, expected=_INTRO,
                         actual=_INTRO + "\n## Example\n\n" + fragment) == _CLEAN
+
+
+@pytest.mark.parametrize("indent", range(4))
+@pytest.mark.parametrize("marker", ["-", "+", "*", "1.", "12)"])
+def test_rendered_retired_link_tracks_destination_and_existing_examples(indent, marker):
+    expected = "# Index\n\n## Modules\n\n- [app](modules/app.md)\n"
+    old = "- [launch](workflows/launch.md) - entry: `app.launch`\n"
+    previous = expected + "\n## Workflows\n\n" + old
+    custom = "\n## Available workflows\n\n"
+
+    def check(content, example=""):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=expected, previous=previous, previous_actual=previous + example,
+                            actual=expected + custom + content)
+
+    retired = check(old)
+    assert retired.differences[0].reason == "obsolete-section"
+    line = " " * indent + marker + " " + old[2:]
+    assert check(line) == retired
+    assert check(line.replace("[launch]", "[**Launch**]")) == retired
+    assert check(line.replace("launch.md", "other.md")) == _CLEAN
+    assert check(line, custom + old) == _CLEAN
+    assert check(line + "\n" + old, custom + old) == retired
+    assert check("```markdown\n" + line + "```\n") == _CLEAN
+    assert check("    " + line) == _CLEAN
+    assert check("`" + line.rstrip() + "`\n") == _CLEAN
+
+
+@pytest.mark.parametrize("heading", ["Inputs", "Runtime", "Steps", "Action references"])
+def test_action_sections_are_structural_only_on_action_pages(heading):
+    template = ("# github action: action.yml\n\n**Path:** `action.yml`\n**Format:** `github_action`\n\n"
+                "## Outputs\n\nValue\n\n## " + heading + "\n\nOld\n\n## Notes\n\nMine\n")
+    def check(page):
+        return compare_page(kind=PageKind.INFRASTRUCTURE, locator=mcp_uri(PageKind.INFRASTRUCTURE, "action"),
+                            expected=page, actual=page.replace("Old", "New").replace("Mine", "Ours"))
+    assert check(template.replace("github_action", "compose")) == _CLEAN
+    item, = check(template).differences
+    assert item.heading_path[-1] == heading and item.reason == "stale-section"

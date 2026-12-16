@@ -29,7 +29,7 @@ from .drift_sections import (
     ObservedSection, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
 )
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
-from .drift_views import ViewDiscovery, ViewPage, discover_views
+from .drift_views import ViewDiscovery, ViewPage, discover_views, paired_workflow_rosters
 
 _EDGES = {"boundary-edge", "conditional-edge", "optional-edge"}
 _SOURCE = _EDGES | {"python-module", "python-api", "unresolved-import"}
@@ -246,6 +246,7 @@ def map_affected_sections(
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
     current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
+    rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
 
     def views_for(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, recorded: RecordedOwnership | None,
@@ -253,6 +254,7 @@ def map_affected_sections(
         return discover_views(
             endpoint, affected, wiki_dir=wiki_dir, scope=scope, limits=lookup_limits, recorded=recorded,
             global_change=global_change or bool(selected and not affected.paths),
+            workflows=rosters.get(scope), moved_workflows=moved_workflows,
         )
 
     old_views = views_for("base", snapshots.base, dependents.base, prior)

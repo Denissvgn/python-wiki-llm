@@ -22,8 +22,7 @@ from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
 from .drift_owners import OwnedSection
 from .drift_sections import RecordedOwnership
-from .drift_snapshots import DriftEndpoint
-from .imports import build_module_path_resolver
+from .drift_snapshots import DriftEndpoint, DriftSnapshots
 
 
 @dataclass(frozen=True)
@@ -46,50 +45,30 @@ class ViewDiscovery:
 _GLOBAL = (PageKind.INDEX, PageKind.DEPENDENCIES, PageKind.LOAD_ORDER, PageKind.API_CONTRACTS)
 
 
+_WorkflowRoster = tuple[tuple[str, str, str, list[str]], ...]
+
+
 def _workflows(inventory: dict):
-    # get_call_graph updates one dictionary for the entire inventory. Inspect
-    # its per-file inputs first so two entry points cannot mask one another.
-    symbols = extraction._build_symbol_file_index(inventory)
-    resolver = build_module_path_resolver(inventory)
-    for path, data in inventory.items():
-        if extraction._is_test_file(path):
-            continue
-        entries = extraction._workflow_entries_for_file(path, data, inventory, symbols, resolver)
-        if not entries:
-            continue
-        # Within a file, private prefixes and method separators can normalize
-        # to the same workflow name before even the per-file dictionary returns.
-        callers = defaultdict(list)
-        go = data.get("language") == "go"
-        for symbol, fn, cls in extraction._caller_components(data):
-            if len(fn.get("calls", ())) < extraction._WORKFLOW_MODULE_THRESHOLD:
-                continue
-            source = fn.get("source_file", path) if go else path
-            name = extraction._workflow_name(symbol, Path(source).stem)
-            if go:
-                name = Path(source).with_suffix("").as_posix().replace("/", "_") + "_" + name
-            callers[name].append((source, symbol, fn, cls))
-        imported = None
-        for name, entry in entries.items():
-            if len(callers[name]) < 2:
-                symbol = entry["entry"].removeprefix(entry["entry_module"] + ".")
-                yield name, entry["entry_module_path"], symbol, entry["modules_touched_paths"]
-                continue
-            # Only resolved chains meeting the generator threshold collide.
-            if imported is None:
-                imported = extraction._detailed_import_candidates(
-                    path, data.get("imports", []), symbols, resolver,
-                )
-            for source, symbol, fn, cls in callers[name]:
-                touched, _, _ = extraction._workflow_call_chain(
-                    fn, source, data, cls, imported, inventory, resolver,
-                )
-                if len(touched) >= extraction._WORKFLOW_MODULE_THRESHOLD:
-                    yield name, source, symbol, touched
+    for name, source, symbol, row in extraction._allocated_workflows(inventory):
+        yield name, source, symbol, row["modules_touched_paths"]
+
+
+def paired_workflow_rosters(snapshots: DriftSnapshots) -> tuple[dict[str, _WorkflowRoster], set[str]]:
+    """Include both destinations when another owner changes a workflow's name."""
+    rosters = {
+        scope: tuple(_workflows(endpoint.accepted.inventory.inventory))
+        for scope, endpoint in (("base", snapshots.base), ("head", snapshots.head))
+    }
+    before, after = (
+        {(name, source, symbol) for name, source, symbol, _ in rows}
+        for rows in rosters.values()
+    )
+    return rosters, {name for name, _, _ in before ^ after}
 
 
 def _candidates(
     endpoint: DriftEndpoint, affected: EndpointDependents, full: bool, gaps: set[str],
+    workflows: _WorkflowRoster | None = None, moved: set[str] | None = None,
 ) -> tuple[ViewPage, ...]:
     if not full and not affected.paths and not affected.flows:
         return ()
@@ -105,6 +84,8 @@ def _candidates(
                 gaps.add(f"Invalid generated {kind.value} destination")
             return
         key = portable_path_key(path)
+        if include and kind is PageKind.FLOWS and (not source or not symbol):
+            gaps.add(f"Missing flow source owner at {path}")
         groups[key].append(ViewPage(path, kind, locator, (), source, symbol, category))
         if include:
             selected.add(key)
@@ -117,15 +98,22 @@ def _candidates(
         gaps.add("Affected flow absent from entry point roster")
     for entry in (*affected.entries, *missing):
         include = full or entry in roots
-        if entry.owner is None and include:
-            gaps.add("Missing flow source owner")
         source, symbol = entry.owner or (None, None)
         add(PageKind.FLOWS, entry.entry_id, source, symbol, entry.category, include=include)
 
     if not endpoint.accepted.admission.complete:
         gaps.add("Incomplete source capture for generated views")
-    for name, source, symbol, touched in _workflows(endpoint.accepted.inventory.inventory):
-        include = full or source in affected.paths or not affected.paths.isdisjoint(touched)
+    # A new owner changes the allocated destination of every legacy peer.
+    if workflows is None:
+        workflows = tuple(_workflows(endpoint.accepted.inventory.inventory))
+    changed = {
+        portable_path_key(extraction._legacy_workflow_name(source, symbol))
+        for _, source, symbol, touched in workflows
+        if source in affected.paths or not affected.paths.isdisjoint(touched)
+    }
+    for name, source, symbol, _ in workflows:
+        include = (full or (moved is not None and name in moved)
+                   or portable_path_key(extraction._legacy_workflow_name(source, symbol)) in changed)
         add(PageKind.WORKFLOWS, name, source, symbol, include=include)
 
     pages = []
@@ -245,11 +233,12 @@ def _observe(
 def discover_views(
     endpoint: DriftEndpoint, affected: EndpointDependents, *, wiki_dir: str, scope: str,
     global_change: bool, recorded: RecordedOwnership | None, limits: LookupLimits = LookupLimits(),
+    workflows: _WorkflowRoster | None = None, moved_workflows: set[str] | None = None,
 ) -> ViewDiscovery:
     """Keep whole-page candidates even when no committed section is available."""
     rule = "section-views-" + scope
     gaps: set[str] = set()
-    pages = _candidates(endpoint, affected, global_change, gaps)
+    pages = _candidates(endpoint, affected, global_change, gaps, workflows, moved_workflows)
     bound = min(limits.pages, limits.selectors)
     request = Collector("view-pages", scope, bound, bound)
     if len(pages) > bound:

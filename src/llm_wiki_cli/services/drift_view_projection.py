@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
@@ -26,6 +26,7 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, mcp_uri
 
 from . import bootstrap_runtime as generator
 from .domain_pack import CODE_DOCS_PACK, using_pack
+from .drift_comparison import infrastructure_adapter_headings
 from .drift_evidence import Collector, discovery_evidence
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
@@ -36,6 +37,7 @@ from .drift_sections import _wiki_root
 from .drift_snapshots import DriftEndpoint
 from .drift_views import ViewPage, _workflows
 from .entrypoints import build_flow_context
+from .extraction_service import AmbiguousWorkflowOwner, _allocated_workflows
 from .sync_analysis import compute_sync_diff
 
 _ARCHITECTURE = {PageKind.DEPENDENCIES: "Dependencies", PageKind.LOAD_ORDER: "Load order"}
@@ -49,6 +51,13 @@ class ViewProjection:
     excluded_headings: frozenset[str]
     active: frozenset[str] | None  # None cannot prove a retirement.
     infrastructure: tuple[ViewPage, ...] = ()
+    enumerated: frozenset[PageKind] = frozenset()
+    occupied: frozenset[str] = frozenset()
+    index_omissions: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+    def proves_absent(self, kind: PageKind, path: str) -> bool:
+        """A missing projection alone cannot prove a destination was retired."""
+        return kind in self.enumerated and portable_path_key(path) not in self.occupied
 
 
 def _index_retirements(
@@ -98,6 +107,7 @@ def _view_contracts(endpoint: DriftEndpoint, inventory: dict, manifest: SyncMani
 
 def _view_entries(
     endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path | None,
+    *, uncertain: set[str],
 ) -> tuple[list[dict], dict[str, dict]]:
     snapshot = endpoint.accepted.snapshot
     scripts = generator.read_console_scripts(str(snapshot.root), source_snapshot=snapshot)
@@ -114,7 +124,7 @@ def _view_entries(
         generator.entry_points_from_detailed_observations(details, include_provenance=True), contracts,
     )
     selected = {}
-    seen = set()
+    seen: dict[str, str] = {}
     categories = policy.get("categories")
     if categories is not None and (
         not isinstance(categories, list) or not all(isinstance(c, str) and c for c in categories)
@@ -124,22 +134,27 @@ def _view_entries(
         path = canonical_path(PageKind.FLOWS, entry["id"])
         key = portable_path_key(path)
         if key in seen:
-            raise ValueError("Ambiguous flow")
-        seen.add(key)
+            uncertain.add(key)
+            selected.pop(seen[key], None)
+            continue
+        seen[key] = path
         # Existing pages survive a narrower creation policy. The candidate
         # tree cannot exempt or add an entry by changing its own wiki.
         if (wiki is not None and (wiki / path).is_file()) or (
             policy.get("enabled", True)
             and (categories is None or entry["category"] in categories)
-            and not (policy.get("exclude_tests") and is_test_source_path(entry["file"]))
+            and not (policy.get("exclude_tests") and entry["file"] and is_test_source_path(entry["file"]))
         ):
             selected[path] = entry
     return detected, selected
 
 
-def _view_workflows(inventory: dict) -> tuple[dict[str, dict], set[str]]:
-    # Record every occurrence before get_call_graph merges by name. A single
-    # surviving row cannot establish ownership of a colliding destination.
+def _view_workflows(
+    inventory: dict, *, uncertain: set[str] | None = None,
+) -> tuple[dict[str, dict], set[str]]:
+    # Check every allocated occurrence, including repeated identical owners.
+    if uncertain is None:
+        uncertain = set()
     groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
     names: set[str] = set()
     gaps: set[str] = set()
@@ -152,13 +167,22 @@ def _view_workflows(inventory: dict) -> tuple[dict[str, dict], set[str]]:
             continue
         groups[portable_path_key(path)].append((path, source, symbol))
 
-    graph = generator.get_call_graph(inventory)
+    try:
+        graph = generator.get_call_graph(inventory)
+    except AmbiguousWorkflowOwner:
+        graph = {
+            name: row for name, _, _, row in _allocated_workflows(inventory)
+            if len(groups[portable_path_key(canonical_path(PageKind.WORKFLOWS, name))]) == 1
+        }
     if graph.keys() - names:
         gaps.add("Unexpected generated workflow entries")
+        for extra in graph.keys() - names:
+            uncertain.add(portable_path_key(canonical_path(PageKind.WORKFLOWS, extra)))
     verified = {}
     for key, owners in groups.items():
         if len(owners) != 1:
             gaps.add(f"Colliding workflow owners at {key}")
+            uncertain.add(key)
             continue
         (path, source, symbol), = owners
         row = graph.get(Path(path).stem)
@@ -166,6 +190,7 @@ def _view_workflows(inventory: dict) -> tuple[dict[str, dict], set[str]]:
         if (not isinstance(row, dict) or row.get("entry_module_path") != source
                 or row.get("entry_module") != module or row.get("entry") != f"{module}.{symbol}"):
             gaps.add(f"Unverified workflow owner at {path}")
+            uncertain.add(key)
             continue
         verified[path] = row
     return verified, gaps
@@ -206,18 +231,47 @@ def _view_flow_pages(
     context = generator.build_data_flow_context(
         inventory, edges, data_effect_observations=endpoint.accepted.inventory.data_effect_observations,
     ) if data_flow else None
+    unbound = set()
+    if context is not None:
+        unbound = {(path, cls["name"]) for path, data in inventory.items() if data.get("language") == "python"
+                   for cls in data.get("classes", []) if cls.get("kind") == "class"}
+        unbound.difference_update(context.initializer_targets, context.callable_index)
     for path in sorted(selected):
-        entry = flows[path]
-        page = selected[path]
-        if (entry["file"], entry["symbol"], entry["category"]) != (page.source, page.symbol, page.category):
-            raise ValueError("Flow owner changed")
-        flow = generator.build_flow(entry, edges, context=calls)
-        summary = generator.analyze_data_flow(inventory, flow, edges, context=context) if data_flow else None
-        reasons = generator._flow_analysis_limitations(summary) if summary else []
-        yield path, reasons, generator._generate_flow_md(
-            flow, modules, data_flow=summary, diagram_style={},
-            api_contract_operations=generator._api_operations_for_entry_point(contracts, entry),
-        )
+        try:
+            entry = flows[path]
+            page = selected[path]
+            if (not page.source or not page.symbol or
+                    (entry["file"], entry["symbol"], entry["category"]) != (page.source, page.symbol, page.category)):
+                raise ValueError("Flow owner changed")
+            flow = generator.build_flow(entry, edges, context=calls)
+            summary = generator.analyze_data_flow(inventory, flow, edges, context=context) if data_flow else None
+            missing = sum((step["file"], step["symbol"]) in unbound for step in flow["steps"]
+                          if step["kind"] in ("entry", "internal"))
+            text = generator._generate_flow_md(
+                flow, modules, data_flow=summary, diagram_style={},
+                api_contract_operations=generator._api_operations_for_entry_point(contracts, entry),
+            )
+        except _INPUT_ERRORS:
+            yield path, None, None, 0
+            continue
+        yield path, summary, text, missing
+
+
+def _view_effect_coverage(rule: str, request: Collector, summary: Mapping, unbound: int) -> dict:
+    """Count captured observations across all steps before shortening the display."""
+    analysis = summary["analysis"]
+    counts = analysis["collector_observations"]
+    reasons = generator._flow_analysis_limitations(summary)
+    missing = analysis["collector_totals"]["unavailable"]
+    if unbound:
+        reasons.append(f"{unbound} unverified initializer {'calls' if unbound != 1 else 'call'}")
+    if counts and counts["omitted"]:
+        reasons.append(f"{counts['omitted']} known omissions across trace visits")
+    return request.row(
+        rule, observed=None if missing else counts["observed"] if counts else 0,
+        emitted=counts["emitted"] if counts else 0, reason=", ".join(reasons) or None,
+        recovery="Verify source callable coverage and omitted effects" if reasons else None,
+    )
 
 
 def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]:
@@ -292,7 +346,9 @@ def _view_infrastructure_entries(
         # A YAML adapter may emit headings outside the section ownership
         # policy. Keep the known page, its index link and unrelated obligations.
         sections = observe_page_sections(markdown, locator, kind).sections
-        if any(s.level == 2 and s.ownership is SectionOwnership.UNKNOWN for s in sections):
+        adapter = infrastructure_adapter_headings(markdown)
+        if any(s.level == 2 and s.ownership is SectionOwnership.UNKNOWN
+               and (s.title or "").casefold() not in adapter for s in sections):
             gaps.add(f"Unsupported generated infrastructure heading at {destination}")
         entries.append({"name": name, "type": info["type"],
                         "label": generator.infrastructure_display_label(path, info)})
@@ -327,6 +383,9 @@ def project_views(
     """Consume only after snapshot verification and alongside mapping coverage."""
     rule = "view-projection-" + scope
     request = Collector("projected-views", scope)
+    effects: dict[str, Collector] = {}
+    effect_rows: list[dict] = []
+    effect_gaps: set[str] = set()
     targets = [p for p in mapping.views.pages if p.kind in enabled]
     pages: dict[str, str] = {}
     gaps: set[str] = set()
@@ -335,6 +394,9 @@ def project_views(
     verified: frozenset[str] | None = None
     infrastructure_owners: tuple[ViewPage, ...] = ()
     inapplicable: set[str] = set()
+    enumerated: set[PageKind] = set()
+    uncertain: set[str] = set()
+    omissions: dict[str, frozenset[str]] = {}
 
     def finish() -> ViewProjection:
         row = request.row(
@@ -342,10 +404,17 @@ def project_views(
             reason=", ".join(sorted(gaps)) or None,
             recovery="Verify accepted surface inputs and repeat view generation" if gaps else None,
         )
+        if "surface overview" in excluded:
+            labels = {h.partition(" <!--")[0] for h in excluded if h != "surface overview"}
+            if labels:
+                omissions["surface overview"] = frozenset(labels)
         return ViewProjection(
             MappingProxyType({p: normalize_markdown(text) for p, text in sorted(pages.items())}),
-            RuleFacts(rule, "1", (request,), (row,), limitations=tuple(gaps)),
-            frozenset(excluded), verified, infrastructure_owners,
+            RuleFacts(rule, "1", (request, *effects.values()), (row, *effect_rows),
+                      limitations=tuple(gaps | effect_gaps)),
+            frozenset(excluded), verified, infrastructure_owners, frozenset(enumerated),
+            frozenset(portable_path_key(path) for path in active).union(uncertain),
+            MappingProxyType(omissions),
         )
 
     source = endpoint.accepted
@@ -361,6 +430,7 @@ def project_views(
     counts = Counter(portable_path_key(page.path) for page in targets)
     requested = {p.path: p for p in targets if counts[portable_path_key(p.path)] == 1}
     if len(requested) != len(targets):
+        uncertain.update(key for key, count in counts.items() if count > 1)
         gaps.add("Ambiguous view destinations")
     try:
         with using_pack(CODE_DOCS_PACK):
@@ -382,6 +452,7 @@ def project_views(
     api = PageKind.API_CONTRACTS in enabled
     index = canonical_path(PageKind.INDEX)
     active.add(index)
+    enumerated.add(PageKind.INDEX)
     architecture = []
     workflows: dict[str, dict] = {}
     flows: dict[str, dict] = {}
@@ -393,6 +464,7 @@ def project_views(
                     endpoint, inventory, modules, policies.get("dependencies", {}), wiki, enabled,
                     dependency_graph_detail,
                 )
+                enumerated.update(enabled.intersection(_ARCHITECTURE))
                 for kind, name in _ARCHITECTURE.items():
                     path = canonical_path(kind)
                     if kind in rendered:
@@ -408,8 +480,14 @@ def project_views(
 
         if PageKind.WORKFLOWS in enabled:
             try:
-                workflows, workflow_gaps = _view_workflows(inventory)
+                unresolved: set[str] = set()
+                workflows, workflow_gaps = _view_workflows(inventory, uncertain=unresolved)
                 active.update(workflows)
+                uncertain.update(unresolved)
+                if unresolved:
+                    omissions["workflows"] = frozenset(unresolved)
+                if not workflow_gaps or unresolved:
+                    enumerated.add(PageKind.WORKFLOWS)
             except _INPUT_ERRORS:
                 workflow_gaps = {"Unavailable workflow roster"}
             for path in sorted(workflows.keys() & requested.keys()):
@@ -421,7 +499,8 @@ def project_views(
                         raise ValueError("Workflow owner changed")
                     pages[path] = generator._generate_workflow_md(Path(path).stem, workflow, modules)
                 except _INPUT_ERRORS:
-                    workflow_gaps.add(f"Unverified workflow projection at {path}")
+                    # A rendering failure leaves the separately identified index destination intact.
+                    gaps.add(f"Unverified workflow projection at {path}")
             if workflow_gaps:
                 gaps.update(workflow_gaps)
                 excluded.update(("surface overview", "workflows"))
@@ -429,13 +508,24 @@ def project_views(
         if api or PageKind.FLOWS in enabled:
             try:
                 contracts = _view_contracts(endpoint, inventory, accepted_manifest)
-                detected, selected = _view_entries(endpoint, inventory, contracts, policies.get("flows", {}), wiki)
+                uncertain_flows: set[str] = set()
+                detected, selected = _view_entries(
+                    endpoint, inventory, contracts, policies.get("flows", {}), wiki, uncertain=uncertain_flows,
+                )
                 if PageKind.FLOWS in enabled:
+                    enumerated.add(PageKind.FLOWS)
+                    if uncertain_flows:
+                        heading = generator.GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING.casefold()
+                        excluded.update(("surface overview", heading))
+                        omissions[heading] = frozenset(uncertain_flows)
+                        uncertain.update(uncertain_flows)
+                        gaps.update(f"Colliding flow owners at {path}" for path in uncertain_flows)
                     flows = selected
                     active.update(flows)
                     omitted = {canonical_path(PageKind.FLOWS, e["id"]) for e in detected} - flows.keys()
                     inapplicable.update(omitted & requested.keys())
                 if api:
+                    enumerated.add(PageKind.API_CONTRACTS)
                     path = canonical_path(PageKind.API_CONTRACTS)
                     active.add(path)
                     if path in requested:
@@ -445,7 +535,11 @@ def project_views(
                         )
             except _INPUT_ERRORS:
                 gaps.add("Unavailable or incompatible OpenAPI export or entry point roster")
-                excluded.update(("surface overview", generator.GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING.casefold()))
+                excluded.add("surface overview")
+                if PageKind.FLOWS in enabled:
+                    excluded.add(generator.GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING.casefold())
+                if api:
+                    excluded.add(generator.GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING.casefold())
 
         # Once the live roster is proven, unrelated gaps in index headings
         # or effect observations cannot conceal a retired flow or workflow.
@@ -453,13 +547,25 @@ def project_views(
             verified = frozenset(active)
         selected_pages = {path: requested[path] for path in flows.keys() & requested.keys()}
         if selected_pages:
+            if data_flow:
+                effects = {path: Collector("flow-effects", path) for path in selected_pages}
             try:
-                for path, reasons, text in _view_flow_pages(
+                for path, summary, text, unbound in _view_flow_pages(
                     endpoint, inventory, modules, flows, selected_pages, contracts if api else None, data_flow,
                 ):
-                    if reasons:
-                        gaps.add(f"Incomplete upstream flow evidence at {path} ({', '.join(reasons)})")
+                    if not isinstance(text, str) or not text.strip():
+                        gaps.add(f"Unverified flow owner or rendering at {path}")
+                        continue
                     pages[path] = text
+                    if summary is not None:
+                        try:
+                            evidence = _view_effect_coverage(rule, effects[path], summary, unbound)
+                        except _INPUT_ERRORS:
+                            effect_gaps.add(f"Unavailable upstream flow evidence at {path}")
+                            continue
+                        effect_rows.append(evidence)
+                        if evidence["reason"]:
+                            effect_gaps.add(f"Incomplete upstream flow evidence at {path} ({evidence['reason']})")
             except _INPUT_ERRORS:
                 gaps.add("Unavailable or ambiguous flow projection")
 
@@ -476,6 +582,8 @@ def project_views(
                     endpoint, wiki_dir, accepted_manifest, PageKind.INFRASTRUCTURE in enabled,
                     modules, limits, gaps,
                 )
+                enumerated.add(PageKind.INFRASTRUCTURE)
+                active.update(infrastructure_pages)
                 pages.update(infrastructure_pages)
                 if verified is not None:
                     verified = verified.union(infrastructure_pages)

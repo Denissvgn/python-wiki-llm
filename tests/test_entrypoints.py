@@ -628,6 +628,26 @@ class TestGetEntryPoints:
         assert proc[0]["file"] == "pkg/cli.py"
         assert proc[0]["symbol"] == "main"
 
+    def test_console_script_uses_package_roots_and_preserves_ambiguity(self, tmp_path):
+        project = tmp_path / "pyproject.toml"
+        project.write_text('[project]\nname = "sample"\n[project.scripts]\n'
+                           'llm-wiki = "llm_wiki_cli.cli:main"\n'
+                           '[tool.setuptools.packages.find]\nwhere = ["src", "other"]\n')
+        scripts = read_console_scripts(str(tmp_path))
+
+        def detected():
+            inventory = get_inventory(str(tmp_path), deep=True)
+            details = get_detailed_entry_points(inventory, console_scripts=scripts, include_plugins=False)
+            entry, = entrypoint_service.entry_points_from_detailed_observations(details)
+            assert entry["id"] == "process-llm-wiki"
+            return entry["file"]
+
+        for root, expected in (("src", "src/llm_wiki_cli/cli.py"), ("other", None)):
+            path = tmp_path / root / "llm_wiki_cli" / "cli.py"
+            path.parent.mkdir(parents=True)
+            path.write_text("def main(): pass\n")
+            assert detected() == expected
+
     def test_main_block_and_console_script_collapse_to_one(self, tmp_path):
         (tmp_path / "cli.py").write_text(
             textwrap.dedent("""\

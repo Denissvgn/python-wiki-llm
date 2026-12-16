@@ -513,3 +513,79 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     annotated = _check(repo, base=start)
     assert any(r.path == "index.md" and r.difference.heading_path[-1:] == ("Workflows",)
                for r in annotated.introduced)
+
+
+def test_indented_retired_link_is_carried_debt_until_the_rendered_link_is_gone(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / "index.md"
+    body = page.read_text(encoding="utf-8").rstrip()
+    entry = "- [start](workflows/start.md) - entry: `app.start`"
+    page.write_text(f"{body}\n\n## Workflows\n\n{entry}\n", encoding="utf-8")
+    debt = _commit(repo, "index contains a retired reference")
+    for marker in ("   - ", "  1) "):
+        page.write_text(f"{body}\n\n## Available workflows\n\n{marker}{entry[2:]}\n", encoding="utf-8")
+        api.sync_wiki(_SRC, _WIKI)
+        _commit(repo, "restyle without removing the target")
+        check = _check(repo, base=debt)
+        assert _index_sections(check.base_debt) == {"Workflows"}
+        assert not check.resolved and not check.introduced and not check.unclassified
+    page.write_text(f"{body}\n\n## Available workflows\n\n    {entry}\n", encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "retain only a block of sample code")
+    assert _index_sections(_check(repo, base=debt).resolved) == {"Workflows"}
+
+
+@pytest.mark.parametrize("gap", ["head", "base", "both"])
+def test_uncertain_workflow_has_local_effect_on_index_debt_and_retirement(repo, monkeypatch, gap):
+    from llm_wiki_cli.services import drift_view_projection as views
+    from tests.test_drift_views import _program
+
+    for name in "abc":
+        _write(repo, f"{_SRC}/{name}.py", "def work(): return 1\n")
+    for name in ("dispatch", "launch", "persist"):
+        _write(repo, f"{_SRC}/{name}.py", _program(name))
+    _write(repo, f"{_SRC}/run.py", "def main(): pass\nif __name__ == '__main__': main()\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    index = repo / _WIKI / "index.md"
+    original = index.read_text(encoding="utf-8")
+    process, = (repo / _WIKI / "flows").glob("process-*.md")
+
+    def remove_links(*names):
+        return "".join(line for line in original.splitlines(keepends=True)
+                       if not any(f"(workflows/{name}.md)" in line for name in names))
+
+    index.write_text(remove_links("dispatch", "persist"), encoding="utf-8")
+    _commit(repo, "two missing links")
+    _write(repo, f"{_SRC}/run.py", "def main(): pass\n")
+    _write(repo, f"{_SRC}/new.py", _program("introduced"))
+    stale = remove_links("dispatch", "launch").replace("| Workflows | 3 |", "| Workflows | 9 |")
+    index.write_text(stale, encoding="utf-8")
+    _commit(repo, "unrelated loss and repair, retained process page, new workflow")
+    workflows = views._workflows
+
+    def ambiguous(inventory):
+        side = "head" if "new.py" in inventory else "base"
+        for row in workflows(inventory):
+            yield row
+            if row[0] == "dispatch" and gap in (side, "both"):
+                yield row
+
+    monkeypatch.setattr(views, "_workflows", ambiguous)
+    result = _check(repo)
+    assert not result.complete
+    assert any(r.path == f"flows/{process.name}" and r.difference.reason == "obsolete-page"
+               for r in result.introduced)
+    assert any(r.path == "workflows/introduced.md" and r.difference.reason == "missing-page"
+               for r in result.introduced)
+
+    def keys(rows):
+        return {r.difference.row_key for r in rows if r.path == "index.md"}
+
+    assert {"workflows/launch.md", "workflows/introduced.md", "modules"} <= keys(result.introduced)
+    assert keys(result.resolved) == {"workflows/persist.md"}
+    assert "workflows/dispatch.md" not in keys(result.introduced + result.base_debt)
+    assert "workflows" not in keys(result.introduced + result.resolved)
+    if gap == "base":
+        assert {"workflows/dispatch.md", "workflows"} <= keys(result.unclassified)
+    else:
+        assert not keys(result.unclassified)
