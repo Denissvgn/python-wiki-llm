@@ -6,6 +6,7 @@ import os
 import subprocess
 from contextlib import nullcontext
 from itertools import repeat
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,13 +16,14 @@ from llm_wiki_cli.services import drift_admission
 from llm_wiki_cli.services import drift_snapshots as drift
 from llm_wiki_cli.services import helper_cache
 from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.drift_reachability import discover_flow_impact
 from llm_wiki_cli.services.drift_report import build_drift_report
 from llm_wiki_engine import source_selection as selection
 from llm_wiki_engine.host import Host, using_host
 from tests.test_change_selection import git
 from tests.test_drift_evidence import _inputs_with_plan
 from tests.test_drift_report import _example
-from tests.test_drift_snapshots import _prepared_handles, _protect, _selection
+from tests.test_drift_snapshots import _PreparedHost, _prepared_handles, _protect, _selection
 from tests.test_exact_change_ranges import _commit, _write
 from tests.test_helper_cache import _native_build, _profile
 
@@ -274,6 +276,91 @@ def test_missing_middle_batch_cannot_prove_deletion(repo, tmp_path, monkeypatch,
         assert set(view.inventory.inventory) == {p for p, item in paths.items() if item.complete}
         row, = view.admission.evidence("module", scope="head", languages=("python",))
         assert row["status"] == "complete"
+
+
+class _TypeScriptHost(_PreparedHost):
+    """Keep the same source bytes on both sides, corrupt only head responses."""
+
+    def run(self, args, **options):
+        response = super().run(args, **options)
+        if "--only-files" not in args:
+            return response
+        root = Path(args[args.index("--src-dir") + 1])
+        path = args[args.index("--only-files") + 1]
+        data = json.loads(response.stdout)
+        entry = data["inventory"].pop(path)
+        data["inventory"][(root / path).as_posix()] = entry
+        if root.name == "head":
+            if path == "a.ts":
+                data["inventory"][(root / "b.ts").as_posix()] = {"classes": [], "functions": []}
+            elif path == "b.ts":
+                data.update(outcomes={}, inventory={})
+            elif path == "c.ts":
+                data["outcomes"] = {}
+            elif path == "d.ts":
+                data["inventory"] = {}
+                data["outcomes"][path].update(
+                    extraction_state="no-documentable-content", reason="syntax-error",
+                )
+            elif path == "e.ts":
+                data["outcomes"][path].update(extraction_state="failed", reason="syntax-error")
+            elif path == "f.ts":
+                data["inventory"][path] = entry
+            elif path == "g.ts":
+                response.stdout = '{"outcomes":{},' + json.dumps(data)[1:]
+                return response
+            elif path == "h.ts":
+                response.stdout = json.dumps(data).replace(
+                    '"reason":', '"reason":"syntax-error","reason":',
+                )
+                return response
+            elif path == "i.ts":
+                data["inventory"] = {}
+            elif path == "j.ts":
+                data["outcomes"][path]["retained_empty"] = True
+            elif path == "k.ts":
+                entry["functions"] = [None]
+        response.stdout = json.dumps(data)
+        return response
+
+
+def test_typescript_unknown_ownership_never_proves_flow_deletion(repo, tmp_path, monkeypatch):
+    broken = {f"{letter}.ts" for letter in "abcdefghijk"}
+    for path in broken | {"0.ts", "z.ts"}:
+        _write(repo, path, "export function F() {}")
+    _write(repo, "ok.py", "def ok(): pass")
+    _commit(repo, "base")
+    _write(repo, "note.txt", "Only documentation changed")
+    _commit(repo, "head")
+    node = tmp_path / "node"
+    node.write_bytes(b"runtime")
+    go, ts = tuple(_prepared_handles(tmp_path / "store", node))
+    monkeypatch.setattr(common, "MAX_ONLY_FILES_ARG_CHARS", 4)
+    capture = _capture(repo, allow_partial=True, trusted_helpers=(ts,), scratch_parent=tmp_path)
+    with using_host(_TypeScriptHost(tmp_path, go, ts, node)), capture as pair:
+        assert pair.base.accepted.admission.complete
+        view = pair.head.accepted
+        assert view.inventory.failed and not view.admission.complete
+        assert set(view.inventory.inventory) == {"0.ts", "z.ts", "ok.py"}
+        for path in broken:
+            outcome = view.admission.paths[path]
+            assert not outcome.complete and "invalid diagnostics" in (outcome.reason or "")
+        impact = discover_flow_impact(pair, rule="flow")
+        assert not impact.evidence.complete
+        assert impact.base.seeds == impact.base.conservative == {(path, "F") for path in broken}
+
+
+def test_typescript_retained_empty_and_attributed_failure(tmp_path):
+    data = {
+        "schema_version": "llm-wiki-typescript-diagnostics/v1",
+        "inventory": {"empty.ts": {"classes": [], "functions": [], "empty_module": True}},
+        "outcomes": {
+            "empty.ts": {"extraction_state": "extracted", "reason": "inventory-entry",
+                         "retained_empty": True},
+            "bad.ts": {"extraction_state": "failed", "reason": "syntax-error", "failure_scope": "file"},
+        },
+    }
+    drift_admission._validate_typescript_batch(json.dumps(data), tmp_path, ["empty.ts", "bad.ts"])
 
 
 class _RustHost(Host):

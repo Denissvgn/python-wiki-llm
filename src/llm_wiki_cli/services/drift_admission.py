@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import subprocess
 import time
@@ -17,6 +18,7 @@ from ..extractors.common import (
     chunk_source_files_for_cli,
     inventory_language_for_path,
 )
+from ..extractors.native_diagnostics import _unique_object
 from .api_contracts import _OPENAPI_INPUT_LIMIT
 from .drift_evidence import Collector
 from .extraction_service import ExtractorStatus, InventoryResult
@@ -129,6 +131,68 @@ class CaptureBudget:
         return remaining
 
 
+def _named_declarations(records) -> bool:
+    return isinstance(records, list) and all(
+        isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]
+        for item in records
+    )
+
+
+def _validate_typescript_batch(output: str, root: Path, paths: list[str]) -> None:
+    """Require the diagnostic protocol before the TS adapter merges inventories.
+
+    Drift always requests --include-empty-v1. Even an empty module must have
+    its own retained record, unlike the public extractor's sparse mode.
+    """
+    payload = json.loads(output, object_pairs_hook=_unique_object)
+    if (not isinstance(payload, dict)
+            or payload.keys() - {"schema_version", "language", "inventory", "outcomes"}
+            or payload.get("schema_version") != "llm-wiki-typescript-diagnostics/v1"
+            or payload.get("language", "typescript") != "typescript"):
+        raise ValueError("Invalid TypeScript diagnostic envelope")
+    inventory, outcomes = payload.get("inventory"), payload.get("outcomes")
+    if (not isinstance(inventory, dict) or not isinstance(outcomes, dict)
+            or outcomes.keys() != set(paths)):
+        raise ValueError("Missing or unexpected TypeScript path outcome")
+    # ts-morph emits absolute POSIX names. Accept exact relative names too,
+    # without resolving arbitrary helper-supplied paths against the host.
+    names = {(root / path).as_posix(): path for path in paths}
+    records = {}
+    for key, entry in inventory.items():
+        path = names.get(key, key)
+        if path not in outcomes or path in records:
+            raise ValueError("Unexpected or duplicate TypeScript inventory path")
+        records[path] = entry
+    for path, row in outcomes.items():
+        if (not isinstance(row, dict)
+                or row.keys() - {"extraction_state", "reason", "failure_scope", "retained_empty"}
+                or row.get("failure_scope", "file") != "file"):
+            raise ValueError("Malformed TypeScript path outcome")
+        if row.get("extraction_state") == "failed":
+            if (path in records or "retained_empty" in row or row.get("failure_scope") != "file"
+                    or row.get("reason") not in ("syntax-error", "source-load-failed", "extraction-error")):
+                raise ValueError("Contradictory TypeScript failure")
+            continue
+        entry = records.get(path)
+        if (row.get("extraction_state") != "extracted" or row.get("reason") != "inventory-entry"
+                or not isinstance(entry, dict)
+                or not _named_declarations(entry.get("classes"))
+                or not _named_declarations(entry.get("functions"))
+                or any(not _named_declarations(cls.get("methods", [])) for cls in entry["classes"])):
+            raise ValueError("Unattributed TypeScript inventory entry")
+        # Match the bundled helper's documentable module signals. Missing
+        # declarations alone do not prove an empty module.
+        has_content = any(entry.get(key) for key in (
+            "classes", "functions", "imports", "module_docstring", "exports", "constants",
+            "module_calls", "import_gaps",
+        ))
+        if has_content:
+            if "retained_empty" in row or "empty_module" in entry:
+                raise ValueError("Contradictory TypeScript empty module")
+        elif row.get("retained_empty") is not True or entry.get("empty_module") is not True:
+            raise ValueError("Missing TypeScript empty module evidence")
+
+
 class ExtractionPlan:
     """Compare actual invocations and per-path diagnostics with the cold plan."""
 
@@ -155,6 +219,7 @@ class ExtractionPlan:
         }
         self.attempted = dict.fromkeys(self.chunks, 0)
         self.timeouts: dict[tuple[str, int], str] = {}
+        self.invalid_batches: set[tuple[str, int]] = set()
 
     def run(self, host, language: str, args: list[str], options: dict):
         """Check the exact batch before launching a previously verified helper."""
@@ -177,7 +242,7 @@ class ExtractionPlan:
         cap = options["timeout"]
         try:
             options["timeout"] = min(cap, self.budget.remaining())
-            return host.run(args, **options)
+            result = host.run(args, **options)
         except (TimeoutError, subprocess.TimeoutExpired) as exc:
             self.timeouts[language, index + 1] = (
                 f"{self.budget.seconds}s job budget"
@@ -188,6 +253,16 @@ class ExtractionPlan:
             if isinstance(exc, TimeoutError):
                 raise subprocess.TimeoutExpired(args, options["timeout"]) from exc
             raise
+        if language == "typescript":
+            # Native helpers already enforce chunk ownership in decode_diagnostics.
+            # Discard this entire response before aggregation, leaving the adapter
+            # free to collect independent later batches. The gap is authoritative.
+            try:
+                _validate_typescript_batch(result.stdout, self.snapshot.root, paths)
+            except (ValueError, TypeError, RecursionError):
+                self.invalid_batches.add((language, index + 1))
+                return subprocess.CompletedProcess(args, result.returncode, "", result.stderr)
+        return result
 
     def _outcome(self, result, language, path, batch, count) -> PathOutcome:
         label = inventory_language_for_path(language, path)
@@ -202,6 +277,9 @@ class ExtractionPlan:
             if batch > self.attempted[language]:
                 return gap(f"{language} helper batch {batch}/{count} not attempted",
                            state="not-attempted")
+            if (language, batch) in self.invalid_batches:
+                return gap(f"{language} helper batch {batch}/{count} returned invalid diagnostics",
+                           "Verify the helper's per-file outcomes and repeat extraction", "failed")
             if timeout := self.timeouts.get((language, batch)):
                 return gap(f"{language} helper batch {batch}/{count} timed out ({timeout})",
                            "Repeat within an approved time budget", "failed")
