@@ -12,13 +12,22 @@ from types import MappingProxyType
 
 from llm_wiki_engine.canonical_json import compact_bytes
 
-from ..extractors.common import chunk_source_files_for_cli
+from ..extractors.common import (
+    GENERATED_JAVASCRIPT_BUNDLE_LANGUAGE,
+    chunk_source_files_for_cli,
+    inventory_language_for_path,
+)
 from .api_contracts import _OPENAPI_INPUT_LIMIT
 from .drift_evidence import Collector
 from .extraction_service import ExtractorStatus, InventoryResult
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .helper_runtime import required_helper_languages
-from .source_snapshot import SourceSnapshot
+from .source_snapshot import KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS, SourceSnapshot
+
+_LANGUAGES = {
+    *EXTRACTOR_REGISTRY, *KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS,
+    "javascript", GENERATED_JAVASCRIPT_BUNDLE_LANGUAGE,
+}
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,8 @@ class Admission:
         if not isinstance(scope, str) or not scope.strip() or isinstance(languages, (str, bytes)):
             raise ValueError("Expected a snapshot scope and collection of languages")
         selected = None if languages is None else set(languages)
+        if selected is not None and (not selected or not selected <= _LANGUAGES):
+            raise ValueError("Expected known source languages")
         found = False
         for path, outcome in self.paths.items():
             if selected is None or outcome.language in selected:
@@ -179,9 +190,11 @@ class ExtractionPlan:
             raise
 
     def _outcome(self, result, language, path, batch, count) -> PathOutcome:
+        label = inventory_language_for_path(language, path)
+
         def gap(reason, recovery="Repair the input or helper and repeat the full capture",
                 state="unavailable"):
-            return PathOutcome(language, state, batch, reason, recovery)
+            return PathOutcome(label, state, batch, reason, recovery)
 
         if language in self.blocked:
             return gap(*self.blocked[language])
@@ -199,12 +212,13 @@ class ExtractionPlan:
             prefix = f"{language} helper batch {batch}/{count}" if batch else language
             return gap(f"{prefix} extraction incomplete ({cause})",
                        state="failed" if state == "failed" else "unavailable")
-        if (state == "extracted") != (path in result.inventory):
+        if ((state == "extracted") != (path in result.inventory)
+                or state == "extracted" and result.inventory[path].get("language") != label):
             return gap("Extraction outcome and inventory entry disagree")
         if language == "rust" and count > 1:
             return gap(f"Rust method ownership is incomplete across {count} helper batches",
                        "Use an extractor qualified for cross-batch Rust ownership")
-        return PathOutcome(language, state, batch)
+        return PathOutcome(label, state, batch)
 
     def reconcile(self, result: InventoryResult) -> tuple[InventoryResult, Admission]:
         outcomes: dict[str, PathOutcome] = {}
@@ -223,33 +237,33 @@ class ExtractionPlan:
                     or status.message) and all(item.complete for item in records.values()):
                 # An unattributed failure cannot certify even apparently valid rows.
                 records = {
-                    path: PathOutcome(language, "unavailable", item.batch,
+                    path: PathOutcome(item.language, "unavailable", item.batch,
                                       "Incomplete extractor status", "Repeat the full capture")
                     for path, item in records.items()
                 }
+            failure = next((item for item in records.values() if not item.complete), None)
+            if failure is not None:
+                statuses[language] = ExtractorStatus(
+                    language, "failed", len(files), failure.reason or "Incomplete extraction",
+                )
             outcomes.update(records)
         if outcomes.keys() != set(self.snapshot.all_source_paths):
             raise ValueError("Selected source paths differ from the extraction plan")
         for language, files in self.snapshot.unsupported_files_by_language.items():
+            if not files:
+                continue
+            reason = f"Unsupported source language: {language}"
+            statuses[language] = ExtractorStatus(language, "failed", len(files), reason)
             for source in files:
                 outcomes[source.rel_path] = PathOutcome(
-                    language, "unsupported", reason=f"Unsupported source language: {language}",
+                    language, "unsupported", reason=reason,
                     recovery="Review coverage or use a qualified language extractor",
                 )
 
         diagnostics = dict(result.path_outcomes)
-        failed = set()
         for path, item in outcomes.items():
-            if item.complete:
-                continue
-            diagnostics[path] = {"extraction_state": item.state, "reason": item.reason}
-            if item.language not in failed:
-                failed.add(item.language)
-                files = (self.snapshot.files_by_language.get(item.language)
-                         or self.snapshot.unsupported_files_by_language[item.language])
-                statuses[item.language] = ExtractorStatus(
-                    item.language, "failed", len(files), item.reason or "Incomplete extraction",
-                )
+            if not item.complete:
+                diagnostics[path] = {"extraction_state": item.state, "reason": item.reason}
         admitted = {path: entry for path, entry in result.inventory.items() if outcomes[path].complete}
         return (replace(result, statuses=statuses, inventory=admitted, path_outcomes=diagnostics),
                 Admission(MappingProxyType(outcomes)))

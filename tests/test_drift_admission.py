@@ -2,10 +2,10 @@
 
 import hashlib
 import json
+import os
 import subprocess
 from contextlib import nullcontext
 from itertools import repeat
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +23,7 @@ from tests.test_drift_evidence import _inputs_with_plan
 from tests.test_drift_report import _example
 from tests.test_drift_snapshots import _prepared_handles, _protect, _selection
 from tests.test_exact_change_ranges import _commit, _write
+from tests.test_helper_cache import _native_build, _profile
 
 
 @pytest.fixture
@@ -144,6 +145,7 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
     _write(repo, "bad.py", "def (")
     _write(repo, "A.java", "class A {}")
     _write(repo, "mod.rs", "pub fn f() {}")
+    _write(repo, "app.js", "export function example() {}")
     _write(repo, "x,y.ts", "export const x = 1")
     _commit(repo, "head")
     _protect(monkeypatch)
@@ -167,6 +169,10 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
         assert not pair.helpers
         missing, = admission.evidence("flow", scope="head", languages=["rust"])
         assert missing["status"] == "partial" and missing["omitted"] == 1
+        javascript, = admission.evidence("flow", scope="head", languages=["javascript"])
+        assert javascript["status"] == "partial" and "app.js" in javascript["source"]
+        with pytest.raises(ValueError, match="known source languages"):
+            admission.collectors(scope="head", languages=["pythno"])
         assert len(admission.collectors(scope="head", languages=["python"])) == 2
         requests = admission.collectors(scope="head")
         for required, expected in ((True, 2), (False, 1)):
@@ -270,11 +276,45 @@ def test_missing_middle_batch_cannot_prove_deletion(repo, tmp_path, monkeypatch,
         assert row["status"] == "complete"
 
 
-def test_real_cold_rust_split_and_controls(repo, monkeypatch):
-    provider = Path(__file__).resolve().parents[1]
-    helper = helper_cache.lookup_helper("rust", provider, str(provider / ".git/llm-wiki-extractors"))
-    if helper is None:
-        pytest.skip("Requires a separately prepared Rust helper")
+class _RustHost(Host):
+    """Model the prepared helper's batch-local impl linking without a toolchain."""
+
+    def __init__(self, binary):
+        super().__init__()
+        self.binary = str(binary)
+
+    def run(self, args, **options):
+        if args[0] != self.binary:
+            return super().run(args, **options)
+        paths = [args[i + 1] for i, arg in enumerate(args) if arg == "--file-v1"]
+        records = {p: {"classes": [], "functions": []} for p in paths}
+        if "models.rs" in records:
+            methods = [{"name": "Greet"}] if "methods.rs" in records else []
+            records["models.rs"]["classes"] = [{"name": "User", "methods": methods}]
+        elif "methods.rs" in records:
+            records["methods.rs"]["functions"] = [{"name": "Greet"}]
+        return subprocess.CompletedProcess(args, 0, json.dumps({
+            "schema_version": "llm-wiki-native-diagnostics/v1", "language": "rust",
+            "inventory": records,
+            "outcomes": {p: {"extraction_state": "extracted", "reason": "inventory-entry",
+                             "failure_scope": "file"} for p in paths},
+        }), "")
+
+
+def test_cold_rust_split_and_controls(repo, tmp_path, monkeypatch):
+    cache = tmp_path / "store"
+    stage = cache / "rust"
+    stage.mkdir(parents=True)
+    receipt = _native_build("rust", stage, _profile("rust", cache, tmp_path, "rustc"), tmp_path)
+    root = stage / "artifact"
+    path = helper_cache._artifact_path("rust", root)
+    receipt.update(root=str(root), path=str(path))
+    helper = drift.PreparedHelperHandle("rust", cache, "fixture", root, path, receipt)
+    with using_host(_RustHost(path)):
+        _check_cold_rust_split(repo, monkeypatch, helper)
+
+
+def _check_cold_rust_split(repo, monkeypatch, helper):
     assert common.MAX_ONLY_FILES_ARG_CHARS == 60_000
     _write(repo, "lib.rs", "mod models;\npub use models::User;\nmod methods;\n")
     _write(repo, "models.rs", "pub struct User { pub id: u32 }\n")
@@ -292,10 +332,14 @@ def test_real_cold_rust_split_and_controls(repo, monkeypatch):
 
     monkeypatch.setattr(drift, "get_inventory_result", observe)
     print("Rust helper", helper.receipt["artifact_fingerprint"])
-    for variant, prefix, width in [("short", "mf", 8), ("together", "z", 210), ("split", "mf", 210)]:
+    # Keep absolute temporary paths short on hosts with legacy Windows limits.
+    count, long = (700, 90) if os.name == "nt" else (300, 210)
+    expected_hashes = {name: hashlib.sha256((repo / name).read_bytes()).hexdigest()
+                       for name in ("models.rs", "methods.rs")}
+    for variant, prefix, width in [("short", "mf", 8), ("together", "z", long), ("split", "mf", long)]:
         for path in repo.glob("*x.rs"):
             path.unlink()
-        for i in range(300):
+        for i in range(count):
             _write(repo, f"{prefix}{i:03}".ljust(width, "x") + ".rs",
                    f"pub const FILLER_{i}: u8 = 1;\n")
         _commit(repo, variant)
@@ -304,7 +348,7 @@ def test_real_cold_rust_split_and_controls(repo, monkeypatch):
             paths = source.admission.paths
             assert pair.helpers == {"rust": helper.receipt["artifact_fingerprint"]}
             assert paths["ok.py"].complete and "ok.py" in source.inventory.inventory
-            assert not raw[-1].failed and len(raw[-1].path_outcomes) == 304
+            assert not raw[-1].failed and len(raw[-1].path_outcomes) == count + 4
             inventory = raw[-1].inventory
             methods = [f"{c['name']}.{m['name']}" for c in inventory["models.rs"]["classes"]
                        for m in c.get("methods", [])]
@@ -313,11 +357,14 @@ def test_real_cold_rust_split_and_controls(repo, monkeypatch):
             digests = {name: hashlib.sha256((pair.head.root / name).read_bytes()).hexdigest()
                        for name in ("models.rs", "methods.rs")}
             print(variant, [(len(c), len(",".join(c))) for c in chunks], methods, free, digests)
+            assert digests == expected_hashes
             assert paths["methods.rs"].batch == 1
             assert paths["models.rs"].batch == (2 if variant == "split" else 1)
             assert len(chunks) == (1 if variant == "short" else 2)
             if variant != "split":
                 assert methods == ["User.Greet"] and free == []
+            else:
+                assert methods == [] and free == ["Greet"]
             if variant == "short":
                 assert source.admission.complete and not source.inventory.failed
             else:
