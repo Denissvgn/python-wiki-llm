@@ -32,7 +32,7 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Optional
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional
 
 from .. import __version__
 from llm_wiki_engine.contracts import INITIALIZABLE_SURFACES
@@ -262,6 +262,9 @@ from .sync_service import (
     SyncRequestError,
     SyncStatus,
 )
+
+if TYPE_CHECKING:
+    from .drift_projection import SyncProjection
 
 # Historical private aliases are imported by downstream integrations.
 _hash_file = hash_file
@@ -5542,7 +5545,11 @@ def _run_sync_dry_run(
         _record_outcome("synced", result)
 
 
-def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> SyncResult:
+def _simulate_sync_dry_run(
+    options: _SyncRunOptions, prepared: _PreparedSyncRun, *,
+    capture_projection: Callable[[SyncProjection], None] | None = None,
+) -> SyncResult:
+    """Optionally expose source expectations and actual pages from a successful preview."""
     unsafe_symlink = _unsafe_dry_run_symlink(options.wiki_dir)
     if unsafe_symlink is not None:
         emit(
@@ -5586,6 +5593,18 @@ def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun)
                 )
             if prepared.repair_boundary is not None:
                 prepared.repair_boundary.validate_markdown(staged_wiki)
+            if capture_projection is not None:
+                from .drift_projection import SyncProjection, project_inventory, staged_source_pages
+
+                policy = _surface_policy(prepared.surface_plan.surfaces, "dependencies")
+                expected = project_inventory(
+                    prepared.inventory, prepared.source_snapshot, scope="preview",
+                    dependencies_enabled=bool(policy and policy.get("enabled")),
+                )
+                capture_projection(SyncProjection(
+                    expected, staged_source_pages(staged_wiki),
+                    frozenset(result.regenerated_evidence_page_paths), frozenset(result.retired_module_paths),
+                ))
         except MarkdownEncodingError as exc:
             raise _live_page_error(exc, staged_wiki, options.wiki_dir) from None
     if requires_force and not options.writer_refused:

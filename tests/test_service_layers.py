@@ -259,6 +259,7 @@ PRODUCT_SERVICES = frozenset(
         "drift_mapping",
         "drift_openapi",
         "drift_owners",
+        "drift_projection",
         "drift_python",
         "drift_reachability",
         "drift_render",
