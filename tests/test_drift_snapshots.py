@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import stat
+import subprocess
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -26,6 +27,7 @@ from llm_wiki_engine.host import Host, HostCapabilityError, current_host, using_
 from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH, SOURCE_SELECTION_SCHEMA_VERSION
 from tests.test_change_selection import git
 from tests.test_exact_change_ranges import _commit, _tree, _write
+from tests.test_helper_cache import _native_build, _profile, _typescript_build
 
 
 @pytest.fixture
@@ -439,3 +441,91 @@ def test_corrupt_blob_is_rejected_before_source_discovery(repo, monkeypatch):
     with pytest.raises(drift.DriftSnapshotError, match="identity verification"):
         with drift.open_drift_snapshots(repo, selection, policy_sha=sha):
             pytest.fail("Corrupt blob reached analysis")
+
+
+def _prepared_handles(parent, node):
+    """Create fixture receipt bytes using the helper owner's synthetic builders."""
+    for language, build in (("go", _native_build), ("typescript", _typescript_build)):
+        cache = parent / language / "llm-wiki-extractors"
+        stage = cache / language / "fixture"
+        stage.mkdir(parents=True)
+        manifest = build(language, stage, _profile(language, cache, parent), parent)
+        root = stage / "artifact"
+        path = helper_cache._artifact_path(language, root)
+        manifest.update(path=str(path), root=str(root))
+        runtime = {"node": str(node)} if language == "typescript" else {}
+        handle = PreparedHelperHandle(language, cache, stage.name, root, path, manifest, runtime)
+        assert helper_cache.validate_handle(handle)
+        yield handle
+
+
+class _PreparedHost(_StrictHost):
+    """Exercise real adapter and receipt checks without launching synthetic binaries."""
+
+    def __init__(self, scratch, go, ts, node):
+        super().__init__(scratch)
+        self.go, self.ts, self.node = go, ts, node
+
+    def run(self, args, **options):
+        if args[0] not in {str(self.go.path), str(self.node)}:
+            return super().run(args, **options)
+        assert Path(options["cwd"]).is_relative_to(self.scratch)
+        assert "LLM_WIKI_CACHE_DIR" not in options["env"]
+        if args == [str(self.node), "--version"]:
+            return subprocess.CompletedProcess(args, 0, "v24.18.0\n", "")
+        if args[0] == str(self.node):
+            assert args[1] == str(self.ts.root / "extract.js")
+            schema, source = "typescript", "app.ts"
+        else:
+            schema, source = "native", "module.go"
+        assert source in args and "--diagnostics-v1" in args
+        return subprocess.CompletedProcess(args, 0, json.dumps({
+            "schema_version": f"llm-wiki-{schema}-diagnostics/v1",
+            "language": "go" if schema == "native" else "typescript",
+            "outcomes": {source: {"extraction_state": "extracted", "reason": "inventory-entry",
+                                  "failure_scope": "file"}},
+            "inventory": {source: {"classes": [], "functions": [{"name": "F"}]}},
+        }), "")
+
+
+def test_mixed_prepared_stores_and_node_binary_are_bound_for_the_entire_comparison(
+    repo, tmp_path, monkeypatch,
+):
+    _write(repo, "app.ts", "export function F() {}\n")
+    _write(repo, "module.go", "package demo\nfunc F() {}\n")
+    sha = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    node = tmp_path / "node"
+    node.write_bytes(b"runtime-one")
+    stores = tmp_path / "stores"
+    go, ts = tuple(_prepared_handles(stores, node))
+    assert go.cache_root.parent != ts.cache_root.parent
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    before = _state(stores)
+    _protect(monkeypatch)
+    monkeypatch.setenv("LLM_WIKI_CACHE_DIR", str(repo))
+    host = _PreparedHost(scratch, go, ts, node)
+
+    def compare():
+        return drift.open_drift_snapshots(
+            repo, selected, policy_sha=sha, trusted_helpers=(go, ts), scratch_parent=scratch,
+        )
+
+    with using_host(host):
+        with compare() as pair:
+            original_provider = pair.provider
+            assert pair.helpers == {h.language: h.receipt["artifact_fingerprint"] for h in (go, ts)}
+            for endpoint in (pair.base, pair.head):
+                result = endpoint.accepted.inventory
+                assert set(result.inventory) == {"app.ts", "module.go"}
+                assert result.analysis_components is not None
+                assert {"llm-wiki/extractor/typescript", "llm-wiki/extractor/go"} <= result.analysis_components.keys()
+        with pytest.raises(drift.DriftSnapshotError, match="Node executable changed"):
+            with compare() as pair:
+                assert pair.provider == original_provider
+                node.write_bytes(b"runtime-two")  # Same length and identical --version response.
+        with compare() as pair:
+            assert pair.provider != original_provider
+            assert pair.helpers["typescript"] == ts.receipt["artifact_fingerprint"]
+    assert _state(stores) == before and not list(scratch.iterdir())

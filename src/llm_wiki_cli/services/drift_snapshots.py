@@ -33,11 +33,12 @@ from .change_selection import GitRangeSelection, _DEPRECATED_FSYNC_WARNING, _saf
 from .domain_pack import CODE_DOCS_PACK, using_pack
 from .extraction_service import InventoryRequest, InventoryResult, get_inventory_result
 from .extractor_registry import EXTRACTOR_REGISTRY
-from .helper_cache import validate_handle
+from .helper_cache import _executable_identity, validate_handle
 from .helper_runtime import (
     PreparedHelperHandle,
     helper_operation,
     helper_policy,
+    prepared_helper_operation,
     required_helper_languages,
 )
 from .source_snapshot import (
@@ -363,19 +364,43 @@ class _PrivateHost(NoProcessHost):
         return self.work
 
 
+def _runtime_stamp(path: Path) -> tuple:
+    resolved = path.resolve(strict=True)
+    info = resolved.stat()
+    return (resolved, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+@dataclass(frozen=True)
+class _NodeRuntime:
+    executable: Path
+    stamp: tuple
+    digest: str
+
+    @classmethod
+    def capture(cls, executable: Path) -> _NodeRuntime:
+        stamp = _runtime_stamp(executable)
+        identity = _executable_identity({"node": str(executable)})["node"]
+        if stamp != _runtime_stamp(executable) or identity["path"] != str(stamp[0]):
+            raise DriftSnapshotError("Node executable changed during capture")
+        return cls(executable, stamp, "sha256:" + identity["sha256"])
+
+
 class _ExtractorHost(_PrivateHost):
     """Grant only the prepared extractors for the current source root."""
 
-    def __init__(self, work, env, host, handles, source):
+    def __init__(self, work, env, host, handles, source, node_runtime: _NodeRuntime | None):
         super().__init__(work, env)
         self.host = host
         self.source = str(source)
         self.handles = handles
+        self.node_runtime = node_runtime
 
     def run(self, args, **options):
         for handle in self.handles:
             if handle.language == "typescript":
                 node = handle.runtime_executables["node"]
+                if self.node_runtime is None or self.node_runtime.stamp != _runtime_stamp(Path(node)):
+                    raise DriftSnapshotError("Node executable changed before extraction")
                 prefix = [node, str(handle.root / "extract.js")]
                 probe = args == [node, "--version"]
             else:
@@ -417,7 +442,7 @@ def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
             raise DriftSnapshotError("Expected an independent prepared Node runtime")
 
 
-def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components) -> DriftSource:
+def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components, node_runtime) -> DriftSource:
     operation_handles = []
     languages = {language for language, files in snapshot.files_by_language.items() if files}
     for language in required_helper_languages(snapshot, EXTRACTOR_REGISTRY):
@@ -426,20 +451,12 @@ def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components) -
         operation_handles.append(helpers[language])
     if any("," in path for path in snapshot.language_paths("typescript")):
         raise DriftSnapshotError("TypeScript helper cannot safely address a comma-containing path")
-    cache = work / "cache"
-    if operation_handles:
-        cache = operation_handles[0].cache_root.parent
-        if any(handle.cache_root.parent != cache for handle in operation_handles):
-            raise DriftSnapshotError("Prepared helpers must share the selected cache scope")
     with (
-        helper_operation("never", fresh=True, cache_dir=cache) as operation,
-        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root)),
+        prepared_helper_operation(snapshot.root, operation_handles),
+        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root, node_runtime)),
     ):
-        for handle in operation_handles:
-            operation.bind(handle, source_root=snapshot.root)
         captured = analysis_capture.capture_analysis(
             EXTRACTOR_REGISTRY, source_root=snapshot.root, languages=languages,
-            helper_cache_dir=str(cache),
         )
         expected = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"}
         expected.update("llm-wiki/extractor/" + language for language in languages)
@@ -450,7 +467,7 @@ def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components) -
                 raise DriftSnapshotError("Analysis provider changed between snapshots")
         result = get_inventory_result(InventoryRequest(
             src_dir=snapshot.root, source_snapshot=snapshot, include_tests=snapshot.include_tests,
-            include_plugins=False, cache_options=None, helper_cache_dir=str(cache),
+            include_plugins=False, cache_options=None,
             deep=True, include_empty=True, capture_path_outcomes=True,
             capture_data_effect_observations=True, capture_import_observations=True,
         ))
@@ -475,7 +492,7 @@ def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components) -
 def _capture(
     repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
     source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
-) -> DriftSnapshots:
+) -> tuple[DriftSnapshots, _NodeRuntime | None]:
     _validate_providers(repository)
     helpers = {}
     for handle in trusted_helpers:
@@ -511,10 +528,16 @@ def _capture(
     ]
     if not any(endpoint.source_present for endpoint in endpoints):
         raise DriftSnapshotError("Source root is absent from both Git commits")
+    node_runtime = None
+    if "typescript" in helpers and any(
+        view.files_by_language.get("typescript")
+        for endpoint in endpoints for view in (endpoint.accepted, endpoint.proposed)
+    ):
+        node_runtime = _NodeRuntime.capture(Path(helpers["typescript"].runtime_executables["node"]))
 
     def analyze(endpoint: _Trees) -> DriftEndpoint:
         def collect(snapshot: SourceSnapshot) -> DriftSource:
-            return _inventory(snapshot, helpers, host, work, env, components)
+            return _inventory(snapshot, helpers, host, work, env, components, node_runtime)
 
         accepted = collect(endpoint.accepted)
         proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
@@ -522,15 +545,19 @@ def _capture(
                              endpoint.changed_controls)
 
     base, head = map(analyze, endpoints)
-    provider = sha256_digest(compact_bytes({
+    provider_inputs = {
         key: [value["implementation"], value["runtime"]] for key, value in components.items()
-    }))
+    }
+    if node_runtime is not None:
+        provider_inputs["runtime/node"] = [node_runtime.digest]
+    provider = sha256_digest(compact_bytes(provider_inputs))
     fingerprints = {
         language: handle.receipt["artifact_fingerprint"] for language, handle in helpers.items()
         if "llm-wiki/extractor/" + language in components
     }
-    return DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
-                          MappingProxyType(fingerprints))
+    snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
+                               MappingProxyType(fingerprints))
+    return snapshots, node_runtime
 
 
 @contextmanager
@@ -594,7 +621,7 @@ def open_drift_snapshots(
         ):
             trees = {}
             with _checked_inputs():
-                result = with_progress(
+                result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
                 )
@@ -611,3 +638,5 @@ def open_drift_snapshots(
                             raise DriftSnapshotError("Source selection changed during comparison")
                 for handle in trusted_helpers:
                     _validate_helper(handle, repo)
+                if node_runtime is not None and _NodeRuntime.capture(node_runtime.executable) != node_runtime:
+                    raise DriftSnapshotError("Node executable changed during comparison")
