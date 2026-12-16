@@ -6,7 +6,7 @@ bodies need comparison, never the live roster used for links and retirements.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,11 +17,12 @@ from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.markdown_sections import normalize_markdown
 from llm_wiki_engine.paths import is_test_source_path
+from llm_wiki_engine.section_ownership import SectionOwnership, observe_page_sections
 from llm_wiki_engine.source_retirement import discover_retired_entities
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.validation import portable_path_key
-from llm_wiki_engine.wiki_surface import PageKind, canonical_path
+from llm_wiki_engine.wiki_surface import PageKind, canonical_path, mcp_uri
 
 from . import bootstrap_runtime as generator
 from .domain_pack import CODE_DOCS_PACK, using_pack
@@ -47,6 +48,7 @@ class ViewProjection:
     evidence: RuleFacts
     excluded_headings: frozenset[str]
     active: frozenset[str] | None  # None cannot prove a retirement.
+    infrastructure: tuple[ViewPage, ...] = ()
 
 
 def _index_retirements(
@@ -135,15 +137,38 @@ def _view_entries(
     return detected, selected
 
 
-def _view_workflows(inventory: dict) -> dict[str, dict]:
-    # get_call_graph merges dictionaries. Reject overwrites before indexing
-    # even if the colliding owners are outside the affected page subset.
-    names = [name for name, *_ in _workflows(inventory)]
-    workflows = generator.get_call_graph(inventory)
-    if (len({portable_path_key(canonical_path(PageKind.WORKFLOWS, name)) for name in names})
-            != len(names) or set(names) != workflows.keys()):
-        raise ValueError("Ambiguous workflow")
-    return {canonical_path(PageKind.WORKFLOWS, name): row for name, row in workflows.items()}
+def _view_workflows(inventory: dict) -> tuple[dict[str, dict], set[str]]:
+    # Record every occurrence before get_call_graph merges by name. A single
+    # surviving row cannot establish ownership of a colliding destination.
+    groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    names: set[str] = set()
+    gaps: set[str] = set()
+    for name, source, symbol, _ in _workflows(inventory):
+        names.add(name)
+        try:
+            path = canonical_path(PageKind.WORKFLOWS, name)
+        except ValueError:
+            gaps.add("Invalid workflow destination")
+            continue
+        groups[portable_path_key(path)].append((path, source, symbol))
+
+    graph = generator.get_call_graph(inventory)
+    if graph.keys() - names:
+        gaps.add("Unexpected generated workflow entries")
+    verified = {}
+    for key, owners in groups.items():
+        if len(owners) != 1:
+            gaps.add(f"Colliding workflow owners at {key}")
+            continue
+        (path, source, symbol), = owners
+        row = graph.get(Path(path).stem)
+        module = Path(source).stem
+        if (not isinstance(row, dict) or row.get("entry_module_path") != source
+                or row.get("entry_module") != module or row.get("entry") != f"{module}.{symbol}"):
+            gaps.add(f"Unverified workflow owner at {path}")
+            continue
+        verified[path] = row
+    return verified, gaps
 
 
 def _view_architecture(
@@ -223,31 +248,57 @@ def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLi
 
 def _view_infrastructure_entries(
     endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest | None, required: bool,
-) -> list[dict]:
-    """Rebuild links only for the unchanged, fully recorded infrastructure roster."""
+    modules: dict[str, str], limits: LookupLimits, gaps: set[str],
+) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]:
+    """Derive new destinations from source even before the first page exists."""
     wiki = _wiki_root(endpoint, wiki_dir)
     directory = locate_exact_repository_path(wiki, PageKind.INFRASTRUCTURE.value)
     existing = {p.relative_to(wiki).as_posix() for p in directory.iterdir()
                 if p.suffix == ".md" and p.is_file()} if directory else set()
-    if not existing and not required:
-        return []
-    if manifest is None or not existing:
-        raise ValueError("Missing infrastructure custody")
     snapshot = endpoint.accepted.snapshot
     inventory = generator.get_docker_inventory(snapshot.root, source_snapshot=snapshot)
+    if any(item.rel_path not in inventory for item in (*snapshot.dockerfile_candidates, *snapshot.compose_candidates)):
+        raise ValueError("Missing selected Docker or Compose observations")
     for path, info in generator.get_yaml_infrastructure_inventory(snapshot.root, source_snapshot=snapshot).items():
         inventory.setdefault(path, info)
     plan = generator.build_infrastructure_sync_plan(
-        snapshot, inventory, generation_inputs=manifest.generation_inputs,
+        snapshot, inventory, generation_inputs=manifest.generation_inputs if manifest else None,
     )
-    paths = {str(record["page_path"]) for record in plan.current_sources.values()}
-    if plan.has_changes or paths != existing or len(paths) != len(inventory):
+    # A new source needs a page even if the candidate omits both it and its
+    # manifest entry. Existing custody, moves and removals require separate proof.
+    if plan.affected_count != len(plan.new_sources) or (plan.has_changes and not plan.new_sources):
         raise ValueError("Changed or ambiguous infrastructure inputs")
-    return [
-        {"name": Path(str(plan.current_sources[path]["page_path"])).stem, "type": info["type"],
-         "label": generator.infrastructure_display_label(path, info)}
-        for path, info in sorted(inventory.items())
-    ]
+    if not inventory and not existing and not required:
+        return [], (), {}
+    if manifest is None or not inventory:
+        raise ValueError("Missing infrastructure custody")
+    paths = {str(record["page_path"]) for record in plan.current_sources.values()}
+    prior = {str(record["page_path"]) for record in plan.prior_sources.values()}
+    if (not prior <= existing <= paths or len({portable_path_key(p) for p in paths}) != len(inventory)
+            or len(paths) > min(limits.pages, limits.records)):
+        raise ValueError("Incomplete or ambiguous infrastructure destinations")
+    unsupported = generator.unsupported_source_summary(
+        snapshot, supported_languages=endpoint.accepted.inventory.statuses,
+    )
+    entries, owners, pages = [], [], {}
+    for path, info in sorted(inventory.items()):
+        destination = str(plan.current_sources[path]["page_path"])
+        name = Path(destination).stem
+        kind = PageKind.INFRASTRUCTURE
+        if destination != canonical_path(kind, name):
+            raise ValueError("Noncanonical infrastructure destination")
+        locator = mcp_uri(kind, name)
+        markdown = generator._generate_infrastructure_md(path, info, modules, unsupported)
+        # A YAML adapter may emit headings outside the section ownership
+        # policy. Keep the known page, its index link and unrelated obligations.
+        sections = observe_page_sections(markdown, locator, kind).sections
+        if any(s.level == 2 and s.ownership is SectionOwnership.UNKNOWN for s in sections):
+            gaps.add(f"Unsupported generated infrastructure heading at {destination}")
+        entries.append({"name": name, "type": info["type"],
+                        "label": generator.infrastructure_display_label(path, info)})
+        owners.append(ViewPage(destination, kind, locator, (), source=path))
+        pages[destination] = markdown
+    return entries, tuple(owners), pages
 
 
 def _view_index(
@@ -282,17 +333,19 @@ def project_views(
     excluded: set[str] = set()
     active: set[str] = set()
     verified: frozenset[str] | None = None
+    infrastructure_owners: tuple[ViewPage, ...] = ()
     inapplicable: set[str] = set()
 
     def finish() -> ViewProjection:
         row = request.row(
-            rule, observed=len(targets) - len(inapplicable), emitted=len(pages), reason=", ".join(sorted(gaps)) or None,
+            rule, observed=len(targets) + len(infrastructure_owners) - len(inapplicable), emitted=len(pages),
+            reason=", ".join(sorted(gaps)) or None,
             recovery="Verify accepted surface inputs and repeat view generation" if gaps else None,
         )
         return ViewProjection(
             MappingProxyType({p: normalize_markdown(text) for p, text in sorted(pages.items())}),
             RuleFacts(rule, "1", (request,), (row,), limitations=tuple(gaps)),
-            frozenset(excluded), verified,
+            frozenset(excluded), verified, infrastructure_owners,
         )
 
     source = endpoint.accepted
@@ -355,17 +408,22 @@ def project_views(
 
         if PageKind.WORKFLOWS in enabled:
             try:
-                workflows = _view_workflows(inventory)
+                workflows, workflow_gaps = _view_workflows(inventory)
                 active.update(workflows)
-                for path in sorted(workflows.keys() & requested.keys()):
+            except _INPUT_ERRORS:
+                workflow_gaps = {"Unavailable workflow roster"}
+            for path in sorted(workflows.keys() & requested.keys()):
+                try:
                     workflow = workflows[path]
                     page = requested[path]
                     if (workflow["entry_module_path"] != page.source or
                             workflow["entry"] != f"{workflow['entry_module']}.{page.symbol}"):
                         raise ValueError("Workflow owner changed")
                     pages[path] = generator._generate_workflow_md(Path(path).stem, workflow, modules)
-            except _INPUT_ERRORS:
-                gaps.add("Ambiguous or unavailable workflow projection")
+                except _INPUT_ERRORS:
+                    workflow_gaps.add(f"Unverified workflow projection at {path}")
+            if workflow_gaps:
+                gaps.update(workflow_gaps)
                 excluded.update(("surface overview", "workflows"))
 
         if api or PageKind.FLOWS in enabled:
@@ -414,12 +472,16 @@ def project_views(
                 gaps.add("Unsafe, unreadable or over-budget guide roster")
             infrastructure = []
             try:
-                infrastructure = _view_infrastructure_entries(
+                infrastructure, infrastructure_owners, infrastructure_pages = _view_infrastructure_entries(
                     endpoint, wiki_dir, accepted_manifest, PageKind.INFRASTRUCTURE in enabled,
+                    modules, limits, gaps,
                 )
+                pages.update(infrastructure_pages)
+                if verified is not None:
+                    verified = verified.union(infrastructure_pages)
             except _INPUT_ERRORS:
                 excluded.update(("infrastructure", "surface overview"))
-                gaps.add("Changed, missing or ambiguous infrastructure index inputs")
+                gaps.add("Changed, missing, ambiguous or over-budget infrastructure index inputs")
             try:
                 retired = _index_retirements(accepted_manifest, wiki, endpoint, inventory, maps)
                 log = locate_exact_repository_path(_wiki_root(endpoint, wiki_dir), canonical_path(PageKind.LOG))

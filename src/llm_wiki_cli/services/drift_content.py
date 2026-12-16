@@ -149,6 +149,7 @@ def _expected_content(
         t.path: t.expected for t in mapping.targets if t.expected is not None
     }
     owners.update((p.path, p) for p in mapping.views.pages if p.path in views.pages)
+    owners.update((p.path, p) for p in views.infrastructure)
     return _Expected({**modules.pages, **views.pages}, owners, views, (modules.evidence, views.evidence))
 
 
@@ -209,10 +210,23 @@ def _partial_repair(item: ContentMismatch, prior: ContentMismatch | None) -> boo
 
 @dataclass(frozen=True)
 class _Inspection:
-    checked: frozenset[str]
+    # A missing key means no verified read. Each checked page records the
+    # headings excluded from that endpoint's structural comparison.
+    excluded: Mapping[str, frozenset[str]]
     mismatches: tuple[ContentMismatch, ...]
     evidence: RuleFacts
     observed: Mapping[str, str]
+
+    def covers(self, item: ContentMismatch) -> bool:
+        omitted = self.excluded.get(item.path)
+        if omitted is None:
+            return False
+        headings = item.difference.heading_path
+        if headings:
+            return headings[-1].casefold() not in omitted
+        # A header is independent of the roster. A whole-page commitment
+        # or ordering comparison requires the complete set of sections.
+        return not omitted or item.difference.reason == "stale-header"
 
 
 def _inspect_content(
@@ -233,7 +247,7 @@ def _inspect_content(
     request = Collector("generated-pages", scope, limits.pages, limits.pages)
     gaps: set[str] = set(wiki.gaps)
     differences: list[ContentMismatch] = []
-    checked: set[str] = set()
+    checked: dict[str, frozenset[str]] = {}
     observed: dict[str, str] = {}
     if unowned:
         gaps.add("Changed generated destinations without a verified owner: " + ", ".join(sorted(unowned)))
@@ -271,21 +285,24 @@ def _inspect_content(
                             differences.append(_difference(owner, SectionDifference(
                                 owner.locator, (), "obsolete-page", None, digest,
                             )))
-                        checked.add(path)
+                        checked[path] = frozenset()
                         continue
+                    omitted = (frozenset(h.casefold() for h in expected.views.excluded_headings)
+                               if owner.kind is PageKind.INDEX else frozenset())
+                    if omitted:
+                        gaps.add(f"Unverified index sections: {', '.join(sorted(omitted))}")
                     result = compare_page(
                         kind=owner.kind, locator=owner.locator,
                         expected=expected.pages[path], actual=text,
                         previous=previous.get(path) if previous is not None else None,
                         previous_actual=previous_actual.get(path) if previous_actual is not None else None,
-                        excluded_headings=expected.views.excluded_headings
-                        if owner.kind is PageKind.INDEX else frozenset(),
+                        excluded_headings=omitted,
                     )
                     differences.extend(_difference(owner, delta) for delta in result.differences)
                     if result.limitations:
                         gaps.update(f"{path}: {reason}" for reason in result.limitations)
                     else:
-                        checked.add(path)
+                        checked[path] = omitted
                         # Reuse the same bounded, verified base read to distinguish
                         # a pre-existing example from newly disguised stale rows.
                         if scope == "base" and text is not None:
@@ -301,7 +318,7 @@ def _inspect_content(
         rule, observed=len(paths), emitted=len(checked), reason="; ".join(sorted(gaps)) or None,
         recovery="Restore unambiguous committed page ownership and repeat verification" if gaps else None,
     )
-    return _Inspection(frozenset(checked), tuple(differences), RuleFacts(
+    return _Inspection(checked, tuple(differences), RuleFacts(
         rule, "1", (request,), (row,), limitations=tuple(gaps),
     ), observed)
 
@@ -381,15 +398,17 @@ def verify_generated_content(
     for item in candidate.mismatches:
         remaining = _row_mismatches(item) if item.difference.reason == "obsolete-section" else ()
         earlier = by_section.get((item.path, item.difference.locator), absent.get(item.path))
-        if item.path in baseline.checked and (
+        comparable = baseline.covers(item)
+        if comparable and (
             item in debt or _partial_repair(item, earlier)
             or (remaining and len(set(remaining)) == len(remaining) and all(r in debt for r in remaining))
         ):
             inherited.append(item)
-        elif item.path in baseline.checked or (
+        elif comparable or (
             item.path not in previous and (
                 before.rules[0].complete if item.kind in _SOURCE_KINDS
                 else before.views.active is not None and item.path not in before.views.active
+                and not (item.kind is PageKind.INFRASTRUCTURE and "infrastructure" in before.views.excluded_headings)
             )
         ):
             introduced.append(item)
@@ -402,7 +421,7 @@ def verify_generated_content(
     unresolved = {path for path, _ in outstanding}
     resolved = tuple(
         item for item in baseline.mismatches
-        if item.path in candidate.checked and item.path not in whole_page
+        if baseline.covers(item) and candidate.covers(item) and item.path not in whole_page
         and (item.path, item.difference.locator) not in outstanding
         and (item.difference.heading_path or item.path not in unresolved)
     )

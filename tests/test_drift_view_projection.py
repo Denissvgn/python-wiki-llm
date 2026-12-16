@@ -8,6 +8,7 @@ import pytest
 from llm_wiki_cli import api
 from llm_wiki_cli.services import bootstrap_runtime, entrypoints
 from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_mapping import map_affected_sections
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
@@ -155,6 +156,58 @@ def test_missing_export_and_overwritten_workflow_do_not_certify_an_empty_roster(
     assert any("workflow" in reason for reason in result.evidence.limitations)
 
 
+def test_colliding_workflows_keep_independent_stale_and_matching_pages(repo, monkeypatch):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    for name in ("dispatch", "launch", "publish", "verify"):
+        _write(repo, f"src/{name}.py", _program(name))
+    api.bootstrap_wiki("src", "wiki", skip_flows=True)
+    expected = _generated(repo, "wiki")
+    _commit(repo, "unique generated workflows")
+
+    # Exact overwrite, portable case collision and normalization within a file.
+    _write(repo, "src/other.py", _program("dispatch"))
+    _write(repo, "src/alternate.py", _program("Launch"))
+    _write(repo, "src/local.py", _program("save") + "def _save(): a.work(); b.work(); c.work()\n")
+    stale = "workflows/publish.md"
+    clean = "workflows/verify.md"
+    _write(repo, "wiki/" + stale, expected[stale].replace("1. `a.work`", "1. `missing.work`"))
+    _write(repo, "wiki/" + clean, expected[clean] + "\nAuthored behavior.\n")
+    _commit(repo, "mixed workflow ownership")
+
+    selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+        assert not result.complete
+        assert [(issue.path, issue.difference.heading_path[-1]) for issue in result.introduced
+                if issue.kind is PageKind.WORKFLOWS] == [(stale, "Sequence")]
+        assert not any(issue.path == clean for issue in result.unclassified)
+        assert not any(clean in gap or stale in gap for rule in result.rules
+                       if rule.rule == "generated-head" for gap in rule.limitations)
+
+        def projected():
+            return project_views(
+                pair.head, result.mapping.head, retained_paths=frozenset(), scope="head",
+                enabled=frozenset({PageKind.INDEX, PageKind.WORKFLOWS}),
+            )
+
+        views = projected()
+        assert not views.evidence.complete and views.active is None
+        assert views.pages.keys() == {"index.md", stale, clean}
+        assert views.pages[stale] == expected[stale] and views.pages[clean] == expected[clean]
+        assert {"surface overview", "workflows"} <= views.excluded_headings
+        for name in ("dispatch", "launch", "save"):
+            assert f"Colliding workflow owners at workflows/{name}.md" in views.evidence.limitations
+
+        graph = bootstrap_runtime.get_call_graph(pair.head.accepted.inventory.inventory)
+        graph["publish"]["entry_module_path"] = "elsewhere.py"
+        monkeypatch.setattr(bootstrap_runtime, "get_call_graph", lambda inventory: graph)
+        mismatched = projected()
+        assert not mismatched.evidence.complete and mismatched.active is None
+        assert mismatched.pages.keys() == {"index.md", clean}
+        assert any(stale in gap for gap in mismatched.evidence.limitations)
+
+
 def test_exclude_tests_applies_to_optional_graphs_without_dropping_index_modules(repo):
     _write(repo, "src/app.py", "def service(): return 1\n")
     api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_dependencies=True)
@@ -242,3 +295,96 @@ def test_infrastructure_index_is_verified_against_source_and_prior_roster(repo):
         assert not after.evidence.complete
         assert after.excluded_headings == {"surface overview", "infrastructure"}
         assert after.active is not None
+
+
+def _check_infrastructure(repo, base):
+    selection = select_diff_range(repo, f"{base}..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        return verify_generated_content(pair, wiki_dir="wiki")
+
+
+@pytest.mark.parametrize("source,content,slug,heading", [
+    ("tests/fixtures/oci_calibration/Dockerfile", "FROM scratch\nCOPY oci_fixture.py /opt/fixture\n",
+     "tests_fixtures_oci_calibration_Dockerfile", "Build Stages"),
+    ("compose.yaml", "services:\n  web:\n    image: nginx:1\n", "compose_yaml", "Services"),
+    ("deploy.yml", "services:\n  api:\n    image: redis:7\n", "deploy_yml", "Services"),
+    ("k8s/pod.yml", "apiVersion: v1\nkind: Pod\nmetadata:\n  name: worker\n", "k8s_pod_yml", "Resources"),
+])
+def test_first_infrastructure_source_projects_page_and_index_before_sync(repo, source, content, slug, heading):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "accepted wiki without infrastructure or optional views")
+    _write(repo, "src/" + source, content)
+    _commit(repo, "first infrastructure input without a wiki edit")
+    destination = f"infrastructure/{slug}.md"
+    with _views(repo) as (project, _):
+        enabled = frozenset({PageKind.INDEX})
+        old = project("base", enabled=enabled)
+        new = project(enabled=enabled)
+    assert old.evidence.complete and old.active == {"index.md"}
+    assert new.evidence.complete and new.active == {"index.md", destination}
+    owner, = new.infrastructure
+    assert (owner.path, owner.source, owner.kind) == (destination, source, PageKind.INFRASTRUCTURE)
+    assert f"## {heading}" in new.pages[destination]
+    assert f"]({destination})" in new.pages["index.md"]
+    stale = _check_infrastructure(repo, base)
+    assert stale.complete
+    assert any(item.path == destination and item.difference.reason == "missing-page" for item in stale.introduced)
+    assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
+               for item in stale.introduced)
+    api.sync_wiki("src", "wiki")
+    _commit(repo, "regenerate from the same source")
+    for path in (destination, "index.md"):
+        assert new.pages[path] == (repo / "wiki" / path).read_text(encoding="utf-8")
+    repaired = _check_infrastructure(repo, base)
+    assert repaired.complete and not repaired.introduced and not repaired.base_debt and not repaired.unclassified
+
+
+def test_first_infrastructure_destination_and_index_are_independent_obligations(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki")
+    base = _commit(repo, "no infrastructure")
+    _write(repo, "src/Dockerfile", "FROM scratch\nEXPOSE 8080\n")
+    api.sync_wiki("src", "wiki")
+    index = (repo / "wiki/index.md").read_text(encoding="utf-8")
+    path = "infrastructure/Dockerfile.md"
+    _write(repo, "wiki/index.md", index.replace(path, "infrastructure/wrong.md"))
+    _commit(repo, "generated page with a stale index target")
+    broken = _check_infrastructure(repo, base)
+    assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
+               for item in broken.introduced)
+    _write(repo, "wiki/index.md", index)
+    page = (repo / "wiki" / path).read_text(encoding="utf-8")
+    _write(repo, "wiki/" + path, page.replace("8080", "9999"))
+    _commit(repo, "generated index with stale page under refreshed ownership metadata")
+    stale = _check_infrastructure(repo, base)
+    assert any(item.path == path and item.difference.reason == "stale-section" for item in stale.introduced)
+
+
+def test_new_infrastructure_roster_over_budget_cannot_certify_an_empty_index(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "no infrastructure")
+    for name in ("api", "worker"):
+        _write(repo, f"src/{name}/Dockerfile", "FROM scratch\n")
+    _commit(repo, "two first infrastructure inputs")
+    with _views(repo) as (project, _):
+        partial = project(enabled=frozenset({PageKind.INDEX}), limits=LookupLimits(pages=1))
+    assert not partial.evidence.complete
+    assert {"infrastructure", "surface overview"} <= partial.excluded_headings
+
+
+def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki")
+    base = _commit(repo, "no infrastructure")
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    _write(repo, "src/action.yml", "name: Build\nruns:\n  using: node20\n  main: index.js\n")
+    _commit(repo, "supported Dockerfile and YAML with unknown Runtime heading")
+    result = _check_infrastructure(repo, base)
+    assert not result.complete
+    assert any("infrastructure/action_yml.md" in reason for rule in result.rules
+               if rule.rule == "view-projection-head" for reason in rule.limitations)
+    assert any(item.path == "infrastructure/Dockerfile.md" for item in result.introduced)
+    assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
+               for item in result.introduced)

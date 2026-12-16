@@ -1,10 +1,12 @@
 """Structural verification against committed ranges, including existing debt."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
 from llm_wiki_cli import api
+from llm_wiki_cli.services import drift_content
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
@@ -278,6 +280,67 @@ def test_guide_only_edit_updates_the_expected_generated_index(repo):
     assert not current.introduced and not current.base_debt, current.introduced
 
 
+def _index_sections(rows):
+    return {r.difference.heading_path[-1] for r in rows if r.path == "index.md" and r.difference.heading_path}
+
+
+@pytest.mark.parametrize("gap", ["base", "head"])
+@pytest.mark.parametrize("title", ["Workflows", "Guides", "Infrastructure"])
+def test_excluded_index_sections_neither_resolve_nor_prove_new_drift(repo, monkeypatch, gap, title):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    index = repo / _WIKI / "index.md"
+    original = index.read_text(encoding="utf-8")
+    assert f"## {title}\n" not in original
+    stale = original.replace("| Modules | 1 |", "| Modules | 7 |")
+    assert stale != original
+    stale += f"\n## {title}\n\n- [Missing](missing.md)\n"
+    index.write_text(stale.replace("modules/app.md", "modules/other.md"), encoding="utf-8")
+    _commit(repo, "stale index sections")
+    index.write_text(stale, encoding="utf-8")
+    _commit(repo, "repair only the Modules section")
+    unchanged = {title, "Surface Overview"}
+    control = _check(repo)
+    assert _index_sections(control.base_debt) == unchanged
+    assert _index_sections(control.resolved) == {"Modules"}
+
+    project = drift_content.project_views
+
+    def limited(*args, **kwargs):
+        views = project(*args, **kwargs)
+        if kwargs["scope"] != gap:
+            return views
+        return replace(views, excluded_headings=frozenset(s.casefold() for s in unchanged))
+
+    monkeypatch.setattr(drift_content, "project_views", limited)
+    partial = _check(repo)
+    assert not partial.complete
+    assert _index_sections(partial.resolved) == {"Modules"}
+    assert not partial.introduced and not partial.base_debt
+    assert _index_sections(partial.unclassified) == (unchanged if gap == "base" else set())
+
+
+@pytest.mark.parametrize("gap", ["base", "head"])
+def test_guide_budget_gap_stays_local_to_unverified_headings(repo, gap):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    index = repo / _WIKI / "index.md"
+    stale = index.read_text(encoding="utf-8") + "\n## Guides\n\n- [Gone](guides/gone.md)\n"
+    for scope in ("base", "head"):
+        for i in range(6):
+            guide = repo / _WIKI / f"guides/guide{i}.md"
+            if gap == scope:
+                _write(repo, f"{_WIKI}/guides/guide{i}.md", f"# Guide {i}\n")
+            else:
+                guide.unlink(missing_ok=True)
+        index.write_text(stale if scope == "head" else stale.replace("modules/app.md", "modules/other.md"),
+                         encoding="utf-8")
+        _commit(repo, scope)
+    result = _check(repo, lookup_limits=LookupLimits(pages=5))
+    assert any(rule == "view-projection-" + gap and "guide roster" in reason for rule, reason in _errors(result))
+    assert _index_sections(result.resolved) == {"Modules"}
+    assert not result.introduced and not result.base_debt
+    assert _index_sections(result.unclassified) == ({"Guides"} if gap == "base" else set())
+
+
 def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
     _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nEXPOSE 8080\n")
     api.bootstrap_wiki(_SRC, _WIKI)
@@ -291,6 +354,19 @@ def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
     assert any(rule == "view-projection-head" and "infrastructure" in reason
                for rule, reason in _errors(result))
     assert any(rule == "generated-head" and destination in reason for rule, reason in _errors(result))
+
+
+def test_first_infrastructure_source_has_no_code_dependency(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    (repo / _SRC / "app.py").unlink()
+    _write(repo, f"{_SRC}/README.md", "Project files\n")
+    _commit(repo, "wiki with no remaining code files")
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\n")
+    _commit(repo, "first infrastructure input")
+    result = _check(repo)
+    assert "Infrastructure" in _index_sections(result.introduced)
+    assert any(r.path == "infrastructure/Dockerfile.md" and r.difference.reason == "missing-page"
+               for r in result.introduced)
 
 
 def test_log_presence_drives_index_links_but_log_prose_is_authored(repo):

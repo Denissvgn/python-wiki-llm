@@ -238,6 +238,11 @@ def map_affected_sections(
     # Even absent files may have old provenance or surviving tombstones on the
     # opposite endpoint. Read both generations with the same union of selectors.
     selected = dependents.base.paths | dependents.head.paths | seeds
+    # Expanding a global input change to all source files still yields an
+    # empty selection in an infrastructure-only checkout. Its index matters.
+    if not selected:
+        global_change |= (snapshots.base.accepted.snapshot.captured_content_hashes
+                          != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
     current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
