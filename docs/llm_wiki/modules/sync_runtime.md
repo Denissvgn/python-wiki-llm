@@ -111,6 +111,7 @@ still stop the operation.
 | `.bootstrap_runtime` | `_build_entity_relationship_summary_map`, `_build_relationships`, `_generate_api_contracts_md`, `_generate_dependencies_md`, `_generate_entity_md`, `_generate_flow_md`, `_generate_index_md`, `_generate_load_order_md`, `_generate_module_md`, `_generate_workflow_md`, `_generate_infrastructure_md`, `_generated_diagram_style`, `_module_name_from_path`, `_page_name_for_module`, `_source_snapshot_log_lines`, `build_entity_occurrence_page_map`, `build_entity_page_map`, `build_module_page_map` |
 | `.data_flow` | `analyze_data_flow`, `analyze_data_flow_detailed`, `build_data_flow_context` |
 | `.dependencies` | `analyze_dependencies`, `build_dependency_observations`, `build_external_dependency_observations` |
+| `.drift_projection` | `SyncProjection`, `SyncProjection`, `project_inventory`, `staged_source_pages` |
 | `.entrypoints` | `build_flow`, `build_flow_context`, `build_flow_detailed`, `entry_points_from_detailed_observations`, `get_detailed_entry_points`, `read_console_scripts` |
 | `.extraction_jobs` | `ExtractionJobPlan`, `ExtractionJobRequest`, `extraction_job_request_for`, `print_extraction_job_plan` |
 | `.extraction_service` | `InventoryResult`, `get_call_graph`, `get_inventory_result`, `get_docker_inventory`, `print_inventory_failures`, `resolve_call_observations`, `resolve_call_edges`, `InventoryRequest`, `prepare_inventory_helpers` |
@@ -170,7 +171,7 @@ still stop the operation.
 | `re` | `re` |
 | `shutil` | `shutil` |
 | `tempfile` | `tempfile` |
-| `typing` | `Callable`, `Iterable`, `Mapping`, `Optional` |
+| `typing` | `TYPE_CHECKING`, `Callable`, `Iterable`, `Mapping`, `Optional` |
 
 ## Local dependency map
 
@@ -191,33 +192,33 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (3) |
-| Outbound | `src` (57) |
+| Outbound | `src` (58) |
 
-> All 60 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 61 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 272 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 282 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 286 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 291 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 351 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 355 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 694 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 735 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 757 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1787 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1821 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1828 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1834 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1840 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1856 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1900 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1921 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1944 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1951 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 275 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 285 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 289 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 294 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 354 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 358 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 697 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 738 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 760 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1790 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1824 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1831 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1837 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1843 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1859 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1903 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1924 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1947 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1954 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -369,7 +370,7 @@ flowchart LR
 | `_print_selection_prune_summary` | `(prepared: _PreparedSyncRun) -> None` | — | — |
 | `_print_sync_artifact_actions` | `(result: KnowledgeCommitResult) -> None` | — | — |
 | `_run_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | — |
-| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> SyncResult` | — | — |
+| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, *, capture_projection: Callable[[SyncProjection], None] \| None = None) -> SyncResult` | — | Optionally expose source expectations and actual pages from a successful preview. |
 | `_live_page_error` | `(exc: MarkdownEncodingError, staged_wiki: Path, live_wiki: Path) -> MarkdownEncodingError` | — | Name the user's page, not its copy in the discarded preview directory. |
 | `_staged_write_basis` | `(staged_wiki: Path, *, adopted: bool)` | `@contextmanager` | Give a dry run's staged copy the write basis a writing sync would have. |
 | `_unsafe_dry_run_symlink` | `(wiki_dir: Path) -> str \| None` | — | Return the first symlink that would escape an isolated preview tree. |

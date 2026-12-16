@@ -1,0 +1,86 @@
+# drift_content Module
+
+**Path:** `src/llm_wiki_cli/services/drift_content.py`
+
+## Description
+
+Verify generated Markdown inside a pair of immutable drift snapshots.
+
+The committed base supplies rendering policy. Neither its Markdown nor the
+candidate's manifest is an oracle for the expected content of a live page.
+
+## Imports
+
+| Source | Symbols |
+|--------|---------|
+| `.change_selection` | `_safe_diff_path` |
+| `.drift_comparison` | `SectionDifference`, `compare_page` |
+| `.drift_evidence` | `Collector` |
+| `.drift_facts` | `RuleFacts` |
+| `.drift_lookups` | `LookupLimits` |
+| `.drift_mapping` | `EndpointMapping`, `SectionImpact`, `map_affected_sections` |
+| `.drift_owners` | `OwnedPage`, `_generator_inventory` |
+| `.drift_projection` | `accepted_source_depth`, `project_sources` |
+| `.drift_python` | `PythonExport` |
+| `.drift_reachability` | `GraphLimits` |
+| `.drift_sections` | `_owners`, `_wiki_root` |
+| `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
+| `.drift_view_projection` | `ViewProjection`, `project_views` |
+| `.drift_views` | `ViewPage` |
+| `.knowledge_orchestration` | `runtime_generation_options` |
+| `__future__` | `annotations` |
+| `collections.abc` | `Iterable`, `Mapping`, `Set` |
+| `dataclasses` | `dataclass`, `replace` |
+| `llm_wiki_engine.historical_sources` | `STALE_HEADER` |
+| `llm_wiki_engine.io` | `decode_markdown_bytes` |
+| `llm_wiki_engine.knowledge_storage` | `MAX_OBJECT_BYTES`, `KnowledgeStorageError` |
+| `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
+| `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.sync_manifest` | `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
+| `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `collect_wiki_pages` |
+| `pathlib` | `Path` |
+
+## Local dependency map
+
+<!-- Auto-generated local dependency summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["src"]
+    n1["src/llm_wiki_cli/services/drift_content.py"]
+    n1 --> n0
+    click n1 "../modules/drift_content.md"
+```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
+
+### Internal neighbors
+
+| Direction | Module |
+|---|---|
+| Outbound | `src` (22) |
+
+> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+
+## Classes
+
+| Class | Line | Bases | Description |
+|-------|------|-------|-------------|
+| [ContentMismatch](../entities/ContentMismatch.md) | 44 | — | An owned obligation. Human prose is absent from both comparison hashes. |
+| [ContentVerification](../entities/ContentVerification.md) | 57 | — | Carry identical mismatches or proven subsets for the same owner. |
+| [_Wiki](../entities/Wiki.md) | 73 | — | — |
+| [_Expected](../entities/Expected.md) | 122 | — | — |
+| [_Inspection](../entities/Inspection.md) | 211 | — | — |
+
+## Functions
+
+| Function | Signature | Decorators | Description |
+|----------|-----------|------------|-------------|
+| `_committed_wiki` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> _Wiki` | — | — |
+| `_enabled_views` | `(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]` | — | — |
+| `_expected_content` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, scope: str, retained: frozenset[str], *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits) -> _Expected` | — | — |
+| `_retired_content` | `(path: str, text: str, owner: OwnedPage \| ViewPage, prior: _Wiki, wiki: _Wiki) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |
+| `_difference` | `(owner: OwnedPage \| ViewPage, difference: SectionDifference) -> ContentMismatch` | — | — |
+| `_row_mismatches` | `(item: ContentMismatch) -> tuple[ContentMismatch, ...]` | — | Keep row identities qualified by the same page, owner and locator. |
+| `_partial_repair` | `(item: ContentMismatch, prior: ContentMismatch \| None) -> bool` | — | The owner and expected content must be unchanged for a live section. |
+| `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], previous: Mapping[str, str] \| None = None, previous_actual: Mapping[str, str] \| None = None) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
+| `verify_generated_content` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits()) -> ContentVerification` | — | Compare actual bytes on both sides, using the accepted base rendering policy. |

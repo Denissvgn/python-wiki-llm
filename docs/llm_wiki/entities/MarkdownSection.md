@@ -56,22 +56,34 @@ includes nested sections and every blank line in that extent.
 ```mermaid
 flowchart LR
     n0["MarkdownSection (src/llm_wiki_engine/markdown_sections.py)"]
-    n1["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
-    n2["parse_markdown_sections (src/llm_wiki_engine/markdown_sections.py)"]
-    n3["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
-    n4["_scoped_hashes (src/llm_wiki_engine/section_ownership.py)"]
-    n5["classify_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
+    n1["_comparison_entries (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n2["_comparison_header (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n3["_comparison_section (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n4["_row_delta (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n5["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
+    n6["parse_markdown_sections (src/llm_wiki_engine/markdown_sections.py)"]
+    n7["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
+    n8["_scoped_hashes (src/llm_wiki_engine/section_ownership.py)"]
+    n9["classify_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
+    n6 --> n0
+    n7 --> n0
+    n8 --> n0
+    n9 --> n0
     click n0 "../modules/markdown_sections.md"
-    click n1 "../modules/markdown_sections.md"
-    click n2 "../modules/markdown_sections.md"
-    click n3 "../modules/section_ownership.md"
-    click n4 "../modules/section_ownership.md"
-    click n5 "../modules/section_ownership.md"
+    click n1 "../modules/drift_comparison.md"
+    click n2 "../modules/drift_comparison.md"
+    click n3 "../modules/drift_comparison.md"
+    click n4 "../modules/drift_comparison.md"
+    click n5 "../modules/markdown_sections.md"
+    click n6 "../modules/markdown_sections.md"
+    click n7 "../modules/section_ownership.md"
+    click n8 "../modules/section_ownership.md"
+    click n9 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -84,6 +96,10 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_comparison_entries` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_header` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_section` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_row_delta` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `parse_markdown_document` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
 | `parse_markdown_document` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
 | `parse_markdown_sections` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |

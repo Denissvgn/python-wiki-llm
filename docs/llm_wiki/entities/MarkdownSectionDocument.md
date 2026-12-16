@@ -36,13 +36,16 @@ Normalized Markdown plus its ordered hierarchy commitment.
 ```mermaid
 flowchart LR
     n0["MarkdownSectionDocument (src/llm_wiki_engine/markdown_sections.py)"]
-    n1["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
-    n2["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
+    n1["_comparison_header (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n2["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
+    n3["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/markdown_sections.md"
-    click n1 "../modules/markdown_sections.md"
-    click n2 "../modules/section_ownership.md"
+    click n1 "../modules/drift_comparison.md"
+    click n2 "../modules/markdown_sections.md"
+    click n3 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -55,6 +58,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_comparison_header` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `parse_markdown_document` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
 | `parse_markdown_document` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
 | `_preamble_observation` | type_reference | [section_ownership](../modules/section_ownership.md) | — |

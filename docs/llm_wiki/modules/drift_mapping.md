@@ -42,6 +42,7 @@ the contents of the section.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_mapping.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_mapping.md"
 ```
@@ -52,9 +53,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
+| Inbound | `src` (3) |
 | Outbound | `src` (15) |
 
-> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -73,4 +75,4 @@ flowchart LR
 | `_join` | `(owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str]) -> tuple[PageTarget, ...]` | — | — |
 | `_identities` | `(base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str]) -> tuple[tuple[PageTarget, PageTarget], ...]` | — | Pair governed observations only if provenance corroborates continuity. |
 | `_destinations` | `(endpoint: EndpointMapping)` | — | — |
-| `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits()) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |
+| `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits(), changed_pages: frozenset[str] = frozenset()) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |

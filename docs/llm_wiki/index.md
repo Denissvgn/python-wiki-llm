@@ -6,9 +6,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 860 | [Open section](#entities) |
-| Modules | 345 | [Open section](#modules) |
-| Workflows | 355 | [Open section](#workflows) |
+| Entities | 874 | [Open section](#entities) |
+| Modules | 349 | [Open section](#modules) |
+| Workflows | 369 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 517 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -86,6 +86,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [CommittedRuntimeProvenance](entities/CommittedRuntimeProvenance.md)
 - [CompactSessionReply](entities/CompactSessionReply.md)
 - [CompactTaskContext](entities/CompactTaskContext.md)
+- [ComparedPage](entities/ComparedPage.md)
+- [ComparedSection](entities/ComparedSection.md)
 - [ComparisonPolicy](entities/ComparisonPolicy.md)
 - [CompatibilityModule](entities/CompatibilityModule.md)
 - [ComponentVisitor](entities/ComponentVisitor.md)
@@ -106,6 +108,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ConceptSectionsResult](entities/ConceptSectionsResult.md)
 - [ConsumedInput](entities/ConsumedInput.md)
 - [ConsumedInputKind](entities/ConsumedInputKind.md)
+- [ContentMismatch](entities/ContentMismatch.md)
+- [ContentVerification](entities/ContentVerification.md)
 - [ContextBasisComparison](entities/ContextBasisComparison.md)
 - [ContextDetail](entities/ContextDetail.md)
 - [ContextKnowledgeContractError](entities/ContextKnowledgeContractError.md)
@@ -227,6 +231,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [EvidenceRequirement](entities/EvidenceRequirement.md)
 - [EvidenceState](entities/EvidenceState.md)
 - [ExistingPage](entities/ExistingPage.md)
+- [Expected](entities/Expected.md)
 - [ExpectedLinkOutcome](entities/ExpectedLinkOutcome.md)
 - [ExplicitContextOption](entities/ExplicitContextOption.md)
 - [ExtensionSourceClassifier](entities/ExtensionSourceClassifier.md)
@@ -342,6 +347,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [InputFile](entities/InputFile.md)
 - [InputResourceBudget](entities/InputResourceBudget.md)
 - [InputTree](entities/InputTree.md)
+- [Inspection](entities/Inspection.md)
 - [InstallCiError](entities/InstallCiError.md)
 - [InstallCiResult](entities/InstallCiResult.md)
 - [InstructionDestination](entities/InstructionDestination.md)
@@ -552,6 +558,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PackageInfo](entities/PackageInfo.md)
 - [PackedKnowledgeStoreReader](entities/PackedKnowledgeStoreReader.md)
 - [PacketWireContract](entities/PacketWireContract.md)
+- [PageComparison](entities/PageComparison.md)
 - [PageKind](entities/PageKind.md)
 - [PageNamer](entities/PageNamer.md)
 - [PageOwnership](entities/PageOwnership.md)
@@ -646,6 +653,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ResultArtifactError](entities/ResultArtifactError.md)
 - [ResultBounds](entities/ResultBounds.md)
 - [RetainedPageRepair](entities/RetainedPageRepair.md)
+- [RetiredEntry](entities/RetiredEntry.md)
 - [ReusedSync](entities/ReusedSync.md)
 - [ReviewAnalysis](entities/ReviewAnalysis.md)
 - [ReviewEvent](entities/ReviewEvent.md)
@@ -655,6 +663,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ReviewLoopResult](entities/ReviewLoopResult.md)
 - [ReviewValidity](entities/ReviewValidity.md)
 - [RootDependencyDiagram](entities/RootDependencyDiagram.md)
+- [RowDelta](entities/RowDelta.md)
 - [RuleFacts](entities/RuleFacts.md)
 - [RunnableMcpServer](entities/RunnableMcpServer.md)
 - [RuntimeArtifactInspection](entities/RuntimeArtifactInspection.md)
@@ -679,6 +688,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SearchMetadata](entities/SearchMetadata.md)
 - [SearchResult](entities/SearchResult.md)
 - [SectionCondition](entities/SectionCondition.md)
+- [SectionDifference](entities/SectionDifference.md)
 - [SectionDiscovery](entities/SectionDiscovery.md)
 - [SectionImpact](entities/SectionImpact.md)
 - [SectionObservation](entities/SectionObservation.md)
@@ -709,6 +719,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SourceFileIntegrity](entities/SourceFileIntegrity.md)
 - [SourceMetadataError](entities/SourceMetadataError.md)
 - [SourceMetadataProjection](entities/SourceMetadataProjection.md)
+- [SourceProjection](entities/SourceProjection.md)
 - [SourceRetirementError](entities/SourceRetirementError.md)
 - [SourceSelectionError](entities/SourceSelectionError.md)
 - [SourceSelectionOptions](entities/SourceSelectionOptions.md)
@@ -747,6 +758,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SyncOutcome](entities/SyncOutcome.md)
 - [SyncOwnershipError](entities/SyncOwnershipError.md)
 - [SyncPageMaps](entities/SyncPageMaps.md)
+- [SyncProjection](entities/SyncProjection.md)
 - [SyncRecoveryError](entities/SyncRecoveryError.md)
 - [SyncRequestAborted](entities/SyncRequestAborted.md)
 - [SyncRequestError](entities/SyncRequestError.md)
@@ -807,6 +819,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [VerificationResult](entities/VerificationResult.md)
 - [ViewDiscovery](entities/ViewDiscovery.md)
 - [ViewPage](entities/ViewPage.md)
+- [ViewProjection](entities/ViewProjection.md)
+- [Wiki](entities/Wiki.md)
 - [WikiAssetSurface](entities/WikiAssetSurface.md)
 - [WikiGitDisposition](entities/WikiGitDisposition.md)
 - [WikiGitPolicy](entities/WikiGitPolicy.md)
@@ -950,6 +964,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
 - [drift_admission](modules/drift_admission.md) - Reconcile a cold drift capture against the selected paths and helper batches.
+- [drift_comparison](modules/drift_comparison.md) - Read-only comparison of trusted renderings with observed Markdown.
+- [drift_content](modules/drift_content.md) - Verify generated Markdown inside a pair of immutable drift snapshots.
 - [drift_dependencies](modules/drift_dependencies.md) - Compare verified Python boundary edges and explicitly selected dependency files.
 - [drift_dependents](modules/drift_dependents.md) - Section candidates from the two accepted source graphs, before rendering.
 - [drift_evidence](modules/drift_evidence.md) - Translate static observations into per-rule drift evidence.
@@ -958,12 +974,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [drift_mapping](modules/drift_mapping.md) - Join committed source facts to candidate wiki sections, without deciding drift.
 - [drift_openapi](modules/drift_openapi.md) - Compare the rendered HTTP surface of policy-owned OpenAPI exports.
 - [drift_owners](modules/drift_owners.md) - Source-side destinations for the deep code-docs generator.
+- [drift_projection](modules/drift_projection.md) - Expected code-docs pages from the captured source inventory.
 - [drift_python](modules/drift_python.md) - Compare accepted Python modules and explicitly selected static API declarations.
 - [drift_reachability](modules/drift_reachability.md) - Find candidate flow projections in two captured static call graphs.
 - [drift_render](modules/drift_render.md) - Render a validated read-only drift report for machines, people and CI.
 - [drift_report](modules/drift_report.md) - Build and verify deterministic read-only drift reports from supplied evidence.
 - [drift_sections](modules/drift_sections.md) - Discover committed wiki sections for source-relative selectors on one endpoint.
 - [drift_snapshots](modules/drift_snapshots.md) - Private, cold source inventories for pinned Git endpoints.
+- [drift_view_projection](modules/drift_view_projection.md) - Reproduce code-docs global and graph views inside open_drift_snapshots.
 - [drift_views](modules/drift_views.md) - Discover source-derived global, flow and workflow targets on one endpoint.
 - [engine](modules/engine.md) - An engine that runs wiki use cases with no application code.
 - [engine___init__](modules/engine___init__.md) - Embeddable engine: run wiki operations on behalf of a host application.
@@ -1341,9 +1359,12 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [commit_sharded](workflows/commit_sharded.md) - entry: `knowledge_artifacts._commit_sharded`
 - [committed_artifact_snapshot](workflows/committed_artifact_snapshot.md) - entry: `knowledge_cmd._committed_artifact_snapshot`
 - [committed_inputs](workflows/committed_inputs.md) - entry: `knowledge_storage_lifecycle._committed_inputs`
+- [committed_wiki](workflows/committed_wiki.md) - entry: `drift_content._committed_wiki`
 - [compact_packet_basis](workflows/compact_packet_basis.md) - entry: `context_budget.compact_packet_basis`
 - [compare_openapi](workflows/compare_openapi.md) - entry: `drift_openapi.compare_openapi`
 - [compare_python](workflows/compare_python.md) - entry: `drift_python.compare_python`
+- [comparison_entries](workflows/comparison_entries.md) - entry: `drift_comparison._comparison_entries`
+- [comparison_page](workflows/comparison_page.md) - entry: `drift_comparison._comparison_page`
 - [confirmed_missing_source_paths](workflows/confirmed_missing_source_paths.md) - entry: `source_snapshot.confirmed_missing_source_paths`
 - [context_budget_flow](workflows/context_budget_flow.md) - entry: `context_budget.run`
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
@@ -1392,9 +1413,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [historical_pages_for_lint](workflows/historical_pages_for_lint.md) - entry: `lint_service._historical_pages_for_lint`
 - [impact_query](workflows/impact_query.md) - entry: `api._impact_query`
 - [index_needs_context](workflows/index_needs_context.md) - entry: `documentation_worklist._index_needs_context`
+- [index_retirements](workflows/index_retirements.md) - entry: `drift_view_projection._index_retirements`
 - [init_cmd_flow](workflows/init_cmd_flow.md) - entry: `init_cmd.run`
 - [input_key](workflows/input_key.md) - entry: `sync_analysis_cache.input_key`
 - [inspect_branch_wiki_changes](workflows/inspect_branch_wiki_changes.md) - entry: `wiki_git_delivery.inspect_branch_wiki_changes`
+- [inspect_content](workflows/inspect_content.md) - entry: `drift_content._inspect_content`
 - [inspect_native_concept](workflows/inspect_native_concept.md) - entry: `native_inspection.inspect_native_concept`
 - [inspect_targets](workflows/inspect_targets.md) - entry: `analysis_targets.inspect_targets`
 - [inspect_wiki_git_delivery](workflows/inspect_wiki_git_delivery.md) - entry: `wiki_git_delivery.inspect_wiki_git_delivery`
@@ -1472,6 +1495,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [prior_ownership](workflows/prior_ownership.md) - entry: `sync_transitions._prior_ownership`
 - [project](workflows/project.md) - entry: `historical_release._project`
 - [project_maintenance_knowledge](workflows/project_maintenance_knowledge.md) - entry: `maintenance_projection.project_maintenance_knowledge`
+- [project_views](workflows/project_views.md) - entry: `drift_view_projection.project_views`
 - [provider](workflows/provider.md) - entry: `publication_candidate._provider`
 - [prune_backup](workflows/prune_backup.md) - entry: `knowledge_storage_lifecycle._prune_backup`
 - [prune_storage](workflows/prune_storage.md) - entry: `knowledge_storage_lifecycle._prune_storage`
@@ -1506,6 +1530,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [released_inputs](workflows/released_inputs.md) - entry: `historical_retirement.released_inputs`
 - [released_revivals](workflows/released_revivals.md) - entry: `sync_transitions._released_revivals`
 - [remove_deselected_file_pages](workflows/remove_deselected_file_pages.md) - entry: `sync_runtime._remove_deselected_file_pages`
+- [render_sources](workflows/render_sources.md) - entry: `drift_projection._render_sources`
 - [report_storage](workflows/report_storage.md) - entry: `doctor_cmd._report_storage`
 - [resolve_call](workflows/resolve_call.md) - entry: `extraction_service._resolve_call`
 - [resolve_call_observation](workflows/resolve_call_observation.md) - entry: `extraction_service._resolve_call_observation`
@@ -1575,9 +1600,16 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [validated_prompt_snapshot](workflows/validated_prompt_snapshot.md) - entry: `generate_prompt_cmd._validated_prompt_snapshot`
 - [validated_reserved_extensions](workflows/validated_reserved_extensions.md) - entry: `knowledge_model._validated_reserved_extensions`
 - [validated_source](workflows/validated_source.md) - entry: `knowledge_projection._validated_source`
+- [verify_generated_content](workflows/verify_generated_content.md) - entry: `drift_content.verify_generated_content`
 - [verify_markdown](workflows/verify_markdown.md) - entry: `drift_lookups._verify_markdown`
 - [verify_target_blobs](workflows/verify_target_blobs.md) - entry: `checkout._verify_target_blobs`
 - [verify_written_wiki](workflows/verify_written_wiki.md) - entry: `sync_runtime._verify_written_wiki`
+- [view_architecture](workflows/view_architecture.md) - entry: `drift_view_projection._view_architecture`
+- [view_entries](workflows/view_entries.md) - entry: `drift_view_projection._view_entries`
+- [view_flow_pages](workflows/view_flow_pages.md) - entry: `drift_view_projection._view_flow_pages`
+- [view_guide_entries](workflows/view_guide_entries.md) - entry: `drift_view_projection._view_guide_entries`
+- [view_infrastructure_entries](workflows/view_infrastructure_entries.md) - entry: `drift_view_projection._view_infrastructure_entries`
+- [view_workflows](workflows/view_workflows.md) - entry: `drift_view_projection._view_workflows`
 - [wiki_anchor](workflows/wiki_anchor.md) - entry: `context_packet_builder._wiki_anchor`
 - [wiki_input_hashes](workflows/wiki_input_hashes.md) - entry: `knowledge_reuse.wiki_input_hashes`
 - [wiki_root](workflows/wiki_root.md) - entry: `drift_sections._wiki_root`

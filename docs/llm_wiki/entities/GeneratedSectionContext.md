@@ -1,6 +1,6 @@
 # _GeneratedSectionContext
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:757`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:760`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

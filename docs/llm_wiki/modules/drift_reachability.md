@@ -29,53 +29,71 @@ a claim of runtime execution or a finding about the contents of a page.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_dependents.py"]
-    n1["src/llm_wiki_cli/services/drift_evidence.py"]
-    n2["src/llm_wiki_cli/services/drift_facts.py"]
-    n3["src/llm_wiki_cli/services/drift_mapping.py"]
-    n4["src/llm_wiki_cli/services/drift_reachability.py"]
-    n5["src/llm_wiki_cli/services/drift_snapshots.py"]
-    n6["src/llm_wiki_cli/services/entrypoints.py"]
-    n7["src/llm_wiki_cli/services/extraction_service.py"]
-    n8["src/llm_wiki_engine/canonical_json.py"]
-    n0 --> n1
+    n0["src/llm_wiki_cli/services/drift_content.py"]
+    n1["src/llm_wiki_cli/services/drift_dependents.py"]
+    n2["src/llm_wiki_cli/services/drift_evidence.py"]
+    n3["src/llm_wiki_cli/services/drift_facts.py"]
+    n4["src/llm_wiki_cli/services/drift_mapping.py"]
+    n5["src/llm_wiki_cli/services/drift_reachability.py"]
+    n6["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n7["src/llm_wiki_cli/services/drift_view_projection.py"]
+    n8["src/llm_wiki_cli/services/entrypoints.py"]
+    n9["src/llm_wiki_cli/services/extraction_service.py"]
+    n10["src/llm_wiki_engine/canonical_json.py"]
     n0 --> n2
+    n0 --> n3
     n0 --> n4
     n0 --> n5
+    n0 --> n6
+    n0 --> n7
+    n1 --> n2
+    n1 --> n3
+    n1 --> n5
     n1 --> n6
-    n1 --> n8
-    n2 --> n1
-    n3 --> n0
-    n3 --> n1
+    n2 --> n8
+    n2 --> n10
     n3 --> n2
-    n3 --> n4
-    n3 --> n5
     n4 --> n1
     n4 --> n2
+    n4 --> n3
     n4 --> n5
     n4 --> n6
-    n4 --> n7
-    n4 --> n8
-    n5 --> n7
+    n5 --> n2
+    n5 --> n3
+    n5 --> n6
     n5 --> n8
+    n5 --> n9
+    n5 --> n10
+    n6 --> n9
+    n6 --> n10
+    n7 --> n2
+    n7 --> n3
+    n7 --> n4
+    n7 --> n5
     n7 --> n6
-    click n0 "../modules/drift_dependents.md"
-    click n1 "../modules/drift_evidence.md"
-    click n2 "../modules/drift_facts.md"
-    click n3 "../modules/drift_mapping.md"
-    click n4 "../modules/drift_reachability.md"
-    click n5 "../modules/drift_snapshots.md"
-    click n6 "../modules/entrypoints.md"
-    click n7 "../modules/extraction_service.md"
-    click n8 "../modules/canonical_json.md"
+    n7 --> n8
+    n9 --> n8
+    click n0 "../modules/drift_content.md"
+    click n1 "../modules/drift_dependents.md"
+    click n2 "../modules/drift_evidence.md"
+    click n3 "../modules/drift_facts.md"
+    click n4 "../modules/drift_mapping.md"
+    click n5 "../modules/drift_reachability.md"
+    click n6 "../modules/drift_snapshots.md"
+    click n7 "../modules/drift_view_projection.md"
+    click n8 "../modules/entrypoints.md"
+    click n9 "../modules/extraction_service.md"
+    click n10 "../modules/canonical_json.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_content](../modules/drift_content.md) |
 | Inbound | [drift_dependents](../modules/drift_dependents.md) |
 | Inbound | [drift_mapping](../modules/drift_mapping.md) |
+| Inbound | [drift_view_projection](../modules/drift_view_projection.md) |
 | Outbound | [drift_evidence](../modules/drift_evidence.md) |
 | Outbound | [drift_facts](../modules/drift_facts.md) |
 | Outbound | [drift_snapshots](../modules/drift_snapshots.md) |

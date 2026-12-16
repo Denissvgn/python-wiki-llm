@@ -62,10 +62,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (9) |
+| Inbound | `src` (12) |
 | Outbound | `src` (16) |
 
-> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -75,11 +75,11 @@ flowchart LR
 | [DriftSource](../entities/DriftSource.md) | 59 | — | — |
 | [DriftEndpoint](../entities/DriftEndpoint.md) | 66 | — | — |
 | [DriftSnapshots](../entities/DriftSnapshots.md) | 77 | — | — |
-| [_Objects](../entities/Objects.md) | 108 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 292 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 392 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 413 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 427 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [_Objects](../entities/Objects.md) | 109 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 293 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 393 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 414 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 428 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 

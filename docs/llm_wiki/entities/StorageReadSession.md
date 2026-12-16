@@ -38,14 +38,14 @@ flowchart LR
     n2["_write (src/llm_wiki_cli/commands/publication_cmd.py)"]
     n3["run (src/llm_wiki_cli/commands/reference_cmd.py)"]
     n4["inspect_targets (src/llm_wiki_cli/services/analysis_targets.py)"]
-    n5["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n6["_bound (src/llm_wiki_cli/services/drift_sections.py)"]
-    n7["_join (src/llm_wiki_cli/services/drift_sections.py)"]
-    n8["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
-    n9["discover_sections (src/llm_wiki_cli/services/drift_sections.py)"]
-    n10["read_recorded_ownership (src/llm_wiki_cli/services/drift_sections.py)"]
-    n11["_observe (src/llm_wiki_cli/services/drift_views.py)"]
-    n12["_read_originals (src/llm_wiki_cli/services/historical_release.py)"]
+    n5["_committed_wiki (src/llm_wiki_cli/services/drift_content.py)"]
+    n6["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n7["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n8["_bound (src/llm_wiki_cli/services/drift_sections.py)"]
+    n9["_join (src/llm_wiki_cli/services/drift_sections.py)"]
+    n10["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
+    n11["discover_sections (src/llm_wiki_cli/services/drift_sections.py)"]
+    n12["read_recorded_ownership (src/llm_wiki_cli/services/drift_sections.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -63,14 +63,14 @@ flowchart LR
     click n2 "../modules/publication_cmd.md"
     click n3 "../modules/reference_cmd.md"
     click n4 "../modules/analysis_targets.md"
-    click n5 "../modules/drift_lookups.md"
-    click n6 "../modules/drift_sections.md"
-    click n7 "../modules/drift_sections.md"
+    click n5 "../modules/drift_content.md"
+    click n6 "../modules/drift_content.md"
+    click n7 "../modules/drift_lookups.md"
     click n8 "../modules/drift_sections.md"
     click n9 "../modules/drift_sections.md"
     click n10 "../modules/drift_sections.md"
-    click n11 "../modules/drift_views.md"
-    click n12 "../modules/historical_release.md"
+    click n11 "../modules/drift_sections.md"
+    click n12 "../modules/drift_sections.md"
 ```
 
 ### Summary
@@ -87,13 +87,13 @@ flowchart LR
 | `_write` | call | [publication_cmd](../modules/publication_cmd.md) | 1 |
 | `run` | call | [reference_cmd](../modules/reference_cmd.md) | 1 |
 | `inspect_targets` | call | [analysis_targets](../modules/analysis_targets.md) | 1 |
+| `_committed_wiki` | call | [drift_content](../modules/drift_content.md) | 1 |
+| `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_Capture.__init__` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `_bound` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `_join` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `discover_sections` | call | [drift_sections](../modules/drift_sections.md) | 1 |
 | `read_recorded_ownership` | call | [drift_sections](../modules/drift_sections.md) | 1 |
-| `_observe` | call | [drift_views](../modules/drift_views.md) | 1 |
-| `_read_originals` | call | [historical_release](../modules/historical_release.md) | 1 |
 
-> References: showing 12 of 48 logical references; 36 omitted by the 12-row generated summary limit.
+> References: showing 12 of 51 logical references; 39 omitted by the 12-row generated summary limit.

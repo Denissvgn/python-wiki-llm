@@ -1,6 +1,6 @@
 # _Objects
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:108`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:109`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)

@@ -18,18 +18,18 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 860,
+      "entities": 874,
       "flows": 517,
       "guides": 11,
       "index": 1,
       "infrastructure": 6,
       "load-order": 1,
       "log": 1,
-      "modules": 345,
-      "workflows": 355
+      "modules": 349,
+      "workflows": 369
     },
     "dependency_architecture": 2,
-    "total": 2098
+    "total": 2130
   },
   "dependency_pages": {
     "count": 2,
@@ -43333,6 +43333,8 @@
         "entities/CommittedRuntimeProvenance.md",
         "entities/CompactSessionReply.md",
         "entities/CompactTaskContext.md",
+        "entities/ComparedPage.md",
+        "entities/ComparedSection.md",
         "entities/ComparisonPolicy.md",
         "entities/CompatibilityModule.md",
         "entities/ComponentVisitor.md",
@@ -43353,6 +43355,8 @@
         "entities/ConceptSectionsResult.md",
         "entities/ConsumedInput.md",
         "entities/ConsumedInputKind.md",
+        "entities/ContentMismatch.md",
+        "entities/ContentVerification.md",
         "entities/context_session_ContextSession.md",
         "entities/ContextBasisComparison.md",
         "entities/ContextDetail.md",
@@ -43486,6 +43490,7 @@
         "entities/EvidenceRequirement.md",
         "entities/EvidenceState.md",
         "entities/ExistingPage.md",
+        "entities/Expected.md",
         "entities/ExpectedLinkOutcome.md",
         "entities/ExplicitContextOption.md",
         "entities/Extensions.md",
@@ -43603,6 +43608,7 @@
         "entities/InputFile.md",
         "entities/InputResourceBudget.md",
         "entities/InputTree.md",
+        "entities/Inspection.md",
         "entities/InstallCiError.md",
         "entities/InstallCiResult.md",
         "entities/InstructionDestination.md",
@@ -43822,6 +43828,7 @@
         "entities/PackageInfo.md",
         "entities/PackedKnowledgeStoreReader.md",
         "entities/PacketWireContract.md",
+        "entities/PageComparison.md",
         "entities/PageKind.md",
         "entities/PageNamer.md",
         "entities/PageOwnership.md",
@@ -43916,6 +43923,7 @@
         "entities/ResultArtifactError.md",
         "entities/ResultBounds.md",
         "entities/RetainedPageRepair.md",
+        "entities/RetiredEntry.md",
         "entities/ReusedSync.md",
         "entities/ReviewAnalysis.md",
         "entities/ReviewEvent.md",
@@ -43925,6 +43933,7 @@
         "entities/ReviewLoopResult.md",
         "entities/ReviewValidity.md",
         "entities/RootDependencyDiagram.md",
+        "entities/RowDelta.md",
         "entities/RuleFacts.md",
         "entities/RunnableMcpServer.md",
         "entities/RuntimeArtifactInspection.md",
@@ -43949,6 +43958,7 @@
         "entities/SearchMetadata.md",
         "entities/SearchResult.md",
         "entities/SectionCondition.md",
+        "entities/SectionDifference.md",
         "entities/SectionDiscovery.md",
         "entities/SectionImpact.md",
         "entities/SectionObservation.md",
@@ -43980,6 +43990,7 @@
         "entities/SourceFileIntegrity.md",
         "entities/SourceMetadataError.md",
         "entities/SourceMetadataProjection.md",
+        "entities/SourceProjection.md",
         "entities/SourceRetirementError.md",
         "entities/SourceSelectionError.md",
         "entities/SourceSelectionOptions.md",
@@ -44020,6 +44031,7 @@
         "entities/SyncOutcome.md",
         "entities/SyncOwnershipError.md",
         "entities/SyncPageMaps.md",
+        "entities/SyncProjection.md",
         "entities/SyncRecoveryError.md",
         "entities/SyncRequestAborted.md",
         "entities/SyncRequestError.md",
@@ -44080,6 +44092,8 @@
         "entities/VerificationResult.md",
         "entities/ViewDiscovery.md",
         "entities/ViewPage.md",
+        "entities/ViewProjection.md",
+        "entities/Wiki.md",
         "entities/wiki_operations_BootstrapRequest.md",
         "entities/wiki_operations_BootstrapResult.md",
         "entities/wiki_operations_LintIssue.md",
@@ -44726,6 +44740,8 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_admission.md",
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_evidence.md",
@@ -44734,12 +44750,14 @@
         "modules/drift_mapping.md",
         "modules/drift_openapi.md",
         "modules/drift_owners.md",
+        "modules/drift_projection.md",
         "modules/drift_python.md",
         "modules/drift_reachability.md",
         "modules/drift_render.md",
         "modules/drift_report.md",
         "modules/drift_sections.md",
         "modules/drift_snapshots.md",
+        "modules/drift_view_projection.md",
         "modules/drift_views.md",
         "modules/engine.md",
         "modules/engine___init__.md",
@@ -45092,9 +45110,12 @@
         "workflows/commit_sharded.md",
         "workflows/committed_artifact_snapshot.md",
         "workflows/committed_inputs.md",
+        "workflows/committed_wiki.md",
         "workflows/compact_packet_basis.md",
         "workflows/compare_openapi.md",
         "workflows/compare_python.md",
+        "workflows/comparison_entries.md",
+        "workflows/comparison_page.md",
         "workflows/confirmed_missing_source_paths.md",
         "workflows/context_budget_flow.md",
         "workflows/context_service_flow.md",
@@ -45151,9 +45172,11 @@
         "workflows/historical_pages_for_lint.md",
         "workflows/impact_query.md",
         "workflows/index_needs_context.md",
+        "workflows/index_retirements.md",
         "workflows/init_cmd_flow.md",
         "workflows/input_key.md",
         "workflows/inspect_branch_wiki_changes.md",
+        "workflows/inspect_content.md",
         "workflows/inspect_native_concept.md",
         "workflows/inspect_targets.md",
         "workflows/inspect_wiki_git_delivery.md",
@@ -45238,6 +45261,7 @@
         "workflows/prior_ownership.md",
         "workflows/project.md",
         "workflows/project_maintenance_knowledge.md",
+        "workflows/project_views.md",
         "workflows/provider.md",
         "workflows/prune_backup.md",
         "workflows/prune_storage.md",
@@ -45272,6 +45296,7 @@
         "workflows/released_inputs.md",
         "workflows/released_revivals.md",
         "workflows/remove_deselected_file_pages.md",
+        "workflows/render_sources.md",
         "workflows/report_storage.md",
         "workflows/resolve_call.md",
         "workflows/resolve_call_observation.md",
@@ -45347,9 +45372,16 @@
         "workflows/validated_prompt_snapshot.md",
         "workflows/validated_reserved_extensions.md",
         "workflows/validated_source.md",
+        "workflows/verify_generated_content.md",
         "workflows/verify_markdown.md",
         "workflows/verify_target_blobs.md",
         "workflows/verify_written_wiki.md",
+        "workflows/view_architecture.md",
+        "workflows/view_entries.md",
+        "workflows/view_flow_pages.md",
+        "workflows/view_guide_entries.md",
+        "workflows/view_infrastructure_entries.md",
+        "workflows/view_workflows.md",
         "workflows/wiki_anchor.md",
         "workflows/wiki_input_hashes.md",
         "workflows/wiki_root.md",
@@ -46232,6 +46264,7 @@
       "mcp_uri": "llm-wiki://entities/Collector",
       "outgoing_internal_links": [
         "modules/drift_admission.md",
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_evidence.md"
@@ -46317,6 +46350,30 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/task_compact.py",
       "title": "CompactTaskContext"
+    },
+    {
+      "canonical_path": "entities/ComparedPage.md",
+      "id": "ComparedPage",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ComparedPage",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_ComparedPage"
+    },
+    {
+      "canonical_path": "entities/ComparedSection.md",
+      "id": "ComparedSection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ComparedSection",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_ComparedSection"
     },
     {
       "canonical_path": "entities/ComparisonPolicy.md",
@@ -46603,6 +46660,30 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/knowledge_envelope.py",
       "title": "ConsumedInputKind"
+    },
+    {
+      "canonical_path": "entities/ContentMismatch.md",
+      "id": "ContentMismatch",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ContentMismatch",
+      "outgoing_internal_links": [
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "ContentMismatch"
+    },
+    {
+      "canonical_path": "entities/ContentVerification.md",
+      "id": "ContentVerification",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ContentVerification",
+      "outgoing_internal_links": [
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "ContentVerification"
     },
     {
       "canonical_path": "entities/context_session_ContextSession.md",
@@ -47877,12 +47958,14 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/DriftEndpoint",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_mapping.md",
         "modules/drift_openapi.md",
+        "modules/drift_projection.md",
         "modules/drift_sections.md",
         "modules/drift_snapshots.md",
-        "modules/drift_views.md"
+        "modules/drift_view_projection.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
@@ -47931,6 +48014,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/DriftSnapshots",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_mapping.md",
@@ -48017,7 +48101,10 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/EndpointMapping",
       "outgoing_internal_links": [
-        "modules/drift_mapping.md"
+        "modules/drift_content.md",
+        "modules/drift_mapping.md",
+        "modules/drift_projection.md",
+        "modules/drift_view_projection.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_mapping.py",
@@ -48337,6 +48424,18 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/migrate_runtime.py",
       "title": "ExistingPage"
+    },
+    {
+      "canonical_path": "entities/Expected.md",
+      "id": "Expected",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Expected",
+      "outgoing_internal_links": [
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "_Expected"
     },
     {
       "canonical_path": "entities/ExpectedLinkOutcome.md",
@@ -49108,6 +49207,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/GraphLimits",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_dependents.md",
         "modules/drift_mapping.md",
         "modules/drift_reachability.md"
@@ -49816,6 +49916,18 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/documentation_wiki_input.py",
       "title": "_InputTree"
+    },
+    {
+      "canonical_path": "entities/Inspection.md",
+      "id": "Inspection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Inspection",
+      "outgoing_internal_links": [
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "_Inspection"
     },
     {
       "canonical_path": "entities/InstallCiError.md",
@@ -50716,6 +50828,7 @@
       "mcp_uri": "llm-wiki://entities/KnowledgeStorageError",
       "outgoing_internal_links": [
         "modules/api.md",
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_lookups.md",
@@ -51107,10 +51220,10 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/LookupLimits",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_lookups.md",
         "modules/drift_mapping.md",
-        "modules/drift_sections.md",
-        "modules/drift_views.md"
+        "modules/drift_sections.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_lookups.py",
@@ -51644,6 +51757,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/MarkdownSection",
       "outgoing_internal_links": [
+        "modules/drift_comparison.md",
         "modules/markdown_sections.md",
         "modules/section_ownership.md"
       ],
@@ -51657,6 +51771,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/MarkdownSectionDocument",
       "outgoing_internal_links": [
+        "modules/drift_comparison.md",
         "modules/markdown_sections.md",
         "modules/section_ownership.md"
       ],
@@ -52493,8 +52608,10 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/OwnedPage",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_mapping.md",
-        "modules/drift_owners.md"
+        "modules/drift_owners.md",
+        "modules/drift_projection.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_owners.py",
@@ -52752,6 +52869,18 @@
       "title": "_PacketWireContract"
     },
     {
+      "canonical_path": "entities/PageComparison.md",
+      "id": "PageComparison",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/PageComparison",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "PageComparison"
+    },
+    {
       "canonical_path": "entities/PageKind.md",
       "id": "PageKind",
       "kind": "entities",
@@ -52759,14 +52888,8 @@
       "outgoing_internal_links": [
         "modules/bootstrap_runtime.md",
         "modules/documentation_worklist.md",
-        "modules/drift_mapping.md",
-        "modules/drift_owners.md",
-        "modules/drift_views.md",
-        "modules/historical_release.md",
-        "modules/historical_retirement.md",
-        "modules/knowledge_generation.md",
-        "modules/knowledge_projection.md",
-        "modules/lint_service.md",
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
         "modules/status_cmd.md",
         "modules/wiki_surface.md"
       ],
@@ -53382,6 +53505,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/PythonExport",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_mapping.md",
         "modules/drift_python.md"
       ],
@@ -54004,6 +54128,18 @@
       "title": "RetainedPageRepair"
     },
     {
+      "canonical_path": "entities/RetiredEntry.md",
+      "id": "RetiredEntry",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/RetiredEntry",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_RetiredEntry"
+    },
+    {
       "canonical_path": "entities/ReusedSync.md",
       "id": "ReusedSync",
       "kind": "entities",
@@ -54114,20 +54250,32 @@
       "title": "_RootDependencyDiagram"
     },
     {
+      "canonical_path": "entities/RowDelta.md",
+      "id": "RowDelta",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/RowDelta",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_RowDelta"
+    },
+    {
       "canonical_path": "entities/RuleFacts.md",
       "id": "RuleFacts",
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/RuleFacts",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_facts.md",
         "modules/drift_mapping.md",
         "modules/drift_openapi.md",
         "modules/drift_owners.md",
-        "modules/drift_python.md",
-        "modules/drift_reachability.md",
-        "modules/drift_sections.md"
+        "modules/drift_projection.md",
+        "modules/drift_python.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_facts.py",
@@ -54433,6 +54581,19 @@
       "title": "SectionCondition"
     },
     {
+      "canonical_path": "entities/SectionDifference.md",
+      "id": "SectionDifference",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/SectionDifference",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "SectionDifference"
+    },
+    {
       "canonical_path": "entities/SectionDiscovery.md",
       "id": "SectionDiscovery",
       "kind": "entities",
@@ -54451,6 +54612,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/SectionImpact",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_mapping.md"
       ],
       "role": "semantic",
@@ -54475,6 +54637,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/SectionOwnership",
       "outgoing_internal_links": [
+        "modules/drift_comparison.md",
         "modules/drift_owners.md",
         "modules/drift_views.md",
         "modules/maintenance_evidence.md",
@@ -54836,6 +54999,18 @@
       "title": "SourceMetadataProjection"
     },
     {
+      "canonical_path": "entities/SourceProjection.md",
+      "id": "SourceProjection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/SourceProjection",
+      "outgoing_internal_links": [
+        "modules/drift_projection.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_projection.py",
+      "title": "SourceProjection"
+    },
+    {
       "canonical_path": "entities/SourceRetirementError.md",
       "id": "SourceRetirementError",
       "kind": "entities",
@@ -55036,10 +55211,9 @@
       "mcp_uri": "llm-wiki://entities/StorageReadSession",
       "outgoing_internal_links": [
         "modules/analysis_targets.md",
+        "modules/drift_content.md",
         "modules/drift_lookups.md",
         "modules/drift_sections.md",
-        "modules/drift_views.md",
-        "modules/historical_release.md",
         "modules/knowledge_storage_io.md",
         "modules/publication_candidate_cmd.md",
         "modules/publication_cmd.md",
@@ -55410,6 +55584,19 @@
       "title": "_SyncPageMaps"
     },
     {
+      "canonical_path": "entities/SyncProjection.md",
+      "id": "SyncProjection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/SyncProjection",
+      "outgoing_internal_links": [
+        "modules/drift_projection.md",
+        "modules/sync_runtime.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_projection.py",
+      "title": "SyncProjection"
+    },
+    {
       "canonical_path": "entities/SyncRecoveryError.md",
       "id": "SyncRecoveryError",
       "kind": "entities",
@@ -55492,6 +55679,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/TableDescriptionCell",
       "outgoing_internal_links": [
+        "modules/drift_comparison.md",
         "modules/markdown_sections.md"
       ],
       "role": "semantic",
@@ -56176,12 +56364,39 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/ViewPage",
       "outgoing_internal_links": [
+        "modules/drift_content.md",
         "modules/drift_mapping.md",
+        "modules/drift_view_projection.md",
         "modules/drift_views.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_views.py",
       "title": "ViewPage"
+    },
+    {
+      "canonical_path": "entities/ViewProjection.md",
+      "id": "ViewProjection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ViewProjection",
+      "outgoing_internal_links": [
+        "modules/drift_content.md",
+        "modules/drift_view_projection.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "ViewProjection"
+    },
+    {
+      "canonical_path": "entities/Wiki.md",
+      "id": "Wiki",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Wiki",
+      "outgoing_internal_links": [
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "_Wiki"
     },
     {
       "canonical_path": "entities/wiki_operations_BootstrapRequest.md",
@@ -58067,6 +58282,47 @@
       "title": "drift_admission Module"
     },
     {
+      "canonical_path": "modules/drift_comparison.md",
+      "id": "drift_comparison",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_comparison",
+      "outgoing_internal_links": [
+        "entities/ComparedPage.md",
+        "entities/ComparedSection.md",
+        "entities/PageComparison.md",
+        "entities/RetiredEntry.md",
+        "entities/RowDelta.md",
+        "entities/SectionDifference.md",
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
+        "modules/knowledge_evidence.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md",
+        "modules/wiki_media.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "drift_comparison Module"
+    },
+    {
+      "canonical_path": "modules/drift_content.md",
+      "id": "drift_content",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_content",
+      "outgoing_internal_links": [
+        "entities/ContentMismatch.md",
+        "entities/ContentVerification.md",
+        "entities/Expected.md",
+        "entities/Inspection.md",
+        "entities/Wiki.md",
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "drift_content Module"
+    },
+    {
       "canonical_path": "modules/drift_dependencies.md",
       "id": "drift_dependencies",
       "kind": "modules",
@@ -58196,6 +58452,20 @@
       "title": "drift_owners Module"
     },
     {
+      "canonical_path": "modules/drift_projection.md",
+      "id": "drift_projection",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_projection",
+      "outgoing_internal_links": [
+        "entities/SourceProjection.md",
+        "entities/SyncProjection.md",
+        "modules/drift_projection.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_projection.py",
+      "title": "drift_projection Module"
+    },
+    {
       "canonical_path": "modules/drift_python.md",
       "id": "drift_python",
       "kind": "modules",
@@ -58204,18 +58474,7 @@
         "entities/Module.md",
         "entities/Namespace.md",
         "entities/PythonExport.md",
-        "modules/canonical_json.md",
-        "modules/drift_admission.md",
-        "modules/drift_evidence.md",
-        "modules/drift_facts.md",
-        "modules/drift_mapping.md",
-        "modules/drift_python.md",
-        "modules/drift_snapshots.md",
-        "modules/python_bindings.md",
-        "modules/python_contracts.md",
-        "modules/python_extractor.md",
-        "modules/source_snapshot.md",
-        "modules/validation.md"
+        "modules/drift_python.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_python.py",
@@ -58234,12 +58493,14 @@
         "entities/FlowRoot.md",
         "entities/GraphLimits.md",
         "modules/canonical_json.md",
+        "modules/drift_content.md",
         "modules/drift_dependents.md",
         "modules/drift_evidence.md",
         "modules/drift_facts.md",
         "modules/drift_mapping.md",
         "modules/drift_reachability.md",
         "modules/drift_snapshots.md",
+        "modules/drift_view_projection.md",
         "modules/entrypoints.md",
         "modules/extraction_service.md"
       ],
@@ -58316,6 +58577,19 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
       "title": "drift_snapshots Module"
+    },
+    {
+      "canonical_path": "modules/drift_view_projection.md",
+      "id": "drift_view_projection",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_view_projection",
+      "outgoing_internal_links": [
+        "entities/ViewProjection.md",
+        "modules/drift_view_projection.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "drift_view_projection Module"
     },
     {
       "canonical_path": "modules/drift_views.md",
@@ -61939,6 +62213,7 @@
         "entities/SyncDiff.md",
         "modules/bootstrap_runtime.md",
         "modules/drift_sections.md",
+        "modules/drift_view_projection.md",
         "modules/knowledge_evidence.md",
         "modules/lint_service.md",
         "modules/sync_analysis.md",
@@ -64369,6 +64644,21 @@
       "title": "committed_inputs"
     },
     {
+      "canonical_path": "workflows/committed_wiki.md",
+      "id": "committed_wiki",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/committed_wiki",
+      "outgoing_internal_links": [
+        "modules/drift_content.md",
+        "modules/drift_sections.md",
+        "modules/knowledge_storage_io.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "committed_wiki"
+    },
+    {
       "canonical_path": "workflows/compact_packet_basis.md",
       "id": "compact_packet_basis",
       "kind": "workflows",
@@ -64414,6 +64704,37 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/drift_python.py",
       "title": "compare_python"
+    },
+    {
+      "canonical_path": "workflows/comparison_entries.md",
+      "id": "comparison_entries",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/comparison_entries",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/knowledge_evidence.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md",
+        "modules/wiki_media.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "comparison_entries"
+    },
+    {
+      "canonical_path": "workflows/comparison_page.md",
+      "id": "comparison_page",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/comparison_page",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md",
+        "modules/wiki_media.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "comparison_page"
     },
     {
       "canonical_path": "workflows/confirmed_missing_source_paths.md",
@@ -65312,6 +65633,22 @@
       "title": "index_needs_context"
     },
     {
+      "canonical_path": "workflows/index_retirements.md",
+      "id": "index_retirements",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/index_retirements",
+      "outgoing_internal_links": [
+        "modules/drift_view_projection.md",
+        "modules/source_retirement.md",
+        "modules/sync_analysis.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "index_retirements"
+    },
+    {
       "canonical_path": "workflows/init_cmd_flow.md",
       "id": "init_cmd_flow",
       "kind": "workflows",
@@ -65366,6 +65703,23 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/wiki_git_delivery.py",
       "title": "inspect_branch_wiki_changes"
+    },
+    {
+      "canonical_path": "workflows/inspect_content.md",
+      "id": "inspect_content",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/inspect_content",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
+        "modules/drift_evidence.md",
+        "modules/drift_facts.md",
+        "modules/io.md",
+        "modules/knowledge_storage_io.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "inspect_content"
     },
     {
       "canonical_path": "workflows/inspect_native_concept.md",
@@ -66753,6 +67107,27 @@
       "title": "project_maintenance_knowledge"
     },
     {
+      "canonical_path": "workflows/project_views.md",
+      "id": "project_views",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/project_views",
+      "outgoing_internal_links": [
+        "modules/api_contracts.md",
+        "modules/bootstrap_runtime.md",
+        "modules/drift_evidence.md",
+        "modules/drift_owners.md",
+        "modules/drift_sections.md",
+        "modules/drift_view_projection.md",
+        "modules/pack_interfaces.md",
+        "modules/source_selection.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "project_views"
+    },
+    {
       "canonical_path": "workflows/provider.md",
       "id": "provider",
       "kind": "workflows",
@@ -67315,6 +67690,24 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/sync_runtime.py",
       "title": "remove_deselected_file_pages"
+    },
+    {
+      "canonical_path": "workflows/render_sources.md",
+      "id": "render_sources",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/render_sources",
+      "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
+        "modules/drift_projection.md",
+        "modules/extraction_service.md",
+        "modules/module_maps.md",
+        "modules/services_dependencies.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_projection.py",
+      "title": "render_sources"
     },
     {
       "canonical_path": "workflows/report_storage.md",
@@ -68568,6 +68961,22 @@
       "title": "validated_source"
     },
     {
+      "canonical_path": "workflows/verify_generated_content.md",
+      "id": "verify_generated_content",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/verify_generated_content",
+      "outgoing_internal_links": [
+        "modules/change_selection.md",
+        "modules/drift_content.md",
+        "modules/drift_mapping.md",
+        "modules/drift_owners.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_content.py",
+      "title": "verify_generated_content"
+    },
+    {
       "canonical_path": "workflows/verify_markdown.md",
       "id": "verify_markdown",
       "kind": "workflows",
@@ -68611,6 +69020,108 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/sync_runtime.py",
       "title": "verify_written_wiki"
+    },
+    {
+      "canonical_path": "workflows/view_architecture.md",
+      "id": "view_architecture",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_architecture",
+      "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
+        "modules/drift_view_projection.md",
+        "modules/paths.md",
+        "modules/services_dependencies.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_architecture"
+    },
+    {
+      "canonical_path": "workflows/view_entries.md",
+      "id": "view_entries",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_entries",
+      "outgoing_internal_links": [
+        "modules/api_contracts.md",
+        "modules/drift_evidence.md",
+        "modules/drift_reachability.md",
+        "modules/drift_view_projection.md",
+        "modules/entrypoints.md",
+        "modules/paths.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_entries"
+    },
+    {
+      "canonical_path": "workflows/view_flow_pages.md",
+      "id": "view_flow_pages",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_flow_pages",
+      "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
+        "modules/data_flow.md",
+        "modules/drift_reachability.md",
+        "modules/drift_view_projection.md",
+        "modules/entrypoints.md",
+        "modules/extraction_service.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_flow_pages"
+    },
+    {
+      "canonical_path": "workflows/view_guide_entries.md",
+      "id": "view_guide_entries",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_guide_entries",
+      "outgoing_internal_links": [
+        "modules/drift_sections.md",
+        "modules/drift_view_projection.md",
+        "modules/io.md",
+        "modules/knowledge_storage_io.md",
+        "modules/source_selection.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_guide_entries"
+    },
+    {
+      "canonical_path": "workflows/view_infrastructure_entries.md",
+      "id": "view_infrastructure_entries",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_infrastructure_entries",
+      "outgoing_internal_links": [
+        "modules/drift_sections.md",
+        "modules/drift_view_projection.md",
+        "modules/extraction_service.md",
+        "modules/infrastructure_inventory.md",
+        "modules/infrastructure_sync.md",
+        "modules/source_selection.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_infrastructure_entries"
+    },
+    {
+      "canonical_path": "workflows/view_workflows.md",
+      "id": "view_workflows",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/view_workflows",
+      "outgoing_internal_links": [
+        "modules/drift_view_projection.md",
+        "modules/drift_views.md",
+        "modules/extraction_service.md",
+        "modules/validation.md",
+        "modules/wiki_surface.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_view_projection.py",
+      "title": "view_workflows"
     },
     {
       "canonical_path": "workflows/wiki_anchor.md",
@@ -80302,6 +80813,8 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_admission.md",
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_evidence.md",
@@ -80310,12 +80823,14 @@
         "modules/drift_mapping.md",
         "modules/drift_openapi.md",
         "modules/drift_owners.md",
+        "modules/drift_projection.md",
         "modules/drift_python.md",
         "modules/drift_reachability.md",
         "modules/drift_render.md",
         "modules/drift_report.md",
         "modules/drift_sections.md",
         "modules/drift_snapshots.md",
+        "modules/drift_view_projection.md",
         "modules/drift_views.md",
         "modules/engine.md",
         "modules/engine___init__.md",
@@ -80659,6 +81174,8 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_admission.md",
+        "modules/drift_comparison.md",
+        "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
         "modules/drift_evidence.md",
@@ -80667,12 +81184,14 @@
         "modules/drift_mapping.md",
         "modules/drift_openapi.md",
         "modules/drift_owners.md",
+        "modules/drift_projection.md",
         "modules/drift_python.md",
         "modules/drift_reachability.md",
         "modules/drift_render.md",
         "modules/drift_report.md",
         "modules/drift_sections.md",
         "modules/drift_snapshots.md",
+        "modules/drift_view_projection.md",
         "modules/drift_views.md",
         "modules/engine.md",
         "modules/engine___init__.md",
@@ -80942,5 +81461,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:b8d5da76bc987f21513d2cb71dcb1e0e17a8c6d1fcb5dd2a4eb0b35a2397bb36"
+  "source_hash": "sha256:f0b614e1fae0a2077317885e0647a71f830fb0da0d74676bcde964578f8eaf27"
 }

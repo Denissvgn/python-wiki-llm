@@ -33,74 +33,23 @@ Compare accepted Python modules and explicitly selected static API declarations.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/extractors/python_bindings.py"]
-    n1["src/llm_wiki_cli/extractors/python_contracts.py"]
-    n2["src/llm_wiki_cli/extractors/python_extractor.py"]
-    n3["src/llm_wiki_cli/services/drift_admission.py"]
-    n4["src/llm_wiki_cli/services/drift_evidence.py"]
-    n5["src/llm_wiki_cli/services/drift_facts.py"]
-    n6["src/llm_wiki_cli/services/drift_mapping.py"]
-    n7["src/llm_wiki_cli/services/drift_python.py"]
-    n8["src/llm_wiki_cli/services/drift_snapshots.py"]
-    n9["src/llm_wiki_cli/services/source_snapshot.py"]
-    n10["src/llm_wiki_engine/canonical_json.py"]
-    n11["src/llm_wiki_engine/validation.py"]
-    n2 --> n0
-    n2 --> n1
-    n3 --> n4
-    n3 --> n9
-    n3 --> n10
-    n4 --> n10
-    n5 --> n4
-    n5 --> n11
-    n6 --> n4
-    n6 --> n5
-    n6 --> n7
-    n6 --> n8
-    n7 --> n0
-    n7 --> n1
-    n7 --> n2
-    n7 --> n3
-    n7 --> n4
-    n7 --> n5
-    n7 --> n8
-    n7 --> n9
-    n7 --> n10
-    n7 --> n11
-    n8 --> n3
-    n8 --> n9
-    n8 --> n10
-    n8 --> n11
-    n9 --> n11
-    click n0 "../modules/python_bindings.md"
-    click n1 "../modules/python_contracts.md"
-    click n2 "../modules/python_extractor.md"
-    click n3 "../modules/drift_admission.md"
-    click n4 "../modules/drift_evidence.md"
-    click n5 "../modules/drift_facts.md"
-    click n6 "../modules/drift_mapping.md"
-    click n7 "../modules/drift_python.md"
-    click n8 "../modules/drift_snapshots.md"
-    click n9 "../modules/source_snapshot.md"
-    click n10 "../modules/canonical_json.md"
-    click n11 "../modules/validation.md"
+    n0["src"]
+    n1["src/llm_wiki_cli/services/drift_python.py"]
+    n0 --> n1
+    n1 --> n0
+    click n1 "../modules/drift_python.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [drift_mapping](../modules/drift_mapping.md) |
-| Outbound | [python_bindings](../modules/python_bindings.md) |
-| Outbound | [python_contracts](../modules/python_contracts.md) |
-| Outbound | [python_extractor](../modules/python_extractor.md) |
-| Outbound | [drift_admission](../modules/drift_admission.md) |
-| Outbound | [drift_evidence](../modules/drift_evidence.md) |
-| Outbound | [drift_facts](../modules/drift_facts.md) |
-| Outbound | [drift_snapshots](../modules/drift_snapshots.md) |
-| Outbound | [source_snapshot](../modules/source_snapshot.md) |
-| Outbound | [canonical_json](../modules/canonical_json.md) |
-| Outbound | [validation](../modules/validation.md) |
+| Inbound | `src` (2) |
+| Outbound | `src` (10) |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
