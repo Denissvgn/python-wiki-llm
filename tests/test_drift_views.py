@@ -6,6 +6,7 @@ from llm_wiki_cli import api
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_dependents import discover_dependents
 from llm_wiki_cli.services.drift_lookups import LookupLimits
+from llm_wiki_cli.services.drift_sections import RecordedOwnership, read_recorded_ownership
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_cli.services.drift_views import discover_views
 from llm_wiki_cli.services.extraction_service import get_call_graph
@@ -23,7 +24,7 @@ def _program(entry="launch", modules="abc"):
 
 def _discover(endpoint, affected, *, full=False, wiki="wiki", limits=LookupLimits()):
     return discover_views(endpoint, affected, wiki_dir=wiki, scope="head", global_change=full,
-                          limits=limits)
+                          limits=limits, recorded=read_recorded_ownership(endpoint, wiki, limits=limits))
 
 
 def test_committed_workflows_flows_and_global_sections_match_bootstrap(tmp_path, monkeypatch):
@@ -100,8 +101,14 @@ def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):
                "wiki/flows/api-entry100.md": "# Last\n\n## Behavior\n\n## Data flow\n\n### Step data\n"}
     with _pair(tmp_path / "repo", content, {"leaf.py": "def run(): return 2\n"}) as pair:
         side = discover_dependents(pair).head
-        result = _discover(pair.head, side)
-        full = _discover(pair.head, side, full=True)
+        unknown = _discover(pair.head, side)
+        assert not unknown.evidence.complete
+        assert not any(p.sections for p in unknown.pages if p.kind is PageKind.FLOWS)
+        recorded = RecordedOwnership(frozenset(), {"flows/api-entry100.md": "app.py"}, "fixture")
+        result = discover_views(pair.head, side, wiki_dir="wiki", scope="head",
+                                global_change=False, recorded=recorded)
+        full = discover_views(pair.head, side, wiki_dir="wiki", scope="head",
+                              global_change=True, recorded=recorded)
         idle = _discover(pair.head, replace(side, paths=frozenset(), flows=()))
     assert not idle.pages and idle.evidence.complete
     assert result.evidence.complete and len(result.pages) == 5

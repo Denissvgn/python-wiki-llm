@@ -136,9 +136,12 @@ class RecordedOwnership:
     sources: Mapping[str, str]
     manifest_hash: str
 
+    def source_at(self, path: str) -> str | None:
+        return self.sources.get(portable_path_key(path))
+
     def occupants(self, paths: Iterable[str]) -> set[str]:
         """Find the prior owners of proposed destinations, including tombstones."""
-        return {source for path in paths if (source := self.sources.get(portable_path_key(path)))}
+        return {source for path in paths if (source := self.source_at(path))}
 
 
 def read_recorded_ownership(
@@ -154,7 +157,9 @@ def read_recorded_ownership(
         with session.phase():
             manifest, pages, _, stamp = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
         session.recheck()
-        retained, sources = set(), {}
+        retained = set()
+        sources = {portable_path_key(path): page["source_path"] for path, page in pages.items()
+                   if page["kind"] in ("flows", "workflows") and page["source_path"]}
         for path, owner in manifest.page_source_mappings.items():
             page = pages[path]
             if page["source_path"] != owner.source_path and not (

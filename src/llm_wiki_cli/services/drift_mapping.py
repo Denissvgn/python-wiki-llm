@@ -25,7 +25,9 @@ from .drift_openapi import compare_openapi
 from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
 from .drift_python import PythonExport, compare_python
 from .drift_reachability import GraphLimits
-from .drift_sections import ObservedSection, SectionDiscovery, discover_sections, read_recorded_ownership
+from .drift_sections import (
+    ObservedSection, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
+)
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
 from .drift_views import ViewDiscovery, ViewPage, discover_views
 
@@ -230,35 +232,44 @@ def map_affected_sections(
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
     current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
+
+    def views_for(
+        scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, recorded: RecordedOwnership | None,
+    ) -> ViewDiscovery:
+        return discover_views(
+            endpoint, affected, wiki_dir=wiki_dir, scope=scope, limits=lookup_limits, recorded=recorded,
+            global_change=global_change or bool(selected and not affected.paths),
+        )
+
+    old_views = views_for("base", snapshots.base, dependents.base, prior)
+    new_views = views_for("head", snapshots.head, dependents.head, current)
     # A previous occupant may have disappeared before this range even began.
     # Head metadata may add lookups, never change the projection or remove work.
     destinations = {page.path for side in (owners.base, owners.head) for path in selected
                     for page in side.pages.get(path, ())}
+    destinations.update(p.path for views in (old_views, new_views) for p in views.pages if p.source)
     for recorded in (prior, current):
         if recorded:
             selectors.update(recorded.occupants(destinations))
 
     def capture(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, projected: EndpointOwnership,
+        views: ViewDiscovery,
     ) -> EndpointMapping:
         lookup = discover_sections(
             endpoint, sorted(selectors), wiki_dir=wiki_dir, scope=scope, rule="section-" + scope,
             page_size=page_size, limits=lookup_limits,
         )
-        views = discover_views(
-            endpoint, affected, wiki_dir=wiki_dir, scope=scope, limits=lookup_limits,
-            global_change=global_change or bool(selected and not affected.paths),
-        )
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
                                lookup, views)
 
-    base = capture("base", snapshots.base, dependents.base, owners.base)
-    head = capture("head", snapshots.head, dependents.head, owners.head)
+    base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
+    head = capture("head", snapshots.head, dependents.head, owners.head, new_views)
     for scope, recorded, side in (("Base", prior, base), ("Head", current, head)):
         if inspect_wiki and not recorded:
             gaps.add(f"{scope} committed ownership unavailable")
-        elif selected and recorded and (not side.lookup.snapshot
-                                        or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
+        elif selectors and recorded and (not side.lookup.snapshot
+                                         or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
             gaps.add(f"{scope} retention could not be bound to the committed section lookup")
     identities = _identities(base, head, python, gaps)
     before, after = _destinations(base), _destinations(head)

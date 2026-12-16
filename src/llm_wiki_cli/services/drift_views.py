@@ -21,6 +21,7 @@ from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
 from .drift_owners import OwnedSection
+from .drift_sections import RecordedOwnership
 from .drift_snapshots import DriftEndpoint
 from .imports import build_module_path_resolver
 
@@ -153,7 +154,7 @@ def _existing(wiki: Path, pages: tuple[ViewPage, ...]) -> set[str]:
 
 def _observe(
     endpoint: DriftEndpoint, wiki_dir: str, pages: tuple[ViewPage, ...],
-    limits: LookupLimits, gaps: set[str],
+    limits: LookupLimits, gaps: set[str], recorded: RecordedOwnership | None,
 ) -> dict[str, tuple[OwnedSection, ...]]:
     if not pages:
         return {}
@@ -178,6 +179,13 @@ def _observe(
                 # Optional views need a whole-page candidate even before
                 # their generator has emitted a page for the first time.
                 observed[page.path] = ()
+                continue
+            if page.kind in (PageKind.FLOWS, PageKind.WORKFLOWS) and (
+                not page.source or not recorded or recorded.source_at(page.path) != page.source
+            ):
+                # A stable URL can outlive its entry point. Never assign the
+                # previous occupant's sections to the new projected owner.
+                gaps.add(f"Unverified or different source owner for {page.path}")
                 continue
             # Reserve the second read up front. The full Markdown input,
             # including unowned headings, counts against the observation limit.
@@ -219,7 +227,7 @@ def _observe(
 
 def discover_views(
     endpoint: DriftEndpoint, affected: EndpointDependents, *, wiki_dir: str, scope: str,
-    global_change: bool, limits: LookupLimits = LookupLimits(),
+    global_change: bool, recorded: RecordedOwnership | None, limits: LookupLimits = LookupLimits(),
 ) -> ViewDiscovery:
     """Keep whole-page candidates even when no committed section is available."""
     rule = "section-views-" + scope
@@ -229,8 +237,10 @@ def discover_views(
     request = Collector("view-pages", scope, bound, bound)
     if len(pages) > bound:
         gaps.add("View page or selector budget exhausted")
+    counts = Counter(portable_path_key(page.path) for page in pages)
+    unique = tuple(p for p in pages[:bound] if counts[portable_path_key(p.path)] == 1)
     try:
-        sections = _observe(endpoint, wiki_dir, pages[:bound], limits, gaps)
+        sections = _observe(endpoint, wiki_dir, unique, limits, gaps, recorded)
     except (OSError, ValueError, RecursionError):
         gaps.add("Unsafe or changed wiki view inputs")
         sections = {}

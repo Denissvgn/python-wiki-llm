@@ -293,3 +293,32 @@ def test_global_only_changes_still_need_wiki_evidence_on_each_endpoint(repo, wik
     else:
         assert result.base.views.evidence.complete and not result.head.views.evidence.complete
         assert "Missing wiki index" in result.head.views.evidence.limitations
+
+
+def test_reused_flow_and_workflow_urls_do_not_reassign_committed_sections(repo):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): pass\n")
+
+    def populate(owner):
+        for name in ("former", "current"):
+            body = ('import a, b, c\n__all__ = ["launch"]\n'
+                    'def launch(): a.work(); b.work(); c.work()\n'
+                    if name == owner else 'def launch(): pass\n')
+            _write(repo, f"src/{name}.py", body)
+
+    populate("former")
+    api.bootstrap_wiki("src", "wiki")
+    _run(["init", "--wiki-dir", "wiki", "--bundle-id", "kb_view_reassignment"])
+    _commit(repo, "governed views for the former owner")
+    populate("current")
+    _commit(repo, "transfer the entry point without updating the wiki")
+    impact = _map(repo, page_size=2)
+    assert not impact.complete and not impact.head.views.evidence.complete
+    for path in ("flows/api-launch.md", "workflows/launch.md"):
+        before, = (p for p in impact.base.views.pages if p.path == path)
+        after, = (p for p in impact.head.views.pages if p.path == path)
+        assert before.source == "former.py" and before.sections
+        assert after.source == "current.py" and not after.sections
+        assert any(path in reason for reason in impact.head.views.evidence.limitations)
+        former = [s for s in impact.head.lookup.sections if s.path == path]
+        assert former and all(s.source == "former.py" and s.uid for s in former)
