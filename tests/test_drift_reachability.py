@@ -243,12 +243,93 @@ def test_budget_before_resolution_and_required_exit(tmp_path, monkeypatch, nodes
 
 
 def test_partial_capture_keeps_known_routes_without_proving_absence(tmp_path):
-    before = {"app.py": _chain(9), "tail.py": "def leaf(): pass\n", "bad.py": "def old(): pass\n"}
+    before = {"app.py": _chain(9), "tail.py": "def leaf(): pass\n", "bad.py": "def old(): pass\n",
+              "caller.py": "from bad import old\ndef caller(): old()\n"}
     with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n", "bad.py": "def ("},
                allow_partial=True) as pair:
         result = reach.discover_flow_impact(pair, rule="flow")
     assert result.head.roots == result.base.roots and len(result.head.roots) == 1
+    for side in (result.base, result.head):
+        assert ("tail.py", "leaf") in side.seeds - side.conservative
+        assert ("caller.py", "caller") in side.conservative
     assert ("bad.py", "old") in result.base.conservative
     gap, = [r for r in result.evidence.coverage if r["origin"] == "extraction" and r["status"] == "partial"]
     assert "bad.py" in gap["source"] and gap["recovery"]
+    assert _report(result)["exit_code"] == 2
+
+
+def test_process_projection_tracks_guard_and_displayed_owner_separately(tmp_path):
+    before = {
+        "run.py": ('from tail import leaf\ndef main(): pass\ndef tool(): pass\n'
+                   'if __name__ == "__main__":\n    leaf()\n    main()\n'),
+        "pyproject.toml": '[project.scripts]\nother = "run:tool"\n',
+        "tail.py": "def leaf(): return 1\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 2\n"}) as pair:
+        trace = _legacy(pair.base)
+        assert trace == _legacy(pair.head)
+        assert [step["symbol"] for step in trace["steps"]] == ["main"]
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.affected == {("run.py", "__main__"), ("tail.py", "leaf")}
+        root, = side.roots
+        assert root.entry_id == trace["entry"]["id"] == "process-run"
+        assert root.owner == ("run.py", "main")
+    assert result.evidence.complete
+
+
+def test_process_guard_uncertainty_preserves_independent_displayed_owner_route(tmp_path):
+    before = {
+        "run.py": ('from tail import leaf\ndef main(): leaf()\n'
+                   'if __name__ == "__main__":\n    unknown()\n'),
+        "tail.py": "def leaf(): return 1\n",
+    }
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 2\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.roots == side.uncertain_roots
+        assert [r.owner for r in side.roots] == [("run.py", "main")]
+    assert _report(result)["exit_code"] == 2
+
+
+@pytest.mark.parametrize("scripts", [
+    '[project.scripts] # commands\ntool = "tool:run" # command\n',
+    'project.scripts = { "tool" = "tool:run" }\n',
+    '[project.scripts]\ntool = "tool:run"\n',
+])
+def test_console_scripts_use_captured_toml(tmp_path, scripts):
+    before = {"tool.py": "from tail import leaf\ndef run(): leaf()\n",
+              "tail.py": "def leaf(): pass\n", "pyproject.toml": scripts}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert side.roots == (reach.FlowRoot(("tool.py", "run"), "process", "process-tool"),)
+    assert result.evidence.complete
+
+
+@pytest.mark.parametrize("scripts", [
+    '[project.scripts\n', 'project.scripts = false\n',
+    '[project]\ndynamic = ["scripts"]\n',
+])
+def test_unavailable_script_discovery_retains_independent_roots(tmp_path, scripts):
+    before = {"app.py": _chain(2), "tail.py": "def leaf(): pass\n"}
+    with _pair(tmp_path / "repo", before,
+               {"tail.py": "def leaf(): return 1\n", "pyproject.toml": scripts}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert [entry.owner for entry in side.roots] == [("app.py", "f0")]
+    gap, = [r for r in result.evidence.coverage if r["status"] != "complete"]
+    assert gap["source"] == "head/pyproject.toml" and gap["unknown"] and gap["recovery"]
+    assert _report(result)["exit_code"] == 2
+
+
+def test_bad_script_does_not_hide_valid_target(tmp_path):
+    before = {"tool.py": "from tail import leaf\ndef run(): leaf()\n",
+              "tail.py": "def leaf(): pass\n",
+              "pyproject.toml": '[project.scripts]\nbroken = 42\ntool = "tool:run"\n'}
+    with _pair(tmp_path / "repo", before, {"tail.py": "def leaf(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert [r.entry_id for r in result.head.roots] == ["process-tool"]
+    gaps = [r for r in result.evidence.coverage if r["status"] != "complete"]
+    assert len(gaps) == 2 and all(r["omitted"] == r["emitted"] == 1 for r in gaps)
     assert _report(result)["exit_code"] == 2
