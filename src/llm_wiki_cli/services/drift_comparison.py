@@ -243,12 +243,39 @@ class _RetiredEntry:
     line: int = -1
 
 
+def _comparison_tables(markdown: str) -> dict[int, list[tuple[int, list[str]]]]:
+    """Read GFM table rows and their source positions without rendering inline markup."""
+    if "|" not in markdown or "-" not in markdown:
+        return {}
+    from markdown_it import MarkdownIt
+
+    parser = MarkdownIt("commonmark").enable("table").disable("inline")
+    tables: dict[int, list[tuple[int, list[str]]]] = {}
+    rows: list[tuple[int, list[str]]] = []
+    cells: list[str] | None = None
+    for token in parser.parse(markdown):
+        if token.type == "table_open" and token.map:
+            rows = []
+            tables[token.map[0]] = rows
+        elif token.type == "tr_open" and token.map:
+            cells = []
+            rows.append((token.map[0], cells))
+        elif token.type == "inline" and cells is not None:
+            # The table parser unescapes pipes. Restore the generator's cell
+            # encoding before hashing so literal pipes cannot become columns.
+            cells.append(token.content.replace("|", "\\|"))
+        elif token.type == "tr_close":
+            cells = None
+    return tables
+
+
 def _comparison_entries(
     kind: PageKind, section: MarkdownSection, schemas: dict[str, tuple[str, bool] | None],
     *, custom_gaps: set[str] | None = None,
 ) -> list[_RetiredEntry]:
     """Bind each row to its column names and the source heading's cell policy."""
     lines = mask_fenced_code_blocks(section.body).split("\n")
+    tables = _comparison_tables(section.body)
     policy = classify_section_ownership(kind, section, canonical_occurrence=1)
     entries: list[_RetiredEntry] = []
     table = 0
@@ -259,14 +286,14 @@ def _comparison_entries(
         # A generated reference remains identifiable beside unrelated prose.
         # Keep the optional entry field. Module docstring summaries are prose.
         link = re.match(r"^(?:[-*+]|\d+\.) +(\[[^]]+\]\([^)]+\.md\)(?: - entry: `[^`]+`)?)", line)
-        if link:
+        rows = tables.get(i - 1)
+        if link and not rows:
             entries.append(_RetiredEntry(hash_json(["link", link[1]]), line=i - 1))
             continue
-        if not line.startswith("|") or i >= len(lines) or not is_table_separator(split_table_row(lines[i])):
+        if not rows:
             continue
-        headers = split_table_row(line)
-        if not headers:
-            continue
+        headers = rows[0][1]
+        i = rows[-1][0] + 1
         schema = hash_json(headers)
         if custom_gaps is None:
             # Unknown headings must not decide which columns can be ignored.
@@ -282,18 +309,13 @@ def _comparison_entries(
             title, mixed = rule
         description = headers.index("Description") if mixed and "Description" in headers else None
         table += 1
-        i += 1
-        while i < len(lines) and lines[i].startswith("|"):
-            row = split_table_row(lines[i])
-            i += 1
-            if len(row) != len(headers):
-                continue
+        for line_number, row in rows[1:]:
             authored = False
             if description is not None:
                 authored = not is_placeholder_description(row[description])
                 row[description] = ""
             normalized = _comparison_row(kind, title, headers, row)
-            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, i - 1))
+            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, line_number))
     # Other projection types (graphs, etc.) still require a body match.
     return entries or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
 

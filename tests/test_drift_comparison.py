@@ -1,6 +1,7 @@
 """Structural comparisons use the rendered projection, never a sync receipt."""
 
 import pytest
+from markdown_it import MarkdownIt
 
 from llm_wiki_cli.services.bootstrap_runtime import _generate_index_md, _generate_module_md
 from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
@@ -440,3 +441,76 @@ def test_conflicting_mixed_and_generated_policies_for_same_columns_are_incomplet
     result = compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=_INTRO, previous=previous,
                           actual=_INTRO + "## Archived\n\n" + shared)
     assert result.limitations and not result.differences
+
+
+_TABLE_HEADER = "| Function | Signature | Description |\n|---|---|---|\n"
+_ESCAPED_ROW = r"| `weight` | `(x: int \| str)` | — |" + "\n"
+_KEPT_ROW = "| `scale` | `()` | — |\n"
+
+
+def _table_layout(table: str, layout: str) -> str:
+    lines = table.splitlines()
+    if layout == "one space":
+        lines = [" " + line for line in lines]
+    elif layout == "three spaces":
+        lines = ["   " + line for line in lines]
+    elif layout == "no leading pipe":
+        lines = [line[1:] for line in lines]
+    elif layout == "no trailing pipe":
+        lines = [line[:-1] for line in lines]
+    elif layout == "no outer pipes":
+        lines = [line[1:-1] for line in lines]
+    elif layout == "row only":
+        lines[-1] = lines[-1][1:-1]
+    elif layout == "mixed":
+        lines[0] = lines[0][1:]
+        lines[1] = lines[1][:-1]
+        lines[-1] = "   " + lines[-1]
+    else:
+        raise AssertionError(layout)
+    return "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize("layout", [
+    "one space", "three spaces", "no leading pipe", "no trailing pipe", "no outer pipes", "row only", "mixed",
+])
+@pytest.mark.parametrize("partial", [False, True])
+def test_gfm_retired_tables_and_rows_preserve_the_same_evidence(layout, partial):
+    previous = _INTRO + "## Functions\n\n" + _TABLE_HEADER + (_KEPT_ROW if partial else "") + _ESCAPED_ROW
+    expected = _INTRO + ("## Functions\n\n" + _TABLE_HEADER + _KEPT_ROW if partial else "")
+    table = _TABLE_HEADER + _ESCAPED_ROW
+    variant = _table_layout(table, layout)
+    parser = MarkdownIt("commonmark").enable("table")
+    html = parser.render(variant)
+    assert "<table>" in html and "int | str" in html and html == parser.render(table)
+
+    def check(fragment, accepted=previous):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=previous,
+                            previous_actual=accepted, expected=expected,
+                            actual=expected + "\n## Available functions\n\n" + fragment)
+
+    control = check(table)
+    item, = control.differences
+    assert item.reason == ("obsolete-row" if partial else "obsolete-section")
+    assert not control.limitations
+    assert check(variant) == control
+    assert check(variant.replace("int", "bool")) == _CLEAN
+    authored = check(variant.replace("—", r"Keep \| this"))
+    assert authored.differences == control.differences and authored.limitations
+    accepted = previous + "\n## Prior example\n\n" + table
+    assert check(variant.replace("—", r"Keep \| this"), accepted) == _CLEAN
+    assert check(variant + "\n" + table, accepted) == control
+
+
+@pytest.mark.parametrize("prefix", ["    ", "\t", "```md\n", "~~~\n"])
+def test_non_table_code_examples_cannot_create_a_renamed_retirement(prefix):
+    table = _TABLE_HEADER + _ESCAPED_ROW
+    previous = _INTRO + "## Functions\n\n" + table
+    if prefix.endswith("\n"):
+        fragment = prefix + table + prefix[:3] + "\n"
+    else:
+        fragment = "".join(prefix + line for line in table.splitlines(keepends=True))
+    assert "<table>" not in MarkdownIt("commonmark").enable("table").render(fragment)
+    assert compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=previous,
+                        previous_actual=previous, expected=_INTRO,
+                        actual=_INTRO + "\n## Example\n\n" + fragment) == _CLEAN
