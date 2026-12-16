@@ -18,8 +18,10 @@ from .drift_reachability import FlowRoot, GraphLimits
 from .drift_snapshots import DriftSnapshots, DriftSource
 from .imports import build_module_path_resolver
 from .python_stdlib import python_stdlib_module_names
+from .relationships import _build_class_index, _resolved_bases
 
 _Edge = tuple[str, str]  # provider path, consumer path
+_Inheritance = tuple[reach.Owner, reach.Owner]  # base, subclass
 _SCRIPT = {"javascript", "typescript"}
 
 
@@ -132,6 +134,27 @@ def _closure(reverse: dict[str, set[str]], seeds: set[str]) -> frozenset[str]:
     return frozenset(seen)
 
 
+def _inheritance(
+    inventory: dict, request: Collector, rule: str, limit: int,
+) -> tuple[set[_Inheritance], dict]:
+    """Resolve the generator's structure rows before its per-entity display limit."""
+    count = sum(len(cls.get("bases") or ()) for data in inventory.values()
+                for cls in data.get("classes", ()))
+    if count > limit:
+        return set(), request.exhausted(rule, observed=count, emitted=0)
+    links: set[_Inheritance] = set()
+    if count:
+        # A Go embed or a qualified base may resolve without a direct import.
+        # An unlinked base still renders on its own class, with no reciprocal
+        # subclass row. Never guess its owner by independently matching names.
+        bases = _resolved_bases(inventory, *_build_class_index(inventory), relation_limit=None)
+        for child, records in bases.items():
+            for record in records:
+                if record["file"] and record["file"] != child[0]:
+                    links.add(((record["file"], record["name"]), child))
+    return links, request.row(rule, observed=count, emitted=count)
+
+
 def _endpoint(
     graph: reach._Graph, impact: reach.EndpointImpact, edges: set[_Edge],
     seeds: set[str], extra: set[str], inbound: set[str], full: bool,
@@ -161,8 +184,8 @@ def discover_dependents(
     """Map source-relative owner paths plus content changes inside open_drift_snapshots.
 
     Use the call collector's complete pre-display roster once per endpoint.
-    Imports and receiver associations have a separate work allowance of
-    limits.edges per endpoint, counting candidate bindings and misses.
+    Import/receiver bindings and declared bases each have a separate work
+    allowance of limits.edges per endpoint, counting misses as well.
     """
     if isinstance(seeds, (str, bytes, Mapping)):
         raise ValueError("Expected a collection of source paths")
@@ -184,7 +207,7 @@ def discover_dependents(
     collectors: list[Collector] = []
     coverage: list[dict] = []
 
-    def capture(source: DriftSource, scope: str) -> tuple[reach._Graph, set[_Edge]]:
+    def capture(source: DriftSource, scope: str) -> tuple[reach._Graph, set[_Edge], set[_Inheritance]]:
         graph = reach._capture(source, scope, rule, limits, collectors, coverage)
         request = Collector("dependency-resolution", scope + "/bindings", limits.edges, limits.edges)
         collectors.append(request)
@@ -194,14 +217,23 @@ def discover_dependents(
             (site.target[0], site.caller[0]) for site in graph.calls
             if site.target is not None and site.kind == "internal"
         )
-        return graph, edges
+        bases = Collector("dependency-resolution", scope + "/bases", limits.edges, limits.edges)
+        collectors.append(bases)
+        links, row = _inheritance(source.inventory.inventory, bases, rule, limits.edges)
+        coverage.append(row)
+        return graph, edges, links
 
-    old, old_edges = capture(base, "base")
-    new, new_edges = capture(head, "head")
+    old, old_edges, old_bases = capture(base, "base")
+    new, new_edges, new_bases = capture(head, "head")
     old_impact, new_impact = reach._impact(old, new), reach._impact(new, old)
     # If resolution changed under an unchanged importer, inspect its
     # consumers on both sides, even after the former provider disappeared.
     affected = changed | extra | {consumer for _, consumer in old_edges ^ new_edges}
+    # Compare class identities before merging file edges. An existing import
+    # or a second base in the same file can otherwise mask a lost binding.
+    affected.update(child[0] for _, child in old_bases ^ new_bases)
+    for edges, links in ((old_edges, old_bases), (new_edges, new_bases)):
+        edges.update((parent[0], child[0]) for parent, child in links)
     for scope, impact in (("base", old_impact), ("head", new_impact)):
         affected.update(path for path, _ in impact.seeds)
         if impact.conservative:

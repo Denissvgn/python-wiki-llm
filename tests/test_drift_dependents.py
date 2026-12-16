@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from llm_wiki_cli.services import drift_reachability as reach
-from llm_wiki_cli.services.drift_dependents import _links, discover_dependents
+from llm_wiki_cli.services.drift_dependents import _inheritance, _links, discover_dependents
 from llm_wiki_cli.services.drift_evidence import Collector
 from llm_wiki_cli.services.entrypoints import build_flow, get_entry_points
 from llm_wiki_cli.services.extraction_service import resolve_call_edges
@@ -61,6 +61,65 @@ def test_retargeted_import_updates_both_inbound_tables_without_other_clients(tmp
         result = discover_dependents(pair)
     assert result.evidence.complete
     assert result.base.paths == result.head.paths == before.keys() - {"other.py"}
+
+
+@pytest.mark.parametrize("retarget", [False, True])
+def test_qualified_bases_without_direct_module_imports(tmp_path, retarget):
+    before = {
+        "models/__init__.py": "VERSION = 1\n",
+        "models/first.py": "class First: pass\n",
+        "models/second.py": "class Second: pass\n",
+        "wrapper.py": "import models\nclass Wrapper(models.first.First): pass\n",
+        "client.py": "from wrapper import Wrapper\n",
+        "other.py": "from models.second import Second\n",
+    }
+    if retarget:
+        changes = {"wrapper.py": "import models\nclass Wrapper(models.second.Second): pass\n"}
+    else:
+        changes = {"models/first.py": "class First: value = 2\n"}
+    with _pair(tmp_path / "repo", before, changes) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete
+    expected = {"models/first.py", "wrapper.py", "client.py"}
+    if retarget:
+        expected.update({"models/second.py", "models/__init__.py"})
+    assert result.base.paths == result.head.paths == expected
+
+
+@pytest.mark.parametrize(("language", "suffix", "base"), [
+    ("go", ".go", "Base"), ("rust", ".rs", "Base"), ("haskell", ".hs", "Base"),
+    ("typescript", ".ts", "Base<T>"), ("javascript", ".js", "Base"),
+])
+def test_generator_base_resolution_does_not_require_imports(language, suffix, base):
+    owner, child = "declaration" + suffix, "wrapper" + suffix
+    inventory = {
+        owner: {"language": language, "classes": [{"name": "Base"}]},
+        child: {"language": language, "classes": [{"name": "Wrapper", "bases": [base]}]},
+    }
+    request = Collector("dependency-resolution", "base/bases", 1, 1)
+    links, row = _inheritance(inventory, request, "test", 1)
+    assert links == {((owner, "Base"), (child, "Wrapper"))}
+    assert row["status"] == "complete"
+    # The generator loses a formerly unique binding on a name collision.
+    inventory["duplicate" + suffix] = inventory[owner]
+    assert not _inheritance(inventory, request, "test", 1)[0]
+
+
+def test_structure_pair_after_display_cutoff_and_budget_gap(tmp_path):
+    names = [f"Base{i:02}" for i in range(13)]
+    before = {
+        "models/__init__.py": "VERSION = 1\n",
+        **{f"models/{name}.py": f"class {name}: pass\n" for name in names},
+        "wrapper.py": ("import models\nclass Wrapper("
+                       + ", ".join(f"models.{name}.{name}" for name in names) + "): pass\n"),
+    }
+    with _pair(tmp_path / "repo", before, {"wrapper.py": "import models\nclass Wrapper: pass\n"}) as pair:
+        result = discover_dependents(pair, limits=reach.GraphLimits(edges=13))
+        limited = discover_dependents(pair, limits=reach.GraphLimits(edges=12))
+    assert result.evidence.complete
+    assert result.base.paths == result.head.paths == before.keys()
+    gap, = [r for r in limited.evidence.coverage if r["status"] != "complete"]
+    assert gap["source"] == "base/bases" and gap["omitted"] == 13 and gap["recovery"]
 
 
 def test_only_last_root_reaches_a_leaf_beyond_both_displays(tmp_path):
