@@ -2,12 +2,14 @@
 
 from copy import deepcopy
 import json
+from pathlib import Path
 import re
 
 import pytest
 
 from llm_wiki_cli.services.drift_render import render_drift_reports
 from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
+from llm_wiki_engine.redaction import REDACTED_CREDENTIAL
 from tests.test_drift_report import _example, _inputs
 
 
@@ -166,6 +168,32 @@ def test_redaction_is_shared_and_keeps_distinct_facts_and_paths():
     assert render_drift_reports(payload) == rendered
 
 
+@pytest.mark.parametrize("surface", ["runtime", "display"])
+@pytest.mark.parametrize("value", [REDACTED_CREDENTIAL, "ghp_" + "A" * 32])
+def test_supplementary_redaction_cannot_change_decision_aliases(surface, value):
+    values = _inputs(_example("drift-and-review"))
+    credential = "ghp_" + "H" * 32
+    values["findings"][0]["before"] = credential
+    values["runtime"]["delivery_id"] = "run"
+    original = build_drift_report(**values)
+    if surface == "runtime":
+        values["runtime"]["delivery_id"] = value
+    else:
+        values["display"][value] = {"observed": 1, "emitted": 1, "omitted": 0, "limit": 1}
+    changed = build_drift_report(**values)
+    assert original["decision_digest"] == changed["decision_digest"]
+
+    before = json.loads(render_drift_reports(original).json)
+    rendered = render_drift_reports(changed)
+    after = json.loads(rendered.json)
+    assert before["decision_digest"] == after["decision_digest"]
+    assert before["findings"] == after["findings"]
+    assert credential not in rendered.json
+    if value != REDACTED_CREDENTIAL:
+        assert value not in rendered.json
+    validate_drift_report(after)
+
+
 def test_invalid_report_is_rejected_before_rendering():
     document = _example("required-gap-and-proven-drift")
     document.update(decision="clean", exit_code=0)
@@ -177,3 +205,13 @@ def test_invalid_report_is_rejected_before_rendering():
 def test_artifact_links_require_a_portable_relative_path(path):
     with pytest.raises(ValueError):
         render_drift_reports(_example("drift-and-review"), json_report_path=path)
+
+
+@pytest.mark.parametrize("path_type", [str, Path])
+def test_credential_bearing_artifact_paths_are_rejected_without_disclosure(path_type):
+    credential = "ghp_" + "Z" * 30
+    with pytest.raises(ValueError, match="^Invalid drift JSON artifact path$"):
+        render_drift_reports(
+            _example("drift-and-review"),
+            json_report_path=path_type(f"reports/{credential}/drift.json"),
+        )

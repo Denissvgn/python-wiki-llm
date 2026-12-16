@@ -32,6 +32,8 @@ _FIELD_BYTES = 640
 _MESSAGE_BYTES = 2048
 _ANNOTATION_COUNTS = "drift-annotations"
 _MARKDOWN_COUNTS_PREFIX = "drift-markdown-"
+_SUPPLEMENTARY_FIELDS = ("fallbacks", "writer", "display", "runtime")
+_DERIVED_FIELDS = ("schema_version", "decision", "exit_code", "decision_digest")
 
 
 @dataclass(frozen=True)
@@ -57,10 +59,14 @@ def _strings(value: object) -> Iterator[str]:
         yield value
 
 
-def _replace(value, replacements: dict[str, str]):
+def _replace_fields(fields: dict, replacements: dict[str, str]) -> dict:
+    return {replacements.get(key, key): _replace(child, replacements)
+            for key, child in fields.items()}
+
+
+def _replace(value: object, replacements: dict[str, str]) -> object:
     if isinstance(value, dict):
-        return {replacements.get(key, key): _replace(child, replacements)
-                for key, child in value.items()}
+        return _replace_fields(value, replacements)
     if isinstance(value, list):
         return [_replace(child, replacements) for child in value]
     if isinstance(value, str):
@@ -68,20 +74,8 @@ def _replace(value, replacements: dict[str, str]):
     return value
 
 
-def _redacted_report(report: dict) -> tuple[dict, bool]:
-    """Redact credential patterns without merging distinct evidence identities.
-
-    Rebuild identities from the redacted facts when necessary so that the JSON
-    still validates as v1. Redaction never changes the roster or row counts.
-    """
-    try:
-        validate_drift_report(report)
-    except ValueError:
-        raise ValueError("Invalid drift report") from None
-    strings = set(_strings(report))
-    paths = {report["comparison"]["source_root"], report["comparison"]["wiki_root"]}
-    paths.update(row["source"] for row in report["findings"])
-    paths.update(row["target"]["path"] for row in report["findings"])
+def _redact_fields(fields: dict, paths: set[str]) -> tuple[dict, bool]:
+    strings = set(_strings(fields))
     replacements = {}
     for value in strings:
         redacted, count = redact_credentials(value)
@@ -94,7 +88,7 @@ def _redacted_report(report: dict) -> tuple[dict, bool]:
     if not replacements:
         redacted = any(REDACTED_CREDENTIAL in value or _REDACTED_PATH in value
                        for value in strings)
-        return {**report, "display": dict(report["display"])}, redacted
+        return fields, redacted
 
     # Reserve unchanged spellings first. A local ordinal distinguishes two
     # credentials that share a redacted spelling without hashing their values.
@@ -108,13 +102,36 @@ def _redacted_report(report: dict) -> tuple[dict, bool]:
         replacements[value] = unique
         used.add(unique)
 
-    inputs = _replace(report, replacements)
-    for field in ("schema_version", "decision", "exit_code", "decision_digest"):
-        del inputs[field]
+    return _replace_fields(fields, replacements), True
+
+
+def _redacted_report(report: dict) -> tuple[dict, bool]:
+    """Redact credential patterns without merging distinct evidence identities."""
+    try:
+        validate_drift_report(report)
+    except ValueError:
+        raise ValueError("Invalid drift report") from None
+
+    paths = {report["comparison"]["source_root"], report["comparison"]["wiki_root"]}
+    paths.update(row["source"] for row in report["findings"])
+    paths.update(row["target"]["path"] for row in report["findings"])
+    decision_inputs = {key: value for key, value in report.items()
+                       if key not in _DERIVED_FIELDS and key not in _SUPPLEMENTARY_FIELDS}
+    supplementary = {key: report[key] for key in _SUPPLEMENTARY_FIELDS}
+
+    # Assign evidence aliases before considering runtime and display text.
+    # Only the decision inputs determine v1 identities.
+    inputs, inputs_marked = _redact_fields(decision_inputs, paths)
+    metadata, metadata_marked = _redact_fields(supplementary, set())
+    if inputs is decision_inputs:
+        safe = {**report, **metadata}
+        safe["display"] = dict(safe["display"])
+        return safe, inputs_marked or metadata_marked
+
+    # Rebuild from the redacted evidence so the output still validates as v1.
     for row in inputs["findings"]:
         del row["id"]
-    safe = build_drift_report(**inputs)
-    return safe, True
+    return build_drift_report(**inputs, **metadata), True
 
 
 def _clip(text: str, limit: int, suffix: str = "…") -> str:
@@ -346,7 +363,7 @@ def render_drift_reports(report: dict, *, json_report_path: str | None = None) -
     document, redacted = _redacted_report(report)
     link = None
     if json_report_path is not None:
-        if isinstance(json_report_path, str) and redact_credentials(json_report_path)[1]:
+        if not isinstance(json_report_path, str) or redact_credentials(json_report_path)[1]:
             raise ValueError("Invalid drift JSON artifact path")
         path = _portable_path(json_report_path)
         if len(path.encode("utf-8")) > 1024:
