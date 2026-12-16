@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 
 from llm_wiki_engine.knowledge_evidence import hash_json
@@ -21,7 +21,7 @@ from llm_wiki_engine.markdown_sections import (
     split_table_row,
 )
 from llm_wiki_engine.section_ownership import SectionOwnership, classify_section_ownership
-from llm_wiki_engine.wiki_media import mask_fenced_code_blocks
+from llm_wiki_engine.wiki_media import mask_fenced_code_blocks, mask_markdown_code
 from llm_wiki_engine.wiki_surface import PageKind
 
 
@@ -173,7 +173,7 @@ def _comparison_page(
         gaps.add("Ambiguous repeated page title")
     # The shared parser masks fences but does not model HTML comments. A
     # generated heading hidden inside one cannot establish visible ownership.
-    prose = mask_fenced_code_blocks(document.normalized_markdown)
+    prose = mask_markdown_code(document.normalized_markdown)
     comments = iter(re.finditer(r"<!--.*?(?:-->|\Z)", prose, re.S))
     comment = next(comments, None)
     # Index aliases immediately precede the heading they name. Bind them to
@@ -214,43 +214,95 @@ def _comparison_page(
     return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
 
 
+def _comparison_blocks(body: str) -> list[str]:
+    """Isolate complete pipe tables from surrounding prose, outside fences."""
+    tables: list[str] = []
+    rows: list[str] = []
+    for line in mask_fenced_code_blocks(body).split("\n") + [""]:
+        if line.startswith("|"):
+            rows.append(line)
+            continue
+        if len(rows) >= 3 and is_table_separator(split_table_row(rows[1])):
+            tables.append("\n".join(rows))
+        rows = []
+    # Other projection types (graphs, lists, etc.) still require a body match.
+    return tables or [body]
+
+
 def _comparison_retired(
-    kind: PageKind, prior: _ComparedPage, target: _ComparedPage, observed: _ComparedPage, gaps: set[str],
+    kind: PageKind, prior: _ComparedPage, baseline: _ComparedPage | None,
+    target: _ComparedPage, observed: _ComparedPage, gaps: set[str],
 ) -> None:
-    """Recover a former obligation only from a matching source-derived body.
+    """Match withdrawn source sections and outstanding canonical base debt."""
+    # Index once per normalization policy, independent of the number of
+    # withdrawn operations. An observed page can establish prior debt, but
+    # never determines the obligations still required by the target.
+    owners: dict[str, tuple[_ComparedSection, list[str]]] = {}
+    index: dict[tuple[bool, str], dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    for page in (prior, baseline):
+        if page is None:
+            continue
+        for key in page.sections.keys() - target.sections.keys():
+            for former in page.sections[key]:
+                section = former.section
+                if not section.body.strip():
+                    continue
+                mixed = classify_section_ownership(kind, section, canonical_occurrence=1) is SectionOwnership.MIXED
+                title = section.title if section.title in {"Modules", "Imports", "Applications"} else ""
+                digests = [_comparison_section(section, block, kind, mixed, set()).digest
+                           for block in _comparison_blocks(section.body)]
+                identity = hash_json([section.locator, digests])
+                owners[identity] = former, digests
+                for digest in digests:
+                    index[mixed, title][digest].add(identity)
 
-    Compare once per normalization policy, not once per retired heading. A
-    contracts page may have thousands of operation headings with the same
-    policy. Never interpret unmatched authored tables as generator output.
-    """
-    bodies: dict[tuple[bool, str], dict[str, list[_ComparedSection]]] = defaultdict(lambda: defaultdict(list))
-    for key in prior.sections.keys() - target.sections.keys():
-        for former in prior.sections[key]:
-            section = former.section
-            if not section.body.strip():
-                continue
-            mixed = classify_section_ownership(kind, section, canonical_occurrence=1) is SectionOwnership.MIXED
-            # Only these headings have title-specific coordinate or prose handling.
-            title = section.title if section.title in {"Modules", "Imports", "Applications"} else ""
-            body = _comparison_section(section, section.body, kind, mixed, set())
-            bodies[mixed, title][body.digest].append(former)
-
+    if not owners:
+        return
+    examples = {s.locator: s for s in baseline.custom} if baseline else {}
     for custom in observed.custom:
-        matches: list[_ComparedSection] = []
-        for (mixed, title), candidates in bodies.items():
-            body = _comparison_section(replace(custom, title=title), custom.body, kind, mixed, set())
-            # Two matches already establish ambiguity. Do not copy a large
-            # list of indistinguishable retired bodies per custom heading.
-            matches.extend(candidates.get(body.digest, ())[:2])
-        if len(matches) > 1:
-            gaps.add("Ambiguous ownership of a renamed retired section")
-        elif matches:
-            former = matches[0].section
-            mixed = classify_section_ownership(kind, former, canonical_occurrence=1) is SectionOwnership.MIXED
-            # Restore only the heading. Retain the actual rows, including any
-            # human descriptions that cannot safely be attributed on removal.
-            item = _comparison_section(former, former.heading_text + custom.body, kind, mixed, gaps)
-            entries = observed.sections.setdefault(former.title.casefold(), [])
+        # A separate example present beside a live table in the accepted
+        # wiki is not evidence that the retired section survived. Compare
+        # occurrences so copying that example again cannot hide a new table.
+        example = examples.get(custom.locator)
+        if example and example.body == custom.body:
+            continue
+        existing: Counter[tuple[bool, str, str]] = Counter()
+        if example:
+            for block in _comparison_blocks(example.body):
+                for mixed, title in index:
+                    body = _comparison_section(replace(example, title=title), block, kind, mixed, set())
+                    existing[mixed, title, body.digest] += 1
+
+        matches: dict[str, list[_ComparedSection]] = defaultdict(list)
+        for block in _comparison_blocks(custom.body):
+            choices: list[tuple[str, _ComparedSection]] = []
+            for (mixed, title), candidates in index.items():
+                body = _comparison_section(replace(custom, title=title), block, kind, mixed, set())
+                if existing[mixed, title, body.digest]:
+                    existing[mixed, title, body.digest] -= 1
+                    continue
+                identities = candidates.get(body.digest)
+                if identities:
+                    if len(identities) > 1:
+                        gaps.add("Ambiguous ownership of a renamed retired section")
+                        choices.clear()
+                        break
+                    choices.append((next(iter(identities)), body))
+            if len(choices) > 1:
+                gaps.add("Ambiguous ownership of a renamed retired section")
+            elif choices:
+                identity, body = choices[0]
+                matches[identity].append(body)
+
+        for identity, parts in matches.items():
+            former, digests = owners[identity]
+            if [part.digest for part in parts] != digests:
+                gaps.add("Ambiguous partial or repeated retired table")
+                continue
+            # Preserve the canonical locator and digest for debt comparison.
+            # Only the observed rows can carry new human descriptions.
+            item = replace(former, cells=tuple(c for part in parts for c in part.cells))
+            entries = observed.sections.setdefault(former.section.title.casefold(), [])
             if entries:
                 gaps.add("Ambiguous repeated generated heading")
             entries.append(item)
@@ -259,12 +311,14 @@ def _comparison_retired(
 def compare_page(
     *, kind: PageKind, locator: str, expected: str, actual: str | None,
     excluded_headings: frozenset[str] = frozenset(), previous: str | None = None,
+    previous_actual: str | None = None,
 ) -> PageComparison:
     """Compare two renderings without consulting the filesystem or manifests.
 
     Top-level owned sections include all their descendants. Only the index
     may abstain from a whole heading, with coverage reported by the caller.
-    The optional previous rendering comes from trusted prior source.
+    The optional previous rendering comes from trusted prior source. The
+    optional previous_actual is a verified observation of the accepted wiki.
     """
     gaps: set[str] = set()
     excluded = frozenset(heading.casefold() for heading in excluded_headings)
@@ -278,9 +332,14 @@ def compare_page(
         return PageComparison((missing,), tuple(sorted(gaps)))
 
     observed = _comparison_page(actual, kind, locator, excluded, gaps)
-    if previous is not None and previous != expected and observed.custom:
-        prior = _comparison_page(previous, kind, locator, excluded, set())
-        _comparison_retired(kind, prior, target, observed, gaps)
+    if observed.custom and previous_actual != actual and (
+        previous_actual is not None or previous is not None and previous != expected
+    ):
+        prior = (_comparison_page(previous, kind, locator, excluded, set())
+                 if previous is not None and previous != expected else target)
+        baseline = (_comparison_page(previous_actual, kind, locator, excluded, set())
+                    if previous_actual is not None else None)
+        _comparison_retired(kind, prior, baseline, target, observed, gaps)
     differences: list[SectionDifference] = []
     if target.header != observed.header:
         differences.append(SectionDifference(locator, (), "stale-header", target.header, observed.header))

@@ -258,6 +258,8 @@ def test_renamed_retired_table_with_refreshed_metadata_cannot_pass(repo):
     page = repo / _WIKI / _PATH
     table = page.read_text(encoding="utf-8").partition("## Functions")[2]
     _write(repo, f"{_SRC}/app.py", "class Entry: pass\n")
+    stale = _commit(repo, "leave the original generated table")
+    original, = _functions(_check(repo).introduced)
     api.sync_wiki(_SRC, _WIKI)
     _commit(repo, "retire the final function")
     clean = _check(repo, base=start)
@@ -271,6 +273,38 @@ def test_renamed_retired_table_with_refreshed_metadata_cannot_pass(repo):
     retired, = _functions(check.introduced)
     assert retired.difference.reason == "obsolete-section"
     assert not check.resolved
+    before = _check(repo, base=stale)
+    assert before.base_debt == (original,) and not before.resolved
+    _write(repo, f"{_WIKI}/{_PATH}", page.read_text(encoding="utf-8") + "\nAn editorial note.\n")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "add commentary around the same obsolete table")
+    assert _functions(_check(repo, base=start).introduced) == [original]
+    after = _check(repo, base=stale)
+    assert after.base_debt == (original,) and not after.resolved
+
+
+def test_unchanged_example_is_not_a_renamed_retirement(repo):
+    _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / _PATH
+    text = page.read_text(encoding="utf-8")
+    example = "\n\n## Legacy format example" + text.partition("## Functions")[2]
+    _write(repo, f"{_WIKI}/{_PATH}", text.rstrip() + example)
+    api.sync_wiki(_SRC, _WIKI)
+    assert example in page.read_text(encoding="utf-8")
+    _commit(repo, "authored example coexists with the generated table")
+    _write(repo, f"{_SRC}/app.py", "class Entry: pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    current = page.read_text(encoding="utf-8")
+    assert "## Functions" not in current
+    if example not in current:
+        _write(repo, f"{_WIKI}/{_PATH}", current.rstrip() + example)
+        api.sync_wiki(_SRC, _WIKI)
+    assert example in page.read_text(encoding="utf-8")
+    _commit(repo, "retire the function and keep the original example")
+    result = _check(repo)
+    assert result.complete, _errors(result)
+    assert not result.introduced and not result.unclassified and not result.base_debt
 
 
 def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):

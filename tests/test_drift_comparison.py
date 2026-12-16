@@ -284,3 +284,56 @@ def test_html_examples_in_authored_fences_do_not_hide_generated_headings(fence):
     hidden = _MODULE.replace("Overview", example + "\n<!--\n")
     assert "Generated heading inside an HTML comment" in _compared(hidden).limitations
     assert "Generated heading inside an HTML comment" in _compared(hidden + "-->\n").limitations
+
+
+def test_inline_code_example_is_not_a_comment_but_a_real_hidden_heading_remains_unsafe():
+    edited = _MODULE.replace("Overview", "The template uses `<!--` to start a comment.")
+    assert _compared(edited) == _CLEAN
+    assert _compared(edited.replace("comment.", "comment.\n\n<!--")).limitations
+
+
+@pytest.mark.parametrize("prior_source", [_MODULE, _INTRO + _IMPORTS])
+def test_renamed_obsolete_table_retains_canonical_debt_amid_new_prose(prior_source):
+    expected = _INTRO + _IMPORTS
+    retired = _compared(_MODULE, expected)
+    alias = _CLASS.replace("## Classes", "## Earlier classes\n\nRead below.").replace(" 9 ", " 92 ")
+    alias += "An editorial note.\n\n| Human | Notes |\n|---|---|\n| A | B |\n"
+
+    def check(text: str):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected,
+                            previous=prior_source, previous_actual=_MODULE, actual=text)
+
+    assert check(expected + alias) == retired
+    assert check(expected + alias.replace("—", "Personal")).limitations
+    assert check(expected + alias.replace("Item.md", "Example.md")) == _CLEAN
+    assert check(expected) == _CLEAN
+
+
+def test_preexisting_example_is_not_a_retained_generated_table_or_a_waiver_for_new_copies():
+    expected = _INTRO + _IMPORTS
+    example = _CLASS.replace("## Classes", "## Legacy format example")
+    original = _MODULE + example
+
+    def check(text: str):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected,
+                            previous=_MODULE, previous_actual=original, actual=text)
+
+    assert check(expected + example) == _CLEAN
+    assert check(expected + example.replace("—", "My example") + "New note.\n") == _CLEAN
+    assert check(original) == _compared(_MODULE, expected)
+    assert check(expected + example + _CLASS.partition("\n\n")[2]) == _compared(_MODULE, expected)
+    assert check(expected + example + example) == _compared(_MODULE, expected)
+
+
+def test_matching_only_part_of_a_multitable_retirement_is_incomplete():
+    expected = "# Dependencies\n\n## Module graph\n\nGraph\n\n"
+    first = "| Name | Version |\n|---|---|\n| One | 1 |\n\n"
+    second = first.replace("One", "Two")
+    previous = expected + "## External dependencies\n\n### Python\n\n" + first + "### Node\n\n" + second
+
+    def check(text: str):
+        return compare_page(kind=PageKind.DEPENDENCIES, locator=mcp_uri(PageKind.DEPENDENCIES),
+                            previous=previous, previous_actual=previous, expected=expected, actual=text)
+
+    assert check(expected + "## History\n\n" + first).limitations
+    assert check(expected + "## History\n\n" + first + second) == check(previous)

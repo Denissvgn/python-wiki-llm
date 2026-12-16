@@ -185,12 +185,14 @@ class _Inspection:
     checked: frozenset[str]
     mismatches: tuple[ContentMismatch, ...]
     evidence: RuleFacts
+    observed: Mapping[str, str]
 
 
 def _inspect_content(
     scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
     prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
     previous: Mapping[str, str] | None = None,
+    previous_actual: Mapping[str, str] | None = None,
 ) -> _Inspection:
     """Bound the read and its mandatory recheck together, separately per endpoint."""
     rule = "generated-" + scope
@@ -205,6 +207,7 @@ def _inspect_content(
     gaps: set[str] = set(wiki.gaps)
     differences: list[ContentMismatch] = []
     checked: set[str] = set()
+    observed: dict[str, str] = {}
     if unowned:
         gaps.add("Changed generated destinations without a verified owner: " + ", ".join(sorted(unowned)))
     if len(paths) > limits.pages:
@@ -247,6 +250,7 @@ def _inspect_content(
                         kind=owner.kind, locator=owner.locator,
                         expected=expected.pages[path], actual=text,
                         previous=previous.get(path) if previous is not None else None,
+                        previous_actual=previous_actual.get(path) if previous_actual is not None else None,
                         excluded_headings=expected.views.excluded_headings
                         if owner.kind is PageKind.INDEX else frozenset(),
                     )
@@ -255,11 +259,16 @@ def _inspect_content(
                         gaps.update(f"{path}: {reason}" for reason in result.limitations)
                     else:
                         checked.add(path)
+                        # Reuse the same bounded, verified base read to distinguish
+                        # a pre-existing example from newly disguised stale rows.
+                        if scope == "base" and text is not None:
+                            observed[path] = text
             session.recheck()
         except _ERRORS:
             # Nothing from an unverified read phase can establish a verdict.
             checked.clear()
             differences.clear()
+            observed.clear()
             gaps.add("Generated page inspection or recheck failed")
     row = request.row(
         rule, observed=len(paths), emitted=len(checked), reason="; ".join(sorted(gaps)) or None,
@@ -267,7 +276,7 @@ def _inspect_content(
     )
     return _Inspection(frozenset(checked), tuple(differences), RuleFacts(
         rule, "1", (request,), (row,), limitations=tuple(gaps),
-    ))
+    ), observed)
 
 
 def verify_generated_content(
@@ -325,7 +334,7 @@ def verify_generated_content(
                                 prior=prior, retired={}, unowned=set())
     candidate = _inspect_content(
         "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, previous=before.pages,
-        unowned=changed - after.owners.keys() - retired.keys(),
+        previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys(),
     )
     debt = set(baseline.mismatches)
     previous = set(before.owners)
