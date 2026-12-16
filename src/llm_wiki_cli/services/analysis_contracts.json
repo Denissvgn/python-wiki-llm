@@ -160,6 +160,7 @@
     "services/drift_report.py",
     "services/drift_sections.py",
     "services/drift_snapshots.py",
+    "services/drift_view_projection.py",
     "services/drift_views.py",
     "services/entrypoints.py",
     "services/evidence_diagnostics.py",

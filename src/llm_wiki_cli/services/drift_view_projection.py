@@ -1,0 +1,432 @@
+"""Reproduce code-docs global and graph views inside open_drift_snapshots.
+
+Only the accepted profile can enable optional pages. Discovery selects which
+bodies need comparison, never the live roster used for links and retirements.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+
+from llm_wiki_engine.io import decode_markdown_bytes
+from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
+from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+from llm_wiki_engine.markdown_sections import normalize_markdown
+from llm_wiki_engine.paths import is_test_source_path
+from llm_wiki_engine.source_retirement import discover_retired_entities
+from llm_wiki_engine.source_selection import locate_exact_repository_path
+from llm_wiki_engine.sync_manifest import SyncManifest
+from llm_wiki_engine.validation import portable_path_key
+from llm_wiki_engine.wiki_surface import PageKind, canonical_path
+
+from . import bootstrap_runtime as generator
+from .domain_pack import CODE_DOCS_PACK, using_pack
+from .drift_evidence import Collector, discovery_evidence
+from .drift_facts import RuleFacts
+from .drift_lookups import LookupLimits
+from .drift_mapping import EndpointMapping
+from .drift_owners import _generator_inventory
+from .drift_reachability import _declarations, _scripts
+from .drift_sections import _wiki_root
+from .drift_snapshots import DriftEndpoint
+from .drift_views import ViewPage, _workflows
+from .entrypoints import build_flow_context
+from .sync_analysis import compute_sync_diff
+
+_ARCHITECTURE = {PageKind.DEPENDENCIES: "Dependencies", PageKind.LOAD_ORDER: "Load order"}
+_INPUT_ERRORS = (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, RecursionError, OverflowError)
+
+
+@dataclass(frozen=True)
+class ViewProjection:
+    pages: Mapping[str, str]
+    evidence: RuleFacts
+    excluded_headings: frozenset[str]
+    active: frozenset[str] | None  # None cannot prove a retirement.
+
+
+def _index_retirements(
+    manifest: SyncManifest | None, wiki: Path | None, endpoint: DriftEndpoint,
+    inventory: dict, maps: generator._BootstrapPageMaps,
+) -> list[str]:
+    if manifest is None:
+        return []
+    candidates = discover_retired_entities(manifest, inventory)
+    if not candidates:
+        return []
+    if wiki is None:
+        raise ValueError("Missing prior entity custody")
+    snapshot = endpoint.accepted.snapshot
+    moves = compute_sync_diff(
+        manifest, inventory, str(snapshot.root), module_page_map=maps.module_page_map,
+        entity_page_cache=maps.entity_page_name_cache, source_content_hashes=snapshot.hashes_for(inventory),
+    ).moved_entities
+    live = {portable_path_key(canonical_path(PageKind.ENTITIES, name))
+            for name in maps.entity_occurrence_page_name_cache.values()}
+    return [
+        path for path, owner in candidates.items() if (wiki / path).is_file()
+        and portable_path_key(path) not in live
+        and not (owner.entity_name in moves and moves[owner.entity_name][0] == owner.source_path)
+    ]
+
+
+def _view_contracts(endpoint: DriftEndpoint, inventory: dict, manifest: SyncManifest | None) -> dict:
+    snapshot = endpoint.accepted.snapshot
+    spec = None
+    if endpoint.specs:
+        # A code-docs generation has one source-relative export. The drift
+        # capture can admit a wider repository-relative set for other rules.
+        (path, outcome), = endpoint.specs.items()
+        if outcome.state != "admitted":
+            raise ValueError("Unavailable OpenAPI export")
+        spec = (endpoint.root / path).relative_to(endpoint.proposed.snapshot.root).as_posix()
+    if manifest and "openapi" in manifest.generation_inputs:
+        prior = manifest.generation_inputs["openapi"]
+        if not isinstance(prior, Mapping) or not spec or prior.get("path") != spec:
+            raise ValueError("Accepted export did not match capture")
+    return generator.build_api_contracts(
+        inventory, openapi_file=snapshot.root / spec if spec else None,
+        source_root=snapshot.root, source_snapshot=snapshot,
+    )
+
+
+def _view_entries(
+    endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path | None,
+) -> tuple[list[dict], dict[str, dict]]:
+    snapshot = endpoint.accepted.snapshot
+    scripts = generator.read_console_scripts(str(snapshot.root), source_snapshot=snapshot)
+    declared, evidence = _scripts(endpoint.accepted, Collector("discovery", endpoint.sha), "views")
+    if evidence["status"] != "complete" or scripts != declared:
+        raise ValueError("Generator cannot reconcile selected console scripts")
+    details = generator.get_detailed_entry_points(
+        inventory, root=snapshot.root, console_scripts=scripts, include_plugins=False,
+    )
+    request = Collector("discovery", endpoint.sha)
+    if discovery_evidence("views", request, details, scope=endpoint.sha)["status"] != "complete":
+        raise ValueError("Incomplete entry points")
+    detected = generator.attach_routes_to_entry_points(
+        generator.entry_points_from_detailed_observations(details, include_provenance=True), contracts,
+    )
+    selected = {}
+    seen = set()
+    categories = policy.get("categories")
+    if categories is not None and (
+        not isinstance(categories, list) or not all(isinstance(c, str) and c for c in categories)
+    ):
+        raise ValueError("Invalid accepted flow categories")
+    for entry in detected:
+        path = canonical_path(PageKind.FLOWS, entry["id"])
+        key = portable_path_key(path)
+        if key in seen:
+            raise ValueError("Ambiguous flow")
+        seen.add(key)
+        # Existing pages survive a narrower creation policy. The candidate
+        # tree cannot exempt or add an entry by changing its own wiki.
+        if (wiki is not None and (wiki / path).is_file()) or (
+            policy.get("enabled", True)
+            and (categories is None or entry["category"] in categories)
+            and not (policy.get("exclude_tests") and is_test_source_path(entry["file"]))
+        ):
+            selected[path] = entry
+    return detected, selected
+
+
+def _view_workflows(inventory: dict) -> dict[str, dict]:
+    # get_call_graph merges dictionaries. Reject overwrites before indexing
+    # even if the colliding owners are outside the affected page subset.
+    names = [name for name, *_ in _workflows(inventory)]
+    workflows = generator.get_call_graph(inventory)
+    if (len({portable_path_key(canonical_path(PageKind.WORKFLOWS, name)) for name in names})
+            != len(names) or set(names) != workflows.keys()):
+        raise ValueError("Ambiguous workflow")
+    return {canonical_path(PageKind.WORKFLOWS, name): row for name, row in workflows.items()}
+
+
+def _view_architecture(
+    endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path | None,
+    enabled: frozenset[PageKind], detail: str,
+) -> dict[PageKind, str]:
+    if detail not in ("auto", "package", "module"):
+        raise ValueError("Unsupported dependency graph detail")
+    if policy.get("enabled") and policy.get("exclude_tests"):
+        inventory = {p: d for p, d in inventory.items() if not is_test_source_path(p)}
+    snapshot = endpoint.accepted.snapshot
+    analysis = generator.analyze_dependencies(inventory, str(snapshot.root), source_snapshot=snapshot)
+    result = {}
+    for kind in _ARCHITECTURE:
+        if kind not in enabled:
+            continue
+        if not analysis["graph"]["nodes"] and not (wiki and (wiki / canonical_path(kind)).is_file()):
+            continue
+        result[kind] = (
+            generator._generate_dependencies_md(analysis, modules, detail=detail, diagram_style={})
+            if kind is PageKind.DEPENDENCIES else generator._generate_load_order_md(analysis, modules)
+        )
+    return result
+
+
+def _view_flow_pages(
+    endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict],
+    selected: Mapping[str, ViewPage], contracts: dict | None, data_flow: bool,
+):
+    """Share one graph across the affected entries without limiting the input roster."""
+    edges = generator.resolve_call_edges(inventory)
+    if len(edges) != sum(len(record.get("calls", [])) for _, record in _declarations(inventory)):
+        raise ValueError("Incomplete call edges")
+    calls = build_flow_context(edges)
+    context = generator.build_data_flow_context(
+        inventory, edges, data_effect_observations=endpoint.accepted.inventory.data_effect_observations,
+    ) if data_flow else None
+    for path in sorted(selected):
+        entry = flows[path]
+        page = selected[path]
+        if (entry["file"], entry["symbol"], entry["category"]) != (page.source, page.symbol, page.category):
+            raise ValueError("Flow owner changed")
+        flow = generator.build_flow(entry, edges, context=calls)
+        summary = generator.analyze_data_flow(inventory, flow, edges, context=context) if data_flow else None
+        reasons = generator._flow_analysis_limitations(summary) if summary else []
+        yield path, reasons, generator._generate_flow_md(
+            flow, modules, data_flow=summary, diagram_style={},
+            api_contract_operations=generator._api_operations_for_entry_point(contracts, entry),
+        )
+
+
+def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]:
+    """Only authored guide titles and names feed sync's generated guide list."""
+    wiki = _wiki_root(endpoint, wiki_dir)
+    directory = locate_exact_repository_path(wiki, PageKind.GUIDES.value)
+    if directory is None:
+        return []
+    files = sorted(path for path in directory.iterdir() if path.name.endswith(".md"))
+    if len(files) > min(limits.pages, limits.records):
+        raise ValueError("Guide page budget exhausted")
+    session = StorageReadSession(wiki, max_bytes=limits.bytes)
+    entries = []
+    with session.phase():
+        for path in files:
+            relative = canonical_path(PageKind.GUIDES, path.stem)
+            if path != wiki / relative:
+                raise ValueError("Noncanonical guide")
+            remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
+            text = decode_markdown_bytes(session.read(relative, min(MAX_OBJECT_BYTES, remaining)))
+            # Match sync_runtime._markdown_title without an unguarded second read.
+            title = next((line.strip().lstrip("#").strip() for line in text.splitlines()
+                          if line.strip().startswith("#")), "")
+            entries.append({"name": path.stem, "label": title})
+    session.recheck()
+    return entries
+
+
+def _view_infrastructure_entries(
+    endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest | None, required: bool,
+) -> list[dict]:
+    """Rebuild links only for the unchanged, fully recorded infrastructure roster."""
+    wiki = _wiki_root(endpoint, wiki_dir)
+    directory = locate_exact_repository_path(wiki, PageKind.INFRASTRUCTURE.value)
+    existing = {p.relative_to(wiki).as_posix() for p in directory.iterdir()
+                if p.suffix == ".md" and p.is_file()} if directory else set()
+    if not existing and not required:
+        return []
+    if manifest is None or not existing:
+        raise ValueError("Missing infrastructure custody")
+    snapshot = endpoint.accepted.snapshot
+    inventory = generator.get_docker_inventory(snapshot.root, source_snapshot=snapshot)
+    for path, info in generator.get_yaml_infrastructure_inventory(snapshot.root, source_snapshot=snapshot).items():
+        inventory.setdefault(path, info)
+    plan = generator.build_infrastructure_sync_plan(
+        snapshot, inventory, generation_inputs=manifest.generation_inputs,
+    )
+    paths = {str(record["page_path"]) for record in plan.current_sources.values()}
+    if plan.has_changes or paths != existing or len(paths) != len(inventory):
+        raise ValueError("Changed or ambiguous infrastructure inputs")
+    return [
+        {"name": Path(str(plan.current_sources[path]["page_path"])).stem, "type": info["type"],
+         "label": generator.infrastructure_display_label(path, info)}
+        for path, info in sorted(inventory.items())
+    ]
+
+
+def _view_index(
+    inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict,
+    flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict],
+) -> str:
+    return generator._generate_index_md(
+        list(maps.entity_occurrence_page_name_cache.values()),
+        [{"name": maps.module_page_map[path], "path": path, "docstring": data.get("module_docstring", "")}
+         for path, data in inventory.items()],
+        retired_entity_pages=retired, architecture_entries=architecture, api_contracts_present=api,
+        guide_entries=guides, infra_entries=infrastructure,
+        workflow_entries=[{"name": Path(path).stem, "entry": row["entry"]} for path, row in workflows.items()],
+        flow_entries=[{"id": row["id"], "category": row["category"], "entry": row["symbol"]}
+                      for row in flows.values()],
+    )
+
+
+def project_views(
+    endpoint: DriftEndpoint, mapping: EndpointMapping, *, retained_paths: frozenset[str], scope: str,
+    enabled: frozenset[PageKind], prior: DriftEndpoint | None = None, wiki_dir: str = "wiki",
+    accepted_manifest: SyncManifest | None = None, data_flow: bool = True,
+    dependency_graph_detail: str = "auto", limits: LookupLimits = LookupLimits(),
+) -> ViewProjection:
+    """Consume only after snapshot verification and alongside mapping coverage."""
+    rule = "view-projection-" + scope
+    request = Collector("projected-views", scope)
+    targets = [p for p in mapping.views.pages if p.kind in enabled]
+    pages: dict[str, str] = {}
+    gaps: set[str] = set()
+    excluded: set[str] = set()
+    active: set[str] = set()
+    verified: frozenset[str] | None = None
+    inapplicable: set[str] = set()
+
+    def finish() -> ViewProjection:
+        row = request.row(
+            rule, observed=len(targets) - len(inapplicable), emitted=len(pages), reason=", ".join(sorted(gaps)) or None,
+            recovery="Verify accepted surface inputs and repeat view generation" if gaps else None,
+        )
+        return ViewProjection(
+            MappingProxyType({p: normalize_markdown(text) for p, text in sorted(pages.items())}),
+            RuleFacts(rule, "1", (request,), (row,), limitations=tuple(gaps)),
+            frozenset(excluded), verified,
+        )
+
+    source = endpoint.accepted
+    expected = {p for p, outcome in source.admission.paths.items() if outcome.state == "extracted"}
+    if (mapping.sha != endpoint.sha or not source.admission.complete
+            or expected != source.inventory.inventory.keys()
+            or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()):
+        gaps.add("Unbound or incomplete source inventory for views")
+        return finish()
+    if not targets:
+        return finish()
+
+    counts = Counter(portable_path_key(page.path) for page in targets)
+    requested = {p.path: p for p in targets if counts[portable_path_key(p.path)] == 1}
+    if len(requested) != len(targets):
+        gaps.add("Ambiguous view destinations")
+    try:
+        with using_pack(CODE_DOCS_PACK):
+            inventory = _generator_inventory(source, retained_paths)
+            maps = generator._prepare_bootstrap_page_maps(inventory)
+        for stems in (maps.module_page_map, maps.entity_occurrence_page_name_cache):
+            if len({portable_path_key(name) for name in stems.values()}) != len(stems):
+                raise ValueError("Ambiguous index destination")
+        wiki = _wiki_root(prior, wiki_dir) if prior else None
+    except _INPUT_ERRORS:
+        gaps.add("Unavailable page maps or accepted wiki")
+        return finish()
+    modules = maps.module_page_map
+    policies = accepted_manifest.surfaces if accepted_manifest else {}
+    if any(type(policy[key]) is not bool for policy in policies.values()
+           for key in ("enabled", "exclude_tests") if key in policy):
+        gaps.add("Invalid accepted view policy")
+        return finish()
+    api = PageKind.API_CONTRACTS in enabled
+    index = canonical_path(PageKind.INDEX)
+    active.add(index)
+    architecture = []
+    workflows: dict[str, dict] = {}
+    flows: dict[str, dict] = {}
+    contracts: dict = {}
+    with using_pack(CODE_DOCS_PACK):
+        if enabled.intersection(_ARCHITECTURE):
+            try:
+                rendered = _view_architecture(
+                    endpoint, inventory, modules, policies.get("dependencies", {}), wiki, enabled,
+                    dependency_graph_detail,
+                )
+                for kind, name in _ARCHITECTURE.items():
+                    path = canonical_path(kind)
+                    if kind in rendered:
+                        architecture.append({"name": name, "page": kind.value})
+                        active.add(path)
+                        if path in requested:
+                            pages[path] = rendered[kind]
+                    elif path in requested:
+                        inapplicable.add(path)
+            except _INPUT_ERRORS:
+                gaps.add("Dependency view projection failed")
+                excluded.update(("surface overview", "dependency architecture"))
+
+        if PageKind.WORKFLOWS in enabled:
+            try:
+                workflows = _view_workflows(inventory)
+                active.update(workflows)
+                for path in sorted(workflows.keys() & requested.keys()):
+                    workflow = workflows[path]
+                    page = requested[path]
+                    if (workflow["entry_module_path"] != page.source or
+                            workflow["entry"] != f"{workflow['entry_module']}.{page.symbol}"):
+                        raise ValueError("Workflow owner changed")
+                    pages[path] = generator._generate_workflow_md(Path(path).stem, workflow, modules)
+            except _INPUT_ERRORS:
+                gaps.add("Ambiguous or unavailable workflow projection")
+                excluded.update(("surface overview", "workflows"))
+
+        if api or PageKind.FLOWS in enabled:
+            try:
+                contracts = _view_contracts(endpoint, inventory, accepted_manifest)
+                detected, selected = _view_entries(endpoint, inventory, contracts, policies.get("flows", {}), wiki)
+                if PageKind.FLOWS in enabled:
+                    flows = selected
+                    active.update(flows)
+                    omitted = {canonical_path(PageKind.FLOWS, e["id"]) for e in detected} - flows.keys()
+                    inapplicable.update(omitted & requested.keys())
+                if api:
+                    path = canonical_path(PageKind.API_CONTRACTS)
+                    active.add(path)
+                    if path in requested:
+                        pages[path] = generator._generate_api_contracts_md(
+                            generator.link_entry_point_flows(contracts, detected),
+                            module_page_map=modules, entity_page_map=maps.entity_page_name_cache,
+                        )
+            except _INPUT_ERRORS:
+                gaps.add("Unavailable or incompatible OpenAPI export or entry point roster")
+                excluded.update(("surface overview", generator.GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING.casefold()))
+
+        # Once the live roster is proven, unrelated gaps in index headings
+        # or effect observations cannot conceal a retired flow or workflow.
+        if not gaps and not requested.keys() - active - inapplicable:
+            verified = frozenset(active)
+        selected_pages = {path: requested[path] for path in flows.keys() & requested.keys()}
+        if selected_pages:
+            try:
+                for path, reasons, text in _view_flow_pages(
+                    endpoint, inventory, modules, flows, selected_pages, contracts if api else None, data_flow,
+                ):
+                    if reasons:
+                        gaps.add(f"Incomplete upstream flow evidence at {path} ({', '.join(reasons)})")
+                    pages[path] = text
+            except _INPUT_ERRORS:
+                gaps.add("Unavailable or ambiguous flow projection")
+
+        if index in requested:
+            guides = []
+            try:
+                guides = _view_guide_entries(endpoint, wiki_dir, limits)
+            except _INPUT_ERRORS:
+                excluded.update(("guides", "surface overview"))
+                gaps.add("Unsafe, unreadable or over-budget guide roster")
+            infrastructure = []
+            try:
+                infrastructure = _view_infrastructure_entries(
+                    endpoint, wiki_dir, accepted_manifest, PageKind.INFRASTRUCTURE in enabled,
+                )
+            except _INPUT_ERRORS:
+                excluded.update(("infrastructure", "surface overview"))
+                gaps.add("Changed, missing or ambiguous infrastructure index inputs")
+            try:
+                retired = _index_retirements(accepted_manifest, wiki, endpoint, inventory, maps)
+                pages[index] = _view_index(
+                    inventory, maps, retired, workflows, flows, architecture, api, guides, infrastructure,
+                )
+            except _INPUT_ERRORS:
+                gaps.add("Unverified index entries or retired entity custody")
+
+    if requested.keys() - pages.keys() - inapplicable:
+        gaps.add("Unresolved enabled view targets")
+    return finish()
