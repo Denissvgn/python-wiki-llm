@@ -28,12 +28,12 @@ def repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _map(repo, *, specs=(), **kwargs):
+def _map(repo, *, specs=(), wiki_dir="wiki", **kwargs):
     selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
     with open_drift_snapshots(
         repo, selection, policy_sha=selection.base_sha, required_specs=specs, allow_partial=True,
     ) as pair:
-        return map_affected_sections(pair, wiki_dir="wiki", **kwargs)
+        return map_affected_sections(pair, wiki_dir=wiki_dir, **kwargs)
 
 
 def _issues(result):
@@ -58,8 +58,8 @@ def test_removed_export_reaches_former_governed_page_through_a_stale_wiki(repo, 
     _write(repo, "wiki/entities/User.md", "dirty checkout\n")
     _protect(monkeypatch)
     state = _state(repo)
-    options = {"public_api": [PythonExport("identity.renew", "User.renew", ("account.py",))]}
-    impact = _map(repo, page_size=1, **options)
+    exports = [PythonExport("identity.renew", "User.renew", ("account.py",))]
+    impact = _map(repo, page_size=1, public_api=exports)
     assert _state(repo) == state
     assert (impact.base.sha, impact.head.sha) == (old, new)
     assert impact.base.lookup.work["result_pages"] > 1
@@ -75,7 +75,7 @@ def test_removed_export_reaches_former_governed_page_through_a_stale_wiki(repo, 
     assert prior.expected is None and prior.uid == page.uid
     assert prior.source == "account.py" and prior.path == page.path
     assert "modules/chain.md" in _paths(impact.head.targets)
-    assert _map(repo, **options).changes == impact.changes
+    assert _map(repo, public_api=exports).changes == impact.changes
 
 
 def test_two_moves_collide_with_an_untouched_owner_without_reassigning_its_slug(repo):
@@ -115,8 +115,8 @@ def test_matching_coordinates_do_not_prove_content_and_failures_preserve_candida
     ambiguous = _map(repo, public_api=[PythonExport("run", "run")])
     assert any("imported" in r["reason"] for r in _issues(ambiguous))
     assert "modules/lib.md" in _paths(ambiguous.head.targets)
-    opts = {"public_api": [PythonExport("run", "run", ("lib.py",))]}
-    result = _map(repo, **opts)
+    exports = [PythonExport("run", "run", ("lib.py",))]
+    result = _map(repo, public_api=exports)
     assert result.complete, _issues(result)
     assert len({r.rule for r in result.rules}) == len(result.rules)
     change, = result.changes
@@ -126,8 +126,10 @@ def test_matching_coordinates_do_not_prove_content_and_failures_preserve_candida
     }
     assert any(s.title == "Modules" for p in result.head.views.pages for s in p.sections)
     expected = _paths(result.head.targets)
-    for limits in ({"lookup_limits": LookupLimits(pages=1)}, {"graph_limits": GraphLimits(nodes=1)}):
-        limited = _map(repo, page_size=1, **limits, **opts)
+    for limited in (
+        _map(repo, page_size=1, lookup_limits=LookupLimits(pages=1), public_api=exports),
+        _map(repo, page_size=1, graph_limits=GraphLimits(nodes=1), public_api=exports),
+    ):
         assert not limited.complete and expected <= _paths(limited.head.targets)
         assert limited.changes[0].change == change.change
     original = drift_mapping.read_recorded_ownership
@@ -138,7 +140,7 @@ def test_matching_coordinates_do_not_prove_content_and_failures_preserve_candida
         return replace(recorded, manifest_hash="bad")
 
     monkeypatch.setattr(drift_mapping, "read_recorded_ownership", stale)
-    unbound = _map(repo, **opts)
+    unbound = _map(repo, public_api=exports)
     assert not unbound.complete
     assert any("retention" in row["reason"] for row in _issues(unbound))
 
@@ -322,3 +324,45 @@ def test_reused_flow_and_workflow_urls_do_not_reassign_committed_sections(repo):
         assert any(path in reason for reason in impact.head.views.evidence.limitations)
         former = [s for s in impact.head.lookup.sections if s.path == path]
         assert former and all(s.source == "former.py" and s.uid for s in former)
+
+
+@pytest.mark.parametrize("kind", [PageKind.FLOWS, PageKind.WORKFLOWS])
+def test_one_file_and_stable_page_id_can_cover_different_callables(repo, kind):
+    if kind is PageKind.FLOWS:
+        _write(repo, "src/app.py", "def old(): pass\ndef new(): pass\n")
+        path, old, new = "flows/process-launch.md", "old", "new"
+
+        def bind(name):
+            _write(repo, "src/pyproject.toml", f'[project.scripts]\nlaunch = "app:{name}"\n')
+    else:
+        for module in "abc":
+            _write(repo, f"src/{module}.py", "def work(): pass\n")
+        path, old, new = "workflows/launch.md", "_launch", "launch"
+
+        def bind(name):
+            body = "import a, b, c\n"
+            for symbol in (old, new):
+                calls = "a.work(); b.work(); c.work()" if symbol == name else "pass"
+                body += f"def {symbol}(): {calls}\n"
+            _write(repo, "src/app.py", body)
+
+    bind(old)
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "initial entry")
+    bind(new)
+    _commit(repo, "switch callable in the same file")
+    result = _map(repo)
+    before, = (p for p in result.base.views.pages if p.path == path)
+    after, = (p for p in result.head.views.pages if p.path == path)
+    assert before.kind == after.kind == kind and before.source == after.source == "app.py"
+    assert before.symbol == old and before.sections
+    assert after.symbol == new and not after.sections
+    assert not result.complete and not result.head.views.evidence.complete
+    assert any(path in reason for reason in result.head.views.evidence.limitations)
+    api.bootstrap_wiki("src", "current")
+    _commit(repo, "independent current view")
+    _write(repo, "src/app.py", (repo / "src/app.py").read_text(encoding="utf-8") + "\n# edit\n")
+    _commit(repo, "unchanged binding in an affected file")
+    rebound = _map(repo, wiki_dir="current")
+    current, = (p for p in rebound.head.views.pages if p.path == path)
+    assert current.symbol == new and current.sections and rebound.head.views.evidence.complete

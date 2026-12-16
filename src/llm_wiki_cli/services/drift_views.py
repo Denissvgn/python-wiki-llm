@@ -33,6 +33,8 @@ class ViewPage:
     locator: str
     sections: tuple[OwnedSection, ...]
     source: str | None = None
+    symbol: str | None = None
+    category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,23 +68,24 @@ def _workflows(inventory: dict):
             name = extraction._workflow_name(symbol, Path(source).stem)
             if go:
                 name = Path(source).with_suffix("").as_posix().replace("/", "_") + "_" + name
-            callers[name].append((source, fn, cls))
+            callers[name].append((source, symbol, fn, cls))
         imported = None
         for name, entry in entries.items():
             if len(callers[name]) < 2:
-                yield name, entry["entry_module_path"], entry["modules_touched_paths"]
+                symbol = entry["entry"].removeprefix(entry["entry_module"] + ".")
+                yield name, entry["entry_module_path"], symbol, entry["modules_touched_paths"]
                 continue
             # Only resolved chains meeting the generator threshold collide.
             if imported is None:
                 imported = extraction._detailed_import_candidates(
                     path, data.get("imports", []), symbols, resolver,
                 )
-            for source, fn, cls in callers[name]:
+            for source, symbol, fn, cls in callers[name]:
                 touched, _, _ = extraction._workflow_call_chain(
                     fn, source, data, cls, imported, inventory, resolver,
                 )
                 if len(touched) >= extraction._WORKFLOW_MODULE_THRESHOLD:
-                    yield name, source, touched
+                    yield name, source, symbol, touched
 
 
 def _candidates(
@@ -93,7 +96,7 @@ def _candidates(
     groups: dict[str, list[ViewPage]] = defaultdict(list)
     selected: set[str] = set()
 
-    def add(kind, name=None, source=None, *, include=True):
+    def add(kind, name=None, source=None, symbol=None, category=None, *, include=True):
         try:
             path = canonical_path(kind, name)
             locator = mcp_uri(kind, name)
@@ -102,7 +105,7 @@ def _candidates(
                 gaps.add(f"Invalid generated {kind.value} destination")
             return
         key = portable_path_key(path)
-        groups[key].append(ViewPage(path, kind, locator, (), source))
+        groups[key].append(ViewPage(path, kind, locator, (), source, symbol, category))
         if include:
             selected.add(key)
 
@@ -116,13 +119,14 @@ def _candidates(
         include = full or entry in roots
         if entry.owner is None and include:
             gaps.add("Missing flow source owner")
-        add(PageKind.FLOWS, entry.entry_id, entry.owner[0] if entry.owner else None, include=include)
+        source, symbol = entry.owner or (None, None)
+        add(PageKind.FLOWS, entry.entry_id, source, symbol, entry.category, include=include)
 
     if not endpoint.accepted.admission.complete:
         gaps.add("Incomplete source capture for generated views")
-    for name, source, touched in _workflows(endpoint.accepted.inventory.inventory):
+    for name, source, symbol, touched in _workflows(endpoint.accepted.inventory.inventory):
         include = full or source in affected.paths or not affected.paths.isdisjoint(touched)
-        add(PageKind.WORKFLOWS, name, source, include=include)
+        add(PageKind.WORKFLOWS, name, source, symbol, include=include)
 
     pages = []
     for key in selected:
@@ -130,7 +134,7 @@ def _candidates(
         if len(owners) > 1:
             gaps.add(f"Colliding generated destinations at {key}")
         pages.extend(set(owners))
-    return tuple(sorted(pages, key=lambda page: (page.path, page.source or "")))
+    return tuple(sorted(pages, key=lambda p: (p.path, p.source or "", p.symbol or "", p.category or "")))
 
 
 def _existing(wiki: Path, pages: tuple[ViewPage, ...]) -> set[str]:
@@ -150,6 +154,24 @@ def _existing(wiki: Path, pages: tuple[ViewPage, ...]) -> set[str]:
                 raise ValueError("Ambiguous view page spelling")
             existing.add(page.path)
     return existing
+
+
+def _matches_entry(page: ViewPage, markdown: str, recorded: RecordedOwnership | None) -> bool:
+    """A command or normalized workflow name can switch callables within one file."""
+    if page.kind not in (PageKind.FLOWS, PageKind.WORKFLOWS):
+        return True
+    if not page.source or not page.symbol or not recorded or recorded.source_at(page.path) != page.source:
+        return False
+    if page.kind is PageKind.FLOWS:
+        if recorded.flow_entries.get(page.path) != (page.source, page.symbol, page.category):
+            return False
+        label = f"`{page.symbol}` (`{page.category}`)"
+    else:
+        # Workflow surface records only identify a file. Read the generator's
+        # entry field at its fixed position, never a lookalike in authored prose.
+        label = f"`{extraction._module_name(page.source)}.{page.symbol}`"
+    header = markdown.split("\n", 3)
+    return len(header) >= 3 and header[2] == f"**Entry point:** {label}"
 
 
 def _observe(
@@ -180,21 +202,16 @@ def _observe(
                 # their generator has emitted a page for the first time.
                 observed[page.path] = ()
                 continue
-            if page.kind in (PageKind.FLOWS, PageKind.WORKFLOWS) and (
-                not page.source or not recorded or recorded.source_at(page.path) != page.source
-            ):
-                # A stable URL can outlive its entry point. Never assign the
-                # previous occupant's sections to the new projected owner.
-                gaps.add(f"Unverified or different source owner for {page.path}")
-                continue
             # Reserve the second read up front. The full Markdown input,
             # including unowned headings, counts against the observation limit.
             remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
             try:
                 raw = session.read(page.path, min(MAX_OBJECT_BYTES, remaining))
-                items = observe_page_sections(
-                    decode_markdown_bytes(raw), page.locator, page.kind,
-                ).sections
+                markdown = decode_markdown_bytes(raw)
+                if not _matches_entry(page, markdown, recorded):
+                    gaps.add(f"Unverified or different entry point for {page.path}")
+                    continue
+                items = observe_page_sections(markdown, page.locator, page.kind).sections
             except KnowledgeStorageError as exc:
                 if exc.code in ("storage-limit", "storage-budget-exhausted"):
                     gaps.add(f"View byte budget exhausted at {page.path} "

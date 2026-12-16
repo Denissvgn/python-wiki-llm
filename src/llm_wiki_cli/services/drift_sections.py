@@ -93,7 +93,7 @@ def _check_budget(work: dict[str, int], field: str, count: int, maximum: int) ->
 def _owners(
     session: StorageReadSession, limits: LookupLimits, work: dict[str, int],
     snapshot: LookupSnapshot | None = None,
-) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], str]:
+) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], str, Mapping[str, Row]]:
     """Bind the independent owner roster to the generation paged by the lookup."""
     raw = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
     manifest_hash = digest(raw)
@@ -109,7 +109,7 @@ def _owners(
     _bound(session, ROOT_FILENAME, marker.knowledge_index_hash)
     surface = validate_surface_index_bytes(_bound(session, SURFACE_INDEX_FILENAME, marker.surface_index_hash))
     pages = surface_page_records(surface)
-    _check_budget(work, "records_read", len(pages) + len(manifest.page_source_mappings)
+    _check_budget(work, "records_read", len(pages) + len(surface["flows"]) + len(manifest.page_source_mappings)
                   + len(manifest.sources) + len(manifest.evidence_baselines)
                   + len(manifest.tombstones), limits.records)
     uids = {}
@@ -127,7 +127,10 @@ def _owners(
         path = f"modules/{info['module_page']}.md"
         if manifest.page_source_mappings[path].source_path != source or by_path[path]["source_path"] != source:
             raise ValueError("Missing or incompatible module owner")
-    return manifest, by_path, uids, manifest_hash
+    flows = {flow["id"]: flow for flow in surface["flows"]}
+    if len(flows) != len(surface["flows"]):
+        raise ValueError("Ambiguous recorded flow entry point")
+    return manifest, by_path, uids, manifest_hash, flows
 
 
 @dataclass(frozen=True)
@@ -135,6 +138,7 @@ class RecordedOwnership:
     modules: frozenset[str]
     sources: Mapping[str, str]
     manifest_hash: str
+    flow_entries: Mapping[str, tuple[str, str, str]]
 
     def source_at(self, path: str) -> str | None:
         return self.sources.get(portable_path_key(path))
@@ -155,7 +159,7 @@ def read_recorded_ownership(
     try:
         session = StorageReadSession(_wiki_root(endpoint, wiki_dir), max_bytes=limits.bytes)
         with session.phase():
-            manifest, pages, _, stamp = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
+            manifest, pages, _, stamp, flows = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
         session.recheck()
         retained = set()
         sources = {portable_path_key(path): page["source_path"] for path, page in pages.items()
@@ -169,7 +173,13 @@ def read_recorded_ownership(
             sources[portable_path_key(path)] = owner.source_path
             if owner.scope == "module":
                 retained.add(owner.source_path)
-        return RecordedOwnership(frozenset(retained), freeze(sources), stamp)
+        entries = {}
+        for path, page in pages.items():
+            if page["kind"] == "flows" and (flow := flows.get(page["id"])):
+                entry = flow["entry_point"]
+                if entry["source_path"] and entry["symbol"]:
+                    entries[path] = (entry["source_path"], entry["symbol"], flow["category"])
+        return RecordedOwnership(frozenset(retained), freeze(sources), stamp, freeze(entries))
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
         return None
 
@@ -205,7 +215,7 @@ def _join(
     session: StorageReadSession, result: DriftLookups, selected: set[str],
     limits: LookupLimits, work: dict[str, int],
 ) -> tuple[list[ObservedSection], list[str]]:
-    manifest, pages, uids, _ = _owners(session, limits, work, result.snapshot)
+    manifest, pages, uids, _, _ = _owners(session, limits, work, result.snapshot)
     records = result.records
     mappings = manifest.page_source_mappings
     retained = manifest.tombstones

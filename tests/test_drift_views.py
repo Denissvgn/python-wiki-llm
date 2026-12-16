@@ -98,13 +98,17 @@ def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):
                + "".join(f"def {name}(): pass\n" for name in entries[:-1])
                + "def entry100(): run()\n")
     content = {"app.py": program, "leaf.py": "def run(): pass\n", "wiki/index.md": "# Index\n\n## Modules\n",
-               "wiki/flows/api-entry100.md": "# Last\n\n## Behavior\n\n## Data flow\n\n### Step data\n"}
+               "wiki/flows/api-entry100.md": ("# Last\n\n**Entry point:** `entry100` (`api`)\n"
+                                               "## Behavior\n\n## Data flow\n\n### Step data\n")}
     with _pair(tmp_path / "repo", content, {"leaf.py": "def run(): return 2\n"}) as pair:
         side = discover_dependents(pair).head
         unknown = _discover(pair.head, side)
         assert not unknown.evidence.complete
         assert not any(p.sections for p in unknown.pages if p.kind is PageKind.FLOWS)
-        recorded = RecordedOwnership(frozenset(), {"flows/api-entry100.md": "app.py"}, "fixture")
+        recorded = RecordedOwnership(
+            frozenset(), {"flows/api-entry100.md": "app.py"}, "fixture",
+            {"flows/api-entry100.md": ("app.py", "entry100", "api")},
+        )
         result = discover_views(pair.head, side, wiki_dir="wiki", scope="head",
                                 global_change=False, recorded=recorded)
         full = discover_views(pair.head, side, wiki_dir="wiki", scope="head",
