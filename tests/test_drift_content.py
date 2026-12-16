@@ -251,6 +251,53 @@ def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
     assert any(rule == "generated-head" and destination in reason for rule, reason in _errors(result))
 
 
+def test_log_presence_drives_index_links_but_log_prose_is_authored(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "wiki includes an architectural log")
+    log = repo / _WIKI / "log.md"
+    assert "(log.md)" in (log.parent / "index.md").read_text(encoding="utf-8")
+    text = log.read_text(encoding="utf-8") + "\nA human log entry.\n"
+    log.write_text(text, encoding="utf-8")
+    _commit(repo, "append prose")
+    edited = _check(repo)
+    assert edited.complete and not edited.introduced, _errors(edited)
+    log.unlink()
+    _commit(repo, "leave dangling log links in index")
+    missing = _check(repo, base=start)
+    assert any(row.path == "index.md" and row.difference.heading_path[-1:] == ("Log",)
+               for row in missing.introduced)
+    log.write_text(text, encoding="utf-8")
+    _commit(repo, "restore the destination")
+    restored = _check(repo)
+    assert not restored.introduced and set(missing.introduced) <= set(restored.resolved)
+
+
+@pytest.mark.parametrize("keep_one", [True, False])
+def test_retired_row_under_another_heading_stays_visible(repo, keep_one):
+    current = "class Entry: pass\n"
+    first = "\ndef keep(): pass\n"
+    _write(repo, f"{_SRC}/app.py", current + first + _OLD)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "two active functions")
+    page = repo / _WIKI / _PATH
+    table = page.read_text(encoding="utf-8").partition("## Functions")[2]
+    _write(repo, f"{_SRC}/app.py", current + (first if keep_one else ""))
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "retire one or both functions")
+    clean = _check(repo)
+    assert clean.complete and not clean.introduced, _errors(clean)
+    if not keep_one:
+        table = "\n".join(line for line in table.split("\n") if "`keep`" not in line)
+    _write(repo, f"{_WIKI}/{_PATH}",
+           page.read_text(encoding="utf-8").rstrip() + "\n\n## Available functions" + table)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "a withdrawn row survives under another heading")
+    assert "`run`" in page.read_text(encoding="utf-8")
+    stale = _check(repo, base=start)
+    retired, = _functions(stale.introduced)
+    assert retired.difference.reason == "obsolete-row" and not stale.resolved
+
+
 def test_renamed_retired_table_with_refreshed_metadata_cannot_pass(repo):
     _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
     api.bootstrap_wiki(_SRC, _WIKI)
@@ -313,6 +360,9 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     _write(repo, f"{_SRC}/app.py", "import a, b, c\ndef launch(): a.read(); b.read(); c.read()\n")
     api.bootstrap_wiki(_SRC, _WIKI)
     start = _commit(repo, "three modules trigger workflow")
+    index = repo / _WIKI / "index.md"
+    link = next(line for line in index.read_text(encoding="utf-8").splitlines()
+                if "(workflows/launch.md)" in line)
     _write(repo, f"{_SRC}/app.py", "import a, b\ndef launch(): a.read(); b.read()\n")
     _commit(repo, "now below the threshold")
     stale = _check(repo)
@@ -322,3 +372,12 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     _commit(repo, "retire generated workflow")
     clean = _check(repo, base=start)
     assert not clean.introduced and not clean.base_debt, clean.introduced
+    content = index.read_text(encoding="utf-8").rstrip()
+    assert link not in content
+    index.write_text(f"{content}\n\n## Available workflows\n\n{link}\n\nAn editorial note.\n", encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "a withdrawn list entry is still present under a different title")
+    assert link in index.read_text(encoding="utf-8")
+    annotated = _check(repo, base=start)
+    assert any(r.path == "index.md" and r.difference.heading_path[-1:] == ("Workflows",)
+               for r in annotated.introduced)

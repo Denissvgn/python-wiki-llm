@@ -337,3 +337,104 @@ def test_matching_only_part_of_a_multitable_retirement_is_incomplete():
 
     assert check(expected + "## History\n\n" + first).limitations
     assert check(expected + "## History\n\n" + first + second) == check(previous)
+
+
+@pytest.mark.parametrize("keep_one", [False, True])
+def test_retired_row_survives_partial_table_and_live_heading_with_updated_metadata(keep_one):
+    columns = "| Function | Line | Signature | Description |\n|---|---|---|---|\n"
+    active = "| `net` | 11 | `(x: float)` | — |\n"
+    removed = "| `gross` | 20 | `(x: int)` | — |\n"
+    previous = _INTRO + "## Functions\n\n" + columns + active + removed
+    expected = _INTRO + ("## Functions\n\n" + columns + active if keep_one else "")
+    custom = "\n## Available functions\n\n" + columns
+    stale = expected + custom + (active if keep_one else "") + removed
+
+    def check(actual, prior=previous, baseline=previous):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected,
+                            previous=prior, previous_actual=baseline, actual=actual)
+
+    assert check(expected) == _CLEAN
+    if keep_one:
+        assert check(expected + custom + active) == _CLEAN
+    result = check(stale)
+    assert not result.limitations
+    item, = result.differences
+    assert item.reason == "obsolete-row" and item.heading_path == ("app Module", "Functions")
+    assert item.actual_hash and item.expected_hash is None
+    assert check(stale, prior=expected) == result
+    assert check(stale.replace("20", "52") + "\nOperator notes.\n") == result
+    assert check(stale.replace("`(x: int)`", "`(x: str)`")) == _CLEAN
+    assert check(stale.replace("Available functions\n\n| Function", "Available functions\n\n| Example")) == _CLEAN
+    assert check(expected + "\n## Available functions\n\n```md\n" + columns + removed + "```\n") == _CLEAN
+    edited = check(stale.replace(removed, removed.replace("—", "Personal note")))
+    assert edited.differences == result.differences and edited.limitations
+
+    documented = previous + custom + removed
+    example = expected + custom.replace("Available functions", "Older interface") + removed
+    assert check(example.replace("—", "Old example"), baseline=documented) == _CLEAN
+    assert check(example + removed, baseline=documented) == result
+
+
+def test_retired_workflow_link_with_surrounding_editorial_prose_and_accepted_example():
+    with using_pack(CODE_DOCS_PACK):
+        previous = _generate_index_md([], [], workflow_entries=[{"name": "launch", "entry": "app.launch"}])
+        expected = _generate_index_md([], [])
+    link = next(line for line in previous.splitlines() if "(workflows/launch.md)" in line)
+    alias = f"\n## Available workflows\n\nNotes.\n\n{link}\n\nAn editorial note.\n"
+
+    def check(actual, baseline=previous):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX), expected=expected,
+                            previous=previous, previous_actual=baseline, actual=actual)
+
+    assert check(expected) == _CLEAN
+    retired = check(expected + alias)
+    item, = retired.differences
+    assert item.heading_path[-1] == "Workflows" and item.reason == "obsolete-section"
+    assert not retired.limitations
+    assert check(expected + alias.replace("Available workflows", "Workflows").replace(
+        "Notes.\n\n", "").replace("\nAn editorial note.\n", "")) == retired
+    assert check(expected + alias.replace("launch.md", "other.md")) == _CLEAN
+    assert check(expected + alias, baseline=previous + alias) == _CLEAN
+    assert check(expected + alias + alias, baseline=previous + alias) == retired
+
+
+def test_retired_workflow_row_without_other_obsolete_rows_has_its_own_digest():
+    header = "# Index\n\n## Workflows\n\n"
+    keep = "- [active](workflows/active.md) - entry: `app.active`\n"
+    old = "- [old](workflows/old.md) - entry: `app.old`\n"
+    expected = header + keep
+    previous = expected + old
+
+    def check(text):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=expected, previous=previous, previous_actual=previous,
+                            actual=expected + "\n## Prior tasks\n\n" + text)
+
+    assert check(keep) == _CLEAN
+    assert check(keep + old) == check(old + "\nEditor's note.\n")
+    item, = check(old).differences
+    assert item.reason == "obsolete-row" and item.heading_path[-1] == "Workflows"
+
+
+def test_retired_row_with_two_prior_occurrences_cannot_hide_a_distinct_withdrawal():
+    columns = "| Function | Line | Signature | Description |\n|---|---|---|---|\n"
+    duplicate = "| `one` | 1 | `()` | — |\n"
+    unique = "| `two` | 2 | `()` | — |\n"
+    previous = _INTRO + "## Functions\n\n" + columns + duplicate + duplicate.replace(" 1 ", " 3 ") + unique
+
+    def check(rows):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=_INTRO, previous=previous,
+                            actual=_INTRO + "## Historical calls\n\n" + columns + rows)
+
+    result = check(duplicate + unique)
+    assert result.limitations
+    assert result.differences == check(unique).differences
+    assert result.differences[0].reason == "obsolete-row"
+
+
+def test_conflicting_mixed_and_generated_policies_for_same_columns_are_incomplete():
+    shared = "| Symbol | Description |\n|---|---|\n| `app` | Old |\n\n"
+    previous = _INTRO + "## Declarations\n\n" + shared + "## Classes\n\n" + shared
+    result = compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=_INTRO, previous=previous,
+                          actual=_INTRO + "## Archived\n\n" + shared)
+    assert result.limitations and not result.differences

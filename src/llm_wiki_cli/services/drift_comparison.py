@@ -214,98 +214,150 @@ def _comparison_page(
     return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
 
 
-def _comparison_blocks(body: str) -> list[str]:
-    """Isolate complete pipe tables from surrounding prose, outside fences."""
-    tables: list[str] = []
-    rows: list[str] = []
-    for line in mask_fenced_code_blocks(body).split("\n") + [""]:
-        if line.startswith("|"):
-            rows.append(line)
+@dataclass(frozen=True)
+class _RetiredEntry:
+    digest: str
+    authored: bool = False
+    table: int = 0
+
+
+def _comparison_entries(
+    kind: PageKind, section: MarkdownSection, schemas: dict[str, tuple[str, bool] | None],
+    *, custom_gaps: set[str] | None = None,
+) -> list[_RetiredEntry]:
+    """Bind each row to its column names and the source heading's cell policy."""
+    lines = mask_fenced_code_blocks(section.body).split("\n")
+    policy = classify_section_ownership(kind, section, canonical_occurrence=1)
+    entries: list[_RetiredEntry] = []
+    table = 0
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        # A generated reference remains identifiable beside unrelated prose.
+        # Keep the optional entry field. Module docstring summaries are prose.
+        link = re.match(r"^(?:[-*+]|\d+\.) +(\[[^]]+\]\([^)]+\.md\)(?: - entry: `[^`]+`)?)", line)
+        if link:
+            entries.append(_RetiredEntry(hash_json(["link", link[1]])))
             continue
-        if len(rows) >= 3 and is_table_separator(split_table_row(rows[1])):
-            tables.append("\n".join(rows))
-        rows = []
-    # Other projection types (graphs, lists, etc.) still require a body match.
-    return tables or [body]
+        if not line.startswith("|") or i >= len(lines) or not is_table_separator(split_table_row(lines[i])):
+            continue
+        headers = split_table_row(line)
+        if not headers:
+            continue
+        schema = hash_json(headers)
+        if custom_gaps is None:
+            # Unknown headings must not decide which columns can be ignored.
+            title = section.title if section.title in {"Imports", "Applications"} else ""
+            mixed = policy is SectionOwnership.MIXED
+            if schemas.setdefault(schema, (title, mixed)) != (title, mixed):
+                schemas[schema] = None
+        else:
+            rule = schemas.get(schema, ("", False))
+            if rule is None:
+                custom_gaps.add("Ambiguous column ownership in renamed table")
+                continue
+            title, mixed = rule
+        description = headers.index("Description") if mixed and "Description" in headers else None
+        table += 1
+        i += 1
+        while i < len(lines) and lines[i].startswith("|"):
+            row = split_table_row(lines[i])
+            i += 1
+            if len(row) != len(headers):
+                continue
+            authored = False
+            if description is not None:
+                authored = not is_placeholder_description(row[description])
+                row[description] = ""
+            normalized = _comparison_row(kind, title, headers, row)
+            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table))
+    # Other projection types (graphs, etc.) still require a body match.
+    return entries or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
 
 
 def _comparison_retired(
     kind: PageKind, prior: _ComparedPage, baseline: _ComparedPage | None,
     target: _ComparedPage, observed: _ComparedPage, gaps: set[str],
-) -> None:
-    """Match withdrawn source sections and outstanding canonical base debt."""
-    # Index once per normalization policy, independent of the number of
-    # withdrawn operations. An observed page can establish prior debt, but
-    # never determines the obligations still required by the target.
-    owners: dict[str, tuple[_ComparedSection, list[str]]] = {}
-    index: dict[tuple[bool, str], dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+) -> list[SectionDifference]:
+    """Match retired entries, including debt from the verified base wiki."""
+    schemas: dict[str, tuple[str, bool] | None] = {}
+    live = {
+        row.digest for group in target.sections.values() for current in group
+        for row in _comparison_entries(kind, current.section, schemas)
+    }
+    owners: dict[str, set[str]] = defaultdict(set)
+    sections: dict[str, MarkdownSection] = {}
+    whole: dict[tuple[str, str], _ComparedSection] = {}
+    multiple_tables: set[str] = set()
+    repeated: set[str] = set()
     for page in (prior, baseline):
-        if page is None:
+        if page is None or page is target:
             continue
-        for key in page.sections.keys() - target.sections.keys():
-            for former in page.sections[key]:
+        for key, group in page.sections.items():
+            for former in group:
                 section = former.section
                 if not section.body.strip():
                     continue
-                mixed = classify_section_ownership(kind, section, canonical_occurrence=1) is SectionOwnership.MIXED
-                title = section.title if section.title in {"Modules", "Imports", "Applications"} else ""
-                digests = [_comparison_section(section, block, kind, mixed, set()).digest
-                           for block in _comparison_blocks(section.body)]
-                identity = hash_json([section.locator, digests])
-                owners[identity] = former, digests
-                for digest in digests:
-                    index[mixed, title][digest].add(identity)
-
+                entries = _comparison_entries(kind, section, schemas)
+                sections[key] = section
+                digests = [e.digest for e in entries]
+                repeated.update(d for d, n in Counter(digests).items() if n > 1)
+                if key not in target.sections:
+                    whole[key, hash_json(digests)] = former
+                for entry in entries:
+                    if entry.table > 1:
+                        multiple_tables.add(key)
+                    if entry.digest not in live:
+                        owners[entry.digest].add(key)
     if not owners:
-        return
-    examples = {s.locator: s for s in baseline.custom} if baseline else {}
+        return []
+
+    # Count accepted examples by structural content, independent of changes
+    # to their human headings, surrounding prose, or Description cells.
+    examples = Counter(
+        row.digest for section in (baseline.custom if baseline else ())
+        for row in _comparison_entries(kind, section, schemas, custom_gaps=set())
+    )
+    matches: dict[str, list[str]] = defaultdict(list)
     for custom in observed.custom:
-        # A separate example present beside a live table in the accepted
-        # wiki is not evidence that the retired section survived. Compare
-        # occurrences so copying that example again cannot hide a new table.
-        example = examples.get(custom.locator)
-        if example and example.body == custom.body:
-            continue
-        existing: Counter[tuple[bool, str, str]] = Counter()
-        if example:
-            for block in _comparison_blocks(example.body):
-                for mixed, title in index:
-                    body = _comparison_section(replace(example, title=title), block, kind, mixed, set())
-                    existing[mixed, title, body.digest] += 1
-
-        matches: dict[str, list[_ComparedSection]] = defaultdict(list)
-        for block in _comparison_blocks(custom.body):
-            choices: list[tuple[str, _ComparedSection]] = []
-            for (mixed, title), candidates in index.items():
-                body = _comparison_section(replace(custom, title=title), block, kind, mixed, set())
-                if existing[mixed, title, body.digest]:
-                    existing[mixed, title, body.digest] -= 1
-                    continue
-                identities = candidates.get(body.digest)
-                if identities:
-                    if len(identities) > 1:
-                        gaps.add("Ambiguous ownership of a renamed retired section")
-                        choices.clear()
-                        break
-                    choices.append((next(iter(identities)), body))
-            if len(choices) > 1:
-                gaps.add("Ambiguous ownership of a renamed retired section")
-            elif choices:
-                identity, body = choices[0]
-                matches[identity].append(body)
-
-        for identity, parts in matches.items():
-            former, digests = owners[identity]
-            if [part.digest for part in parts] != digests:
-                gaps.add("Ambiguous partial or repeated retired table")
+        for entry in _comparison_entries(kind, custom, schemas, custom_gaps=gaps):
+            candidates = owners.get(entry.digest)
+            if not candidates:
                 continue
-            # Preserve the canonical locator and digest for debt comparison.
-            # Only the observed rows can carry new human descriptions.
-            item = replace(former, cells=tuple(c for part in parts for c in part.cells))
-            entries = observed.sections.setdefault(former.section.title.casefold(), [])
-            if entries:
+            if examples[entry.digest]:
+                examples[entry.digest] -= 1
+                continue
+            if len(candidates) != 1:
+                gaps.add("Ambiguous ownership of a renamed retired section")
+                continue
+            if entry.authored:
+                gaps.add("Unattributed Description cell in a retired row")
+            matches[next(iter(candidates))].append(entry.digest)
+
+    differences: list[SectionDifference] = []
+    for key, digests in matches.items():
+        former = whole.get((key, hash_json(digests)))
+        if former:
+            # Reuse the canonical locator and section digest for existing debt.
+            # Description attribution was checked against the observed rows.
+            group = observed.sections.setdefault(key, [])
+            if group:
                 gaps.add("Ambiguous repeated generated heading")
-            entries.append(item)
+            group.append(replace(former, cells=()))
+            continue
+        if key in multiple_tables:
+            gaps.add("Ambiguous partial or repeated retired table")
+            continue
+        section = sections[key]
+        for digest, count in Counter(digests).items():
+            if count > 1 or digest in repeated:
+                gaps.add("Ambiguous repeated retired row")
+                continue
+            differences.append(SectionDifference(
+                section.locator, section.heading_path, "obsolete-row", None, digest,
+            ))
+    return differences
 
 
 def compare_page(
@@ -332,6 +384,7 @@ def compare_page(
         return PageComparison((missing,), tuple(sorted(gaps)))
 
     observed = _comparison_page(actual, kind, locator, excluded, gaps)
+    differences: list[SectionDifference] = []
     if observed.custom and previous_actual != actual and (
         previous_actual is not None or previous is not None and previous != expected
     ):
@@ -339,8 +392,7 @@ def compare_page(
                  if previous is not None and previous != expected else target)
         baseline = (_comparison_page(previous_actual, kind, locator, excluded, set())
                     if previous_actual is not None else None)
-        _comparison_retired(kind, prior, baseline, target, observed, gaps)
-    differences: list[SectionDifference] = []
+        differences.extend(_comparison_retired(kind, prior, baseline, target, observed, gaps))
     if target.header != observed.header:
         differences.append(SectionDifference(locator, (), "stale-header", target.header, observed.header))
 

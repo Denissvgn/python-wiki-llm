@@ -253,13 +253,14 @@ def _view_infrastructure_entries(
 def _view_index(
     inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict,
     flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict],
+    *, log_present: bool,
 ) -> str:
     return generator._generate_index_md(
         list(maps.entity_occurrence_page_name_cache.values()),
         [{"name": maps.module_page_map[path], "path": path, "docstring": data.get("module_docstring", "")}
          for path, data in inventory.items()],
         retired_entity_pages=retired, architecture_entries=architecture, api_contracts_present=api,
-        guide_entries=guides, infra_entries=infrastructure,
+        guide_entries=guides, infra_entries=infrastructure, log_present=log_present,
         workflow_entries=[{"name": Path(path).stem, "entry": row["entry"]} for path, row in workflows.items()],
         flow_entries=[{"id": row["id"], "category": row["category"], "entry": row["symbol"]}
                       for row in flows.values()],
@@ -421,8 +422,10 @@ def project_views(
                 gaps.add("Changed, missing or ambiguous infrastructure index inputs")
             try:
                 retired = _index_retirements(accepted_manifest, wiki, endpoint, inventory, maps)
+                log = locate_exact_repository_path(_wiki_root(endpoint, wiki_dir), canonical_path(PageKind.LOG))
                 pages[index] = _view_index(
                     inventory, maps, retired, workflows, flows, architecture, api, guides, infrastructure,
+                    log_present=log is not None and log.is_file(),
                 )
             except _INPUT_ERRORS:
                 gaps.add("Unverified index entries or retired entity custody")

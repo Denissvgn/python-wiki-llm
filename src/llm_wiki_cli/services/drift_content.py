@@ -296,7 +296,7 @@ def verify_generated_content(
     prior = _committed_wiki(snapshots.base, wiki_dir, lookup_limits)
     wiki = _committed_wiki(snapshots.head, wiki_dir, lookup_limits)
     prefix = "" if wiki_dir == "." else wiki_dir + "/"
-    # Guide prose is authored. Its title can change the generated index.
+    # Guide titles and log presence affect the index. Log prose does not.
     # Keep infrastructure destinations themselves in the obligation set,
     # even when only their index roster can currently be reconstructed.
     changed = frozenset(
@@ -304,6 +304,9 @@ def verify_generated_content(
         for path, kind in {**prior.pages, **wiki.pages}.items()
         if prefix + path in snapshots.changed_paths and kind is not PageKind.LOG
     )
+    log = canonical_path(PageKind.LOG)
+    if (log in prior.pages) != (log in wiki.pages):
+        changed |= {canonical_path(PageKind.INDEX)}
     mapping = map_affected_sections(
         snapshots, wiki_dir=wiki_dir, public_api=public_api, boundaries=boundaries,
         manifests=manifests, lockfiles=lockfiles, page_size=page_size, lookup_limits=lookup_limits,
