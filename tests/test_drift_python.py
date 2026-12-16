@@ -261,3 +261,83 @@ def test_case_only_move_follows_exact_git_paths(repo):
     for change in facts.changes:
         assert change.before is not None and change.before.source == "Before.py"
         assert change.after is not None and change.after.source == "before.py"
+
+
+def test_unresolved_field_properties_leave_independent_changes_and_prose_neutral(repo):
+    before = dedent('''\
+        from typing import Annotated
+        from pydantic import BaseModel, Field
+
+        OLD_KEY, NEW_KEY = 'old', 'new'
+        OLD_BOUND, NEW_BOUND = 1, 2
+        OLD_TEXT, NEW_TEXT = 'first explanation', 'revised explanation'
+
+        class Order(BaseModel):
+            id: int = Field(alias=OLD_KEY)
+            items: int = Field(gt=OLD_BOUND)
+            title: str = Field(description=OLD_TEXT, examples=[OLD_TEXT])
+            rank: Annotated[int, Field(description=OLD_TEXT), 'other metadata']
+            known: int = Field(alias='first', gt=0)
+    ''')
+    _write(repo, "orders.py", before)
+    _commit(repo, "configure model fields")
+    after = (before.replace("alias=OLD_KEY", "alias=NEW_KEY")
+             .replace("gt=OLD_BOUND", "gt=NEW_BOUND")
+             .replace("description=OLD_TEXT", "description=NEW_TEXT")
+             .replace("examples=[OLD_TEXT]", "examples=[NEW_TEXT]")
+             .replace("alias='first', gt=0", "alias='second', gt=1"))
+    _write(repo, "orders.py", after)
+    _commit(repo, "change model field metadata")
+    exports = [PythonExport(f"Order.{name}", f"Order.{name}", ("orders.py",))
+               for name in ("id", "items", "title", "rank", "known")]
+    facts = _compare(repo, *exports)
+    assert not facts.complete and set(_api(facts)) == {"Order.known"}
+    old, new = _values(_api(facts)["Order.known"])
+    assert old["alias_digest"] != new["alias_digest"] and old["constraints_digest"] != new["constraints_digest"]
+    gaps = {tuple(json.loads(row["source"])): row for row in facts.coverage if row["status"] == "partial"}
+    assert set(gaps) == {(scope, name) for scope in ("base", "head") for name in ("Order.id", "Order.items")}
+    for (_, name), row in gaps.items():
+        assert row["reason"].endswith("alias" if name == "Order.id" else "constraint:gt")
+        assert row["recovery"] and "OLD_" not in row["reason"] and "NEW_" not in row["reason"]
+
+
+def test_definition_expressions_detect_outer_rebinding_but_keep_deferred_locals(repo):
+    before = dedent('''\
+        def publish(): pass
+        def decorated(): pass
+        def base(): pass
+        def local(): pass
+
+        class Order:
+            def save(self): pass
+            def submit(self): pass
+            def checkout(self): pass
+            def details(self): pass
+    ''')
+    _write(repo, "orders.py", before)
+    _commit(repo, "unique static declarations")
+    after = before + dedent('''\
+            alias = (save := None)
+            annotated: int = (submit := None)
+            def _method(self, option=(checkout := None)):
+                details = (details := None)
+
+        def _private(key=(publish := None)):
+            local = (local := None)
+
+        @_wrap((decorated := None))
+        def _other(): pass
+
+        class _Class((base := object)):
+            pass
+    ''')
+    _write(repo, "orders.py", after)
+    _commit(repo, "rebind public names during declaration")
+    names = ("publish", "decorated", "base", "local", "Order.save", "Order.submit", "Order.checkout", "Order.details")
+    facts = _compare(repo, *(PythonExport(name, name, ("orders.py",)) for name in names))
+    assert not facts.complete and not facts.changes
+    gaps = [row for row in facts.coverage if row["status"] == "partial"]
+    assert {tuple(json.loads(row["source"])) for row in gaps} == {
+        ("head", name) for name in names if name not in {"local", "Order.details"}
+    }
+    assert all("rebound declaration" in row["reason"] and row["recovery"] for row in gaps)

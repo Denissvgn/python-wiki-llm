@@ -12,10 +12,12 @@ from pathlib import Path, PurePosixPath
 from llm_wiki_engine.canonical_json import compact_text
 from llm_wiki_engine.validation import require_portable_relative_path
 
-from ..extractors.python_bindings import _scope_names
+from ..extractors.python_bindings import _scope_names, _walrus_names
 from ..extractors.python_contracts import (
     PARAM_VAR_KEYWORD,
     PARAM_VAR_POSITIONAL,
+    _field_call,
+    _unwrap_annotated,
     expression_to_str,
     extract_parameters,
     normalize_reference,
@@ -28,6 +30,8 @@ from .drift_snapshots import DriftSnapshots, DriftSource
 from .source_snapshot import _sha256_bytes
 
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_FIELD_PROPERTIES = ("default", "default_factory", "value", "alias", "validation_alias",
+                     "serialization_alias", "constraints")
 _RECOVER_API = "Restore admitted extraction or narrow the protected policy to uniquely supported declarations"
 
 
@@ -71,6 +75,7 @@ class _Namespace:
     @classmethod
     def capture(cls, body: list[ast.stmt], *, members: bool = False) -> _Namespace:
         direct: dict[str, list[ast.stmt]] = defaultdict(list)
+        uncertain = set()
         indirect = []
         for statement in body:
             if isinstance(statement, (ast.ClassDef, *_FUNCTIONS)):
@@ -83,7 +88,11 @@ class _Namespace:
                         direct[target.id].append(statement)
             else:
                 indirect.append(statement)
-        return cls(direct, _scope_names(indirect).bound)
+                continue
+            # Defaults, decorators, bases and value expressions can write to
+            # this namespace while the declaration is being created.
+            uncertain.update(_walrus_names(statement))
+        return cls(direct, uncertain | _scope_names(indirect).bound)
 
     def locate(self, name: str) -> tuple[ast.stmt | None, str | None]:
         direct = self.direct.get(name, ())
@@ -150,7 +159,7 @@ class _Module:
         if isinstance(node, (ast.AnnAssign, ast.Assign)):
             fields = _records(record.get("attributes", ()), member, node)
             if len(fields) == 1:
-                return _field_value(fields[0]), None
+                return _field_value(fields[0], node, self.aliases)
         return None, "unsupported class member declaration"
 
 
@@ -216,14 +225,36 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef, *, mode: str) -> di
     }
 
 
-def _field_value(record: dict) -> dict:
-    value = {"kind": "field", "type": _type_value(record.get("type", ""))}
+def _field_type(annotation: ast.expr, aliases: Mapping[str, str]) -> str:
+    if isinstance(annotation, ast.Subscript):
+        base, metadata = _unwrap_annotated(annotation, aliases)
+        retained = [item for item in metadata if _field_call(item, aliases) is None]
+        if len(retained) != len(metadata):
+            # The extracted field properties represent Field metadata. Keep it
+            # out of the type spelling so descriptions and examples stay neutral.
+            if not retained:
+                return expression_to_str(base)
+            inner = ", ".join(expression_to_str(item) for item in [base, *retained])
+            return f"{expression_to_str(annotation.value)}[{inner}]"
+    return expression_to_str(annotation)
+
+
+def _field_value(
+    record: dict, node: ast.AnnAssign | ast.Assign, aliases: Mapping[str, str],
+) -> tuple[dict | None, str | None]:
+    properties = {unknown["property"] for unknown in record.get("unknowns", ())}
+    unresolved = sorted(name for name in properties if name in _FIELD_PROPERTIES or name.startswith("constraint:"))
+    if unresolved:
+        return None, "unresolved field properties: " + ", ".join(unresolved)
+    annotation = record.get("type", "")
+    if annotation and isinstance(node, ast.AnnAssign):
+        annotation = _field_type(node.annotation, aliases)
+    value = {"kind": "field", "type": _type_value(annotation)}
     value.update({key: record[key] for key in ("required", "nullable") if key in record})
-    for key in ("default", "default_factory", "value", "alias", "validation_alias",
-                "serialization_alias", "constraints"):
+    for key in _FIELD_PROPERTIES:
         if key in record:
             value[key + "_digest"] = _digest(compact_text(record[key]))
-    return value
+    return value, None
 
 
 def _module_fact(path: str) -> SourceFact:
