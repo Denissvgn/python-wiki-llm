@@ -146,6 +146,7 @@
     "services/drift_admission.py",
     "services/drift_evidence.py",
     "services/drift_facts.py",
+    "services/drift_reachability.py",
     "services/drift_render.py",
     "services/drift_report.py",
     "services/drift_snapshots.py",
