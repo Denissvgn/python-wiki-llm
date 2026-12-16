@@ -601,3 +601,18 @@ def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo,
     assert any(item.path == "infrastructure/Dockerfile.md" for item in result.introduced)
     assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
                for item in result.introduced)
+
+
+@pytest.mark.parametrize("definition", [
+    "[legacy]:\n  ../workflows/ship.md#behavior",
+    "> [legacy]: ../workflows/ship.md#behavior",
+    "[legacy]: <../workflows/ship.md#behavior>",
+])
+def test_workflow_migration_cannot_orphan_a_rendered_reference_definition(repo, definition):
+    _write(repo, "wiki/workflows/ship.md", "# Ship\n")
+    guide = "# Shipping\n\n[Operator guide][legacy]\n\n" + definition + "\n"
+    _write(repo, "wiki/guides/shipping.md", guide)
+    with pytest.raises(sync_runtime.GeneratedSurfacePruneError, match="unresolved workflow reference"):
+        sync_runtime._workflow_link_updates(repo / "wiki", {"workflows/ship.md": "workflows/ship__123.md"})
+    assert (repo / "wiki/guides/shipping.md").read_text() == guide
+    assert (repo / "wiki/workflows/ship.md").exists()

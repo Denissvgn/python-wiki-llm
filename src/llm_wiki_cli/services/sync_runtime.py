@@ -17,7 +17,7 @@ from __future__ import annotations
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 
 from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_maintenance_page
-from llm_wiki_engine.knowledge_links import iter_retained_page_links
+from llm_wiki_engine.knowledge_links import iter_resolved_page_links
 from llm_wiki_engine.sync_retained_links import _rewrite_region
 from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
 
@@ -3343,7 +3343,7 @@ def _apply_source_selection_prune(
 
 
 def _rendered_workflow_targets(text: str):
-    """Distinguish literal examples from rendered links in a suspected stale page."""
+    """Resolve list items, references and diagrams while excluding code samples."""
     from markdown_it import MarkdownIt
 
     parser = MarkdownIt("commonmark", {"maxNesting": 64}).enable("table")
@@ -3373,19 +3373,14 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
         documents[relative] = rewritten
         if relative not in moves and rewritten != text:
             updates.append((page.path, rewritten))
-    # The broad link scan also observes inline and indented code. Recheck
-    # suspects with CommonMark, retaining the canonical resolver for all URLs.
-    suspects = {source for source, target in iter_retained_page_links(pages, documents.items())
-                if portable_path_key(target) in destinations}
-    for source in sorted(suspects):
-        targets = tuple(_rendered_workflow_targets(documents[source]))
-        for _, target in iter_retained_page_links(
-            pages, [(source, "")], reference_destinations=lambda _, links=targets: links,
-        ):
-            if portable_path_key(target) in destinations:
-                raise GeneratedSurfacePruneError(
-                    f"Review unresolved workflow reference from {source} to {target}"
-                )
+    # Reference definitions may span lines or occur inside containers. Parse
+    # every retained document before allowing removal of an old destination.
+    targets = ((path, _rendered_workflow_targets(text)) for path, text in documents.items())
+    for source, target in iter_resolved_page_links(pages, targets):
+        if portable_path_key(target) in destinations:
+            raise GeneratedSurfacePruneError(
+                f"Review unresolved workflow reference from {source} to {target}"
+            )
     return updates
 
 
