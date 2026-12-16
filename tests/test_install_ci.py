@@ -19,11 +19,14 @@ from llm_wiki_cli.services import ci_installer
 from llm_wiki_cli.services.ci_installer import (
     CHECKOUT_ACTION_REF,
     DOCUMENTATION_WORKFLOW_PATH,
+    DRIFT_PROVIDER_REF,
+    DRIFT_WORKFLOW_PATH,
     InstallCiError,
     MANAGED_WORKFLOW_PATH,
     WIKI_INTEGRITY_ACTION,
     WIKI_CANDIDATE_ACTION,
     install_ci_workflow,
+    install_drift_ci_workflow,
     is_unmodified_managed_workflow,
     normalize_action_ref,
     render_managed_workflow,
@@ -760,6 +763,175 @@ def test_cli_help_exposes_only_default_source_selection_discovery(
     assert "--dry-run" in help_text
     assert "--force" in help_text
     assert "--source-selection" not in help_text
+
+
+def test_drift_profile_installs_the_reviewed_caller_and_preserves_integrity(tmp_path):
+    root = _managed_project(tmp_path)
+    install_ci_workflow(action_ref=ACTION_REF, project_root=root)
+    integrity = root / MANAGED_WORKFLOW_PATH
+    original_integrity = integrity.read_bytes()
+    install = partial(
+        install_drift_ci_workflow, action_ref=DRIFT_PROVIDER_REF.upper(), project_root=root
+    )
+    target = root / DRIFT_WORKFLOW_PATH
+
+    preview = install(dry_run=True)
+    assert preview.operation == "create" and not preview.changed
+    assert not target.exists()
+    assert install().changed
+    installed = target.read_bytes()
+    assert is_unmodified_managed_workflow(installed, workflow_path=DRIFT_WORKFLOW_PATH)
+    assert not is_unmodified_managed_workflow(installed, workflow_path=MANAGED_WORKFLOW_PATH)
+    _, body = installed.decode().split("\n\n", 1)
+    caller_template = Path(__file__).resolve().parents[1] / (
+        "integrations/wiki-integrity/drift/caller.yml.in"
+    )
+    assert body == caller_template.read_text(encoding="utf-8").replace(
+        "__PROVIDER_SHA__", DRIFT_PROVIDER_REF
+    )
+    workflow = yaml.safe_load(body)
+    assert workflow["jobs"]["drift"]["name"] == "LLM Wiki drift"
+    assert workflow["permissions"] == workflow["jobs"]["drift"]["permissions"] == {
+        "contents": "read"
+    }
+    assert install().operation == "unchanged"
+    assert target.read_bytes() == installed
+
+    edited = installed + b"# Consumer adjustment\n"
+    target.write_bytes(edited)
+    with pytest.raises(InstallCiError, match="local edits or another workflow"):
+        install()
+    assert target.read_bytes() == edited
+    assert integrity.read_bytes() == original_integrity
+
+
+def test_drift_cli_previews_a_root_change_and_validates_disappeared_roots(
+    tmp_path, monkeypatch, capsys
+):
+    source = "source tree 🧪"
+    wiki = "project docs/wiki"
+    root = _managed_project(tmp_path, src_dir=source, wiki_dir=wiki)
+    default_wiki = root / "docs/llm_wiki"
+    default_wiki.mkdir(parents=True)
+    SyncManifest().save(default_wiki)
+    install_drift_ci_workflow(action_ref=DRIFT_PROVIDER_REF, project_root=root)
+    target = root / DRIFT_WORKFLOW_PATH
+    original = target.read_bytes()
+    monkeypatch.chdir(root)
+    args = [
+        "llm-wiki",
+        "install-ci",
+        "--profile",
+        "drift",
+        "--action-ref",
+        DRIFT_PROVIDER_REF,
+        "--src-dir",
+        source,
+        "--wiki-dir",
+        wiki,
+    ]
+    monkeypatch.setattr(sys, "argv", args + ["--dry-run"])
+
+    cli.main()
+
+    output = capsys.readouterr().out
+    assert "Would update LLM Wiki drift workflow" in output
+    assert f"--src-dir {source!r} and --wiki-dir {wiki!r}" in output
+    assert DRIFT_PROVIDER_REF in output
+    assert "advisory and reports incomplete" in output
+    assert "protected workflow definition targeting main" in output
+    assert target.read_bytes() == original
+
+    monkeypatch.setattr(sys, "argv", args)
+    cli.main()
+    assert "Updated LLM Wiki drift workflow" in capsys.readouterr().out
+    updated = target.read_bytes()
+    step = yaml.safe_load(updated)["jobs"]["drift"]["steps"][0]
+    assert step["with"]["src-dir"] == source
+    assert step["with"]["wiki-dir"] == wiki
+
+    (root / source).rmdir()
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+    assert exc_info.value.code == 1
+    assert "--src-dir does not name an existing directory" in capsys.readouterr().err
+    assert target.read_bytes() == updated
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"action_ref": "a" * 40}, f"Unsupported --action-ref.*{DRIFT_PROVIDER_REF}"),
+        ({"action_ref": "main"}, "exactly 40 hexadecimal"),
+        ({"src_dir": ".git/objects"}, "must stay outside Git metadata"),
+        ({"wiki_dir": "docs/${{ github.ref }}"}, "GitHub Actions expression"),
+        ({"wiki_dir": "Docs/llm_wiki"}, "--wiki-dir is not an exact portable path"),
+    ],
+)
+def test_drift_rejects_unsupported_inputs_without_creating_workflow_paths(
+    tmp_path, overrides, message
+):
+    root = _managed_project(tmp_path)
+    options = {"action_ref": DRIFT_PROVIDER_REF, "project_root": root, **overrides}
+    with pytest.raises(InstallCiError, match=message):
+        install_drift_ci_workflow(**options)
+    assert not (root / ".github").exists()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"name: my workflow\n", render_managed_workflow(action_ref=ACTION_REF)],
+)
+def test_drift_refuses_collisions_and_force(tmp_path, monkeypatch, capsys, content):
+    root = _managed_project(tmp_path)
+    target = root / DRIFT_WORKFLOW_PATH
+    target.parent.mkdir(parents=True)
+    target.write_bytes(content)
+    monkeypatch.chdir(root)
+    args = ["llm-wiki", "install-ci", "--profile", "drift", "--action-ref", DRIFT_PROVIDER_REF]
+
+    for flags, message in (
+        (["--dry-run"], "local edits or another workflow"),
+        (["--force"], "Remove --force for the drift profile"),
+    ):
+        monkeypatch.setattr(sys, "argv", args + flags)
+        with pytest.raises(SystemExit) as exc_info:
+            cli.main()
+        assert exc_info.value.code == 1
+        assert message in capsys.readouterr().err
+        assert target.read_bytes() == content
+
+
+def test_drift_uninstall_preserves_edits_and_removes_unmodified_workflow(
+    tmp_path, monkeypatch, capsys
+):
+    root = _managed_project(tmp_path)
+    install_drift_ci_workflow(action_ref=DRIFT_PROVIDER_REF, project_root=root)
+    target = root / DRIFT_WORKFLOW_PATH
+    original = target.read_bytes()
+    edited = original + b"# local edit\n"
+    target.write_bytes(edited)
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(
+        "builtins.input", lambda _: pytest.fail("preserved workflows require no confirmation")
+    )
+    args = types.SimpleNamespace(wiki_dir="docs/llm_wiki", remove_wiki=False, dry_run=False)
+
+    uninstall_cmd.run(args)
+
+    assert f"SKIP {DRIFT_WORKFLOW_PATH.as_posix()}" in capsys.readouterr().out
+    assert target.read_bytes() == edited
+    target.write_bytes(original)
+    args.dry_run = True
+
+    uninstall_cmd.run(args)
+
+    assert f"WOULD REMOVE: {DRIFT_WORKFLOW_PATH.as_posix()}" in capsys.readouterr().out
+    assert target.read_bytes() == original
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    args.dry_run = False
+    uninstall_cmd.run(args)
+    assert not target.exists()
 
 
 def test_uninstall_dry_run_counts_then_removes_unmodified_managed_workflow(

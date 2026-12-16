@@ -1,0 +1,59 @@
+# _PrivateHost
+
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:371`
+**Kind:** Class
+**Bases:** `NoProcessHost`
+**Module:** [drift_snapshots](../modules/drift_snapshots.md)
+
+## Description
+
+_Auto-generated from `_PrivateHost` in `src/llm_wiki_cli/services/drift_snapshots.py`._
+
+## Attributes
+
+*No annotated attributes found.*
+
+## Methods
+
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `__init__` | `(work: Path, env: dict[str, str])` | — | — |
+| `environ` | `() -> Mapping[str, str]` | `@property` | — |
+| `cwd` | `() -> Path` | — | — |
+
+## Relationships
+
+<!-- Auto-generated relationship summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["_PrivateHost (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n1["NoProcessHost (src/llm_wiki_engine/host.py)"]
+    n2["_ExtractorHost (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n3["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n0 --> n1
+    n2 --> n0
+    n3 --> n0
+    click n0 "../modules/drift_snapshots.md"
+    click n1 "../modules/host.md"
+    click n2 "../modules/drift_snapshots.md"
+    click n3 "../modules/drift_snapshots.md"
+```
+
+### Summary
+
+| Module | Methods | Attributes |
+|---|---:|---|
+| [drift_snapshots](../modules/drift_snapshots.md) | 3 | — |
+
+### Structure
+
+| Kind | Entity | Module |
+|---|---|---|
+| Base | `NoProcessHost` | [host](../modules/host.md) |
+| Subclass | `_ExtractorHost` | [drift_snapshots](../modules/drift_snapshots.md) |
+
+### References
+
+| Reference | Kind | Source | Call sites |
+|---|---|---|---:|
+| `open_drift_snapshots` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |

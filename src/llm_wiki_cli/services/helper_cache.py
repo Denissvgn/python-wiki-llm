@@ -82,6 +82,10 @@ def cache_roots(src_dir: str | Path = ".", cache_dir: str | None = None) -> tupl
     """Keep explicit/environment scope authoritative; otherwise reuse legacy data."""
     from .helper_runtime import current_helper_operation
     operation = current_helper_operation()
+    if operation is not None and operation.prepared_source is not None:
+        if cache_dir is not None or Path(os.path.abspath(src_dir)) != operation.prepared_source:
+            raise ValueError("prepared helper cache scope changed during analysis")
+        return tuple(sorted({handle.cache_root for handle in operation.handles.values()}))
     if cache_dir is None and operation is not None:
         cache_dir = operation.cache_dir
     configured = cache_dir or os.environ.get(helpers.ENV_CACHE_DIR)
@@ -95,6 +99,10 @@ def cache_roots(src_dir: str | Path = ".", cache_dir: str | None = None) -> tupl
 
 
 def preparation_cache_root(src_dir: str | Path = ".", cache_dir: str | None = None) -> Path:
+    from .helper_runtime import current_helper_operation
+    operation = current_helper_operation()
+    if operation is not None and operation.prepared_source is not None:
+        raise ValueError("prepared-only analysis cannot install helpers")
     roots = cache_roots(src_dir, cache_dir)
     return roots[0] if cache_dir or os.environ.get(helpers.ENV_CACHE_DIR) else roots[-1]
 
@@ -317,9 +325,15 @@ def lookup_helper(language: str, src_dir: str | Path = ".", cache_dir: str | Non
     """Inspect valid existing project/shared artifacts without writes or builds."""
     if language not in helpers.SUPPORTED_HELPERS:
         raise ValueError("Unsupported helper language: " + language)
-    from .helper_runtime import current_helper_operation
+    from .helper_runtime import current_helper_operation, pinned_helper
     operation = current_helper_operation()
     if operation is not None and operation.missing_scope(src_dir, language) is not None:
+        return None
+    if operation is not None and operation.prepared_source is not None:
+        roots = cache_roots(src_dir, cache_dir)
+        handle = pinned_helper(language, source_root=src_dir)
+        if handle is not None and handle.cache_root in roots and validate_handle(handle):
+            return handle
         return None
     fallback = None
     node_identity = None

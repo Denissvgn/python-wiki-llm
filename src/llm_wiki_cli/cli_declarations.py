@@ -695,7 +695,7 @@ def _add_ci_check_command(subparsers):
 def _add_install_ci_command(subparsers):
     install_ci_parser = subparsers.add_parser(
         "install-ci",
-        help="Install a portable integrity or documentation workflow",
+        help="Install a portable integrity, documentation, or drift workflow",
     )
     install_ci_parser.add_argument(
         "--action-ref",
@@ -704,14 +704,14 @@ def _add_install_ci_command(subparsers):
         help=(
             "Immutable 40-hex commit containing the selected reusable action "
             "(a v4-capable action for integrity); "
-            "SHA spelling checked offline"
+            "SHA spelling checked offline. Drift requires its reviewed provider commit."
         ),
     )
     install_ci_parser.add_argument(
         "--profile",
-        choices=("integrity", "documentation"),
+        choices=("integrity", "documentation", "drift"),
         default="integrity",
-        help="Select the managed workflow (default: integrity)",
+        help="Select the managed workflow (default: integrity). The drift profile is advisory and reports incomplete.",
     )
     install_ci_parser.add_argument(
         "--src-dir",
@@ -730,7 +730,7 @@ def _add_install_ci_command(subparsers):
     install_ci_parser.add_argument(
         "--force",
         action="store_true",
-        help="Replace a workflow not recognized as unmodified llm-wiki output",
+        help="Replace a workflow not recognized as unmodified llm-wiki output (integrity and documentation only)",
     )
     docs_ci = install_ci_parser.add_argument_group("documentation profile")
     docs_ci.add_argument(

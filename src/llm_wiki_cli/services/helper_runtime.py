@@ -101,6 +101,7 @@ class HelperOperation:
     _handles: dict[str, PreparedHelperHandle] = field(default_factory=dict, repr=False, compare=False)
     _source_roots: dict[tuple[Path, str], Path] = field(default_factory=dict, repr=False, compare=False)
     _missing: dict[tuple[Path, str], tuple[Path, ...]] = field(default_factory=dict, repr=False, compare=False)
+    prepared_source: Path | None = field(default=None, repr=False)
 
     def missing_scope(self, source_root: str | Path, language: str) -> tuple[Path, ...] | None:
         return self._missing.get((_absolute(source_root), language))
@@ -115,6 +116,10 @@ class HelperOperation:
 
     def bind(self, handle: PreparedHelperHandle, *, source_root: str | Path | None = None) -> None:
         previous = self._handles.get(handle.language)
+        if self.prepared_source is not None and (
+            previous != handle or source_root is None or _absolute(source_root) != self.prepared_source
+        ):
+            raise ValueError("cannot change the prepared helper set or its source root")
         if previous is not None and previous != handle:
             raise ValueError("a helper cannot be rebound during one analysis operation")
         if source_root is not None:
@@ -220,11 +225,44 @@ def helper_operation(
             and parent.cache_dir == cache and parent.progress is reporter):
         yield parent
         return
+    if parent is not None and parent.prepared_source is not None:
+        raise ValueError("cannot replace a prepared-only helper operation")
     operation = HelperOperation(selected, cache, reporter, configured)
     if not fresh and parent is not None and parent.cache_dir == cache:
         operation._handles.update(parent._handles)
         operation._source_roots.update(parent._source_roots)
         operation._missing.update(parent._missing)
+    token = _OPERATION.set(operation)
+    try:
+        yield operation
+    finally:
+        _OPERATION.reset(token)
+
+
+@contextmanager
+def prepared_helper_operation(
+    source_root: str | Path, handles: Iterable[PreparedHelperHandle],
+) -> Iterator[HelperOperation]:
+    """Use only the supplied per-language bindings for one trusted static read.
+
+    The caller selects the trusted artifacts. Consumers still validate the
+    selected receipts and bytes. Neither a missing pin nor an invalid artifact
+    authorizes searching other stores or preparing a replacement.
+    """
+    parent = _OPERATION.get()
+    if parent is not None and parent.prepared_source is not None:
+        raise ValueError("cannot replace a prepared-only helper operation")
+    source = _absolute(source_root)
+    selected = {}
+    for handle in handles:
+        if handle.language in selected:
+            raise ValueError("duplicate prepared helper language")
+        selected[handle.language] = handle
+    operation = HelperOperation(
+        "never", _configuration=_CONFIGURATION.get(), prepared_source=source,
+        _handles=selected,
+        _source_roots={(source, language): handle.cache_root for language, handle in selected.items()},
+    )
     token = _OPERATION.set(operation)
     try:
         yield operation

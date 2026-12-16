@@ -10,6 +10,7 @@ from typing import Any, cast
 import pytest
 
 from llm_wiki_cli.config import EXTRACTOR_REGISTRY
+from llm_wiki_cli.services import helper_cache
 from llm_wiki_cli.services import helper_runtime as runtime
 from llm_wiki_cli.services.source_snapshot import build_source_snapshot
 
@@ -183,6 +184,50 @@ def test_binding_is_stable_and_source_language_specific(tmp_path):
         with pytest.raises(ValueError, match="cannot be rebound"):
             runtime.bind_helper(handle(tmp_path, key="second"))
         assert runtime.pinned_helper("typescript") is ts
+
+
+def test_prepared_operation_is_closed_to_other_roots_languages_and_preparation(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    ts = handle(tmp_path, cache=tmp_path / "legacy")
+    go = handle(tmp_path, "go", cache=tmp_path / "shared")
+    monkeypatch.setenv("LLM_WIKI_CACHE_DIR", str(tmp_path / "ambient"))
+    monkeypatch.setattr(helper_cache, "_legacy_handle", lambda *args: pytest.fail("unexpected lookup"))
+    monkeypatch.setattr(helper_cache, "validate_handle", lambda item: item is ts)
+    with runtime.helper_operation("auto", cache_dir=tmp_path / "outer") as parent:
+        previous = helper_cache.cache_roots(source)
+        with runtime.prepared_helper_operation(source, [ts, go]) as operation:
+            assert operation.policy == "never" and operation.cache_dir is None
+            assert set(helper_cache.cache_roots(source)) == {ts.cache_root, go.cache_root}
+            assert runtime.operation_cache_root(source, "typescript") == ts.cache_root
+            assert runtime.operation_cache_root(source, "go") == go.cache_root
+            assert helper_cache.lookup_helper("typescript", source) is ts
+            assert helper_cache.lookup_helper("go", source) is None  # invalid pin
+            assert helper_cache.lookup_helper("rust", source) is None  # missing pin
+            with runtime.helper_operation() as nested:
+                assert nested is operation
+            with pytest.raises(ValueError, match="cache scope"):
+                helper_cache.cache_roots(source, str(tmp_path / "override"))
+            with pytest.raises(ValueError, match="cache scope"):
+                helper_cache.cache_roots(tmp_path / "other")
+            with pytest.raises(ValueError, match="cannot install"):
+                helper_cache.preparation_cache_root(source)
+            with pytest.raises(ValueError, match="cannot change"):
+                runtime.bind_helper(handle(tmp_path, "rust"), source_root=source)
+            with pytest.raises(ValueError, match="cannot replace"):
+                with runtime.helper_operation("never", fresh=True):
+                    pytest.fail("cannot discard the prepared scope")
+            with pytest.raises(ValueError, match="cannot replace"):
+                with runtime.prepared_helper_operation(source, []):
+                    pytest.fail("cannot discard the prepared scope")
+        assert runtime.current_helper_operation() is parent
+        assert helper_cache.cache_roots(source) == previous
+        assert runtime.pinned_helper("typescript") is None
+    with runtime.prepared_helper_operation(source, []):
+        assert helper_cache.cache_roots(source) == ()
+        assert helper_cache.lookup_helper("go", source) is None
+    with pytest.raises(ValueError, match="duplicate"):
+        with runtime.prepared_helper_operation(source, [ts, ts]):
+            pytest.fail("duplicate helper accepted")
 
 
 def write(root, name, text="fixture"):

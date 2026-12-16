@@ -126,3 +126,44 @@ def test_redact_credentials_does_not_claim_ordinary_status_text_is_secret():
     source = "The API key is configured but unavailable to this process."
 
     assert redact_credentials(source) == (source, 0)
+
+
+@pytest.mark.parametrize("prefix", ["", "…β(", "abc +123.", "<9", "句。", "123", "++"])
+def test_uri_redaction_preserves_surrounding_text(prefix):
+    source = f"{prefix}https://opaque-userinfo@example.invalid/private"
+    assert redact_credentials(source) == (
+        f"{prefix}https://[REDACTED:credential]@example.invalid/private", 1,
+    )
+
+
+def test_long_benign_text_and_late_uri():
+    prefix = "A" * 131_072
+    assert redact_credentials(prefix) == (prefix, 0)
+    assert redact_credentials(prefix + " https://opaque@host") == (
+        prefix + " https://[REDACTED:credential]@host", 1,
+    )
+
+
+def test_long_colon_text_without_uri_userinfo_keeps_later_credential_redaction():
+    prefix = "https://x" + ":" * 131_072
+    source = prefix + " https://opaque:part:extra@host"
+    assert redact_credentials(source) == (
+        prefix + " https://[REDACTED:credential]@host", 1,
+    )
+
+
+@pytest.mark.parametrize("prefix, wrapper", [("password=", ""), ("password is ", '"')])
+def test_long_credential_value_is_removed_in_full(prefix, wrapper):
+    secret = ("a" if not wrapper else "a ") * 6000 + "suffix"
+    source = f"{prefix}{wrapper}{secret}{wrapper}"
+    assert redact_credentials(source) == (
+        f"{prefix}{wrapper}[REDACTED:credential]{wrapper}", 1,
+    )
+
+
+def test_redacted_uri_user_does_not_expose_password():
+    source = "https://ghp_abcdefghijklmnopqrstuvwxyz:password-value@host"
+    redacted, count = redact_credentials(source)
+    assert redacted == "https://[REDACTED:credential]@host"
+    assert count == 2
+    assert redact_credentials(redacted) == (redacted, 0)

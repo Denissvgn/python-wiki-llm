@@ -1,0 +1,672 @@
+"""Private, cold source inventories for pinned Git endpoints.
+
+The caller supplies the accepted revision and any trusted, previously prepared
+helper handles. Nothing in either endpoint grants execution authority. Paths in
+the returned inventories and trees are valid only inside the context manager.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+
+import llm_wiki_cli
+import llm_wiki_engine
+from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
+from llm_wiki_engine.host import HostCapabilityError, NoProcessHost, current_host, using_host
+from llm_wiki_engine.progress import with_progress
+from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH
+from llm_wiki_engine.validation import portable_path_key
+
+from . import analysis_capture
+from .change_selection import GitRangeSelection, _DEPRECATED_FSYNC_WARNING, _safe_diff_path
+from .domain_pack import CODE_DOCS_PACK, using_pack
+from .extraction_service import InventoryRequest, InventoryResult, get_inventory_result
+from .extractor_registry import EXTRACTOR_REGISTRY
+from .helper_cache import _executable_identity, validate_handle
+from .helper_runtime import (
+    PreparedHelperHandle,
+    helper_operation,
+    helper_policy,
+    prepared_helper_operation,
+    required_helper_languages,
+)
+from .source_snapshot import (
+    SourceSnapshot,
+    build_source_snapshot,
+    source_snapshot_matches_current_files,
+)
+
+
+class DriftSnapshotError(ValueError):
+    """Missing, unsafe or unverifiable input. No comparison can be certified."""
+
+    exit_code = 2
+
+
+@dataclass(frozen=True)
+class DriftSource:
+    snapshot: SourceSnapshot
+    inventory: InventoryResult
+
+
+@dataclass(frozen=True)
+class DriftEndpoint:
+    sha: str
+    root: Path  # Complete repository, including out-of-scope files and wiki.
+    source_present: bool
+    accepted: DriftSource  # Endpoint sources under accepted selection controls.
+    proposed: DriftSource  # Same sources under this endpoint's own controls.
+    changed_controls: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class DriftSnapshots:
+    base: DriftEndpoint
+    head: DriftEndpoint
+    policy_sha: str
+    policy: Mapping[str, bytes]
+    policy_digest: str
+    provider: str
+    helpers: Mapping[str, str]
+
+
+# Cold materialization admission, per commit. Never truncate the inventory.
+_MAX_ENTRIES = 100_000
+_MAX_BYTES = 1 << 30
+_MAX_OBJECT_BYTES = 128 << 20
+_BATCH_BYTES = 8 << 20
+_OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+
+
+def _environment(work: Path) -> dict[str, str]:
+    home, temp = work / "home", work / "tmp"
+    home.mkdir()
+    temp.mkdir()
+    env = {
+        "HOME": str(home), "USERPROFILE": str(home), "XDG_CACHE_HOME": str(home / "cache"),
+        "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp), "LC_ALL": "C",
+    }
+    if os.name == "nt":
+        env["SYSTEMROOT"] = current_host().environ["SYSTEMROOT"]
+    return env
+
+
+class _Objects:
+    """Read raw typed objects, verifying the hash chain from commit to bytes."""
+
+    def __init__(self, repository: Path, work: Path, env: dict[str, str], sha: str, host):
+        self.host = host
+        git = shutil.which("git", path=self.host.environ.get("PATH", os.defpath))
+        if not git or Path(git).resolve().is_relative_to(repository):
+            raise DriftSnapshotError("Git must be available outside the target repository")
+        self.git = str(Path(git).resolve())
+        self.env = dict(
+            env, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+            GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
+        )
+        self.directory = work / "objects-reader"
+        self.directory.mkdir()
+        # Resolve linked worktrees and bare repositories once. Object reads use
+        # only this database, with no repository refs, hooks or promisor remotes.
+        metadata = repository / ".git"
+        git_dir = metadata if metadata.exists() else repository
+        lines = self._git(
+            f"--git-dir={git_dir}", "rev-parse", "--show-object-format",
+            "--path-format=absolute", "--git-path", "objects",
+        ).splitlines()
+        self.algorithm = "sha1" if len(sha) == 40 else "sha256"
+        if len(lines) != 2 or lines[0] != self.algorithm.encode():
+            raise DriftSnapshotError("Unavailable or incompatible Git object database")
+        objects = Path(os.fsdecode(lines[1]))
+        if not objects.is_absolute() or not objects.is_dir():
+            raise DriftSnapshotError("Missing Git object database")
+        self.env.update(GIT_DIR=str(self.directory), GIT_OBJECT_DIRECTORY=str(objects))
+        (self.directory / "refs").mkdir()
+        (self.directory / "HEAD").write_text("ref: refs/heads/unused\n", encoding="ascii")
+        if self.algorithm == "sha256":
+            (self.directory / "config").write_text(
+                "[core]\nrepositoryformatversion = 1\n[extensions]\nobjectformat = sha256\n",
+                encoding="ascii",
+            )
+
+    def _git(self, *args: str, data: bytes = b"") -> bytes:
+        result = self.host.run(
+            [self.git, "--no-pager", "--no-replace-objects", "-c", "core.fsmonitor=false",
+             "-c", f"core.hooksPath={os.devnull}", *args],
+            cwd=self.directory, env=self.env.copy(), input=data, capture_output=True,
+            check=True, timeout=30,
+        )
+        if set(result.stderr.splitlines()) - {_DEPRECATED_FSYNC_WARNING}:
+            raise DriftSnapshotError("Git reported a diagnostic while reading snapshot inputs")
+        return result.stdout
+
+    def _batch(self, option: str, ids: list[str]) -> bytes:
+        data = ("\n".join(ids) + "\n").encode("ascii")
+        return self._git("cat-file", option, data=data)
+
+    def read(self, kind: str, ids: list[str]) -> Iterator[bytes]:
+        if not ids:
+            return
+        headers = self._batch("--batch-check", ids).splitlines()
+        if len(headers) != len(ids):
+            raise DriftSnapshotError("Incomplete Git object list")
+        sizes = []
+        for oid, header in zip(ids, headers):
+            prefix = f"{oid} {kind} ".encode("ascii")
+            size = header.removeprefix(prefix)
+            if not header.startswith(prefix) or not size.isdigit():
+                raise DriftSnapshotError(f"Missing or invalid Git {kind}")
+            sizes.append(int(size))
+        self.remaining -= sum(sizes)
+        if self.remaining < 0 or max(sizes) > _MAX_OBJECT_BYTES:
+            raise DriftSnapshotError("Snapshot exceeds Git object byte budget")
+        start = 0
+        while start < len(ids):
+            end, total = start + 1, sizes[start]
+            while end < len(ids) and total + sizes[end] <= _BATCH_BYTES:
+                total += sizes[end]
+                end += 1
+            raw = self._batch("--batch", ids[start:end])
+            position = 0
+            for index in range(start, end):
+                header = headers[index] + b"\n"
+                if not raw.startswith(header, position):
+                    raise DriftSnapshotError("Git object header changed")
+                position += len(header)
+                content = raw[position:position + sizes[index]]
+                position += sizes[index]
+                digest = hashlib.new(self.algorithm, f"{kind} {len(content)}\0".encode())
+                digest.update(content)
+                if digest.hexdigest() != ids[index] or raw[position:position + 1] != b"\n":
+                    raise DriftSnapshotError("Git object failed identity verification")
+                position += 1
+                yield content
+            if position != len(raw):
+                raise DriftSnapshotError("Unexpected trailing Git object data")
+            start = end
+
+    def tree(self, sha: str) -> dict[str, str]:
+        self.remaining = _MAX_BYTES
+        commit, = self.read("commit", [sha])
+        tree = commit.partition(b"\n")[0].removeprefix(b"tree ").decode("ascii")
+        if not commit.startswith(b"tree ") or not _OID.fullmatch(tree) or len(tree) != len(sha):
+            raise DriftSnapshotError("Invalid Git commit tree")
+        files = {}
+        pending = {"": tree}
+        count = 0
+        while pending:
+            level, pending = pending, {}
+            for prefix, raw in zip(level, self.read("tree", list(level.values())), strict=True):
+                offset = 0
+                seen = set()
+                while offset < len(raw):
+                    count += 1
+                    if count > _MAX_ENTRIES:
+                        raise DriftSnapshotError("Snapshot exceeds Git tree entry budget")
+                    separator = raw.index(b"\0", offset)
+                    mode, _, name = raw[offset:separator].partition(b" ")
+                    offset = separator + 1 + len(sha) // 2
+                    oid = raw[separator + 1:offset].hex()
+                    component = name.decode("utf-8")
+                    path = _safe_diff_path(prefix + component)
+                    key = portable_path_key(path)
+                    if b"/" in name or key in seen or offset > len(raw):
+                        raise DriftSnapshotError("Unsafe or colliding Git tree entry")
+                    if portable_path_key(component) == ".gitignore" and component != ".gitignore":
+                        raise DriftSnapshotError("Ambiguous ignore control spelling")
+                    seen.add(key)
+                    if mode == b"40000":
+                        pending[path + "/"] = oid
+                    elif mode in (b"100644", b"100755"):
+                        files[path] = oid
+                    else:
+                        raise DriftSnapshotError("Snapshot contains a link, submodule or unknown mode")
+        return files
+
+
+def _write(root: Path, path: str, data: bytes) -> None:
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as stream:
+        stream.write(data)
+    target.chmod(0o400)
+
+
+def _verify_tree(root: Path, files: dict[str, str]) -> None:
+    """Check all regular files, including wiki, manifests and ignored paths."""
+    seen = set()
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        if not stat.S_ISDIR(directory.lstat().st_mode):
+            raise DriftSnapshotError("Materialized tree directory changed")
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(path)
+                    continue
+                relative = path.relative_to(root).as_posix()
+                oid = files.get(relative)
+                if oid is None or not entry.is_file(follow_symlinks=False):
+                    raise DriftSnapshotError("Unexpected materialized entry")
+                metadata = entry.stat(follow_symlinks=False)
+                algorithm = "sha1" if len(oid) == 40 else "sha256"
+                digest = hashlib.new(algorithm, f"blob {metadata.st_size}\0".encode())
+                with path.open("rb") as stream:
+                    hashlib.file_digest(stream, lambda: digest)
+                if digest.hexdigest() != oid:
+                    raise DriftSnapshotError("Materialized blob changed")
+                seen.add(relative)
+    if seen != files.keys():
+        raise DriftSnapshotError("Incomplete materialized tree")
+
+
+@dataclass(frozen=True)
+class _Trees:
+    sha: str
+    root: Path
+    source_present: bool
+    accepted: SourceSnapshot
+    proposed: SourceSnapshot
+    changed_controls: tuple[str, ...]
+
+
+def _control(path: str, prefix: str, selection_path: str) -> bool:
+    return path.startswith(prefix) and (
+        path == prefix + selection_path or path.rsplit("/", 1)[-1] == ".gitignore"
+    )
+
+
+def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dict[str, str]]:
+    # A selected source can resolve imports elsewhere in the same commit.
+    # Substitute only controls and admit the complete combined tree separately.
+    overlay = root.with_name(root.name + "-accepted")
+    overlay.mkdir()
+    effective = {path: oid for path, oid in files.items() if path not in controls}
+    effective.update({path: policy_ids[path] for path in controls.intersection(policy)})
+    entries = {}
+    remaining = _MAX_BYTES
+    for path in effective:
+        entry = path
+        while entry:
+            key = portable_path_key(entry)
+            if key in entries:
+                if entries[key] != entry:
+                    raise DriftSnapshotError("Colliding accepted tree entry")
+                break
+            entries[key] = entry
+            if len(entries) > _MAX_ENTRIES:
+                raise DriftSnapshotError("Accepted tree exceeds entry budget")
+            entry = entry.rpartition("/")[0]
+        data = policy[path] if path in controls else (root / path).read_bytes()
+        remaining -= len(data)
+        if remaining < 0:
+            raise DriftSnapshotError("Accepted tree exceeds byte budget")
+        _write(overlay, path, data)
+    _verify_tree(overlay, effective)
+    return overlay, effective
+
+
+def _endpoint(
+    objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str | None,
+    policy: Mapping[str, bytes], policy_ids: Mapping[str, str],
+    trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...],
+) -> _Trees:
+    files = objects.tree(sha)
+    prefix = "" if source_root == "." else source_root + "/"
+    selection = source_selection or SOURCE_SELECTION_PATH
+    controls = {path for path in files.keys() | policy.keys() if _control(path, prefix, selection)}
+    changed = tuple(sorted(
+        path for path in controls | policy.keys() if files.get(path) != policy_ids.get(path)
+    ))
+    root.mkdir()
+    for path, data in zip(files, objects.read("blob", list(files.values())), strict=True):
+        _write(root, path, data)
+    trees[root] = files
+    _verify_tree(root, files)
+    source = root / source_root
+    present = any(path.startswith(prefix) for path in files) or source_root == "."
+    if present != source.is_dir() or source.is_file():
+        raise DriftSnapshotError("Source root is not an exact Git directory")
+    if not present:
+        # The complete verified tree proves a whole-root addition or deletion.
+        # Applying an accepted control here would fabricate a source directory.
+        empty = build_source_snapshot(source, include_tests=include_tests)
+        return _Trees(sha, root, False, empty, empty, changed)
+
+    def snapshot(directory: Path) -> SourceSnapshot:
+        captured = build_source_snapshot(
+            directory / source_root, source_selection=source_selection, include_tests=include_tests,
+            coherent=True, max_files=_MAX_ENTRIES, max_bytes=_MAX_BYTES,
+        )
+        required = set(captured.all_source_paths) | captured.captured_gitignore_paths
+        for inputs in (captured.package_markers, captured.compose_candidates,
+                       captured.dockerfile_candidates, captured.yaml_candidates):
+            required.update(item.rel_path for item in inputs)
+        if not required.issubset(captured.captured_content_hashes):
+            raise DriftSnapshotError("Missing selected source or control commitment")
+        return captured
+
+    proposed = snapshot(root)
+    accepted = proposed
+    if controls.intersection(changed):
+        overlay, effective = _accepted_tree(root, files, controls, policy, policy_ids)
+        trees[overlay] = effective
+        accepted = snapshot(overlay)
+    return _Trees(sha, root, present, accepted, proposed, changed)
+
+
+class _PrivateHost(NoProcessHost):
+    def __init__(self, work: Path, env: dict[str, str]):
+        super().__init__()
+        self.work = work
+        self.environment = MappingProxyType(env)
+
+    @property
+    def environ(self) -> Mapping[str, str]:
+        return self.environment
+
+    def cwd(self) -> Path:
+        return self.work
+
+
+def _runtime_stamp(path: Path) -> tuple:
+    resolved = path.resolve(strict=True)
+    info = resolved.stat()
+    return (resolved, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+@dataclass(frozen=True)
+class _NodeRuntime:
+    executable: Path
+    stamp: tuple
+    digest: str
+
+    @classmethod
+    def capture(cls, executable: Path) -> _NodeRuntime:
+        stamp = _runtime_stamp(executable)
+        identity = _executable_identity({"node": str(executable)})["node"]
+        if stamp != _runtime_stamp(executable) or identity["path"] != str(stamp[0]):
+            raise DriftSnapshotError("Node executable changed during capture")
+        return cls(executable, stamp, "sha256:" + identity["sha256"])
+
+
+class _ExtractorHost(_PrivateHost):
+    """Grant only the prepared extractors for the current source root."""
+
+    def __init__(self, work, env, host, handles, source, tree, node_runtime: _NodeRuntime | None):
+        super().__init__(work, env)
+        self.host = host
+        self.source = str(source)
+        self.tree = tree
+        self.handles = handles
+        self.node_runtime = node_runtime
+
+    def run(self, args, **options):
+        for handle in self.handles:
+            if handle.language == "typescript":
+                node = handle.runtime_executables["node"]
+                if self.node_runtime is None or self.node_runtime.stamp != _runtime_stamp(Path(node)):
+                    raise DriftSnapshotError("Node executable changed before extraction")
+                prefix = [node, str(handle.root / "extract.js")]
+                probe = args == [node, "--version"]
+            else:
+                prefix = [str(handle.path)]
+                probe = False
+            prefix += ["--src-dir", self.source]
+            if probe or args[:len(prefix)] == prefix:
+                if options.get("shell") or options.get("executable") or not validate_handle(handle):
+                    break
+                if handle.language == "typescript" and not probe:
+                    # Restrict compiler dependency resolution to this verified
+                    # commit view and this prepared helper, including its libraries.
+                    roots = (self.tree, handle.root)
+                    if any("*" in str(path) for path in roots):
+                        raise DriftSnapshotError("Wildcard in Node read permission root")
+                    args = [args[0], "--permission", *(f"--allow-fs-read={path}" for path in roots),
+                            *args[1:]]
+                options.update(cwd=self.work, env=dict(self.environ))
+                return self.host.run(args, **options)
+        raise HostCapabilityError("Only pinned drift helpers may run")
+
+
+def _validate_providers(repository: Path) -> None:
+    cli = Path(llm_wiki_cli.__file__).resolve(strict=True).parent
+    engine = Path(llm_wiki_engine.__file__).resolve(strict=True).parent
+    if any(root.is_relative_to(repository) or repository.is_relative_to(root) for root in (cli, engine)):
+        raise DriftSnapshotError("Analysis providers must be outside the target repository")
+    # Capture can prefer an installed sibling engine. Its bytes must describe
+    # the runtime actually serving this comparison, including split installs.
+    if (cli != Path(__file__).resolve().parents[1]
+            or cli != Path(analysis_capture.__file__).resolve().parents[1]
+            or engine != analysis_capture.engine_package_root(cli).resolve(strict=True)):
+        raise DriftSnapshotError("Loaded providers differ from the analysis capture roots")
+    if analysis_capture.registry()["executors"] != EXTRACTOR_REGISTRY:
+        raise DriftSnapshotError("Unexpected built-in extractor registry")
+
+
+def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
+    if (any(path.resolve().is_relative_to(repository)
+            for path in (handle.cache_root, handle.root, handle.path))
+            or repository.is_relative_to(handle.root.resolve())
+            or str(handle.path) != handle.receipt.get("path") or not validate_handle(handle)):
+        raise DriftSnapshotError("Expected a verified prepared helper outside the repository")
+    if handle.language == "typescript":
+        node = Path(handle.runtime_executables.get("node", ""))
+        if not node.is_absolute() or node.resolve(strict=True).is_relative_to(repository):
+            raise DriftSnapshotError("Expected an independent prepared Node runtime")
+
+
+def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime) -> DriftSource:
+    operation_handles = []
+    languages = {language for language, files in snapshot.files_by_language.items() if files}
+    for language in required_helper_languages(snapshot, EXTRACTOR_REGISTRY):
+        if language not in helpers:
+            raise DriftSnapshotError(f"Missing trusted prepared {language} helper")
+        operation_handles.append(helpers[language])
+    if any("," in path for path in snapshot.language_paths("typescript")):
+        raise DriftSnapshotError("TypeScript helper cannot safely address a comma-containing path")
+    with (
+        prepared_helper_operation(snapshot.root, operation_handles),
+        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root, tree, node_runtime)),
+    ):
+        captured = analysis_capture.capture_analysis(
+            EXTRACTOR_REGISTRY, source_root=snapshot.root, languages=languages,
+        )
+        expected = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"}
+        expected.update("llm-wiki/extractor/" + language for language in languages)
+        if not expected.issubset(captured):
+            raise DriftSnapshotError("Missing trusted analysis provider")
+        for key, identity in captured.items():
+            if components.setdefault(key, identity) != identity:
+                raise DriftSnapshotError("Analysis provider changed between snapshots")
+        result = get_inventory_result(InventoryRequest(
+            src_dir=snapshot.root, source_snapshot=snapshot, include_tests=snapshot.include_tests,
+            include_plugins=False, cache_options=None,
+            deep=True, include_empty=True, capture_path_outcomes=True,
+            capture_data_effect_observations=True, capture_import_observations=True,
+        ))
+    if (result.failed or result.plugin_components or result.producer_plugin_components
+            or result.extractor_registry != EXTRACTOR_REGISTRY or result.cache_stats is not None
+            or result.source_snapshot is not snapshot or not result.analysis_components
+            or any(captured.get(key) != value for key, value in result.analysis_components.items())
+            or any(result.statuses[key].state != "ok" or result.statuses[key].message
+                   for key in languages)
+            or result.path_outcomes.keys() != set(snapshot.all_source_paths)
+            or not result.inventory.keys() <= result.path_outcomes.keys()):
+        raise DriftSnapshotError("Incomplete or inconsistent source extraction")
+    for path, row in result.path_outcomes.items():
+        state = row["extraction_state"]
+        if state not in {"extracted", "no-documentable-content"} or (
+            state == "extracted" and path not in result.inventory
+        ):
+            raise DriftSnapshotError("Incomplete source extraction for selected file")
+    return DriftSource(snapshot, result)
+
+
+def _capture(
+    repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
+    source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
+) -> tuple[DriftSnapshots, _NodeRuntime | None]:
+    _validate_providers(repository)
+    helpers = {}
+    for handle in trusted_helpers:
+        _validate_helper(handle, repository)
+        if handle.language in helpers:
+            raise DriftSnapshotError("Duplicate prepared helper")
+        helpers[handle.language] = handle
+    source_root = selection.source_root
+    prefix = "" if source_root == "." else _safe_diff_path(source_root) + "/"
+    selection_path = SOURCE_SELECTION_PATH if source_selection is None else _safe_diff_path(source_selection)
+    required = {_safe_diff_path(path) for path in policy_paths}
+    if source_selection is not None:
+        required.add(prefix + selection_path)
+    for sha in (selection.base_sha, selection.head_sha, policy_sha):
+        if (not isinstance(sha, str) or not _OID.fullmatch(sha)
+                or len(sha) != len(selection.base_sha) or not sha.strip("0")):
+            raise DriftSnapshotError("Expected full, compatible Git commit identities")
+    objects = _Objects(repository, work, env, policy_sha, host)
+    policy_ids = {
+        path: oid for path, oid in objects.tree(policy_sha).items()
+        if path in required or _control(path, prefix, selection_path)
+    }
+    if not required.issubset(policy_ids):
+        raise DriftSnapshotError("Missing required accepted policy input")
+    content = objects.read("blob", list(policy_ids.values()))
+    policy = dict(zip(policy_ids, content, strict=True))
+    digest = sha256_digest(compact_bytes({path: sha256_digest(data) for path, data in policy.items()}))
+    components = {}
+    endpoints = [
+        _endpoint(objects, sha, work / role, source_root, source_selection, policy, policy_ids,
+                  trees, include_tests)
+        for role, sha in (("base", selection.base_sha), ("head", selection.head_sha))
+    ]
+    if not any(endpoint.source_present for endpoint in endpoints):
+        raise DriftSnapshotError("Source root is absent from both Git commits")
+    node_runtime = None
+    if "typescript" in helpers and any(
+        view.files_by_language.get("typescript")
+        for endpoint in endpoints for view in (endpoint.accepted, endpoint.proposed)
+    ):
+        node_runtime = _NodeRuntime.capture(Path(helpers["typescript"].runtime_executables["node"]))
+
+    def analyze(endpoint: _Trees) -> DriftEndpoint:
+        def collect(snapshot: SourceSnapshot) -> DriftSource:
+            tree = next((root for root in trees if root / source_root == snapshot.root), None)
+            if tree is None:
+                raise DriftSnapshotError("Unbound source tree")
+            return _inventory(snapshot, tree, helpers, host, work, env, components, node_runtime)
+
+        accepted = collect(endpoint.accepted)
+        proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
+        return DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
+                             endpoint.changed_controls)
+
+    base, head = map(analyze, endpoints)
+    provider_inputs = {
+        key: [value["implementation"], value["runtime"]] for key, value in components.items()
+    }
+    if node_runtime is not None:
+        provider_inputs["runtime/node"] = [node_runtime.digest]
+    provider = sha256_digest(compact_bytes(provider_inputs))
+    fingerprints = {
+        language: handle.receipt["artifact_fingerprint"] for language, handle in helpers.items()
+        if "llm-wiki/extractor/" + language in components
+    }
+    snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
+                               MappingProxyType(fingerprints))
+    return snapshots, node_runtime
+
+
+@contextmanager
+def _checked_inputs():
+    try:
+        yield
+    except DriftSnapshotError:
+        raise
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, MemoryError,
+            subprocess.SubprocessError) as exc:
+        raise DriftSnapshotError("Cannot verify all drift snapshot inputs") from exc
+
+
+@contextmanager
+def open_drift_snapshots(
+    repository: str | Path,
+    selection: GitRangeSelection,
+    *,
+    policy_sha: str,
+    policy_paths: tuple[str, ...] = (),
+    source_selection: str | None = None,
+    include_tests: tuple[str, ...] = (),
+    trusted_helpers: tuple[PreparedHelperHandle, ...] = (),
+    scratch_parent: Path | None = None,
+) -> Iterator[DriftSnapshots]:
+    """Bind both complete endpoint trees and an independently accepted policy.
+
+    Explicit policy paths are required, repository-relative opaque inputs.
+    Selection paths are relative to the selected source root. The accepted
+    controls always come from policy_sha, even for an endpoint that edits them.
+    Use the result only after a successful context exit verifies the trees.
+    """
+    with _checked_inputs():
+        if not isinstance(selection, GitRangeSelection):
+            raise DriftSnapshotError("Expected a resolved Git range")
+        if isinstance(policy_paths, (str, bytes)) or isinstance(include_tests, (str, bytes)):
+            raise DriftSnapshotError("Expected policy paths and test languages as collections")
+        trusted_helpers = tuple(trusted_helpers)
+        include_tests = tuple(include_tests)
+        if any(not isinstance(handle, PreparedHelperHandle) for handle in trusted_helpers):
+            raise DriftSnapshotError("Expected only prepared helper handles")
+        repo = Path(repository).resolve(strict=True)
+        if scratch_parent is None:
+            scratch_parent = Path("/tmp") if os.name == "posix" else Path(tempfile.gettempdir())
+        parent = scratch_parent.resolve(strict=True)
+        if parent.is_relative_to(repo) or any(
+            parent.is_relative_to(handle.cache_root.resolve()) for handle in trusted_helpers
+        ):
+            raise DriftSnapshotError("Private scratch must be outside the repository and helpers")
+        temporary = tempfile.TemporaryDirectory(prefix="wiki-drift-", dir=parent)
+    host = current_host()
+    with temporary as directory:
+        work = Path(directory)
+        with _checked_inputs():
+            env = _environment(work)
+            private = _PrivateHost(work, env)
+        with (
+            using_host(private), using_pack(CODE_DOCS_PACK),
+            helper_policy("never", cache_dir=work / "cache"),
+            helper_operation("never", fresh=True),
+        ):
+            trees = {}
+            with _checked_inputs():
+                result, node_runtime = with_progress(
+                    None, _capture, repo, selection, policy_sha, policy_paths,
+                    source_selection, include_tests, trusted_helpers, work, env, host, trees,
+                )
+            yield result
+            with _checked_inputs():
+                for root, files in trees.items():
+                    _verify_tree(root, files)
+                for endpoint in (result.base, result.head):
+                    views = [endpoint.accepted]
+                    if endpoint.proposed is not endpoint.accepted:
+                        views.append(endpoint.proposed)
+                    for view in views:
+                        if not source_snapshot_matches_current_files(view.snapshot):
+                            raise DriftSnapshotError("Source selection changed during comparison")
+                for handle in trusted_helpers:
+                    _validate_helper(handle, repo)
+                if node_runtime is not None and _NodeRuntime.capture(node_runtime.executable) != node_runtime:
+                    raise DriftSnapshotError("Node executable changed during comparison")

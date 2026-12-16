@@ -11,7 +11,7 @@ CLI adapter for installing portable LLM Wiki workflows.
 | Source | Symbols |
 |--------|---------|
 | `..config` | `DEFAULT_WIKI_DIR` |
-| `..services.ci_installer` | `InstallCiError`, `install_ci_workflow`, `install_documentation_ci_workflow` |
+| `..services.ci_installer` | `InstallCiError`, `install_ci_workflow`, `install_documentation_ci_workflow`, `install_drift_ci_workflow` |
 | `..services.publication_config` | `PUBLICATION_CONFIG_PATH` |
 | `__future__` | `annotations` |
 | `sys` | `sys` |

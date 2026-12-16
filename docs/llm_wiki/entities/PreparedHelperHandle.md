@@ -36,12 +36,15 @@ Detached artifact and receipt selected once by the preparation owner.
 flowchart LR
     n0["PreparedHelperHandle (src/llm_wiki_cli/services/helper_runtime.py)"]
     n1["src/llm_wiki_cli/services/domain_pack.py"]
-    n2["_handle (src/llm_wiki_cli/services/helper_cache.py)"]
-    n3["src/llm_wiki_cli/services/helper_preparation.py"]
-    n4["bind_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n5["HelperOperation.bind (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n6["HelperOperation.handles (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n7["pinned_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n2["_validate_helper (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n3["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n4["_handle (src/llm_wiki_cli/services/helper_cache.py)"]
+    n5["src/llm_wiki_cli/services/helper_preparation.py"]
+    n6["bind_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n7["HelperOperation.bind (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n8["HelperOperation.handles (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n9["pinned_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n10["prepared_helper_operation (src/llm_wiki_cli/services/helper_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -49,14 +52,20 @@ flowchart LR
     n5 --> n0
     n6 --> n0
     n7 --> n0
+    n8 --> n0
+    n9 --> n0
+    n10 --> n0
     click n0 "../modules/helper_runtime.md"
     click n1 "../modules/domain_pack.md"
-    click n2 "../modules/helper_cache.md"
-    click n3 "../modules/helper_preparation.md"
-    click n4 "../modules/helper_runtime.md"
-    click n5 "../modules/helper_runtime.md"
+    click n2 "../modules/drift_snapshots.md"
+    click n3 "../modules/drift_snapshots.md"
+    click n4 "../modules/helper_cache.md"
+    click n5 "../modules/helper_preparation.md"
     click n6 "../modules/helper_runtime.md"
     click n7 "../modules/helper_runtime.md"
+    click n8 "../modules/helper_runtime.md"
+    click n9 "../modules/helper_runtime.md"
+    click n10 "../modules/helper_runtime.md"
 ```
 
 ### Summary
@@ -70,9 +79,12 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `domain_pack` | import | [domain_pack](../modules/domain_pack.md) | — |
+| `_validate_helper` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
+| `open_drift_snapshots` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `_handle` | call | [helper_cache](../modules/helper_cache.md) | 1 |
 | `helper_preparation` | import | [helper_preparation](../modules/helper_preparation.md) | — |
 | `bind_helper` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `HelperOperation.bind` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `HelperOperation.handles` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `pinned_helper` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
+| `prepared_helper_operation` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |

@@ -182,10 +182,10 @@ flowchart LR
 | helper_preparation | callable (src/llm_wiki_cli/api.py:helper_preparation) | 818 | `callable(progress)` |
 | helper_preparation | InvalidRequestError | 819 | `InvalidRequestError('progress must be a callback', code='invalid-request', details={...})` |
 | helper_preparation | helper_policy | 823 | `helper_policy(policy, cache_dir=..., progress=progress)` |
-| helper_policy | _check_progress | 173 | `_check_progress(progress)` |
-| _check_progress | callable (src/llm_wiki_cli/services…untime.py:_check_progress) | 161 | `callable(progress)` |
-| _check_progress | ValueError (src/llm_wiki_cli/services…untime.py:_check_progress) | 162 | `ValueError('helper progress must be callable')` |
-| helper_policy | resolve_helper_policy | 174 | `resolve_helper_policy(policy)` |
+| helper_policy | _check_progress | 178 | `_check_progress(progress)` |
+| _check_progress | callable (src/llm_wiki_cli/services…untime.py:_check_progress) | 166 | `callable(progress)` |
+| _check_progress | ValueError (src/llm_wiki_cli/services…untime.py:_check_progress) | 167 | `ValueError('helper progress must be callable')` |
+| helper_policy | resolve_helper_policy | 179 | `resolve_helper_policy(policy)` |
 | resolve_helper_policy | type (src/llm_wiki_cli/services….py:resolve_helper_policy) | 40 | `type(value)` |
 | resolve_helper_policy | ValueError (src/llm_wiki_cli/services….py:resolve_helper_policy) | 41 | `ValueError(...)` |
 
@@ -199,8 +199,8 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `helper_preparation` | `isinstance` | 813 |
 | external_call | `helper_preparation` | `callable` | 818 |
-| external_call | `_check_progress` | `callable` | 161 |
-| external_call | `_check_progress` | `ValueError` | 162 |
+| external_call | `_check_progress` | `callable` | 166 |
+| external_call | `_check_progress` | `ValueError` | 167 |
 | external_call | `resolve_helper_policy` | `type` | 40 |
 | external_call | `resolve_helper_policy` | `ValueError` | 41 |
 | step_limit | `helper_preparation` | `first 12 steps` | 0 |

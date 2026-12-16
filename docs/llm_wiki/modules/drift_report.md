@@ -26,20 +26,26 @@ producer nor authorizes a write.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_report.py"]
-    n1["src/llm_wiki_engine/canonical_json.py"]
-    n2["src/llm_wiki_engine/validation.py"]
+    n0["src/llm_wiki_cli/services/drift_render.py"]
+    n1["src/llm_wiki_cli/services/drift_report.py"]
+    n2["src/llm_wiki_engine/canonical_json.py"]
+    n3["src/llm_wiki_engine/validation.py"]
     n0 --> n1
     n0 --> n2
-    click n0 "../modules/drift_report.md"
-    click n1 "../modules/canonical_json.md"
-    click n2 "../modules/validation.md"
+    n0 --> n3
+    n1 --> n2
+    n1 --> n3
+    click n0 "../modules/drift_render.md"
+    click n1 "../modules/drift_report.md"
+    click n2 "../modules/canonical_json.md"
+    click n3 "../modules/validation.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_render](../modules/drift_render.md) |
 | Outbound | [canonical_json](../modules/canonical_json.md) |
 | Outbound | [validation](../modules/validation.md) |
 

@@ -1,0 +1,35 @@
+# open_drift_snapshots
+
+**Entry point:** `drift_snapshots.open_drift_snapshots`
+**Modules involved:** [drift_snapshots](../modules/drift_snapshots.md), [helper_runtime](../modules/helper_runtime.md), [host](../modules/host.md), [pack_interfaces](../modules/pack_interfaces.md), [progress](../modules/progress.md), [source_snapshot](../modules/source_snapshot.md)
+
+> Bind both complete endpoint trees and an independently accepted policy.
+
+Explicit policy paths are required, repository-relative opaque inputs.
+Selection paths are relative to the selected source root. The accepted
+controls always come from policy_sha, even for an endpoint that edits them.
+Use the result only after a successful context exit verifies the trees.
+
+## Sequence
+
+<!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
+1. `host.current_host`
+2. `host.using_host`
+3. `pack_interfaces.using_pack`
+4. `helper_runtime.helper_policy`
+5. `helper_runtime.helper_operation`
+6. `progress.with_progress`
+7. `source_snapshot.source_snapshot_matches_current_files`
+
+## Touches
+
+- [drift_snapshots](../modules/drift_snapshots.md)
+- [helper_runtime](../modules/helper_runtime.md)
+- [host](../modules/host.md)
+- [pack_interfaces](../modules/pack_interfaces.md)
+- [progress](../modules/progress.md)
+- [source_snapshot](../modules/source_snapshot.md)
+
+## Behavior
+
+This workflow starts at `drift_snapshots.open_drift_snapshots`. The generated sequence is a bounded static projection; runtime ordering, branching, and side effects require source-level confirmation.

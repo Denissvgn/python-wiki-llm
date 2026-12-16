@@ -31,22 +31,26 @@ deprecated aliases.
 flowchart LR
     n0["integrations/wiki-candidate/provider.py"]
     n1["src/llm_wiki_cli/services/analysis_capture.py"]
-    n2["src/llm_wiki_cli/services/knowledge_maintenance.py"]
-    n3["src/llm_wiki_cli/services/knowledge_reuse.py"]
-    n4["src/llm_wiki_engine/__init__.py"]
-    n5["src/llm_wiki_engine/engine.py"]
-    n0 --> n4
-    n1 --> n4
+    n2["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n3["src/llm_wiki_cli/services/knowledge_maintenance.py"]
+    n4["src/llm_wiki_cli/services/knowledge_reuse.py"]
+    n5["src/llm_wiki_engine/__init__.py"]
+    n6["src/llm_wiki_engine/engine.py"]
+    n0 --> n5
+    n1 --> n5
     n2 --> n1
-    n2 --> n4
-    n3 --> n4
+    n2 --> n5
+    n3 --> n1
+    n3 --> n5
     n4 --> n5
+    n5 --> n6
     click n0 "../modules/provider.md"
     click n1 "../modules/analysis_capture.md"
-    click n2 "../modules/knowledge_maintenance.md"
-    click n3 "../modules/knowledge_reuse.md"
-    click n4 "../modules/llm_wiki_engine___init__.md"
-    click n5 "../modules/engine.md"
+    click n2 "../modules/drift_snapshots.md"
+    click n3 "../modules/knowledge_maintenance.md"
+    click n4 "../modules/knowledge_reuse.md"
+    click n5 "../modules/llm_wiki_engine___init__.md"
+    click n6 "../modules/engine.md"
 ```
 
 ### Internal neighbors
@@ -55,6 +59,7 @@ flowchart LR
 |---|---|
 | Inbound | [provider](../modules/provider.md) |
 | Inbound | [analysis_capture](../modules/analysis_capture.md) |
+| Inbound | [drift_snapshots](../modules/drift_snapshots.md) |
 | Inbound | [knowledge_maintenance](../modules/knowledge_maintenance.md) |
 | Inbound | [knowledge_reuse](../modules/knowledge_reuse.md) |
 | Outbound | [engine](../modules/engine.md) |

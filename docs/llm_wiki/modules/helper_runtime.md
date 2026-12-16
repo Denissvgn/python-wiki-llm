@@ -49,10 +49,10 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `integrations` (1) |
-| Inbound | `src` (15) |
+| Inbound | `src` (16) |
 | Outbound | `src` (4) |
 
-> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -76,6 +76,7 @@ flowchart LR
 | `_check_progress` | `(progress: HelperProgress \| None) -> None` | — | — |
 | `helper_policy` | `(policy: str, *, cache_dir: str \| Path \| None = None, progress: HelperProgress \| None = None) -> Iterator[HelperConfiguration]` | `@contextmanager` | Configure independent calls without retaining their prepared handles. |
 | `helper_operation` | `(policy: str \| None = None, *, fresh: bool = False, cache_dir: str \| Path \| None = None, progress: HelperProgress \| None = None) -> Iterator[HelperOperation]` | `@contextmanager` | Own one capture/extraction binding; nested calls inherit compatible state. |
+| `prepared_helper_operation` | `(source_root: str \| Path, handles: Iterable[PreparedHelperHandle]) -> Iterator[HelperOperation]` | `@contextmanager` | Use only the supplied per-language bindings for one trusted static read. |
 | `bind_helper` | `(handle: PreparedHelperHandle, *, source_root: str \| Path \| None = None) -> None` | — | — |
 | `pinned_helper` | `(language: str, cache_root: str \| Path \| None = None, *, source_root: str \| Path \| None = None) -> PreparedHelperHandle \| None` | — | — |
 | `operation_cache_root` | `(source_root: str \| Path, language: str \| None = None) -> Path \| None` | — | — |

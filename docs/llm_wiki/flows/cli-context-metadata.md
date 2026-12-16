@@ -136,9 +136,9 @@ sequenceDiagram
     p1-->>p30: Path(…).expanduser (src/llm_wiki_cli/services…y:export_context_metadata)
 ```
 
-> Call sequence diagram shows 30 of 2276 interactions; 2246 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2277 interactions; 2247 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 836 (835 omitted); unresolved 1 of 579 (578 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 837 (836 omitted); unresolved 1 of 579 (578 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 

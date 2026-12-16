@@ -59,10 +59,10 @@ flowchart LR
     n5["_build_protocol_enrichment (src/llm_wiki_cli/services/context_service.py)"]
     n6["_capture_protocol_enrichment_session (src/llm_wiki_cli/services/context_service.py)"]
     n7["get_inventory (src/llm_wiki_cli/services/context_service.py)"]
-    n8["_build_inventory_result (src/llm_wiki_cli/services/extraction_service.py)"]
-    n9["_completed_inventory_result (src/llm_wiki_cli/services/extraction_service.py)"]
-    n10["_extractor_failure_message (src/llm_wiki_cli/services/extraction_service.py)"]
-    n11["ensure_complete_inventory (src/llm_wiki_cli/services/extraction_service.py)"]
+    n8["src/llm_wiki_cli/services/drift_snapshots.py"]
+    n9["_build_inventory_result (src/llm_wiki_cli/services/extraction_service.py)"]
+    n10["_completed_inventory_result (src/llm_wiki_cli/services/extraction_service.py)"]
+    n11["_extractor_failure_message (src/llm_wiki_cli/services/extraction_service.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -82,7 +82,7 @@ flowchart LR
     click n5 "../modules/context_service.md"
     click n6 "../modules/context_service.md"
     click n7 "../modules/context_service.md"
-    click n8 "../modules/extraction_service.md"
+    click n8 "../modules/drift_snapshots.md"
     click n9 "../modules/extraction_service.md"
     click n10 "../modules/extraction_service.md"
     click n11 "../modules/extraction_service.md"
@@ -105,10 +105,10 @@ flowchart LR
 | `_build_protocol_enrichment` | type_reference | [context_service](../modules/context_service.md) | — |
 | `_capture_protocol_enrichment_session` | type_reference | [context_service](../modules/context_service.md) | — |
 | `get_inventory` | type_reference | [context_service](../modules/context_service.md) | — |
+| `drift_snapshots` | import | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `_build_inventory_result` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `_completed_inventory_result` | call | [extraction_service](../modules/extraction_service.md) | 1 |
 | `_completed_inventory_result` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `_extractor_failure_message` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
-| `ensure_complete_inventory` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 
-> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.
+> References: showing 12 of 25 logical references; 13 omitted by the 12-row generated summary limit.

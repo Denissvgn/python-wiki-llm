@@ -11,7 +11,7 @@ _Auto-generated from `src/llm_wiki_cli/commands/uninstall_cmd.py`._
 | Source | Symbols |
 |--------|---------|
 | `..config` | `DEFAULT_WIKI_DIR`, `get_agent_config_path`, `validate_path` |
-| `..services.ci_installer` | `DOCUMENTATION_WORKFLOW_PATH`, `MANAGED_WORKFLOW_PATH`, `is_unmodified_managed_workflow` |
+| `..services.ci_installer` | `DOCUMENTATION_WORKFLOW_PATH`, `DRIFT_WORKFLOW_PATH`, `MANAGED_WORKFLOW_PATH`, `is_unmodified_managed_workflow` |
 | `..services.legacy_hooks` | `HOOK_NAMES`, `LegacyHookError`, `LegacyHookInspection`, `inspect_legacy_hooks`, `remove_legacy_hooks` |
 | `..services.schema` | `ALL_SCHEMA_FILES`, `CONSTRAINT_END`, `CONSTRAINT_START`, `ManagedSchemaBlockError`, `ManagedSchemaBlockState`, `ManagedSchemaPathError`, `classify_managed_schema_block`, `decode_managed_document_bytes`, `encode_managed_document_text`, `require_safe_schema_path`, `strip_wiki_block` |
 | `..services.skills` | `BUNDLED_SKILLS_ROOT`, `KNOWN_INSTALL_TARGETS`, `REFERENCE_SKILL_ID`, `ReferenceSkillReason`, `ReferenceSkillState`, `verify_reference_skill` |
@@ -92,12 +92,12 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [UnsafeUninstallPathError](../entities/UnsafeUninstallPathError.md) | 62 | `ValueError` | Raised when an uninstall-owned path could escape the project tree. |
-| [_SchemaCleanup](../entities/SchemaCleanup.md) | 67 | — | One verified managed-schema cleanup prepared before mutation. |
-| [_RuntimeArtifactInspection](../entities/RuntimeArtifactInspection.md) | 77 | — | One runtime path classified without following unsafe entries. |
-| [_WikiRemovalInspection](../entities/WikiRemovalInspection.md) | 88 | — | Safe root-level evidence for an optional wiki-tree removal. |
-| [_ReferenceSkillInspection](../entities/ReferenceSkillInspection.md) | 101 | — | One managed-reference tree classified for the uninstall preview. |
-| [_CiWorkflowInspection](../entities/CiWorkflowInspection.md) | 114 | — | Managed CI ownership evidence collected before confirmation. |
+| [UnsafeUninstallPathError](../entities/UnsafeUninstallPathError.md) | 69 | `ValueError` | Raised when an uninstall-owned path could escape the project tree. |
+| [_SchemaCleanup](../entities/SchemaCleanup.md) | 74 | — | One verified managed-schema cleanup prepared before mutation. |
+| [_RuntimeArtifactInspection](../entities/RuntimeArtifactInspection.md) | 84 | — | One runtime path classified without following unsafe entries. |
+| [_WikiRemovalInspection](../entities/WikiRemovalInspection.md) | 95 | — | Safe root-level evidence for an optional wiki-tree removal. |
+| [_ReferenceSkillInspection](../entities/ReferenceSkillInspection.md) | 108 | — | One managed-reference tree classified for the uninstall preview. |
+| [_CiWorkflowInspection](../entities/CiWorkflowInspection.md) | 121 | — | Managed CI ownership evidence collected before confirmation. |
 
 ## Functions
 
