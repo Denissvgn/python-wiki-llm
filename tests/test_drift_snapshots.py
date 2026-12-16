@@ -1,0 +1,351 @@
+"""Git and isolated cold-capture tests. Only synthetic repositories are touched."""
+
+import hashlib
+import json
+import os
+import socket
+import stat
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from llm_wiki_cli.services import drift_snapshots as drift
+from llm_wiki_cli.services import extraction_service, helper_cache
+from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, current_pack, using_pack
+from llm_wiki_cli.services.helper_runtime import (
+    PreparedHelperHandle,
+    current_helper_operation,
+    helper_operation,
+)
+from llm_wiki_engine.host import Host, HostCapabilityError, current_host, using_host
+from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH, SOURCE_SELECTION_SCHEMA_VERSION
+from tests.test_change_selection import git
+from tests.test_exact_change_ranges import _commit, _tree, _write
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "target repository"
+    root.mkdir()
+    git(root, "init", "-q")
+    return root
+
+
+def _state(root):
+    return {
+        path.relative_to(root): (
+            path.stat().st_mode, path.stat().st_mtime_ns,
+            hashlib.sha256(path.read_bytes()).digest() if path.is_file() else None,
+        )
+        for path in root.rglob("*")
+    }
+
+
+@contextmanager
+def _read_only(root):
+    modes = {path: stat.S_IMODE(path.stat().st_mode) for path in [root, *root.rglob("*")]}
+    try:
+        for path, mode in modes.items():
+            path.chmod(mode & ~0o222)
+        yield
+    finally:
+        for path, mode in modes.items():
+            path.chmod(mode)
+
+
+def _forbidden(*args, **kwargs):
+    pytest.fail("No plugins, helper setup, persistent cache access or network allowed")
+
+
+def _protect(monkeypatch):
+    for name in ("_load_plugin_extractor", "get_extractor_registry", "InventoryCache"):
+        monkeypatch.setattr(extraction_service, name, _forbidden)
+    for name in ("ensure_helper", "lookup_helper"):
+        monkeypatch.setattr(helper_cache, name, _forbidden)
+    monkeypatch.setattr(socket.socket, "connect", _forbidden)
+
+
+class _StrictHost(Host):
+    def __init__(self, scratch):
+        super().__init__()
+        self.scratch = scratch
+        self.calls = []
+
+    def run(self, args, **options):
+        assert Path(args[0]).is_absolute()
+        assert Path(args[0]).stem == "git"
+        assert "cat-file" in args or "rev-parse" in args
+        assert Path(options["cwd"]).is_relative_to(self.scratch)
+        env = options["env"]
+        assert Path(env["HOME"]).is_relative_to(self.scratch)
+        assert Path(env["TMPDIR"]).is_relative_to(self.scratch)
+        assert not {"LLM_WIKI_CACHE_DIR", "GIT_TRACE", "TOKEN", "NODE_OPTIONS"} & env.keys()
+        assert env["GIT_ALLOW_PROTOCOL"] == ""
+        assert env["GIT_NO_LAZY_FETCH"] == "1"
+        assert env["GIT_OPTIONAL_LOCKS"] == "0"
+        self.calls.append(args)
+        return super().run(args, **options)
+
+
+def test_pinned_commits_survive_dirty_read_only_checkout_and_ambient_authority(repo, tmp_path, monkeypatch):
+    sentinel = tmp_path / "executed"
+    dangerous = f"from pathlib import Path\nPath({str(sentinel)!r}).touch()\n"
+    _write(repo, ".llm-wiki/plugins/sentinel/plugin.py", dangerous)
+    _write(repo, ".llm-wiki/plugins.lock.json", json.dumps({
+        "version": 1, "plugins": {"sentinel": {"id": "sentinel", "components": [
+            {"type": "extractor", "language": "sentinel", "entry_point": "plugin:Extractor"},
+        ]}},
+    }))
+    _write(repo, "setup.py", dangerous)
+    _write(repo, ".gitattributes", "*.py export-ignore\n")
+    _write(repo, "unchanged.py", "class Unchanged: pass\n")
+    _write(repo, "new name.py", "def before(): pass\n")
+    _write(repo, "wiki/index.md", "old wiki\n")
+    base = _commit(repo, "base")
+    _write(repo, "new name.py", "def after(): pass\n")
+    _write(repo, "wiki/index.md", "new wiki\n")
+    head = _commit(repo, "head")
+    selected = select_diff_range(repo, "HEAD~..HEAD")
+    git(repo, "replace", base, head)
+    _write(repo, "new name.py", "staged = True\n")
+    git(repo, "add", "new name.py")
+    _write(repo, "new name.py", "uncommitted and syntactically invalid !!!\n")
+    _write(repo, "untracked.py", dangerous)
+    _write(repo, "wiki/index.md", "dirty wiki\n")
+    _write(repo, ".llm-wiki/metrics.json", "no metrics")
+    _write(repo, ".llm-wiki/sync-recovery.json", "no recovery")
+    _write(tmp_path, "user/cache/llm-wiki-extractors/sentinel", "untouched")
+    scratch = tmp_path / "private"
+    scratch.mkdir()
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("HOME", str(tmp_path / "user"))
+    monkeypatch.setenv("TMPDIR", str(repo))
+    monkeypatch.setenv("LLM_WIKI_CACHE_DIR", str(tmp_path / "user/cache"))
+    monkeypatch.setenv("GIT_TRACE", str(sentinel))
+    monkeypatch.setenv("TOKEN", "ambient")
+    monkeypatch.setenv("NODE_OPTIONS", "ambient")
+    _protect(monkeypatch)
+    host = _StrictHost(scratch)
+    pack = replace(CODE_DOCS_PACK, name="untrusted", extractors={"python": "plugin:Extractor"})
+    with (
+        _read_only(repo), using_host(host), using_pack(pack),
+        helper_operation("auto", cache_dir=repo) as outer,
+    ):
+        before = _state(repo), _state(tmp_path / "user")
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base, scratch_parent=scratch) as pair:
+            assert (pair.base.sha, pair.head.sha, pair.policy_sha) == (base, head, base)
+            assert pair.provider.startswith("sha256:") and not pair.helpers
+            assert host.calls and current_host().cwd().parent == scratch
+            assert current_pack() is CODE_DOCS_PACK
+            assert current_helper_operation().policy == "never"
+            with pytest.raises(HostCapabilityError):
+                current_host().run(["git", "status"])
+            for endpoint, name, wiki in [(pair.base, "before", "old"), (pair.head, "after", "new")]:
+                assert endpoint.root.is_relative_to(scratch)
+                assert (endpoint.root / "wiki/index.md").read_text().strip() == wiki + " wiki"
+                assert endpoint.accepted is endpoint.proposed
+                result = endpoint.accepted.inventory
+                assert result.cache_stats is None and not result.plugin_components
+                assert result.inventory["new name.py"]["functions"][0]["name"] == name
+                assert "unchanged.py" in result.inventory and "untracked.py" not in result.inventory
+                if os.name != "nt":
+                    assert (endpoint.root / "setup.py").stat().st_mode & 0o333 == 0
+                    assert endpoint.root.parent.stat().st_mode & 0o077 == 0
+        assert not sentinel.exists() and not list(scratch.iterdir())
+        assert before == (_state(repo), _state(tmp_path / "user"))
+        assert current_host() is host and current_pack() is pack
+        assert current_helper_operation() is outer
+
+
+def _selection(*paths):
+    return json.dumps({"schema_version": SOURCE_SELECTION_SCHEMA_VERSION,
+                       "include": list(paths), "exclude": []})
+
+
+def test_separate_accepted_policy_and_both_selection_views(repo):
+    scope = "dir with spaces/src"
+    control = scope + "/" + SOURCE_SELECTION_PATH
+    _write(repo, scope + "/main/a.py", "class A: pass\n")
+    _write(repo, scope + "/main/b.py", "class B: pass\n")
+    _write(repo, scope + "/new/c.py", "class C: pass\n")
+    _write(repo, control, _selection("main", "new"))
+    _write(repo, "outside.md", "old")
+    _write(repo, "rules.json", "previous")
+    base = _commit(repo, "base")
+    _write(repo, control, _selection("main"))
+    _write(repo, scope + "/main/.gitignore", "b.py\n")
+    _write(repo, "rules.json", "accepted")
+    target = _commit(repo, "target policy")
+    _write(repo, control, _selection("new"))
+    _write(repo, scope + "/main/.gitignore", "a.py\n")
+    _write(repo, scope + "/main/a.py", "class Changed: pass\n")
+    _write(repo, "outside.md", "new")
+    _write(repo, "rules.json", "proposal")
+    _commit(repo, "head")
+    _write(repo, "rules.json", "uncommitted")
+    selected = select_diff_range(repo, f"{base}..HEAD", source_root=scope)
+    with drift.open_drift_snapshots(repo, selected, policy_sha=target, policy_paths=("rules.json",)) as pair:
+        assert pair.policy_sha == target
+        assert pair.policy["rules.json"] == b"accepted"
+        assert pair.policy_digest.startswith("sha256:")
+        assert (pair.head.root / "rules.json").read_bytes() == b"proposal"
+        assert (pair.head.root / "outside.md").read_text() == "new"
+        assert pair.base.accepted.snapshot.all_source_paths == ("main/a.py",)
+        assert pair.head.accepted.snapshot.all_source_paths == ("main/a.py",)
+        assert pair.head.accepted.inventory.inventory["main/a.py"]["classes"][0]["name"] == "Changed"
+        assert pair.head.proposed.snapshot.all_source_paths == ("new/c.py",)
+        assert set(pair.base.proposed.snapshot.all_source_paths) == {"main/a.py", "main/b.py", "new/c.py"}
+        assert set(pair.head.changed_controls) == {control, scope + "/main/.gitignore", "rules.json"}
+
+
+def test_complete_deletion_is_distinct_from_unknown_scope(repo):
+    _write(repo, "old/src/gone.py", "class Gone: pass\n")
+    base = _commit(repo, "base")
+    (repo / "old/src/gone.py").unlink()
+    _write(repo, "other.md", "new")
+    _commit(repo, "head")
+    selected = select_diff_range(repo, "HEAD~..HEAD", source_root="old/src")
+    with drift.open_drift_snapshots(repo, selected, policy_sha=base) as pair:
+        assert pair.base.source_present and not pair.head.source_present
+        assert "gone.py" in pair.base.accepted.inventory.inventory
+        assert pair.head.accepted.inventory.inventory == {}
+    missing = replace(selected, source_root="absent")
+    with pytest.raises(drift.DriftSnapshotError, match="absent from both"):
+        with drift.open_drift_snapshots(repo, missing, policy_sha=base):
+            pytest.fail("Missing root cannot pass")
+
+
+@pytest.mark.parametrize("kind", ["policy", "sha", "commit", "helper", "syntax", "root", "selection"])
+def test_missing_or_unusable_inputs_are_incomplete(repo, kind, monkeypatch, tmp_path):
+    _write(repo, "a.py", "a = 1\n")
+    base = _commit(repo, "base")
+    _write(repo, "a.py", "def invalid(:\n" if kind == "syntax" else "a = 2\n")
+    if kind == "helper":
+        _write(repo, "a.go", "package sample\n")
+    _commit(repo, "head")
+    selection = select_diff_range(repo, "HEAD~..HEAD")
+    options = {"policy_sha": base}
+    if kind == "policy":
+        options["policy_paths"] = ("missing.json",)
+    elif kind == "sha":
+        options["policy_sha"] = "HEAD"
+    elif kind == "commit":
+        selection = replace(selection, head_sha="1" * len(base))
+    elif kind == "root":
+        selection = replace(selection, source_root="../escape")
+    elif kind == "selection":
+        options["source_selection"] = "scope.json"
+    _protect(monkeypatch)
+    before = _state(repo)
+    with pytest.raises(drift.DriftSnapshotError) as error:
+        with drift.open_drift_snapshots(repo, selection, scratch_parent=tmp_path, **options):
+            pytest.fail("Incomplete input reached the consumer")
+    assert error.value.exit_code == 2
+    assert _state(repo) == before and not list(tmp_path.glob("wiki-drift-*"))
+
+
+@pytest.mark.parametrize("mode", ["120000", "160000"])
+def test_unmodified_link_or_submodule_in_policy_commit_is_refused(repo, mode):
+    _write(repo, "src/a.py", "a = 1\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD", source_root="src")
+    oid = base if mode == "160000" else git(repo, "rev-parse", "HEAD:src/a.py")
+    kind = "commit" if mode == "160000" else "blob"
+    tree = _tree(repo, f"{mode} {kind} {oid}\tpolicy".encode())
+    target = git(repo, "commit-tree", tree, "-m", "unsafe policy")
+    with pytest.raises(drift.DriftSnapshotError, match="link, submodule"):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=target, policy_paths=("policy",)):
+            pytest.fail("Untrusted policy entered the comparison")
+
+
+def test_portable_collision_in_unchanged_tree_is_refused(repo):
+    _write(repo, "file", "a\n")
+    base = _commit(repo, "base")
+    blob = git(repo, "rev-parse", "HEAD:file")
+    tree = _tree(repo, *(f"100644 blob {blob}\t{name}".encode() for name in ("X.py", "x.py")))
+    sha = git(repo, "commit-tree", tree, "-m", "collision")
+    selected = select_diff_range(repo, f"{sha}..{sha}")
+    with pytest.raises(drift.DriftSnapshotError, match="colliding"):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base):
+            pytest.fail("Unchanged colliding paths reached discovery")
+
+
+@pytest.mark.parametrize("stage", ["during-capture", "during-comparison", "corrupt-wiki"])
+def test_cleanup_after_interruption_or_integrity_failure(repo, tmp_path, stage, monkeypatch):
+    _write(repo, "a.py", "class A: pass\n")
+    _write(repo, "wiki/page.md", "kept\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    original_host = current_host()
+    if stage == "during-capture":
+        def interrupt(request):
+            assert request.include_plugins is False
+            raise KeyboardInterrupt
+        monkeypatch.setattr(drift, "get_inventory_result", interrupt)
+    before = _state(repo)
+    expected = drift.DriftSnapshotError if stage == "corrupt-wiki" else KeyboardInterrupt
+    with pytest.raises(expected):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base, scratch_parent=tmp_path) as pair:
+            assert stage != "during-capture"
+            if stage == "during-comparison":
+                raise KeyboardInterrupt
+            wiki = pair.head.root / "wiki/page.md"
+            wiki.chmod(0o600)
+            wiki.write_text("changed\n")
+    assert _state(repo) == before and not list(tmp_path.glob("wiki-drift-*"))
+    assert current_host() is original_host
+
+
+def test_reject_in_tree_scratch_and_helper_even_if_handle_claims_a_receipt(repo):
+    _write(repo, "a.go", "package a\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    handle = PreparedHelperHandle("go", repo, "fake", repo, repo / "a.go", {})
+    for options in ({"scratch_parent": repo}, {"trusted_helpers": (handle,)}):
+        with pytest.raises(drift.DriftSnapshotError, match="outside"):
+            with drift.open_drift_snapshots(repo, selected, policy_sha=base, **options):
+                pytest.fail("Trusted resources must be independent")
+
+
+def test_sha256_binary_preservation_and_materialization_limits(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q", "--object-format=sha256")
+    raw = bytes(range(256)) * 4
+    (tmp_path / "asset.bin").write_bytes(raw)
+    _write(tmp_path, "app.py", "pass\n")
+    sha = _commit(tmp_path, "base")
+    selected = select_diff_range(tmp_path, "HEAD..HEAD")
+    git(tmp_path, "config", "core.fsyncObjectFiles", "true")
+    monkeypatch.setattr(drift, "_MAX_ENTRIES", 2)
+    monkeypatch.setattr(drift, "_MAX_OBJECT_BYTES", len(raw))
+    monkeypatch.setattr(drift, "_BATCH_BYTES", 16)
+    with drift.open_drift_snapshots(tmp_path, selected, policy_sha=sha) as pair:
+        assert len(pair.head.sha) == 64
+        assert (pair.base.root / "asset.bin").read_bytes() == raw
+        assert pair.head.accepted.snapshot.all_source_paths == ("app.py",)
+    monkeypatch.setattr(drift, "_MAX_OBJECT_BYTES", len(raw) - 1)
+    with pytest.raises(drift.DriftSnapshotError, match="byte budget"):
+        with drift.open_drift_snapshots(tmp_path, selected, policy_sha=sha):
+            pytest.fail("Oversize object was silently dropped")
+    monkeypatch.setattr(drift, "_MAX_ENTRIES", 1)
+    with pytest.raises(drift.DriftSnapshotError, match="entry budget"):
+        with drift.open_drift_snapshots(tmp_path, selected, policy_sha=sha):
+            pytest.fail("Oversize tree was silently truncated")
+
+
+def test_corrupt_blob_is_rejected_before_source_discovery(repo, monkeypatch):
+    _write(repo, "app.py", "unique_value = 10\n")
+    sha = _commit(repo, "base")
+    selection = select_diff_range(repo, "HEAD..HEAD")
+    original = drift._Objects._batch
+
+    def corrupt(self, mode, ids):
+        return original(self, mode, ids).replace(b"unique_value = 10", b"unique_value = 20")
+
+    monkeypatch.setattr(drift._Objects, "_batch", corrupt)
+    monkeypatch.setattr(drift, "build_source_snapshot", _forbidden)
+    with pytest.raises(drift.DriftSnapshotError, match="identity verification"):
+        with drift.open_drift_snapshots(repo, selection, policy_sha=sha):
+            pytest.fail("Corrupt blob reached analysis")

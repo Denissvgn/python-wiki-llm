@@ -146,6 +146,7 @@
     "services/drift_evidence.py",
     "services/drift_render.py",
     "services/drift_report.py",
+    "services/drift_snapshots.py",
     "services/entrypoints.py",
     "services/evidence_diagnostics.py",
     "services/evidence_explanation.py",
