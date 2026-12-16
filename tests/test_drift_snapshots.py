@@ -427,6 +427,31 @@ def test_sha256_binary_preservation_and_materialization_limits(tmp_path, monkeyp
             pytest.fail("Oversize tree was silently truncated")
 
 
+@pytest.mark.parametrize("entries, size, error", [(4, 12, None), (3, 12, "entry"), (4, 11, "byte")])
+def test_accepted_tree_budgets_include_external_context_and_controls(
+    tmp_path, monkeypatch, entries, size, error,
+):
+    root = tmp_path / "source"
+    original = {"src/app.py": b"pass", "outside": b"abcdef"}
+    policy = {"src/.gitignore": b"#\n"}
+
+    def blobs(contents):
+        return {key: hashlib.sha256(f"blob {len(value)}\0".encode() + value).hexdigest()
+                for key, value in contents.items()}
+
+    for path, data in original.items():
+        drift._write(root, path, data)
+    monkeypatch.setattr(drift, "_MAX_ENTRIES", entries)
+    monkeypatch.setattr(drift, "_MAX_BYTES", size)
+    if error:
+        with pytest.raises(drift.DriftSnapshotError, match=error + " budget"):
+            drift._accepted_tree(root, blobs(original), set(policy), policy, blobs(policy))
+    else:
+        overlay, effective = drift._accepted_tree(root, blobs(original), set(policy), policy, blobs(policy))
+        assert effective == blobs(original | policy)
+        assert (overlay / "outside").read_bytes() == original["outside"]
+
+
 def test_corrupt_blob_is_rejected_before_source_discovery(repo, monkeypatch):
     _write(repo, "app.py", "unique_value = 10\n")
     sha = _commit(repo, "base")
@@ -474,8 +499,13 @@ class _PreparedHost(_StrictHost):
         if args == [str(self.node), "--version"]:
             return subprocess.CompletedProcess(args, 0, "v24.18.0\n", "")
         if args[0] == str(self.node):
-            assert args[1] == str(self.ts.root / "extract.js")
-            schema, source = "typescript", "app.ts"
+            source_root = Path(args[args.index("--src-dir") + 1])
+            tree = Path(options["cwd"]) / source_root.relative_to(options["cwd"]).parts[0]
+            assert args[1:5] == [
+                "--permission", f"--allow-fs-read={tree}", f"--allow-fs-read={self.ts.root}",
+                str(self.ts.root / "extract.js"),
+            ]
+            schema, source = "typescript", args[args.index("--only-files") + 1]
         else:
             schema, source = "native", "module.go"
         assert source in args and "--diagnostics-v1" in args
@@ -486,6 +516,33 @@ class _PreparedHost(_StrictHost):
                                   "failure_scope": "file"}},
             "inventory": {source: {"classes": [], "functions": [{"name": "F"}]}},
         }), "")
+
+
+def test_accepted_overlay_preserves_sibling_declarations_without_broadening_node_access(repo, tmp_path):
+    _write(repo, "packages/api/index.ts", 'export * from "../shared/types";\n')
+    _write(repo, "packages/shared/types.ts", "export interface Account {}\n")
+    _write(repo, "packages/api/.gitignore", "# original\n")
+    sha = _commit(repo, "base")
+    _write(repo, "packages/api/.gitignore", "# comment only\n")
+    _commit(repo, "comment only")
+    _write(repo, "packages/shared/types.ts", "export interface Dirty {}\n")
+    selected = select_diff_range(repo, "HEAD~..HEAD", source_root="packages/api")
+    node = tmp_path / "node"
+    node.write_bytes(b"runtime")
+    go, ts = tuple(_prepared_handles(tmp_path / "stores", node))
+    scratch = tmp_path / "scratch"
+    _write(scratch, "ambient.ts", "export interface Outside {}\n")
+    with using_host(_PreparedHost(scratch, go, ts, node)), drift.open_drift_snapshots(
+        repo, selected, policy_sha=sha, trusted_helpers=(ts,), scratch_parent=scratch,
+    ) as pair:
+        for endpoint in (pair.base, pair.head):
+            for view in (endpoint.accepted, endpoint.proposed):
+                source = view.snapshot.root
+                assert view.snapshot.all_source_paths == ("index.ts",)
+                assert (source.parent / "shared/types.ts").read_text() == "export interface Account {}\n"
+                assert not (scratch / "ambient.ts").is_relative_to(source.parent.parent)
+        assert (pair.head.accepted.snapshot.root / ".gitignore").read_text() == "# original\n"
+        assert (pair.head.proposed.snapshot.root / ".gitignore").read_text() == "# comment only\n"
 
 
 def test_mixed_prepared_stores_and_node_binary_are_bound_for_the_entire_comparison(

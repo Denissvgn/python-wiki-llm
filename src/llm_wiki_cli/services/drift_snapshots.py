@@ -289,6 +289,36 @@ def _control(path: str, prefix: str, selection_path: str) -> bool:
     )
 
 
+def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dict[str, str]]:
+    # A selected source can resolve imports elsewhere in the same commit.
+    # Substitute only controls and admit the complete combined tree separately.
+    overlay = root.with_name(root.name + "-accepted")
+    overlay.mkdir()
+    effective = {path: oid for path, oid in files.items() if path not in controls}
+    effective.update({path: policy_ids[path] for path in controls.intersection(policy)})
+    entries = {}
+    remaining = _MAX_BYTES
+    for path in effective:
+        entry = path
+        while entry:
+            key = portable_path_key(entry)
+            if key in entries:
+                if entries[key] != entry:
+                    raise DriftSnapshotError("Colliding accepted tree entry")
+                break
+            entries[key] = entry
+            if len(entries) > _MAX_ENTRIES:
+                raise DriftSnapshotError("Accepted tree exceeds entry budget")
+            entry = entry.rpartition("/")[0]
+        data = policy[path] if path in controls else (root / path).read_bytes()
+        remaining -= len(data)
+        if remaining < 0:
+            raise DriftSnapshotError("Accepted tree exceeds byte budget")
+        _write(overlay, path, data)
+    _verify_tree(overlay, effective)
+    return overlay, effective
+
+
 def _endpoint(
     objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str | None,
     policy: Mapping[str, bytes], policy_ids: Mapping[str, str],
@@ -332,20 +362,8 @@ def _endpoint(
     proposed = snapshot(root)
     accepted = proposed
     if controls.intersection(changed):
-        # Keep the raw tree unaltered. Only selection controls are substituted
-        # in a separate view. New scope remains visible in the proposed view.
-        overlay = root.with_name(root.name + "-accepted")
-        overlay.mkdir()
-        effective = {}
-        for path, oid in files.items():
-            if path.startswith(prefix) and path not in controls:
-                _write(overlay, path, (root / path).read_bytes())
-                effective[path] = oid
-        for path in controls.intersection(policy):
-            _write(overlay, path, policy[path])
-            effective[path] = policy_ids[path]
+        overlay, effective = _accepted_tree(root, files, controls, policy, policy_ids)
         trees[overlay] = effective
-        _verify_tree(overlay, effective)
         accepted = snapshot(overlay)
     return _Trees(sha, root, present, accepted, proposed, changed)
 
@@ -388,10 +406,11 @@ class _NodeRuntime:
 class _ExtractorHost(_PrivateHost):
     """Grant only the prepared extractors for the current source root."""
 
-    def __init__(self, work, env, host, handles, source, node_runtime: _NodeRuntime | None):
+    def __init__(self, work, env, host, handles, source, tree, node_runtime: _NodeRuntime | None):
         super().__init__(work, env)
         self.host = host
         self.source = str(source)
+        self.tree = tree
         self.handles = handles
         self.node_runtime = node_runtime
 
@@ -410,6 +429,14 @@ class _ExtractorHost(_PrivateHost):
             if probe or args[:len(prefix)] == prefix:
                 if options.get("shell") or options.get("executable") or not validate_handle(handle):
                     break
+                if handle.language == "typescript" and not probe:
+                    # Restrict compiler dependency resolution to this verified
+                    # commit view and this prepared helper, including its libraries.
+                    roots = (self.tree, handle.root)
+                    if any("*" in str(path) for path in roots):
+                        raise DriftSnapshotError("Wildcard in Node read permission root")
+                    args = [args[0], "--permission", *(f"--allow-fs-read={path}" for path in roots),
+                            *args[1:]]
                 options.update(cwd=self.work, env=dict(self.environ))
                 return self.host.run(args, **options)
         raise HostCapabilityError("Only pinned drift helpers may run")
@@ -442,7 +469,7 @@ def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
             raise DriftSnapshotError("Expected an independent prepared Node runtime")
 
 
-def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components, node_runtime) -> DriftSource:
+def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime) -> DriftSource:
     operation_handles = []
     languages = {language for language, files in snapshot.files_by_language.items() if files}
     for language in required_helper_languages(snapshot, EXTRACTOR_REGISTRY):
@@ -453,7 +480,7 @@ def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components, n
         raise DriftSnapshotError("TypeScript helper cannot safely address a comma-containing path")
     with (
         prepared_helper_operation(snapshot.root, operation_handles),
-        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root, node_runtime)),
+        using_host(_ExtractorHost(work, env, host, operation_handles, snapshot.root, tree, node_runtime)),
     ):
         captured = analysis_capture.capture_analysis(
             EXTRACTOR_REGISTRY, source_root=snapshot.root, languages=languages,
@@ -537,7 +564,10 @@ def _capture(
 
     def analyze(endpoint: _Trees) -> DriftEndpoint:
         def collect(snapshot: SourceSnapshot) -> DriftSource:
-            return _inventory(snapshot, helpers, host, work, env, components, node_runtime)
+            tree = next((root for root in trees if root / source_root == snapshot.root), None)
+            if tree is None:
+                raise DriftSnapshotError("Unbound source tree")
+            return _inventory(snapshot, tree, helpers, host, work, env, components, node_runtime)
 
         accepted = collect(endpoint.accepted)
         proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
