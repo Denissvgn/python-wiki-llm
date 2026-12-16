@@ -81,6 +81,7 @@ def test_overwritten_workflows_keep_both_owners_and_flow_ids_resolve_against_all
 
 def test_same_file_workflow_collision_before_dictionary_merge(tmp_path):
     base = {f"{name}.py": "def work(): pass\n" for name in "abc"}
+    base["wiki/index.md"] = "# Index\n\n## Workflows\n"
     base["app.py"] = _program() + "def _launch(): a.work(); a.work(); a.work()\n"
     with _pair(tmp_path / "repo", base, {"app.py": _program() + "def _launch(): a.work(); b.work(); c.work()\n"}) as pair:
         affected = discover_dependents(pair)
@@ -95,7 +96,7 @@ def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):
     program = ("from leaf import run\n" + f"__all__ = {entries!r}\n"
                + "".join(f"def {name}(): pass\n" for name in entries[:-1])
                + "def entry100(): run()\n")
-    content = {"app.py": program, "leaf.py": "def run(): pass\n",
+    content = {"app.py": program, "leaf.py": "def run(): pass\n", "wiki/index.md": "# Index\n\n## Modules\n",
                "wiki/flows/api-entry100.md": "# Last\n\n## Behavior\n\n## Data flow\n\n### Step data\n"}
     with _pair(tmp_path / "repo", content, {"leaf.py": "def run(): return 2\n"}) as pair:
         side = discover_dependents(pair).head
@@ -111,7 +112,7 @@ def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):
         "llm-wiki://flows/api-entry100#section/Last~1/Data%20flow~1",
         "llm-wiki://flows/api-entry100#section/Last~1/Data%20flow~1/Step%20data~1",
     ]
-    assert all(not page.sections for page in result.pages if page.source is None)
+    assert all(not p.sections for p in result.pages if p.source is None and p.kind != PageKind.INDEX)
 
 
 def test_record_byte_selector_and_page_limits_leave_explicit_gaps_and_keep_paths(tmp_path):

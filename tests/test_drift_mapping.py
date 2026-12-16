@@ -266,3 +266,30 @@ def test_old_tombstone_occupies_a_new_destination_outside_both_source_inventorie
     assert former.observed and all(s.retained for s in former.observed)
     current, = (p for p in pages if p.expected)
     assert current.source == "new.py" and not current.observed
+
+
+@pytest.mark.parametrize("wiki", ["absent", "index-only", "missing-index"])
+def test_global_only_changes_still_need_wiki_evidence_on_each_endpoint(repo, wiki):
+    _write(repo, "src/app.py", "def run(): pass\n")
+    _write(repo, "requirements.txt", "widget==1\n")
+    if wiki == "index-only":
+        _write(repo, "wiki/index.md", "# Index\n\n## Modules\n")
+    if wiki == "missing-index":
+        api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "before dependency change")
+    if wiki == "missing-index":
+        (repo / "wiki/index.md").unlink()
+    _write(repo, "requirements.txt", "widget==2\n")
+    _commit(repo, "only an external dependency changed")
+    result = _map(repo, manifests=["requirements.txt"])
+    assert not result.complete and not result.base.paths and not result.head.paths
+    change, = result.changes
+    assert {p.kind for p in change.after} >= {PageKind.DEPENDENCIES, PageKind.INDEX}
+    if wiki == "absent":
+        for side in result.base, result.head:
+            assert not side.views.evidence.complete and side.views.evidence.coverage[0]["emitted"] == 0
+    elif wiki == "index-only":
+        assert any("ownership unavailable" in row["reason"] for row in _issues(result))
+    else:
+        assert result.base.views.evidence.complete and not result.head.views.evidence.complete
+        assert "Missing wiki index" in result.head.views.evidence.limitations

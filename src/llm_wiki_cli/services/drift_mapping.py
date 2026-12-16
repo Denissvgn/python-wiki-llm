@@ -228,7 +228,8 @@ def map_affected_sections(
     # opposite endpoint. Read both generations with the same union of selectors.
     selected = dependents.base.paths | dependents.head.paths | seeds
     selectors = set(selected)
-    current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if selected else None
+    inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
+    current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
     # A previous occupant may have disappeared before this range even began.
     # Head metadata may add lookups, never change the projection or remove work.
     destinations = {page.path for side in (owners.base, owners.head) for path in selected
@@ -254,8 +255,10 @@ def map_affected_sections(
     base = capture("base", snapshots.base, dependents.base, owners.base)
     head = capture("head", snapshots.head, dependents.head, owners.head)
     for scope, recorded, side in (("Base", prior, base), ("Head", current, head)):
-        if selected and (not recorded or not side.lookup.snapshot
-                         or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
+        if inspect_wiki and not recorded:
+            gaps.add(f"{scope} committed ownership unavailable")
+        elif selected and recorded and (not side.lookup.snapshot
+                                        or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
             gaps.add(f"{scope} retention could not be bound to the committed section lookup")
     identities = _identities(base, head, python, gaps)
     before, after = _destinations(base), _destinations(head)

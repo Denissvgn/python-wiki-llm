@@ -159,8 +159,9 @@ def _observe(
         return {}
     root = endpoint.root
     wiki = root if wiki_dir == "." else locate_exact_repository_path(root, _safe_diff_path(wiki_dir))
-    if wiki is None:
-        return {page.path: () for page in pages}
+    if wiki is None or not wiki.is_dir():
+        gaps.add("Missing endpoint wiki for generated views")
+        return {}
 
     existing = _existing(wiki, pages)
     session = StorageReadSession(wiki, max_bytes=limits.bytes)
@@ -171,6 +172,11 @@ def _observe(
             if page.path in observed:
                 continue
             if page.path not in existing:
+                if page.kind is PageKind.INDEX:
+                    gaps.add("Missing wiki index")
+                    continue
+                # Optional views need a whole-page candidate even before
+                # their generator has emitted a page for the first time.
                 observed[page.path] = ()
                 continue
             # Reserve the second read up front. The full Markdown input,
@@ -202,6 +208,8 @@ def _observe(
                 OwnedSection(s.locator, s.heading_path, s.ownership) for s in items
                 if s.level >= 2 and s.ownership in {SectionOwnership.GENERATED, SectionOwnership.MIXED}
             )
+            if page.kind is PageKind.INDEX and not observed[page.path]:
+                gaps.add("No generated wiki index sections")
             if any(s.level == 2 and s.title and titles[s.title.casefold()] > 1
                    and s.ownership is SectionOwnership.GENERATED for s in items):
                 gaps.add(f"Ambiguous generated heading at {page.path}")
