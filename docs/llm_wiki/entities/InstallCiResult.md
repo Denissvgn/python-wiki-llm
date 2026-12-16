@@ -1,6 +1,6 @@
 # InstallCiResult
 
-**Location:** `src/llm_wiki_cli/services/ci_installer.py:61`
+**Location:** `src/llm_wiki_cli/services/ci_installer.py:113`
 **Kind:** Class
 **Bases:** —
 **Module:** [ci_installer](../modules/ci_installer.md)
@@ -36,15 +36,18 @@ flowchart LR
     n2["_install_workflow (src/llm_wiki_cli/services/ci_installer.py)"]
     n3["install_ci_workflow (src/llm_wiki_cli/services/ci_installer.py)"]
     n4["install_documentation_ci_workflow (src/llm_wiki_cli/services/ci_installer.py)"]
+    n5["install_drift_ci_workflow (src/llm_wiki_cli/services/ci_installer.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
+    n5 --> n0
     click n0 "../modules/ci_installer.md"
     click n1 "../modules/api.md"
     click n2 "../modules/ci_installer.md"
     click n3 "../modules/ci_installer.md"
     click n4 "../modules/ci_installer.md"
+    click n5 "../modules/ci_installer.md"
 ```
 
 ### Summary
@@ -62,3 +65,4 @@ flowchart LR
 | `_install_workflow` | type_reference | [ci_installer](../modules/ci_installer.md) | — |
 | `install_ci_workflow` | type_reference | [ci_installer](../modules/ci_installer.md) | — |
 | `install_documentation_ci_workflow` | type_reference | [ci_installer](../modules/ci_installer.md) | — |
+| `install_drift_ci_workflow` | type_reference | [ci_installer](../modules/ci_installer.md) | — |

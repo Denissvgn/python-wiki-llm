@@ -18,18 +18,18 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 808,
-      "flows": 516,
+      "entities": 818,
+      "flows": 517,
       "guides": 11,
       "index": 1,
       "infrastructure": 6,
       "load-order": 1,
       "log": 1,
-      "modules": 331,
-      "workflows": 335
+      "modules": 333,
+      "workflows": 337
     },
     "dependency_architecture": 2,
-    "total": 2011
+    "total": 2026
   },
   "dependency_pages": {
     "count": 2,
@@ -11460,7 +11460,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_cli/services/publication_snapshot.py"
           ],
-          "step_count": 2281,
+          "step_count": 2282,
           "truncated": true
         }
       },
@@ -14853,13 +14853,13 @@
             },
             {
               "kind": "external_call",
-              "line": 161,
+              "line": 166,
               "step": "_check_progress",
               "target": "callable"
             },
             {
               "kind": "external_call",
-              "line": 162,
+              "line": 167,
               "step": "_check_progress",
               "target": "ValueError"
             },
@@ -15164,19 +15164,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "_ACTION_REF_RE.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 79,
+              "line": 131,
               "step": "normalize_action_ref",
               "target": "value.lower"
             },
@@ -15221,11 +15221,11 @@
             "src/llm_wiki_engine/knowledge_storage.py",
             "src/llm_wiki_engine/manifest_storage.py",
             "src/llm_wiki_engine/maintenance_state.py",
-            "src/llm_wiki_engine/filesystem_guard.py",
             "src/llm_wiki_engine/path_policy.py",
+            "src/llm_wiki_engine/filesystem_guard.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1112,
+          "step_count": 1033,
           "truncated": true
         }
       },
@@ -15246,7 +15246,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 411,
+              "line": 506,
               "step": "install_documentation_ci_workflow",
               "step_index": 1,
               "target": "authored.extend"
@@ -15254,7 +15254,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 419,
+              "line": 514,
               "step": "install_documentation_ci_workflow",
               "step_index": 1,
               "target": "protected.append"
@@ -15262,7 +15262,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 429,
+              "line": 524,
               "step": "install_documentation_ci_workflow",
               "step_index": 1,
               "target": "protected.append"
@@ -15270,7 +15270,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 446,
+              "line": 541,
               "step": "install_documentation_ci_workflow",
               "step_index": 1,
               "target": "protected.append"
@@ -15279,31 +15279,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "type"
             },
             {
               "kind": "unresolved_call",
-              "line": 511,
+              "line": 606,
               "step": "_project_root",
               "target": "(Path.cwd() if project_root is None else Path(project_root)).resolve"
             },
             {
               "kind": "external_call",
-              "line": 511,
+              "line": 606,
               "step": "_project_root",
               "target": "Path.cwd"
             },
             {
               "kind": "unresolved_call",
-              "line": 514,
+              "line": 609,
               "step": "_project_root",
               "target": "root.is_dir"
             },
@@ -15350,11 +15350,87 @@
             "src/llm_wiki_engine/path_policy.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1480,
+          "step_count": 1481,
           "truncated": true
         }
       },
       "id": "api-install_documentation_ci_workflow",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "install_drift_ci_workflow",
+        "source_path": "src/llm_wiki_cli/services/ci_installer.py",
+        "symbol": "install_drift_ci_workflow"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 129,
+              "step": "normalize_action_ref",
+              "target": "isinstance"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 129,
+              "step": "normalize_action_ref",
+              "target": "_ACTION_REF_RE.fullmatch"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 131,
+              "step": "normalize_action_ref",
+              "target": "value.lower"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "install_drift_ci_workflow",
+              "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "install_drift_ci_workflow",
+              "target": "depth limit"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": true
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_cli/services/ci_installer.py",
+            "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_engine/source_selection.py",
+            "src/llm_wiki_engine/io.py",
+            "src/llm_wiki_engine/host.py",
+            "src/llm_wiki_cli/services/wiki_lifecycle.py",
+            "src/llm_wiki_engine/wiki_surface.py",
+            "src/llm_wiki_cli/services/current_contracts.py",
+            "src/llm_wiki_engine/knowledge_evidence.py",
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_engine/sync_manifest.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
+            "src/llm_wiki_engine/knowledge_storage.py",
+            "src/llm_wiki_engine/manifest_storage.py",
+            "src/llm_wiki_engine/maintenance_state.py",
+            "src/llm_wiki_engine/path_policy.py",
+            "src/llm_wiki_engine/filesystem_guard.py",
+            "src/llm_wiki_engine/wiki_write_basis.py"
+          ],
+          "step_count": 1034,
+          "truncated": true
+        }
+      },
+      "id": "api-install_drift_ci_workflow",
       "language": "python"
     },
     {
@@ -15819,61 +15895,61 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 254,
+              "line": 306,
               "step": "_normalize_newlines",
               "target": "content.decode"
             },
             {
               "kind": "unresolved_call",
-              "line": 257,
+              "line": 309,
               "step": "_normalize_newlines",
               "target": "text.replace('\\r\\n', '\\n').replace('\\r', '\\n').encode"
             },
             {
               "kind": "unresolved_call",
-              "line": 257,
+              "line": 309,
               "step": "_normalize_newlines",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 257,
+              "line": 309,
               "step": "_normalize_newlines",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 268,
+              "line": 320,
               "step": "is_unmodified_managed_workflow",
               "target": "normalized.decode"
             },
             {
               "kind": "unresolved_call",
-              "line": 269,
+              "line": 321,
               "step": "is_unmodified_managed_workflow",
               "target": "_MANAGED_HEADER_RE.match"
             },
             {
               "kind": "unresolved_call",
-              "line": 277,
+              "line": 326,
               "step": "is_unmodified_managed_workflow",
               "target": "match.group"
             },
             {
               "kind": "unresolved_call",
-              "line": 277,
+              "line": 326,
               "step": "is_unmodified_managed_workflow",
-              "target": "schemas.get"
+              "target": "_WORKFLOW_SCHEMAS.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 329,
               "step": "is_unmodified_managed_workflow",
               "target": "text[match.end():].encode"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 329,
               "step": "is_unmodified_managed_workflow",
               "target": "match.end"
             },
@@ -18835,19 +18911,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "_ACTION_REF_RE.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 79,
+              "line": 131,
               "step": "normalize_action_ref",
               "target": "value.lower"
             }
@@ -22586,7 +22662,7 @@
             "src/llm_wiki_engine/maintenance_projection.py",
             "src/llm_wiki_engine/concept_identity.py"
           ],
-          "step_count": 2838,
+          "step_count": 2849,
           "truncated": true
         }
       },
@@ -23525,25 +23601,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 326,
-              "step": "redact_credentials",
-              "target": "apply"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 328,
-              "step": "redact_credentials",
-              "target": "apply"
-            },
-            {
-              "kind": "unresolved_call",
               "line": 329,
-              "step": "redact_credentials",
-              "target": "apply"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 330,
               "step": "redact_credentials",
               "target": "apply"
             },
@@ -23573,15 +23631,39 @@
             },
             {
               "kind": "unresolved_call",
+              "line": 335,
+              "step": "redact_credentials",
+              "target": "apply"
+            },
+            {
+              "kind": "unresolved_call",
               "line": 336,
               "step": "redact_credentials",
-              "target": "match.group"
+              "target": "apply"
             },
             {
               "kind": "unresolved_call",
               "line": 338,
               "step": "redact_credentials",
               "target": "apply"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 340,
+              "step": "redact_credentials",
+              "target": "match.group"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 342,
+              "step": "redact_credentials",
+              "target": "apply"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 344,
+              "step": "redact_credentials",
+              "target": "match.group"
             },
             {
               "kind": "step_limit",
@@ -23599,7 +23681,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/redaction.py"
           ],
-          "step_count": 14,
+          "step_count": 13,
           "truncated": false
         }
       },
@@ -24812,19 +24894,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 77,
+              "line": 129,
               "step": "normalize_action_ref",
               "target": "_ACTION_REF_RE.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 79,
+              "line": 131,
               "step": "normalize_action_ref",
               "target": "value.lower"
             },
@@ -27890,7 +27972,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 68,
+              "line": 84,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -27898,7 +27980,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 72,
+              "line": 88,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -27906,7 +27988,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 77,
+              "line": 89,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -27914,7 +27996,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 78,
+              "line": 90,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -27922,7 +28004,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 82,
+              "line": 96,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -27930,35 +28012,29 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 83,
+              "line": 101,
               "step": "run",
               "step_index": 1,
               "target": "print"
             },
             {
               "confidence": "unknown",
-              "kind": "mutation",
-              "line": 411,
-              "step": "install_documentation_ci_workflow",
-              "step_index": 9,
-              "target": "authored.extend"
+              "kind": "output",
+              "line": 102,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
             },
             {
               "confidence": "unknown",
-              "kind": "mutation",
-              "line": 419,
-              "step": "install_documentation_ci_workflow",
-              "step_index": 9,
-              "target": "protected.append"
+              "kind": "output",
+              "line": 106,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
             }
           ],
           "gaps": [
-            {
-              "kind": "external_call",
-              "line": 17,
-              "step": "run",
-              "target": "getattr"
-            },
             {
               "kind": "external_call",
               "line": 18,
@@ -27985,19 +28061,25 @@
             },
             {
               "kind": "external_call",
-              "line": 24,
+              "line": 22,
               "step": "run",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 25,
+              "step": "run",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "type"
             },
@@ -28046,7 +28128,7 @@
             "src/llm_wiki_cli/services/current_contracts.py",
             "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 1318,
+          "step_count": 1339,
           "truncated": true
         }
       },
@@ -36455,7 +36537,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_cli/services/publication_snapshot.py"
           ],
-          "step_count": 2277,
+          "step_count": 2278,
           "truncated": true
         }
       },
@@ -36743,7 +36825,7 @@
             "src/llm_wiki_cli/services/extraction_jobs.py",
             "src/llm_wiki_cli/services/health_summary.py"
           ],
-          "step_count": 2994,
+          "step_count": 3005,
           "truncated": true
         }
       },
@@ -37052,7 +37134,7 @@
             "src/llm_wiki_engine/knowledge_observability.py",
             "src/llm_wiki_engine/secure_file.py"
           ],
-          "step_count": 1418,
+          "step_count": 1417,
           "truncated": true
         }
       },
@@ -37274,7 +37356,7 @@
             "src/llm_wiki_cli/services/skills.py",
             "src/llm_wiki_cli/services/rendering_lifecycle.py"
           ],
-          "step_count": 4264,
+          "step_count": 4273,
           "truncated": true
         }
       },
@@ -37435,7 +37517,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 68,
+              "line": 84,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37443,7 +37525,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 72,
+              "line": 88,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37451,7 +37533,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 77,
+              "line": 89,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37459,7 +37541,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 78,
+              "line": 90,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37467,7 +37549,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 82,
+              "line": 96,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37475,35 +37557,29 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 83,
+              "line": 101,
               "step": "run",
               "step_index": 1,
               "target": "print"
             },
             {
               "confidence": "unknown",
-              "kind": "mutation",
-              "line": 411,
-              "step": "install_documentation_ci_workflow",
-              "step_index": 9,
-              "target": "authored.extend"
+              "kind": "output",
+              "line": 102,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
             },
             {
               "confidence": "unknown",
-              "kind": "mutation",
-              "line": 419,
-              "step": "install_documentation_ci_workflow",
-              "step_index": 9,
-              "target": "protected.append"
+              "kind": "output",
+              "line": 106,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
             }
           ],
           "gaps": [
-            {
-              "kind": "external_call",
-              "line": 17,
-              "step": "run",
-              "target": "getattr"
-            },
             {
               "kind": "external_call",
               "line": 18,
@@ -37530,19 +37606,25 @@
             },
             {
               "kind": "external_call",
-              "line": 24,
+              "line": 22,
               "step": "run",
               "target": "getattr"
             },
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 25,
+              "step": "run",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 368,
+              "line": 463,
               "step": "install_documentation_ci_workflow",
               "target": "type"
             },
@@ -37591,7 +37673,7 @@
             "src/llm_wiki_cli/services/current_contracts.py",
             "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 1318,
+          "step_count": 1339,
           "truncated": true
         }
       },
@@ -38910,7 +38992,7 @@
             "src/llm_wiki_engine/knowledge_artifacts.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1977,
+          "step_count": 1988,
           "truncated": true
         }
       },
@@ -40609,7 +40691,7 @@
             "src/llm_wiki_engine/secure_file.py",
             "src/llm_wiki_engine/redaction.py"
           ],
-          "step_count": 822,
+          "step_count": 821,
           "truncated": true
         }
       },
@@ -40630,23 +40712,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 842,
-              "step": "run",
-              "step_index": 1,
-              "target": "print"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "output",
               "line": 846,
-              "step": "run",
-              "step_index": 1,
-              "target": "print"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "output",
-              "line": 849,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -40670,7 +40736,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 856,
+              "line": 854,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -40678,7 +40744,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 859,
+              "line": 857,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -40686,7 +40752,23 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 862,
+              "line": 860,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "output",
+              "line": 863,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "output",
+              "line": 866,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -40695,7 +40777,7 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 811,
+              "line": 818,
               "step": "run",
               "target": "getattr"
             },
@@ -40768,7 +40850,7 @@
             "src/llm_wiki_cli/services/ci_installer.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1184,
+          "step_count": 1183,
           "truncated": true
         }
       },
@@ -42106,7 +42188,7 @@
             "src/llm_wiki_engine/analysis_compatibility.py",
             "src/llm_wiki_engine/progress.py"
           ],
-          "step_count": 895,
+          "step_count": 896,
           "truncated": false
         }
       },
@@ -42261,7 +42343,7 @@
             "src/llm_wiki_cli/services/knowledge_generation.py",
             "src/llm_wiki_engine/knowledge_envelope.py"
           ],
-          "step_count": 2885,
+          "step_count": 2894,
           "truncated": true
         }
       },
@@ -42562,8 +42644,8 @@
             "src/llm_wiki_engine/host.py",
             "src/llm_wiki_cli/services/helper_runtime.py",
             "src/llm_wiki_cli/services/extractor_helpers.py",
-            "src/llm_wiki_engine/knowledge_storage_io.py",
             "src/llm_wiki_cli/services/typescript_helper_identity.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
             "src/llm_wiki_engine/knowledge_evidence.py",
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/wiki_write_basis.py",
@@ -42606,7 +42688,7 @@
             "src/llm_wiki_cli/services/infrastructure_sync.py",
             "src/llm_wiki_engine/infrastructure_state.py"
           ],
-          "step_count": 2894,
+          "step_count": 2916,
           "truncated": true
         }
       },
@@ -43358,6 +43440,11 @@
         "entities/domain_pack_BuiltInPageRenderer.md",
         "entities/domain_pack_DomainPack.md",
         "entities/domain_pack_StemPageNamer.md",
+        "entities/DriftEndpoint.md",
+        "entities/DriftRenderings.md",
+        "entities/DriftSnapshotError.md",
+        "entities/DriftSnapshots.md",
+        "entities/DriftSource.md",
         "entities/EdgeAccumulator.md",
         "entities/Encoder.md",
         "entities/engine_Engine.md",
@@ -43395,6 +43482,7 @@
         "entities/ExtractionOutcome.md",
         "entities/ExtractionPlan.md",
         "entities/ExtractorFailureError.md",
+        "entities/ExtractorHost.md",
         "entities/ExtractorProtocol.md",
         "entities/ExtractorStatus.md",
         "entities/ExtractPayloadError.md",
@@ -43653,9 +43741,11 @@
         "entities/NativeInspectionResult.md",
         "entities/NewPageJournal.md",
         "entities/NoContextSource.md",
+        "entities/NodeRuntime.md",
         "entities/NoHelperToolchain.md",
         "entities/NoProcessHost.md",
         "entities/NormalizationDiagnostic.md",
+        "entities/Objects.md",
         "entities/ObservationScope.md",
         "entities/obsidian_WikiPage.md",
         "entities/ObsidianError.md",
@@ -43721,6 +43811,7 @@
         "entities/PreparedHelperHandle.md",
         "entities/PreparedRuntimeGenerationOptions.md",
         "entities/PreparedSyncRun.md",
+        "entities/PrivateHost.md",
         "entities/ProducerComponent.md",
         "entities/ProducerComponentInput.md",
         "entities/ProducerRecord.md",
@@ -43912,6 +44003,7 @@
         "entities/TokenCounter.md",
         "entities/TreeBaseline.md",
         "entities/TreeBuilder.md",
+        "entities/Trees.md",
         "entities/TreeSnapshot.md",
         "entities/TriggerFailure.md",
         "entities/TsPathAliasRule.md",
@@ -44163,6 +44255,7 @@
         "flows/api-inspect_concept.md",
         "flows/api-install_ci_workflow.md",
         "flows/api-install_documentation_ci_workflow.md",
+        "flows/api-install_drift_ci_workflow.md",
         "flows/api-is_canonical_uuid.md",
         "flows/api-is_placeholder_description.md",
         "flows/api-is_portable_path_component.md",
@@ -44588,7 +44681,9 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_evidence.md",
+        "modules/drift_render.md",
         "modules/drift_report.md",
+        "modules/drift_snapshots.md",
         "modules/engine.md",
         "modules/engine___init__.md",
         "modules/engine_events.md",
@@ -44996,6 +45091,7 @@
         "workflows/inspect_targets.md",
         "workflows/inspect_wiki_git_delivery.md",
         "workflows/install_cmd_flow.md",
+        "workflows/inventory.md",
         "workflows/inventory_result.md",
         "workflows/is_pristine_wiki_target.md",
         "workflows/knowledge_projection.md",
@@ -45033,6 +45129,7 @@
         "workflows/NewPageJournal_discard_committed.md",
         "workflows/normalize_task_request.md",
         "workflows/observe_requirement.md",
+        "workflows/open_drift_snapshots.md",
         "workflows/PageTransitionExecution_apply.md",
         "workflows/PageTransitionExecution_write.md",
         "workflows/plan.md",
@@ -47584,6 +47681,66 @@
       "title": "StemPageNamer"
     },
     {
+      "canonical_path": "entities/DriftEndpoint.md",
+      "id": "DriftEndpoint",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DriftEndpoint",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "DriftEndpoint"
+    },
+    {
+      "canonical_path": "entities/DriftRenderings.md",
+      "id": "DriftRenderings",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DriftRenderings",
+      "outgoing_internal_links": [
+        "modules/drift_render.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_render.py",
+      "title": "DriftRenderings"
+    },
+    {
+      "canonical_path": "entities/DriftSnapshotError.md",
+      "id": "DriftSnapshotError",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DriftSnapshotError",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "DriftSnapshotError"
+    },
+    {
+      "canonical_path": "entities/DriftSnapshots.md",
+      "id": "DriftSnapshots",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DriftSnapshots",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "DriftSnapshots"
+    },
+    {
+      "canonical_path": "entities/DriftSource.md",
+      "id": "DriftSource",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DriftSource",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "DriftSource"
+    },
+    {
       "canonical_path": "entities/EdgeAccumulator.md",
       "id": "EdgeAccumulator",
       "kind": "entities",
@@ -48077,6 +48234,18 @@
       "title": "ExtractorFailureError"
     },
     {
+      "canonical_path": "entities/ExtractorHost.md",
+      "id": "ExtractorHost",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/ExtractorHost",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "_ExtractorHost"
+    },
+    {
       "canonical_path": "entities/ExtractorProtocol.md",
       "id": "ExtractorProtocol",
       "kind": "entities",
@@ -48424,7 +48593,8 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/GitRangeSelection",
       "outgoing_internal_links": [
-        "modules/change_selection.md"
+        "modules/change_selection.md",
+        "modules/drift_snapshots.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/change_selection.py",
@@ -49028,6 +49198,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/HostCapabilityError",
       "outgoing_internal_links": [
+        "modules/drift_snapshots.md",
         "modules/engine___init__.md",
         "modules/extraction_service.md",
         "modules/extractor_helpers.md",
@@ -49551,6 +49722,7 @@
       "outgoing_internal_links": [
         "modules/bootstrap_runtime.md",
         "modules/documentation_native.md",
+        "modules/drift_snapshots.md",
         "modules/extraction_service.md"
       ],
       "role": "semantic",
@@ -49566,6 +49738,7 @@
         "modules/bootstrap_runtime.md",
         "modules/context_packet_builder.md",
         "modules/context_service.md",
+        "modules/drift_snapshots.md",
         "modules/extraction_service.md"
       ],
       "role": "semantic",
@@ -51479,6 +51652,18 @@
       "title": "NoContextSource"
     },
     {
+      "canonical_path": "entities/NodeRuntime.md",
+      "id": "NodeRuntime",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/NodeRuntime",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "_NodeRuntime"
+    },
+    {
       "canonical_path": "entities/NoHelperToolchain.md",
       "id": "NoHelperToolchain",
       "kind": "entities",
@@ -51497,6 +51682,7 @@
       "kind": "entities",
       "mcp_uri": "llm-wiki://entities/NoProcessHost",
       "outgoing_internal_links": [
+        "modules/drift_snapshots.md",
         "modules/engine___init__.md",
         "modules/host.md"
       ],
@@ -51517,6 +51703,18 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/normalization_diagnostics.py",
       "title": "NormalizationDiagnostic"
+    },
+    {
+      "canonical_path": "entities/Objects.md",
+      "id": "Objects",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Objects",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "_Objects"
     },
     {
       "canonical_path": "entities/ObservationScope.md",
@@ -52348,6 +52546,7 @@
       "mcp_uri": "llm-wiki://entities/PreparedHelperHandle",
       "outgoing_internal_links": [
         "modules/domain_pack.md",
+        "modules/drift_snapshots.md",
         "modules/helper_cache.md",
         "modules/helper_preparation.md",
         "modules/helper_runtime.md"
@@ -52379,6 +52578,19 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/sync_runtime.py",
       "title": "_PreparedSyncRun"
+    },
+    {
+      "canonical_path": "entities/PrivateHost.md",
+      "id": "PrivateHost",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/PrivateHost",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md",
+        "modules/host.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "_PrivateHost"
     },
     {
       "canonical_path": "entities/ProducerComponent.md",
@@ -54914,6 +55126,18 @@
       "title": "_TreeBuilder"
     },
     {
+      "canonical_path": "entities/Trees.md",
+      "id": "Trees",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Trees",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "_Trees"
+    },
+    {
       "canonical_path": "entities/TreeSnapshot.md",
       "id": "TreeSnapshot",
       "kind": "entities",
@@ -57195,18 +57419,58 @@
       "title": "drift_evidence Module"
     },
     {
+      "canonical_path": "modules/drift_render.md",
+      "id": "drift_render",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_render",
+      "outgoing_internal_links": [
+        "entities/DriftRenderings.md",
+        "modules/canonical_json.md",
+        "modules/drift_render.md",
+        "modules/drift_report.md",
+        "modules/impact.md",
+        "modules/redaction.md",
+        "modules/validation.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_render.py",
+      "title": "drift_render Module"
+    },
+    {
       "canonical_path": "modules/drift_report.md",
       "id": "drift_report",
       "kind": "modules",
       "mcp_uri": "llm-wiki://modules/drift_report",
       "outgoing_internal_links": [
         "modules/canonical_json.md",
+        "modules/drift_render.md",
         "modules/drift_report.md",
         "modules/validation.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_report.py",
       "title": "drift_report Module"
+    },
+    {
+      "canonical_path": "modules/drift_snapshots.md",
+      "id": "drift_snapshots",
+      "kind": "modules",
+      "mcp_uri": "llm-wiki://modules/drift_snapshots",
+      "outgoing_internal_links": [
+        "entities/DriftEndpoint.md",
+        "entities/DriftSnapshotError.md",
+        "entities/DriftSnapshots.md",
+        "entities/DriftSource.md",
+        "entities/ExtractorHost.md",
+        "entities/NodeRuntime.md",
+        "entities/Objects.md",
+        "entities/PrivateHost.md",
+        "entities/Trees.md",
+        "modules/drift_snapshots.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "drift_snapshots Module"
     },
     {
       "canonical_path": "modules/engine.md",
@@ -57431,6 +57695,7 @@
       "mcp_uri": "llm-wiki://modules/extractor_registry",
       "outgoing_internal_links": [
         "modules/config.md",
+        "modules/drift_snapshots.md",
         "modules/extraction_service.md",
         "modules/extractor_registry.md",
         "modules/helper_runtime.md",
@@ -57884,6 +58149,7 @@
       "outgoing_internal_links": [
         "modules/api_contracts.md",
         "modules/change_selection.md",
+        "modules/drift_render.md",
         "modules/impact.md",
         "modules/layout.md",
         "modules/review_cmd.md",
@@ -58803,6 +59069,7 @@
       "mcp_uri": "llm-wiki://modules/llm_wiki_engine___init__",
       "outgoing_internal_links": [
         "modules/analysis_capture.md",
+        "modules/drift_snapshots.md",
         "modules/engine.md",
         "modules/knowledge_maintenance.md",
         "modules/knowledge_reuse.md",
@@ -60053,6 +60320,7 @@
       "outgoing_internal_links": [
         "modules/broker.md",
         "modules/controller.md",
+        "modules/drift_render.md",
         "modules/generate_prompt_cmd.md",
         "modules/knowledge_projection.md",
         "modules/redaction.md"
@@ -64142,6 +64410,22 @@
       "title": "install_cmd_flow"
     },
     {
+      "canonical_path": "workflows/inventory.md",
+      "id": "inventory",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/inventory",
+      "outgoing_internal_links": [
+        "modules/analysis_capture.md",
+        "modules/drift_snapshots.md",
+        "modules/extraction_service.md",
+        "modules/helper_runtime.md",
+        "modules/host.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "inventory"
+    },
+    {
       "canonical_path": "workflows/inventory_result.md",
       "id": "inventory_result",
       "kind": "workflows",
@@ -64737,6 +65021,23 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/task_evidence.py",
       "title": "observe_requirement"
+    },
+    {
+      "canonical_path": "workflows/open_drift_snapshots.md",
+      "id": "open_drift_snapshots",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/open_drift_snapshots",
+      "outgoing_internal_links": [
+        "modules/drift_snapshots.md",
+        "modules/helper_runtime.md",
+        "modules/host.md",
+        "modules/pack_interfaces.md",
+        "modules/progress.md",
+        "modules/source_snapshot.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/drift_snapshots.py",
+      "title": "open_drift_snapshots"
     },
     {
       "canonical_path": "workflows/PageTransitionExecution_apply.md",
@@ -71738,6 +72039,35 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/ci_installer.py",
       "title": "install_documentation_ci_workflow"
+    },
+    {
+      "canonical_path": "flows/api-install_drift_ci_workflow.md",
+      "id": "api-install_drift_ci_workflow",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-install_drift_ci_workflow",
+      "outgoing_internal_links": [
+        "modules/canonical_json.md",
+        "modules/ci_installer.md",
+        "modules/current_contracts.md",
+        "modules/filesystem_guard.md",
+        "modules/host.md",
+        "modules/io.md",
+        "modules/knowledge_evidence.md",
+        "modules/knowledge_storage.md",
+        "modules/knowledge_storage_io.md",
+        "modules/maintenance_state.md",
+        "modules/manifest_storage.md",
+        "modules/path_policy.md",
+        "modules/source_selection.md",
+        "modules/sync_manifest.md",
+        "modules/validation.md",
+        "modules/wiki_lifecycle.md",
+        "modules/wiki_surface.md",
+        "modules/wiki_write_basis.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/ci_installer.py",
+      "title": "install_drift_ci_workflow"
     },
     {
       "canonical_path": "flows/api-is_canonical_uuid.md",
@@ -78809,7 +79139,9 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_evidence.md",
+        "modules/drift_render.md",
         "modules/drift_report.md",
+        "modules/drift_snapshots.md",
         "modules/engine.md",
         "modules/engine___init__.md",
         "modules/engine_events.md",
@@ -79152,7 +79484,9 @@
         "modules/documentation_worklist.md",
         "modules/domain_pack.md",
         "modules/drift_evidence.md",
+        "modules/drift_render.md",
         "modules/drift_report.md",
+        "modules/drift_snapshots.md",
         "modules/engine.md",
         "modules/engine___init__.md",
         "modules/engine_events.md",
@@ -79421,5 +79755,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:3aa7eeb924190e230171e92a55e006250dec5d3df2d221faa1f56e3e926d74dc"
+  "source_hash": "sha256:e6241e3b13108818bd73fa5befd2e6f09d9ecf08978906d348ee15c337669d49"
 }

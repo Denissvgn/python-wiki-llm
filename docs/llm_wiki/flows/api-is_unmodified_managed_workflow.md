@@ -16,7 +16,7 @@ sequenceDiagram
     participant p2 as normalized.decode
     participant p3 as _MANAGED_HEADER_RE.match
     participant p4 as match.group
-    participant p5 as schemas.get
+    participant p5 as _WORKFLOW_SCHEMAS.get
     participant p6 as text[…].encode
     participant p7 as match.end
     participant p8 as hashlib.sha256(…).hexdigest
@@ -30,7 +30,7 @@ sequenceDiagram
     p0-->>p2: normalized.decode('utf-8')
     p0-->>p3: _MANAGED_HEADER_RE.match(text)
     p0-->>p4: match.group(1)
-    p0-->>p5: schemas.get(workflow_path)
+    p0-->>p5: _WORKFLOW_SCHEMAS.get(workflow_path)
     p0-->>p6: text[…].encode('utf-8')
     p0-->>p7: match.end
     p0-->>p8: hashlib.sha256(…).hexdigest
@@ -58,7 +58,7 @@ sequenceDiagram
 
 Source steps: 2; effect analysis evaluated: 2, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 2 source steps with known totals: observed: 13, emitted: 13, omitted: 0. Unavailable totals are excluded.
+Collector observations for 2 source steps with known totals: observed: 9, emitted: 9, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -71,7 +71,7 @@ flowchart LR
     s7["7. normalized.decode"]
     s8["8. _MANAGED_HEADER_RE.match"]
     s9["9. match.group"]
-    s10["10. schemas.get"]
+    s10["10. _WORKFLOW_SCHEMAS.get"]
     s11["11. text[…].encode"]
     s12["12. match.end"]
     s1 -->|"_normalize_newlines(content)"| s2
@@ -82,7 +82,7 @@ flowchart LR
     s1 -. "normalized.decode('utf-8')" .-> s7
     s1 -. "_MANAGED_HEADER_RE.match(text)" .-> s8
     s1 -. "match.group(1)" .-> s9
-    s1 -. "schemas.get(workflow_path)" .-> s10
+    s1 -. "_WORKFLOW_SCHEMAS.get(workflow_path)" .-> s10
     s1 -. "text[…].encode('utf-8')" .-> s11
     s1 -. "match.end(data not statically known)" .-> s12
     click s1 "../modules/ci_installer.md"
@@ -93,7 +93,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `is_unmodified_managed_workflow` | `content: bytes`, `workflow_path: Path \| None` | `MANAGED_WORKFLOW_PATH`, `DOCUMENTATION_WORKFLOW_PATH`, `MANAGED_WORKFLOW_SCHEMA`, `DOCUMENTATION_WORKFLOW_SCHEMA` | - | `False`, `False`, `False`, `hmac.compare_digest(...)` |
+| `is_unmodified_managed_workflow` | `content: bytes`, `workflow_path: Path \| None` | - | - | `False`, `False`, `False`, `hmac.compare_digest(...)` |
 | `_normalize_newlines` | `content: bytes` | - | - | `None`, `...` |
 | `content.decode` | - | - | - | - |
 | `text.replace(…).replace(…).encode` | - | - | - | - |
@@ -102,7 +102,7 @@ flowchart LR
 | `normalized.decode` | - | - | - | - |
 | `_MANAGED_HEADER_RE.match` | - | - | - | - |
 | `match.group` | - | - | - | - |
-| `schemas.get` | - | - | - | - |
+| `_WORKFLOW_SCHEMAS.get` | - | - | - | - |
 | `text[…].encode` | - | - | - | - |
 | `match.end` | - | - | - | - |
 
@@ -110,17 +110,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_unmodified_managed_workflow | _normalize_newlines | 265 | `_normalize_newlines(content)` |
-| _normalize_newlines | content.decode | 254 | `content.decode('utf-8')` |
-| _normalize_newlines | text.replace(…).replace(…).encode | 257 | `text.replace('\r\n', '\n').replace('\r', '\n').encode('utf-8')` |
-| _normalize_newlines | text.replace(…).replace | 257 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| _normalize_newlines | text.replace | 257 | `text.replace('\r\n', '\n')` |
-| is_unmodified_managed_workflow | normalized.decode | 268 | `normalized.decode('utf-8')` |
-| is_unmodified_managed_workflow | _MANAGED_HEADER_RE.match | 269 | `_MANAGED_HEADER_RE.match(text)` |
-| is_unmodified_managed_workflow | match.group | 277 | `match.group(1)` |
-| is_unmodified_managed_workflow | schemas.get | 277 | `schemas.get(workflow_path)` |
-| is_unmodified_managed_workflow | text[…].encode | 279 | `text[match.end():].encode('utf-8')` |
-| is_unmodified_managed_workflow | match.end | 279 | `match.end(data not statically known)` |
+| is_unmodified_managed_workflow | _normalize_newlines | 317 | `_normalize_newlines(content)` |
+| _normalize_newlines | content.decode | 306 | `content.decode('utf-8')` |
+| _normalize_newlines | text.replace(…).replace(…).encode | 309 | `text.replace('\r\n', '\n').replace('\r', '\n').encode('utf-8')` |
+| _normalize_newlines | text.replace(…).replace | 309 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| _normalize_newlines | text.replace | 309 | `text.replace('\r\n', '\n')` |
+| is_unmodified_managed_workflow | normalized.decode | 320 | `normalized.decode('utf-8')` |
+| is_unmodified_managed_workflow | _MANAGED_HEADER_RE.match | 321 | `_MANAGED_HEADER_RE.match(text)` |
+| is_unmodified_managed_workflow | match.group | 326 | `match.group(1)` |
+| is_unmodified_managed_workflow | _WORKFLOW_SCHEMAS.get | 326 | `_WORKFLOW_SCHEMAS.get(workflow_path)` |
+| is_unmodified_managed_workflow | text[…].encode | 329 | `text[match.end():].encode('utf-8')` |
+| is_unmodified_managed_workflow | match.end | 329 | `match.end(data not statically known)` |
 
 ### Boundary effects
 
@@ -130,16 +130,16 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_normalize_newlines` | `content.decode` | 254 |
-| unresolved_call | `_normalize_newlines` | `text.replace('\r\n', '\n').replace('\r', '\n').encode` | 257 |
-| unresolved_call | `_normalize_newlines` | `text.replace('\r\n', '\n').replace` | 257 |
-| unresolved_call | `_normalize_newlines` | `text.replace` | 257 |
-| unresolved_call | `is_unmodified_managed_workflow` | `normalized.decode` | 268 |
-| unresolved_call | `is_unmodified_managed_workflow` | `_MANAGED_HEADER_RE.match` | 269 |
-| unresolved_call | `is_unmodified_managed_workflow` | `match.group` | 277 |
-| unresolved_call | `is_unmodified_managed_workflow` | `schemas.get` | 277 |
-| unresolved_call | `is_unmodified_managed_workflow` | `text[match.end():].encode` | 279 |
-| unresolved_call | `is_unmodified_managed_workflow` | `match.end` | 279 |
+| unresolved_call | `_normalize_newlines` | `content.decode` | 306 |
+| unresolved_call | `_normalize_newlines` | `text.replace('\r\n', '\n').replace('\r', '\n').encode` | 309 |
+| unresolved_call | `_normalize_newlines` | `text.replace('\r\n', '\n').replace` | 309 |
+| unresolved_call | `_normalize_newlines` | `text.replace` | 309 |
+| unresolved_call | `is_unmodified_managed_workflow` | `normalized.decode` | 320 |
+| unresolved_call | `is_unmodified_managed_workflow` | `_MANAGED_HEADER_RE.match` | 321 |
+| unresolved_call | `is_unmodified_managed_workflow` | `match.group` | 326 |
+| unresolved_call | `is_unmodified_managed_workflow` | `_WORKFLOW_SCHEMAS.get` | 326 |
+| unresolved_call | `is_unmodified_managed_workflow` | `text[match.end():].encode` | 329 |
+| unresolved_call | `is_unmodified_managed_workflow` | `match.end` | 329 |
 | step_limit | `is_unmodified_managed_workflow` | `first 12 steps` | 0 |
 
 ## Behavior

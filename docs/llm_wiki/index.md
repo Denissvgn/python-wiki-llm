@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 808 | [Open section](#entities) |
-| Modules | 331 | [Open section](#modules) |
-| Workflows | 335 | [Open section](#workflows) |
+| Entities | 818 | [Open section](#entities) |
+| Modules | 333 | [Open section](#modules) |
+| Workflows | 337 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 516 | [Open section](#entry-point-flows) |
+| Entry-point flows | 517 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -192,6 +192,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DocumentationWorkItem](entities/DocumentationWorkItem.md)
 - [DocumentationWorklist](entities/DocumentationWorklist.md)
 - [DocumentationWorklistError](entities/DocumentationWorklistError.md)
+- [DriftEndpoint](entities/DriftEndpoint.md)
+- [DriftRenderings](entities/DriftRenderings.md)
+- [DriftSnapshotError](entities/DriftSnapshotError.md)
+- [DriftSnapshots](entities/DriftSnapshots.md)
+- [DriftSource](entities/DriftSource.md)
 - [EdgeAccumulator](entities/EdgeAccumulator.md)
 - [Encoder](entities/Encoder.md)
 - [EngineEvent](entities/EngineEvent.md)
@@ -229,6 +234,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ExtractionOutcome](entities/ExtractionOutcome.md)
 - [ExtractionPlan](entities/ExtractionPlan.md)
 - [ExtractorFailureError](entities/ExtractorFailureError.md)
+- [ExtractorHost](entities/ExtractorHost.md)
 - [ExtractorProtocol](entities/ExtractorProtocol.md)
 - [ExtractorStatus](entities/ExtractorStatus.md)
 - [FastAPIScanner](entities/FastAPIScanner.md)
@@ -479,7 +485,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [NoContextSource](entities/NoContextSource.md)
 - [NoHelperToolchain](entities/NoHelperToolchain.md)
 - [NoProcessHost](entities/NoProcessHost.md)
+- [NodeRuntime](entities/NodeRuntime.md)
 - [NormalizationDiagnostic](entities/NormalizationDiagnostic.md)
+- [Objects](entities/Objects.md)
 - [ObservationScope](entities/ObservationScope.md)
 - [ObsidianError](entities/ObsidianError.md)
 - [ObsidianOperation](entities/ObsidianOperation.md)
@@ -541,6 +549,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PreparedHelperHandle](entities/PreparedHelperHandle.md)
 - [PreparedRuntimeGenerationOptions](entities/PreparedRuntimeGenerationOptions.md)
 - [PreparedSyncRun](entities/PreparedSyncRun.md)
+- [PrivateHost](entities/PrivateHost.md)
 - [ProducerComponent](entities/ProducerComponent.md)
 - [ProducerComponentInput](entities/ProducerComponentInput.md)
 - [ProducerRecord](entities/ProducerRecord.md)
@@ -731,6 +740,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [TreeBaseline](entities/TreeBaseline.md)
 - [TreeBuilder](entities/TreeBuilder.md)
 - [TreeSnapshot](entities/TreeSnapshot.md)
+- [Trees](entities/Trees.md)
 - [TriggerFailure](entities/TriggerFailure.md)
 - [TsPathAliasRule](entities/TsPathAliasRule.md)
 - [TypeScriptExtractor](entities/TypeScriptExtractor.md)
@@ -852,7 +862,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [change_selection](modules/change_selection.md) - Portable, explicit change selection and shared source-to-page mapping.
 - [checkout](modules/checkout.md) - Bind a local candidate action to the consumer checkout and accepted inputs.
 - [ci_check_cmd](modules/ci_check_cmd.md) - `src/llm_wiki_cli/commands/ci_check_cmd.py`
-- [ci_installer](modules/ci_installer.md) - Portable installation of the managed integrity and documentation CI workflows.
+- [ci_installer](modules/ci_installer.md) - Portable installation of managed LLM Wiki CI workflows.
 - [ci_report](modules/ci_report.md) - Versioned full-integrity CI report composition and validation.
 - [circuit_breaker](modules/circuit_breaker.md) - `src/llm_wiki_engine/circuit_breaker.py`
 - [cli](modules/cli.md) - `src/llm_wiki_cli/cli.py`
@@ -898,7 +908,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
 - [drift_evidence](modules/drift_evidence.md) - Translate static observations into per-rule drift evidence.
+- [drift_render](modules/drift_render.md) - Render a validated read-only drift report for machines, people and CI.
 - [drift_report](modules/drift_report.md) - Build and verify deterministic read-only drift reports from supplied evidence.
+- [drift_snapshots](modules/drift_snapshots.md) - Private, cold source inventories for pinned Git endpoints.
 - [engine](modules/engine.md) - An engine that runs wiki use cases with no application code.
 - [engine___init__](modules/engine___init__.md) - Embeddable engine: run wiki operations on behalf of a host application.
 - [engine_events](modules/engine_events.md) - Structured events an engine reports to its host while an operation runs.
@@ -1323,6 +1335,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [inspect_targets](workflows/inspect_targets.md) - entry: `analysis_targets.inspect_targets`
 - [inspect_wiki_git_delivery](workflows/inspect_wiki_git_delivery.md) - entry: `wiki_git_delivery.inspect_wiki_git_delivery`
 - [install_cmd_flow](workflows/install_cmd_flow.md) - entry: `install_cmd.run`
+- [inventory](workflows/inventory.md) - entry: `drift_snapshots._inventory`
 - [inventory_result](workflows/inventory_result.md) - entry: `sync_analysis_cache.inventory_result`
 - [is_pristine_wiki_target](workflows/is_pristine_wiki_target.md) - entry: `wiki_lifecycle.is_pristine_wiki_target`
 - [knowledge_projection](workflows/knowledge_projection.md) - entry: `obsidian_cmd._knowledge_projection`
@@ -1355,6 +1368,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [native_prose_coherent](workflows/native_prose_coherent.md) - entry: `maintenance_service._native_prose_coherent`
 - [normalize_task_request](workflows/normalize_task_request.md) - entry: `task_contract.normalize_task_request`
 - [observe_requirement](workflows/observe_requirement.md) - entry: `task_evidence.observe_requirement`
+- [open_drift_snapshots](workflows/open_drift_snapshots.md) - entry: `drift_snapshots.open_drift_snapshots`
 - [plan](workflows/plan.md) - entry: `module_retirement.plan`
 - [plan_generated_source_repairs](workflows/plan_generated_source_repairs.md) - entry: `sync_generated_sections.plan_generated_source_repairs`
 - [plan_page_transitions](workflows/plan_page_transitions.md) - entry: `sync_transitions.plan_page_transitions`
@@ -1698,6 +1712,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-inspect_concept](flows/api-inspect_concept.md) - entry: `inspect_concept`
 - [api-install_ci_workflow](flows/api-install_ci_workflow.md) - entry: `install_ci_workflow`
 - [api-install_documentation_ci_workflow](flows/api-install_documentation_ci_workflow.md) - entry: `install_documentation_ci_workflow`
+- [api-install_drift_ci_workflow](flows/api-install_drift_ci_workflow.md) - entry: `install_drift_ci_workflow`
 - [api-is_canonical_uuid](flows/api-is_canonical_uuid.md) - entry: `is_canonical_uuid`
 - [api-is_placeholder_description](flows/api-is_placeholder_description.md) - entry: `is_placeholder_description`
 - [api-is_portable_path_component](flows/api-is_portable_path_component.md) - entry: `is_portable_path_component`

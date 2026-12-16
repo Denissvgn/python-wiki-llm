@@ -89,9 +89,9 @@ sequenceDiagram
     p5-->>p30: wiki_dir.exists
 ```
 
-> Call sequence diagram shows 30 of 1183 interactions; 1153 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1182 interactions; 1152 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 542 (541 omitted); unresolved 1 of 250 (249 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 541 (540 omitted); unresolved 1 of 250 (249 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -120,7 +120,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 392; effect analysis evaluated: 264, partial: 16, unavailable: 112. Counts include steps omitted from the displayed trace.
 
-Collector observations for 280 source steps with known totals: observed: 1673, emitted: 1586, omitted: 87. Unavailable totals are excluded.
+Collector observations for 280 source steps with known totals: observed: 1672, emitted: 1586, omitted: 86. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -128,7 +128,7 @@ Collector observations for 280 source steps with known totals: observed: 1673, e
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `run` | `available` | `partial` | `available` | `52` | `20` | `32` |
+| `run` | `available` | `partial` | `available` | `51` | `20` | `31` |
 | `getattr (src/llm_wiki_cli/commands/uninstall_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `validate_path` | `available` | `evaluated` | `available` | `3` | `3` | `0` |
 | `PathValidationError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
@@ -202,7 +202,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `run` | `args` | `DEFAULT_WIKI_DIR`, `ReferenceSkillState`, `BUNDLED_SKILLS_ROOT`, `REFERENCE_SKILL_ID`, `MANAGED_WORKFLOW_PATH`, `DOCUMENTATION_WORKFLOW_PATH`, `ManagedSchemaBlockError`, `ManagedSchemaPathError` | - | `none`, `none`, `none` |
+| `run` | `args` | `DEFAULT_WIKI_DIR`, `ReferenceSkillState`, `BUNDLED_SKILLS_ROOT`, `REFERENCE_SKILL_ID`, `_MANAGED_CI_WORKFLOWS`, `ManagedSchemaBlockError`, `ManagedSchemaPathError`, `UnsafeUninstallPathError` | - | `none`, `none`, `none` |
 | `getattr (src/llm_wiki_cli/commands/uninstall_cmd.py:run)` | - | - | - | - |
 | `validate_path` | `path: str`, `label: str` | - | - | `resolved` |
 | `PathValidationError` | - | - | - | - |
@@ -219,8 +219,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/commands/uninstall_cmd.py:run) | 811 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
-| run | validate_path | 812 | `validate_path(str(...), '--wiki-dir')` |
+| run | getattr (src/llm_wiki_cli/commands/uninstall_cmd.py:run) | 818 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
+| run | validate_path | 819 | `validate_path(str(...), '--wiki-dir')` |
 | validate_path | PathValidationError | 102 | `PathValidationError(...)` |
 | validate_path | (…).resolve | 103 | `(current_host().cwd() / path).resolve(data not statically known)` |
 | validate_path | current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `current_host().cwd(data not statically known)` |
@@ -235,20 +235,20 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| output | `print` | `run` | 842 |
 | output | `print` | `run` | 846 |
-| output | `print` | `run` | 849 |
 | output | `print` | `run` | 850 |
 | output | `print` | `run` | 853 |
-| output | `print` | `run` | 856 |
-| output | `print` | `run` | 859 |
-| output | `print` | `run` | 862 |
+| output | `print` | `run` | 854 |
+| output | `print` | `run` | 857 |
+| output | `print` | `run` | 860 |
+| output | `print` | `run` | 863 |
+| output | `print` | `run` | 866 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 811 |
+| external_call | `run` | `getattr` | 818 |
 | unresolved_call | `validate_path` | `(current_host().cwd() / path).resolve` | 103 |
 | unresolved_call | `validate_path` | `current_host().cwd` | 103 |
 | unresolved_call | `current_host` | `_ACTIVE.get` | 167 |

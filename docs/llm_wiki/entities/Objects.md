@@ -1,0 +1,52 @@
+# _Objects
+
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:105`
+**Kind:** Class
+**Bases:** —
+**Module:** [drift_snapshots](../modules/drift_snapshots.md)
+
+## Description
+
+Read raw typed objects, verifying the hash chain from commit to bytes.
+
+## Attributes
+
+*No annotated attributes found.*
+
+## Methods
+
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `__init__` | `(repository: Path, work: Path, env: dict[str, str], sha: str, host)` | — | — |
+| `_git` | `(*args: str, data: bytes = b'') -> bytes` | — | — |
+| `_batch` | `(option: str, ids: list[str]) -> bytes` | — | — |
+| `read` | `(kind: str, ids: list[str]) -> Iterator[bytes]` | — | — |
+| `tree` | `(sha: str) -> dict[str, str]` | — | — |
+
+## Relationships
+
+<!-- Auto-generated relationship summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["_Objects (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n1["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n2["_endpoint (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n1 --> n0
+    n2 --> n0
+    click n0 "../modules/drift_snapshots.md"
+    click n1 "../modules/drift_snapshots.md"
+    click n2 "../modules/drift_snapshots.md"
+```
+
+### Summary
+
+| Module | Methods | Attributes |
+|---|---:|---|
+| [drift_snapshots](../modules/drift_snapshots.md) | 5 | — |
+
+### References
+
+| Reference | Kind | Source | Call sites |
+|---|---|---|---:|
+| `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
+| `_endpoint` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |

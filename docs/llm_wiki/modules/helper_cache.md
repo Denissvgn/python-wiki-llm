@@ -15,7 +15,7 @@ never a mutable language-wide current pointer.
 | Source | Symbols |
 |--------|---------|
 | `.` | `extractor_helpers` |
-| `.helper_runtime` | `PreparedHelperHandle`, `current_helper_operation`, `PreparedHelperHandle`, `current_helper_operation` |
+| `.helper_runtime` | `PreparedHelperHandle`, `current_helper_operation`, `current_helper_operation`, `PreparedHelperHandle`, `current_helper_operation`, `pinned_helper` |
 | `__future__` | `annotations` |
 | `ast` | `ast` |
 | `contextlib` | `contextmanager` |
@@ -63,17 +63,17 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `integrations` (1) |
-| Inbound | `src` (7) |
+| Inbound | `src` (8) |
 | Outbound | `src` (5) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [HelperPreparationError](../entities/HelperPreparationError.md) | 48 | `RuntimeError` | The selected bundled helper could not be prepared once. |
-| [_Profile](../entities/Profile.md) | 411 | — | — |
+| [_Profile](../entities/Profile.md) | 425 | — | — |
 
 ## Functions
 

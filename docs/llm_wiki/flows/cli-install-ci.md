@@ -40,76 +40,76 @@
 sequenceDiagram
     participant p0 as run
     participant p1 as install_documentation_ci_workflow
-    participant p2 as install_ci_workflow
-    participant p3 as InstallCiError
-    participant p4 as _project_root
-    participant p5 as normalize_action_ref
-    participant p6 as _portable_project_path
-    participant p7 as classify_wiki_lifecycle
-    participant p8 as _project_directory
-    participant p9 as load_publication_config
-    participant p10 as render_managed_workflow
-    participant p11 as publication_source_root
-    participant p12 as _validate_default_selection_contract
-    participant p13 as publication_path
-    participant p14 as publication_control_overlap
-    participant p15 as _install_workflow
-    participant p16 as _documentation_workflow
-    participant p17 as _without_github_expression
-    participant p18 as locate_exact_repository_path
-    participant p19 as _consumer_root
-    participant p20 as _validate_workflow_target
-    participant p21 as _validated_project_path
-    participant p22 as _relative_path
-    participant p23 as first_unsafe_path_component
-    participant p24 as SyncManifest.load
-    participant p25 as is_pristine_wiki_target
-    participant p26 as resolve_source_selection
-    participant p27 as validate_persisted_source_selection_identity
-    participant p28 as is_unmodified_managed_workflow
+    participant p2 as install_drift_ci_workflow
+    participant p3 as install_ci_workflow
+    participant p4 as InstallCiError
+    participant p5 as _project_root
+    participant p6 as normalize_action_ref
+    participant p7 as _portable_project_path
+    participant p8 as render_managed_workflow
+    participant p9 as _project_directory
+    participant p10 as _validate_managed_wiki_roots
+    participant p11 as load_publication_config
+    participant p12 as publication_source_root
+    participant p13 as _validate_default_selection_contract
+    participant p14 as publication_path
+    participant p15 as publication_control_overlap
+    participant p16 as _install_workflow
+    participant p17 as _documentation_workflow
+    participant p18 as _without_github_expression
+    participant p19 as locate_exact_repository_path
+    participant p20 as _consumer_root
+    participant p21 as _validate_workflow_target
+    participant p22 as _validated_project_path
+    participant p23 as _relative_path
+    participant p24 as classify_wiki_lifecycle
+    participant p25 as first_unsafe_path_component
+    participant p26 as SyncManifest.load
+    participant p27 as resolve_source_selection
+    participant p28 as validate_persisted_source_selection_identity
     participant p29 as getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)
-    participant p30 as authored.extend
+    participant p30 as path.lower().split
     p0->>p1: install_documentation_ci_workflow
-    p0->>p2: install_ci_workflow
-    p0->>p3: InstallCiError
-    p1->>p4: _project_root
-    p1->>p5: normalize_action_ref
-    p1->>p6: _portable_project_path
-    p2->>p7: classify_wiki_lifecycle
-    p1->>p8: _project_directory
-    p1->>p9: load_publication_config
-    p2->>p10: render_managed_workflow
-    p1->>p11: publication_source_root
-    p1->>p12: _validate_default_selection_contract
-    p1->>p13: publication_path
-    p1->>p14: publication_control_overlap
-    p1->>p15: _install_workflow
-    p1->>p16: _documentation_workflow
-    p6->>p17: _without_github_expression
-    p8->>p18: locate_exact_repository_path
-    p9->>p19: _consumer_root
-    p15->>p20: _validate_workflow_target
-    p6->>p21: _validated_project_path
-    p9->>p22: _relative_path
-    p8->>p23: first_unsafe_path_component
-    p12->>p24: SyncManifest.load
-    p7->>p25: is_pristine_wiki_target
-    p12->>p26: resolve_source_selection
-    p12->>p27: validate_persisted_source_selection_identity
-    p15->>p28: is_unmodified_managed_workflow
+    p0->>p2: install_drift_ci_workflow
+    p0->>p3: install_ci_workflow
+    p0->>p4: InstallCiError
+    p1->>p5: _project_root
+    p1->>p6: normalize_action_ref
+    p1->>p7: _portable_project_path
+    p3->>p8: render_managed_workflow
+    p1->>p9: _project_directory
+    p2->>p10: _validate_managed_wiki_roots
+    p1->>p11: load_publication_config
+    p1->>p12: publication_source_root
+    p1->>p13: _validate_default_selection_contract
+    p1->>p14: publication_path
+    p1->>p15: publication_control_overlap
+    p1->>p16: _install_workflow
+    p1->>p17: _documentation_workflow
+    p7->>p18: _without_github_expression
+    p9->>p19: locate_exact_repository_path
+    p11->>p20: _consumer_root
+    p16->>p21: _validate_workflow_target
+    p7->>p22: _validated_project_path
+    p11->>p23: _relative_path
+    p10->>p24: classify_wiki_lifecycle
+    p9->>p25: first_unsafe_path_component
+    p13->>p26: SyncManifest.load
+    p13->>p27: resolve_source_selection
+    p13->>p28: validate_persisted_source_selection_identity
     p0-->>p29: getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)(args, 'profile', 'integrity')
-    p1-->>p30: authored.extend(...)
+    p2-->>p30: path.lower().split('/')
 ```
 
-> Call sequence diagram shows 30 of 1317 interactions; 1287 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1338 interactions; 1308 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 450 (449 omitted); unresolved 1 of 298 (297 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 454 (453 omitted); unresolved 1 of 302 (301 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
-| `src/llm_wiki_cli/commands/install_ci_cmd.py:run` | 1 | - | external | 15 |
+| `src/llm_wiki_cli/commands/install_ci_cmd.py:run` | 1 | - | external | 18 |
 | `src/llm_wiki_cli/services/ci_installer.py:install_documentation_ci_workflow` | 9 | - | external | 3 |
 | `src/llm_wiki_cli/services/ci_installer.py:install_documentation_ci_workflow` | 9 | [src/llm_wiki_cli/services/ci_installer.py](../modules/ci_installer.md) | internal | 16 |
 | `src/llm_wiki_cli/services/ci_installer.py:_project_root` | 13 | - | unresolved | 2 |
@@ -117,7 +117,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/ci_installer.py:_project_root` | 13 | [src/llm_wiki_cli/services/ci_installer.py](../modules/ci_installer.md) | internal | 2 |
 | `src/llm_wiki_cli/services/ci_installer.py:normalize_action_ref` | 20 | - | external | 1 |
 | `src/llm_wiki_cli/services/ci_installer.py:normalize_action_ref` | 20 | - | unresolved | 2 |
-> Omission summary shows 8 of 291 groups; 283 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 295 groups; 287 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -130,9 +130,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 570; effect analysis evaluated: 322, partial: 18, unavailable: 230. Counts include steps omitted from the displayed trace.
+Source steps: 583; effect analysis evaluated: 330, partial: 19, unavailable: 234. Counts include steps omitted from the displayed trace.
 
-Collector observations for 340 source steps with known totals: observed: 1926, emitted: 1865, omitted: 61. Unavailable totals are excluded.
+Collector observations for 349 source steps with known totals: observed: 1972, emitted: 1910, omitted: 62. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -140,7 +140,7 @@ Collector observations for 340 source steps with known totals: observed: 1926, e
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `run` | `available` | `evaluated` | `available` | `14` | `14` | `0` |
+| `run` | `available` | `partial` | `available` | `17` | `16` | `1` |
 | `getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -173,7 +173,7 @@ flowchart LR
     s1 -. "getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)(args, 'force', False)" .-> s5
     s1 -. "getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)(args, 'require_ready', False)" .-> s6
     s1 -. "getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run)(args, 'wiki_dir', DEFAULT_WIKI_DIR)" .-> s7
-    s1 -->|"InstallCiError('--wiki-dir applies to the integrity profile; set architecture.root in --config')"| s8
+    s1 -->|"InstallCiError('For the documentation profile, set architecture.root in --config')"| s8
     s1 -->|"install_documentation_ci_workflow(…)"| s9
     s9 -. "any (src/llm_wiki_cli/services…documentation_ci_workflow)(...)" .-> s10
     s9 -. "type (src/llm_wiki_cli/services…documentation_ci_workflow)(value)" .-> s11
@@ -190,10 +190,10 @@ flowchart LR
     s1 -. "output print" .-> b4
     b5["output print"]
     s1 -. "output print" .-> b5
-    b6["mutation authored.extend"]
-    s9 -. "mutation authored.extend" .-> b6
-    b7["mutation protected.append"]
-    s9 -. "mutation protected.append" .-> b7
+    b6["output print"]
+    s1 -. "output print" .-> b6
+    b7["output print"]
+    s1 -. "output print" .-> b7
     click s1 "../modules/install_ci_cmd.md"
     click s8 "../modules/ci_installer.md"
     click s9 "../modules/ci_installer.md"
@@ -230,43 +230,43 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 17 | `getattr(args, 'profile', 'integrity')` |
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 18 | `getattr(args, 'src_dir', None)` |
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 19 | `getattr(args, 'dry_run', False)` |
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 20 | `getattr(args, 'force', False)` |
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 21 | `getattr(args, 'require_ready', False)` |
-| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 24 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
-| run | InstallCiError | 25 | `InstallCiError('--wiki-dir applies to the integrity profile; set architecture.root in --config')` |
-| run | install_documentation_ci_workflow | 28 | `install_documentation_ci_workflow(action_ref=args.action_ref, src_dir=src_dir, dry_run=dry_run, force=force, config=..., working_directory=..., target_dir=args.target_dir, baseline=args.baseline, reviews=args.reviews, previous_receipt=args.previous_receipt, candidate_review=args.candidate_review, require_ready=require_ready)` |
-| install_documentation_ci_workflow | any (src/llm_wiki_cli/services…documentation_ci_workflow) | 368 | `any(...)` |
-| install_documentation_ci_workflow | type (src/llm_wiki_cli/services…documentation_ci_workflow) | 368 | `type(value)` |
-| install_documentation_ci_workflow | InstallCiError | 369 | `InstallCiError('require_ready, force and dry_run must be booleans')` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 18 | `getattr(args, 'profile', 'integrity')` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 19 | `getattr(args, 'src_dir', None)` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 20 | `getattr(args, 'dry_run', False)` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 21 | `getattr(args, 'force', False)` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 22 | `getattr(args, 'require_ready', False)` |
+| run | getattr (src/llm_wiki_cli/commands/install_ci_cmd.py:run) | 25 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
+| run | InstallCiError | 26 | `InstallCiError('For the documentation profile, set architecture.root in --config')` |
+| run | install_documentation_ci_workflow | 29 | `install_documentation_ci_workflow(action_ref=args.action_ref, src_dir=src_dir, dry_run=dry_run, force=force, config=..., working_directory=..., target_dir=args.target_dir, baseline=args.baseline, reviews=args.reviews, previous_receipt=args.previous_receipt, candidate_review=args.candidate_review, require_ready=require_ready)` |
+| install_documentation_ci_workflow | any (src/llm_wiki_cli/services…documentation_ci_workflow) | 463 | `any(...)` |
+| install_documentation_ci_workflow | type (src/llm_wiki_cli/services…documentation_ci_workflow) | 463 | `type(value)` |
+| install_documentation_ci_workflow | InstallCiError | 464 | `InstallCiError('require_ready, force and dry_run must be booleans')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| output | `print` | `run` | 68 |
-| output | `print` | `run` | 72 |
-| output | `print` | `run` | 77 |
-| output | `print` | `run` | 78 |
-| output | `print` | `run` | 82 |
-| output | `print` | `run` | 83 |
-| mutation | `authored.extend` | `install_documentation_ci_workflow` | 411 |
-| mutation | `protected.append` | `install_documentation_ci_workflow` | 419 |
+| output | `print` | `run` | 84 |
+| output | `print` | `run` | 88 |
+| output | `print` | `run` | 89 |
+| output | `print` | `run` | 90 |
+| output | `print` | `run` | 96 |
+| output | `print` | `run` | 101 |
+| output | `print` | `run` | 102 |
+| output | `print` | `run` | 106 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 17 |
 | external_call | `run` | `getattr` | 18 |
 | external_call | `run` | `getattr` | 19 |
 | external_call | `run` | `getattr` | 20 |
 | external_call | `run` | `getattr` | 21 |
-| external_call | `run` | `getattr` | 24 |
-| external_call | `install_documentation_ci_workflow` | `any` | 368 |
-| external_call | `install_documentation_ci_workflow` | `type` | 368 |
+| external_call | `run` | `getattr` | 22 |
+| external_call | `run` | `getattr` | 25 |
+| external_call | `install_documentation_ci_workflow` | `any` | 463 |
+| external_call | `install_documentation_ci_workflow` | `type` | 463 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |
 

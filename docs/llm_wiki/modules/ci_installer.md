@@ -4,7 +4,7 @@
 
 ## Description
 
-Portable installation of the managed integrity and documentation CI workflows.
+Portable installation of managed LLM Wiki CI workflows.
 
 ## Imports
 
@@ -25,6 +25,7 @@ Portable installation of the managed integrity and documentation CI workflows.
 | `llm_wiki_engine.validation` | `require_repository_relative_path` |
 | `pathlib` | `Path` |
 | `re` | `re` |
+| `yaml` | `yaml` |
 
 ## Local dependency map
 
@@ -101,12 +102,18 @@ flowchart LR
 | Outbound | [sync_manifest](../modules/sync_manifest.md) |
 | Outbound | [validation](../modules/validation.md) |
 
+### External packages
+
+| Language | Used packages | Undeclared packages |
+|---|---:|---:|
+| python | 1 | 0 |
+
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [InstallCiError](../entities/InstallCiError.md) | 56 | `ValueError` | Raised when a portable CI workflow cannot be installed safely. |
-| [InstallCiResult](../entities/InstallCiResult.md) | 61 | — | Outcome of one workflow installation attempt. |
+| [InstallCiError](../entities/InstallCiError.md) | 108 | `ValueError` | Raised when a portable CI workflow cannot be installed safely. |
+| [InstallCiResult](../entities/InstallCiResult.md) | 113 | — | Outcome of one workflow installation attempt. |
 
 ## Functions
 
@@ -124,7 +131,9 @@ flowchart LR
 | `_normalize_newlines` | `(content: bytes) -> bytes \| None` | — | — |
 | `is_unmodified_managed_workflow` | `(content: bytes, *, workflow_path: Path \| None = None) -> bool` | — | Return whether bytes carry a valid installer ownership checksum. |
 | `_validate_workflow_target` | `(project_root: Path, workflow_path: Path) -> Path` | — | — |
+| `_validate_managed_wiki_roots` | `(root: Path, source_path: str, wiki_path: str) -> None` | — | — |
 | `install_ci_workflow` | `(*, action_ref: str, src_dir: str = '.', wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, dry_run: bool = False, force: bool = False, project_root: str \| Path \| None = None) -> InstallCiResult` | — | Create or safely update the repository's managed integrity workflow. |
+| `install_drift_ci_workflow` | `(*, action_ref: str, src_dir: str = '.', wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, dry_run: bool = False, project_root: str \| Path \| None = None) -> InstallCiResult` | — | Install the advisory drift caller pinned to the reviewed provider. |
 | `install_documentation_ci_workflow` | `(*, action_ref: str, config: str = PUBLICATION_CONFIG_PATH, working_directory: str = '.', src_dir: str \| None = None, target_dir: str \| None = None, baseline: str \| None = None, reviews: str \| None = None, previous_receipt: str \| None = None, candidate_review: str \| None = None, require_ready: bool = False, dry_run: bool = False, force: bool = False, project_root: str \| Path \| None = None) -> InstallCiResult` | — | Install a read-only candidate workflow for a configured consumer project. |
 | `_documentation_workflow` | `(action_ref: str, inputs: dict[str, str]) -> bytes` | — | — |
 | `_project_root` | `(project_root: str \| Path \| None) -> Path` | — | — |

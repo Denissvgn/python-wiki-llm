@@ -44,31 +44,34 @@ flowchart LR
     n1["src/llm_wiki_cli/services/api_contracts.py"]
     n2["src/llm_wiki_cli/services/change_selection.py"]
     n3["src/llm_wiki_cli/services/dependencies.py"]
-    n4["src/llm_wiki_cli/services/impact.py"]
-    n5["src/llm_wiki_cli/services/review_service.py"]
-    n6["src/llm_wiki_cli/services/source_snapshot.py"]
-    n7["src/llm_wiki_engine/layout.py"]
+    n4["src/llm_wiki_cli/services/drift_render.py"]
+    n5["src/llm_wiki_cli/services/impact.py"]
+    n6["src/llm_wiki_cli/services/review_service.py"]
+    n7["src/llm_wiki_cli/services/source_snapshot.py"]
+    n8["src/llm_wiki_engine/layout.py"]
     n0 --> n2
-    n0 --> n4
     n0 --> n5
-    n1 --> n6
-    n3 --> n6
-    n4 --> n1
-    n4 --> n2
-    n4 --> n3
+    n0 --> n6
+    n1 --> n7
+    n3 --> n7
     n4 --> n5
-    n4 --> n6
-    n4 --> n7
+    n5 --> n1
     n5 --> n2
+    n5 --> n3
     n5 --> n6
+    n5 --> n7
+    n5 --> n8
+    n6 --> n2
+    n6 --> n7
     click n0 "../modules/review_cmd.md"
     click n1 "../modules/api_contracts.md"
     click n2 "../modules/change_selection.md"
     click n3 "../modules/services_dependencies.md"
-    click n4 "../modules/impact.md"
-    click n5 "../modules/review_service.md"
-    click n6 "../modules/source_snapshot.md"
-    click n7 "../modules/layout.md"
+    click n4 "../modules/drift_render.md"
+    click n5 "../modules/impact.md"
+    click n6 "../modules/review_service.md"
+    click n7 "../modules/source_snapshot.md"
+    click n8 "../modules/layout.md"
 ```
 
 ### Internal neighbors
@@ -76,6 +79,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [review_cmd](../modules/review_cmd.md) |
+| Inbound | [drift_render](../modules/drift_render.md) |
 | Outbound | [api_contracts](../modules/api_contracts.md) |
 | Outbound | [change_selection](../modules/change_selection.md) |
 | Outbound | [services_dependencies](../modules/services_dependencies.md) |
