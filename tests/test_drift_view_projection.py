@@ -218,7 +218,8 @@ def test_repeated_exact_workflow_declaration_only_blocks_its_own_destination(rep
     uncertain = set()
     pages, gaps = _view_workflows(inventory, uncertain=uncertain)
     assert pages.keys() == {"workflows/publish.md"}
-    assert len(uncertain) == len(gaps) == 1
+    assert uncertain == {"workflows/launch.md"}
+    assert len(gaps) == 1
     assert next(iter(uncertain)) in next(iter(gaps))
 
 

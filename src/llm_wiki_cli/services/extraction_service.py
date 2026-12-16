@@ -3012,7 +3012,10 @@ def _allocated_workflows(inventory: dict):
         for path, data in inventory.items() if not _is_test_file(path)
         for name, row in _workflow_entries_for_file(path, data, inventory, symbols, resolver)
     ]
-    counts = Counter(portable_path_key(name) for name, *_ in candidates)
+    # Repeated declarations of one owner are uncertain at that owner's
+    # existing destination. Preserve all occurrences for verification below.
+    owners = {(name, source, symbol) for name, source, symbol, _ in candidates}
+    counts = Counter(portable_path_key(name) for name, _, _ in owners)
     reserved = set(counts)
     allocated = {}
     for name, source, symbol, row in sorted(candidates, key=lambda item: item[:3]):
