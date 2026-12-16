@@ -155,6 +155,7 @@
     "services/drift_reachability.py",
     "services/drift_render.py",
     "services/drift_report.py",
+    "services/drift_sections.py",
     "services/drift_snapshots.py",
     "services/entrypoints.py",
     "services/evidence_diagnostics.py",

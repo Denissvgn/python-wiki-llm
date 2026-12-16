@@ -261,6 +261,7 @@ PRODUCT_SERVICES = frozenset(
         "drift_reachability",
         "drift_render",
         "drift_report",
+        "drift_sections",
         "drift_snapshots",
         "evidence_explanation",
         "health_contract",
