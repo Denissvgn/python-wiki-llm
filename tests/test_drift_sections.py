@@ -9,7 +9,7 @@ from llm_wiki_cli import api
 from llm_wiki_cli.services import drift_lookups
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_lookups import LookupLimits
-from llm_wiki_cli.services.drift_sections import discover_sections, read_retained_paths
+from llm_wiki_cli.services.drift_sections import discover_sections, read_recorded_ownership
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_engine.knowledge_governance import load_governance
 from llm_wiki_engine.knowledge_storage import ROOT_FILENAME
@@ -116,10 +116,11 @@ def test_removed_and_relocated_pages_keep_former_coordinates(repo):
         paths = ["left.py", "right.py", "moved.py"]
         old = _discover(pair.base, paths)
         new = _discover(pair.head, paths)
-        retained, stamp = read_retained_paths(pair.head, _WIKI)
-        assert {"left.py", "moved.py", _TARGET} <= retained
-        assert new.snapshot is not None and stamp == new.snapshot.manifest_hash
-        assert read_retained_paths(pair.head, _WIKI, limits=LookupLimits(bytes=1)) == (frozenset(), None)
+        prior = read_recorded_ownership(pair.head, _WIKI)
+        assert prior and prior.occupants(["entities/Left.md"]) == {"left.py"}
+        assert {"left.py", "moved.py", _TARGET} <= prior.modules
+        assert new.snapshot is not None and prior.manifest_hash == new.snapshot.manifest_hash
+        assert read_recorded_ownership(pair.head, _WIKI, limits=LookupLimits(bytes=1)) is None
     assert old.evidence.complete and new.evidence.complete, (old.evidence, new.evidence)
     assert old.snapshot != new.snapshot
     assert old.missing == ("moved.py",)
@@ -160,7 +161,7 @@ def test_missing_corrupt_or_unbound_wiki_is_not_a_negative_lookup(repo):
         empty = _discover(pair.base, [])
         assert empty.evidence.complete and empty.evidence.coverage[0]["status"] == "inapplicable"
         missing = _discover(pair.base)
-        assert read_retained_paths(pair.base, _WIKI) == (frozenset(), None)
+        assert read_recorded_ownership(pair.base, _WIKI) is None
         broken = _discover(pair.head)
         assert missing.evidence.coverage[0]["reason"] == "storage-missing"
         assert broken.evidence.coverage[0]["reason"] == "storage-markdown-mismatch"

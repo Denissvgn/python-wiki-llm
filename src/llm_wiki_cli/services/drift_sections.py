@@ -130,10 +130,21 @@ def _owners(
     return manifest, by_path, uids, manifest_hash
 
 
-def read_retained_paths(
+@dataclass(frozen=True)
+class RecordedOwnership:
+    modules: frozenset[str]
+    sources: Mapping[str, str]
+    manifest_hash: str
+
+    def occupants(self, paths: Iterable[str]) -> set[str]:
+        """Find the prior owners of proposed destinations, including tombstones."""
+        return {source for path in paths if (source := self.sources.get(portable_path_key(path)))}
+
+
+def read_recorded_ownership(
     endpoint: DriftEndpoint, wiki_dir: str, *, limits: LookupLimits = LookupLimits(),
-) -> tuple[frozenset[str], str | None]:
-    """Seed empty-module retention from the accepted manifest only.
+) -> RecordedOwnership | None:
+    """Use only the accepted base to seed empty-module retention.
 
     The caller must reconcile this hash with discovery before relying on
     those destinations. A missing hash supplies no evidence of absence.
@@ -143,19 +154,19 @@ def read_retained_paths(
         with session.phase():
             manifest, pages, _, stamp = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
         session.recheck()
-        retained = set()
+        retained, sources = set(), {}
         for path, owner in manifest.page_source_mappings.items():
-            if owner.scope != "module":
-                continue
             page = pages[path]
             if page["source_path"] != owner.source_path and not (
                 path in manifest.tombstones and page["source_path"] is None
             ):
-                return frozenset(), None
-            retained.add(owner.source_path)
-        return frozenset(retained), stamp
+                return None
+            sources[portable_path_key(path)] = owner.source_path
+            if owner.scope == "module":
+                retained.add(owner.source_path)
+        return RecordedOwnership(frozenset(retained), freeze(sources), stamp)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
-        return frozenset(), None
+        return None
 
 
 def _consistent_owner(

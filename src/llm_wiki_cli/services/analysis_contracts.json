@@ -149,6 +149,7 @@
     "services/drift_evidence.py",
     "services/drift_facts.py",
     "services/drift_lookups.py",
+    "services/drift_mapping.py",
     "services/drift_openapi.py",
     "services/drift_owners.py",
     "services/drift_python.py",
