@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -71,6 +72,7 @@ class _ComparedSection:
     section: MarkdownSection
     digest: str
     cells: tuple[TableDescriptionCell, ...] = ()
+    links: tuple[_RetiredEntry, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,7 +80,7 @@ class _ComparedPage:
     header: str
     # Insertion order is the order of owned sections. Keep every occurrence.
     sections: dict[str, list[_ComparedSection]]
-    custom: tuple[MarkdownSection, ...]
+    custom: tuple[_ComparedSection, ...]
 
 
 _OWNED = {SectionOwnership.GENERATED, SectionOwnership.MIXED}
@@ -205,7 +207,8 @@ def _comparison_page(
 ) -> _ComparedPage:
     document = parse_markdown_document(markdown, locator)
     sections: dict[str, list[_ComparedSection]] = defaultdict(list)
-    custom: list[MarkdownSection] = []
+    custom: list[_ComparedSection] = []
+    links = _comparison_links(document)
     if sum(s.level == 1 for s in document.sections) > 1:
         gaps.add("Ambiguous repeated page title")
     # The shared parser masks fences but does not model HTML comments. A
@@ -233,7 +236,7 @@ def _comparison_page(
         if key in adapter:
             ownership = SectionOwnership.GENERATED
         if ownership not in _OWNED:
-            custom.append(section)
+            custom.append(_ComparedSection(section, "", links=tuple(links.get(section.locator, ()))))
             bare = re.sub(r"<!--.*?(?:-->|\Z)", "", section.title).strip()
             if "llm-wiki-generated:" in key or (
                 bare != section.title and classify_section_ownership(
@@ -249,7 +252,8 @@ def _comparison_page(
         if sections[key]:
             gaps.add("Ambiguous repeated generated heading")
         text = document.normalized_markdown[starts[i]:min(starts[i + 1], section.end)]
-        sections[key].append(_comparison_section(section, text, kind, ownership is SectionOwnership.MIXED, gaps))
+        row = _comparison_section(section, text, kind, ownership is SectionOwnership.MIXED, gaps)
+        sections[key].append(replace(row, links=tuple(links.get(section.locator, ()))))
     return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
 
 
@@ -262,13 +266,17 @@ class _RetiredEntry:
     destination: str | None = None
 
 
-def _comparison_links(markdown: str) -> list[_RetiredEntry]:
-    """Track local page destinations inside rendered list items, including nested lists."""
-    if "[" not in markdown:
-        return []
+def _comparison_links(document: MarkdownSectionDocument) -> dict[str, list[_RetiredEntry]]:
+    """Resolve references in document scope, then bind each list item to its section."""
+    markdown = document.normalized_markdown
+    if "[" not in markdown or not re.search(r"(?m)^[ \t>]*(?:[-*+]|\d+[.)])[ \t]", markdown):
+        return {}
     from markdown_it import MarkdownIt
 
-    entries = []
+    entries: dict[str, list[_RetiredEntry]] = defaultdict(list)
+    sections = [section for section in document.sections if section.level == 2]
+    starts = [section.body_start for section in sections]
+    offsets = [0, *(match.end() for match in re.finditer("\n", markdown))]
     items: list[int] = []
     for token in MarkdownIt("commonmark").enable("table").parse(markdown):
         if token.type == "list_item_open" and token.map:
@@ -283,8 +291,14 @@ def _comparison_links(markdown: str) -> list[_RetiredEntry]:
                 path = unquote(href.split("#", 1)[0].split("?", 1)[0])
                 if path.endswith(".md") and not path.startswith("/") and ":" not in path:
                     destination = posixpath.normpath(path)
-                    entries.append(_RetiredEntry(hash_json(["link", destination]), line=items[-1],
-                                                 destination=portable_path_key(destination)))
+                    offset = offsets[items[-1]]
+                    index = bisect_right(starts, offset) - 1
+                    if index < 0 or offset >= sections[index].end:
+                        continue
+                    line = items[-1] - bisect_left(offsets, starts[index])
+                    entries[sections[index].locator].append(_RetiredEntry(
+                        hash_json(["link", destination]), line=line, destination=portable_path_key(destination),
+                    ))
     return entries
 
 
@@ -315,13 +329,14 @@ def _comparison_tables(markdown: str) -> dict[int, list[tuple[int, list[str]]]]:
 
 
 def _comparison_entries(
-    kind: PageKind, section: MarkdownSection, schemas: dict[str, tuple[str, bool] | None],
+    kind: PageKind, compared: _ComparedSection, schemas: dict[str, tuple[str, bool] | None],
     *, custom_gaps: set[str] | None = None,
 ) -> list[_RetiredEntry]:
     """Bind each row to its column names and the source heading's cell policy."""
+    section = compared.section
     tables = _comparison_tables(section.body)
     policy = classify_section_ownership(kind, section, canonical_occurrence=1)
-    entries = _comparison_links(section.body)
+    entries = list(compared.links)
     table = 0
     for rows in tables.values():
         headers = rows[0][1]
@@ -352,11 +367,12 @@ def _comparison_entries(
 
 
 def _row_delta(
-    kind: PageKind, expected: MarkdownSection, actual: MarkdownSection | None,
+    kind: PageKind, expected: _ComparedSection, actual: _ComparedSection | None,
 ) -> _RowDelta | None:
     """Prove that only the rows differ, retaining the table and list positions."""
-    def sequence(section: MarkdownSection) -> tuple[str, tuple[str, ...]] | None:
-        entries = _comparison_entries(kind, section, {})
+    def sequence(compared: _ComparedSection) -> tuple[str, tuple[str, ...]] | None:
+        section = compared.section
+        entries = _comparison_entries(kind, compared, {})
         if any(e.line < 0 for e in entries):
             return None
         positions = {e.line for e in entries}
@@ -395,7 +411,7 @@ def _comparison_retired(
     schemas: dict[str, tuple[str, bool] | None] = {}
     live = {
         row.digest for group in target.sections.values() for current in group
-        for row in _comparison_entries(kind, current.section, schemas)
+        for row in _comparison_entries(kind, current, schemas)
     }
     owners: dict[str, set[str]] = defaultdict(set)
     sections: dict[str, MarkdownSection] = {}
@@ -410,7 +426,7 @@ def _comparison_retired(
                 section = former.section
                 if not section.body.strip():
                     continue
-                entries = _comparison_entries(kind, section, schemas)
+                entries = _comparison_entries(kind, former, schemas)
                 sections[key] = section
                 digests = [e.digest for e in entries]
                 repeated.update(d for d, n in Counter(digests).items() if n > 1)
@@ -497,7 +513,7 @@ def _index_row_differences(
                 for number, cells in table[1:]:
                     keys[number] = cells[0].casefold()
         else:
-            for entry in _comparison_links(body):
+            for entry in item.links:
                 if entry.line in keys:
                     gaps.add("Ambiguous index list item with multiple destinations")
                 if entry.destination:
@@ -607,13 +623,13 @@ def compare_page(
             if expected_hash == actual_hash:
                 continue
             reason = "stale-section" if reference else "obsolete-section"
-            live = {entry.digest for entry in _comparison_entries(kind, reference.section, {})} if reference else set()
+            live = {entry.digest for entry in _comparison_entries(kind, reference, {})} if reference else set()
             obsolete_rows = tuple(
-                entry.digest for entry in _comparison_entries(kind, present[0].section, {})
+                entry.digest for entry in _comparison_entries(kind, present[0], {})
                 if entry.digest not in live
             )
-        delta = (_row_delta(kind, section, present[0].section if present else None)
-                 if reason in {"stale-section", "missing-section"} else None)
+        delta = (_row_delta(kind, reference, present[0] if present else None)
+                 if reference and reason in {"stale-section", "missing-section"} else None)
         differences.append(SectionDifference(
             section.locator, section.heading_path, reason, expected_hash, actual_hash, obsolete_rows, delta,
         ))

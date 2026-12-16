@@ -552,3 +552,23 @@ def test_action_sections_are_structural_only_on_action_pages(heading):
     assert check(template.replace("github_action", "compose")) == _CLEAN
     item, = check(template).differences
     assert item.heading_path[-1] == heading and item.reason == "stale-section"
+
+
+def test_retired_reference_links_use_the_whole_documents_definitions():
+    target = "# Index\n\n## Modules\n\n- [app](modules/app.md)\n"
+    old = target + "\n## Workflows\n\n- [ship](workflows/ship.md) - entry: `app.ship`\n"
+    alias = "\n## Options\n\n  2) [Ship][catalog]\n"
+    definitions = "\n## References\n\n[catalog]: workflows/ship.md\n"
+
+    def check(sample, accepted=""):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=target, previous=old, previous_actual=old + accepted,
+                            actual=target + sample)
+
+    retired = check(alias + definitions)
+    assert [r.reason for r in retired.differences] == ["obsolete-section"]
+    assert check(definitions + alias) == retired
+    assert check(alias + definitions, definitions + alias) == _CLEAN
+    assert check(alias + definitions, alias + definitions.replace("ship.md", "other.md")) == retired
+    assert check(alias + definitions.replace("ship.md", "else.md")) == _CLEAN
+    assert check(alias + "\n```\n[catalog]: workflows/ship.md\n```\n") == _CLEAN
