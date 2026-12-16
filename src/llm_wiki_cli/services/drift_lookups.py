@@ -10,6 +10,7 @@ from typing import Any
 from llm_wiki_engine import knowledge_storage_access
 from llm_wiki_engine.canonical_json import compact_bytes
 from llm_wiki_engine.contracts import SECTION_OWNERSHIP_EXTENSION_KEY
+from llm_wiki_engine.immutable import freeze
 from llm_wiki_engine.io import decode_markdown_bytes
 from llm_wiki_engine.knowledge_artifacts import (
     KnowledgeArtifactError,
@@ -620,22 +621,35 @@ def exhaust_lookup_pages(
     read: Callable[[int, int], LookupPage],
     *,
     snapshot: LookupSnapshot,
+    expected_records: Mapping[str, Sequence[Row]],
     paths: Sequence[str],
     page_size: int,
     limits: LookupLimits,
 ) -> tuple[dict[str, tuple[Row, ...]], dict[str, int]]:
-    """Verify every page, including its cursor, per-collection bounds and basis."""
+    """Reconcile every result page with the capture that owns its snapshot."""
     if type(page_size) is not int or not 1 <= page_size <= 100:
         raise ValueError("Invalid lookup page size")
-    records: dict[str, list[Row]] = {name: [] for name in _COLLECTIONS}
-    last: dict[str, bytes] = {name: b"" for name in _COLLECTIONS}
+    if expected_records.keys() != set(_COLLECTIONS):
+        raise _invalid_page("capture is missing a collection")
+    # Page producers may share references to the original capture. Detach the
+    # expected rows before the first callback can modify any of those values.
+    records = freeze({name: tuple(expected_records[name]) for name in _COLLECTIONS})
+    totals = {name: len(rows) for name, rows in records.items()}
+    if totals["paths"] != len(paths) or {
+        row.get("path") for row in records["paths"]
+    } != set(paths):
+        raise _invalid_page("captured paths differ from lookup scope")
+    count = sum(totals.values())
+    if count > limits.records:
+        raise _budget("result records")
     identities: dict[str, set[str]] = {name: set() for name in _IDENTITIES}
-    totals: dict[str, int] | None = None
-    offset = count = read_bytes = 0
+    offset = read_bytes = 0
     for page_number in range(1, limits.pages + 1):
         page = read(offset, page_size)
         if not isinstance(page, LookupPage):
             raise _invalid_page("required result page is unavailable")
+        if not isinstance(page.snapshot, LookupSnapshot):
+            raise _invalid_page("invalid result snapshot")
         if page.snapshot != snapshot:
             raise KnowledgeStorageError(
                 "lookup",
@@ -645,58 +659,72 @@ def exhaust_lookup_pages(
         if type(page.offset) is not int or page.offset != offset:
             raise _invalid_page("repeated, missing or unordered result page")
         if (
-            page.totals.keys() != records.keys()
+            not isinstance(page.totals, Mapping)
+            or page.totals.keys() != totals.keys()
+            or any(
+                type(total) is not int or total < 0 for total in page.totals.values()
+            )
+        ):
+            raise _invalid_page("invalid result totals")
+        if page.totals != totals:
+            raise _invalid_page("result totals differ from the capture")
+        if (
+            not isinstance(page.records, Mapping)
             or page.records.keys() != records.keys()
         ):
-            raise _invalid_page("result page is missing a collection")
-        if totals is None:
-            totals = dict(page.totals)
-            if any(type(total) is not int or total < 0 for total in totals.values()):
-                raise _invalid_page("invalid result totals")
-            if totals["paths"] != len(paths):
-                raise _invalid_page("reported path total differs from lookup scope")
-            if sum(totals.values()) > limits.records:
-                raise _budget("result records")
-        elif page.totals != totals:
-            raise _invalid_page("result totals changed between pages")
+            raise _invalid_page("invalid result collections")
         end = offset + page_size
         continuation = end if end < max(totals.values()) else None
         if page.next_offset != continuation or (
             page.next_offset is not None and type(page.next_offset) is not int
         ):
             raise _invalid_page("result continuation skipped or repeated an offset")
-        for name, rows in page.records.items():
-            if len(rows) != max(0, min(page_size, totals[name] - offset)):
-                raise _invalid_page("result page did not return its declared rows")
-            for row in rows:
+        for name, captured in records.items():
+            rows = page.records[name]
+            expected = captured[offset:end]
+            if not isinstance(rows, Sequence) or isinstance(
+                rows, (str, bytes, bytearray)
+            ):
+                raise _invalid_page("invalid result collection rows")
+            if len(rows) != len(expected):
+                raise _invalid_page("result page did not return its captured rows")
+            for row, expected_row in zip(rows, expected, strict=True):
                 if not isinstance(row, Mapping):
                     raise _invalid_page("invalid result row")
                 if name in _IDENTITIES:
                     identity = row.get(_IDENTITIES[name])
-                    if not isinstance(identity, str) or identity in identities[name]:
+                    if (
+                        not isinstance(identity, str)
+                        or not identity.strip()
+                        or identity in identities[name]
+                    ):
                         raise _invalid_page(
                             "result row identity is missing or repeated"
                         )
                     identities[name].add(identity)
-                encoded = compact_bytes(row)
-                if encoded <= last[name]:
-                    raise _invalid_page("result rows were duplicated or out of order")
-                last[name] = encoded
-                read_bytes += len(encoded)
+                read_bytes += _match_row_bytes(row, expected_row)
                 if read_bytes > limits.bytes:
                     raise _budget("result bytes")
-            count += len(rows)
-            records[name].extend(rows)
         if continuation is None:
-            if {row.get("path") for row in records["paths"]} != set(paths):
-                raise _invalid_page("result paths differ from lookup scope")
-            return {name: tuple(rows) for name, rows in records.items()}, {
+            return records, {
                 "result_pages": page_number,
                 "result_records": count,
                 "result_bytes": read_bytes,
             }
         offset = continuation
     raise _budget("result pages")
+
+
+def _match_row_bytes(row: Row, expected: Row) -> int:
+    try:
+        if row == expected:
+            encoded = compact_bytes(row)
+            # JSON types must match as well. Python treats 0 and False as equal.
+            if encoded == compact_bytes(expected):
+                return len(encoded)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise _invalid_page("invalid result row encoding") from exc
+    raise _invalid_page("result row differs from the capture")
 
 
 def collect_drift_lookups(
@@ -726,6 +754,7 @@ def collect_drift_lookups(
     records, page_work = exhaust_lookup_pages(
         capture.page,
         snapshot=capture.snapshot,
+        expected_records=capture.records,
         paths=selected,
         page_size=page_size,
         limits=limits,

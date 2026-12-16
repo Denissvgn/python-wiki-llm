@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from llm_wiki_cli import api
 from llm_wiki_cli.services import drift_lookups
 from llm_wiki_cli.services.drift_evidence import Collector
+from llm_wiki_cli.services.drift_facts import RuleFacts
 from llm_wiki_engine import knowledge_storage_access
 from llm_wiki_engine.knowledge_storage import ROOT_FILENAME, KnowledgeStorageError
 
@@ -100,6 +102,7 @@ def test_last_section_on_the_terminal_result_page(wiki):
     records, work = drift_lookups.exhaust_lookup_pages(
         read,
         snapshot=capture.snapshot,
+        expected_records=capture.records,
         paths=[_PATH],
         page_size=1,
         limits=drift_lookups.LookupLimits(),
@@ -141,6 +144,7 @@ def test_invalid_pages_do_not_return_complete_coverage(wiki, kind):
         drift_lookups.exhaust_lookup_pages(
             damaged,
             snapshot=capture.snapshot,
+            expected_records=capture.records,
             paths=[_PATH],
             page_size=1,
             limits=drift_lookups.LookupLimits(),
@@ -152,6 +156,69 @@ def test_invalid_pages_do_not_return_complete_coverage(wiki, kind):
         drift_lookups.lookup_gap("structure", _REQUEST, caught.value)["status"]
         == "unavailable"
     )
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "shorter-capture",
+        "changed-locator",
+        "blank-locator",
+        "changed-mapping",
+        "non-boolean-mapping",
+        "mutated-mapping-in-place",
+        "float-total",
+        "missing-totals",
+        "missing-records",
+        "missing-collection-rows",
+    ],
+)
+def test_drift_rejects_pages_that_do_not_match_the_capture(wiki, monkeypatch, kind):
+    original_page = drift_lookups.ImpactLookup.page
+
+    def damaged(capture, offset, limit):
+        if kind == "shorter-capture":
+            capture = replace(
+                capture,
+                records={
+                    **capture.records,
+                    "sections": capture.records["sections"][:-1],
+                },
+            )
+        page = original_page(capture, offset, limit)
+        if kind in {"changed-mapping", "non-boolean-mapping"} and page.records["paths"]:
+            mapped = False if kind == "changed-mapping" else 1
+            return replace(
+                page,
+                records={**page.records, "paths": [{"path": _PATH, "mapped": mapped}]},
+            )
+        if kind == "mutated-mapping-in-place" and page.records["paths"]:
+            cast(dict, page.records["paths"][0])["mapped"] = False
+        if offset != 1:
+            return page
+        if kind in {"changed-locator", "blank-locator"}:
+            row = {
+                **page.records["sections"][0],
+                "locator": "invented" if kind == "changed-locator" else "",
+            }
+            return replace(page, records={**page.records, "sections": [row]})
+        if kind == "float-total":
+            return replace(page, totals={**page.totals, "paths": cast(Any, 1.0)})
+        if kind == "missing-totals":
+            return replace(page, totals=cast(Any, None))
+        if kind == "missing-records":
+            return replace(page, records=cast(Any, None))
+        if kind == "missing-collection-rows":
+            return replace(page, records={**page.records, "sections": cast(Any, None)})
+        return page
+
+    monkeypatch.setattr(drift_lookups.ImpactLookup, "page", damaged)
+    with pytest.raises(KnowledgeStorageError) as caught:
+        _collect(wiki, [_PATH], page_size=1)
+    assert caught.value.code == "lookup-pagination-invalid"
+    evidence = drift_lookups.lookup_gap("structure", _REQUEST, caught.value)
+    assert evidence["status"] == "unavailable"
+    assert not RuleFacts("structure", "v1", (_REQUEST,), (dict(evidence),)).complete
 
 
 @pytest.mark.parametrize("change_content", [False, True])
@@ -252,6 +319,44 @@ def test_corrupt_storage_does_not_fall_back(wiki, monkeypatch):
     with pytest.raises(KnowledgeStorageError) as caught:
         _collect(wiki, [_PATH])
     assert caught.value.code == "storage-invalid"
+
+
+@pytest.mark.parametrize("flat", [False, True])
+def test_undecodable_markdown_is_typed_unavailable_without_retry(
+    wiki, tmp_path, monkeypatch, flat
+):
+    if flat:
+        api.bootstrap_wiki("src", "flat", knowledge_format="v1")
+        wiki = tmp_path / "flat"
+    captured = _collect(wiki, [_PATH])
+    damaged = captured.records["concepts"][0]["canonical_path"]
+    (wiki / damaged).write_bytes(b"\x81")
+
+    selected = knowledge_storage_access.capture_knowledge_slice
+    full = drift_lookups.validate_knowledge_artifacts
+    attempts = []
+
+    def observe_selected(*args, **kwargs):
+        attempts.append("selected")
+        return selected(*args, **kwargs)
+
+    def observe_full(**kwargs):
+        attempts.append("full")
+        return full(**kwargs)
+
+    monkeypatch.setattr(
+        knowledge_storage_access, "capture_knowledge_slice", observe_selected
+    )
+    monkeypatch.setattr(drift_lookups, "validate_knowledge_artifacts", observe_full)
+    with pytest.raises(KnowledgeStorageError) as caught:
+        _collect(wiki, [_PATH])
+
+    assert caught.value.code == "storage-invalid"
+    assert caught.value.field == damaged
+    assert attempts == (["full"] if flat else ["selected"])
+    evidence = drift_lookups.lookup_gap("structure", _REQUEST, caught.value)
+    assert evidence["status"] == "unavailable"
+    assert not RuleFacts("structure", "v1", (_REQUEST,), (dict(evidence),)).complete
 
 
 @pytest.mark.parametrize(

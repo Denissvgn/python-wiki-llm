@@ -206,14 +206,15 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         relative = concept["document"]["canonical_path"]
         if relative not in markdown:
             content = session.read(relative, MAX_OBJECT_BYTES)
-            if digest(decode_markdown_bytes(content).encode("utf-8")) != concept["facets"]["semantics"]["page_hash"]:
+            try:
+                decoded = decode_markdown_bytes(content)
+            except UnicodeError as exc:
+                raise KnowledgeStorageError(relative, "selected Markdown cannot be decoded") from exc
+            if digest(decoded.encode("utf-8")) != concept["facets"]["semantics"]["page_hash"]:
                 raise KnowledgeStorageError(relative, "selected Markdown differs from its observation",
                                             code="storage-markdown-mismatch")
-            try:
-                markdown[relative] = decode_markdown_bytes(content)
-                raw_markdown[relative] = content
-            except UnicodeError as exc:
-                raise KnowledgeStorageError(relative, "selected Markdown is not UTF-8") from exc
+            markdown[relative] = decoded
+            raw_markdown[relative] = content
     maintenance_validation = None
     from .maintenance_projection import RECORD_KEY, BINDING_KEY
 
