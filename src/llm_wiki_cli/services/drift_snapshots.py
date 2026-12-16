@@ -20,13 +20,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+import llm_wiki_cli
+import llm_wiki_engine
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from llm_wiki_engine.host import HostCapabilityError, NoProcessHost, current_host, using_host
 from llm_wiki_engine.progress import with_progress
 from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH
 from llm_wiki_engine.validation import portable_path_key
 
-from .analysis_capture import capture_analysis, registry
+from . import analysis_capture
 from .change_selection import GitRangeSelection, _DEPRECATED_FSYNC_WARNING, _safe_diff_path
 from .domain_pack import CODE_DOCS_PACK, using_pack
 from .extraction_service import InventoryRequest, InventoryResult, get_inventory_result
@@ -307,6 +309,11 @@ def _endpoint(
     present = any(path.startswith(prefix) for path in files) or source_root == "."
     if present != source.is_dir() or source.is_file():
         raise DriftSnapshotError("Source root is not an exact Git directory")
+    if not present:
+        # The complete verified tree proves a whole-root addition or deletion.
+        # Applying an accepted control here would fabricate a source directory.
+        empty = build_source_snapshot(source, include_tests=include_tests)
+        return _Trees(sha, root, False, empty, empty, changed)
 
     def snapshot(directory: Path) -> SourceSnapshot:
         captured = build_source_snapshot(
@@ -383,8 +390,25 @@ class _ExtractorHost(_PrivateHost):
         raise HostCapabilityError("Only pinned drift helpers may run")
 
 
+def _validate_providers(repository: Path) -> None:
+    cli = Path(llm_wiki_cli.__file__).resolve(strict=True).parent
+    engine = Path(llm_wiki_engine.__file__).resolve(strict=True).parent
+    if any(root.is_relative_to(repository) or repository.is_relative_to(root) for root in (cli, engine)):
+        raise DriftSnapshotError("Analysis providers must be outside the target repository")
+    # Capture can prefer an installed sibling engine. Its bytes must describe
+    # the runtime actually serving this comparison, including split installs.
+    if (cli != Path(__file__).resolve().parents[1]
+            or cli != Path(analysis_capture.__file__).resolve().parents[1]
+            or engine != analysis_capture.engine_package_root(cli).resolve(strict=True)):
+        raise DriftSnapshotError("Loaded providers differ from the analysis capture roots")
+    if analysis_capture.registry()["executors"] != EXTRACTOR_REGISTRY:
+        raise DriftSnapshotError("Unexpected built-in extractor registry")
+
+
 def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
-    if (handle.cache_root.resolve().is_relative_to(repository)
+    if (any(path.resolve().is_relative_to(repository)
+            for path in (handle.cache_root, handle.root, handle.path))
+            or repository.is_relative_to(handle.root.resolve())
             or str(handle.path) != handle.receipt.get("path") or not validate_handle(handle)):
         raise DriftSnapshotError("Expected a verified prepared helper outside the repository")
     if handle.language == "typescript":
@@ -413,7 +437,7 @@ def _inventory(snapshot: SourceSnapshot, helpers, host, work, env, components) -
     ):
         for handle in operation_handles:
             operation.bind(handle, source_root=snapshot.root)
-        captured = capture_analysis(
+        captured = analysis_capture.capture_analysis(
             EXTRACTOR_REGISTRY, source_root=snapshot.root, languages=languages,
             helper_cache_dir=str(cache),
         )
@@ -452,8 +476,7 @@ def _capture(
     repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
     source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
 ) -> DriftSnapshots:
-    if registry()["executors"] != EXTRACTOR_REGISTRY:
-        raise DriftSnapshotError("Unexpected built-in extractor registry")
+    _validate_providers(repository)
     helpers = {}
     for handle in trusted_helpers:
         _validate_helper(handle, repository)

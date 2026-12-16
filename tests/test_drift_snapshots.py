@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+import llm_wiki_cli
+import llm_wiki_engine
 from llm_wiki_cli.services import drift_snapshots as drift
 from llm_wiki_cli.services import extraction_service, helper_cache
 from llm_wiki_cli.services.change_selection import select_diff_range
@@ -140,7 +142,8 @@ def test_pinned_commits_survive_dirty_read_only_checkout_and_ambient_authority(r
             assert pair.provider.startswith("sha256:") and not pair.helpers
             assert host.calls and current_host().cwd().parent == scratch
             assert current_pack() is CODE_DOCS_PACK
-            assert current_helper_operation().policy == "never"
+            operation = current_helper_operation()
+            assert operation is not None and operation.policy == "never"
             with pytest.raises(HostCapabilityError):
                 current_host().run(["git", "status"])
             for endpoint, name, wiki in [(pair.base, "before", "old"), (pair.head, "after", "new")]:
@@ -218,6 +221,51 @@ def test_complete_deletion_is_distinct_from_unknown_scope(repo):
             pytest.fail("Missing root cannot pass")
 
 
+@pytest.mark.parametrize("selection_path", [None, "custom.json"])
+@pytest.mark.parametrize("addition", [False, True])
+def test_whole_root_transition_with_accepted_selection(repo, selection_path, addition):
+    _write(repo, "other.md", "unrelated")
+    absent = _commit(repo, "absent")
+    control = "src/" + (selection_path or SOURCE_SELECTION_PATH)
+    _write(repo, control, _selection("module.py"))
+    _write(repo, "src/.gitignore", "auxiliary.py\n")
+    _write(repo, "src/module.py", "class Included: pass\n")
+    _write(repo, "src/auxiliary.py", "class Excluded: pass\n")
+    present = _commit(repo, "present")
+    diff = f"{absent}..{present}" if addition else f"{present}..{absent}"
+    selected = select_diff_range(repo, diff, source_root="src")
+    with drift.open_drift_snapshots(
+        repo, selected, policy_sha=present, source_selection=selection_path,
+    ) as pair:
+        empty, populated = (pair.base, pair.head) if addition else (pair.head, pair.base)
+        assert pair.policy[control] == (populated.root / control).read_bytes()
+        assert empty.sha == absent and not empty.source_present
+        assert set(empty.changed_controls) == {control, "src/.gitignore"}
+        assert populated.sha == present and populated.source_present
+        for view in (empty.accepted, empty.proposed):
+            assert not view.snapshot.root.exists()
+            assert view.snapshot.all_source_paths == ()
+            assert view.inventory.inventory == {}
+        for view in (populated.accepted, populated.proposed):
+            assert view.snapshot.all_source_paths == ("module.py",)
+            assert set(view.inventory.inventory) == {"module.py"}
+
+
+def test_missing_explicit_selection_in_existing_root_is_incomplete(repo):
+    _write(repo, "src/module.py", "class Included: pass\n")
+    _write(repo, "src/custom.json", _selection("module.py"))
+    trusted = _commit(repo, "present")
+    (repo / "src/custom.json").unlink()
+    _commit(repo, "control removed")
+    selected = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with pytest.raises(drift.DriftSnapshotError) as error:
+        with drift.open_drift_snapshots(
+            repo, selected, policy_sha=trusted, source_selection="custom.json",
+        ):
+            pytest.fail("Missing explicit selection cannot prove absence")
+    assert error.value.exit_code == 2
+
+
 @pytest.mark.parametrize("kind", ["policy", "sha", "commit", "helper", "syntax", "root", "selection"])
 def test_missing_or_unusable_inputs_are_incomplete(repo, kind, monkeypatch, tmp_path):
     _write(repo, "a.py", "a = 1\n")
@@ -227,21 +275,19 @@ def test_missing_or_unusable_inputs_are_incomplete(repo, kind, monkeypatch, tmp_
         _write(repo, "a.go", "package sample\n")
     _commit(repo, "head")
     selection = select_diff_range(repo, "HEAD~..HEAD")
-    options = {"policy_sha": base}
-    if kind == "policy":
-        options["policy_paths"] = ("missing.json",)
-    elif kind == "sha":
-        options["policy_sha"] = "HEAD"
-    elif kind == "commit":
+    if kind == "commit":
         selection = replace(selection, head_sha="1" * len(base))
     elif kind == "root":
         selection = replace(selection, source_root="../escape")
-    elif kind == "selection":
-        options["source_selection"] = "scope.json"
     _protect(monkeypatch)
     before = _state(repo)
     with pytest.raises(drift.DriftSnapshotError) as error:
-        with drift.open_drift_snapshots(repo, selection, scratch_parent=tmp_path, **options):
+        with drift.open_drift_snapshots(
+            repo, selection, scratch_parent=tmp_path,
+            policy_sha="HEAD" if kind == "sha" else base,
+            policy_paths=("missing.json",) if kind == "policy" else (),
+            source_selection="scope.json" if kind == "selection" else None,
+        ):
             pytest.fail("Incomplete input reached the consumer")
     assert error.value.exit_code == 2
     assert _state(repo) == before and not list(tmp_path.glob("wiki-drift-*"))
@@ -304,10 +350,54 @@ def test_reject_in_tree_scratch_and_helper_even_if_handle_claims_a_receipt(repo)
     base = _commit(repo, "base")
     selected = select_diff_range(repo, "HEAD..HEAD")
     handle = PreparedHelperHandle("go", repo, "fake", repo, repo / "a.go", {})
-    for options in ({"scratch_parent": repo}, {"trusted_helpers": (handle,)}):
+    for scratch, handles in ((repo, ()), (None, (handle,))):
         with pytest.raises(drift.DriftSnapshotError, match="outside"):
-            with drift.open_drift_snapshots(repo, selected, policy_sha=base, **options):
+            with drift.open_drift_snapshots(
+                repo, selected, policy_sha=base, scratch_parent=scratch, trusted_helpers=handles,
+            ):
                 pytest.fail("Trusted resources must be independent")
+
+
+@pytest.mark.parametrize("provider", [llm_wiki_cli, llm_wiki_engine])
+def test_target_provider_is_rejected_before_capture(repo, monkeypatch, provider):
+    _write(repo, "module.py", "pass\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    _write(repo, f"{provider.__name__}/__init__.py", "")
+    monkeypatch.setattr(provider, "__file__", str(repo / provider.__name__ / "__init__.py"))
+    monkeypatch.setattr(drift, "_Objects", _forbidden)
+    with pytest.raises(drift.DriftSnapshotError, match="providers must be outside"):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base):
+            pytest.fail("An editable target package was trusted")
+
+
+def test_analysis_capture_must_hash_the_loaded_engine(repo, monkeypatch, tmp_path):
+    _write(repo, "module.py", "pass\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    sibling = tmp_path / "another-install" / "llm_wiki_engine"
+    sibling.mkdir(parents=True)
+    monkeypatch.setattr(drift.analysis_capture, "engine_package_root", lambda root: sibling)
+    monkeypatch.setattr(drift, "_Objects", _forbidden)
+    with pytest.raises(drift.DriftSnapshotError, match="capture roots"):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base):
+            pytest.fail("An unrelated sibling engine cannot attest the loaded engine")
+
+
+@pytest.mark.parametrize("helper_inside", [False, True])
+def test_target_nested_below_cache_must_remain_separate_from_helper(repo, monkeypatch, helper_inside):
+    _write(repo, "module.py", "pass\n")
+    base = _commit(repo, "base")
+    selected = select_diff_range(repo, "HEAD..HEAD")
+    cache = repo.parent
+    root = repo if helper_inside else cache
+    executable = root / "helper"
+    executable.write_bytes(b"fixture")
+    handle = PreparedHelperHandle("go", cache, "fake", root, executable, {"path": str(executable)})
+    monkeypatch.setattr(drift, "validate_handle", _forbidden)
+    with pytest.raises(drift.DriftSnapshotError, match="helper outside"):
+        with drift.open_drift_snapshots(repo, selected, policy_sha=base, trusted_helpers=(handle,)):
+            pytest.fail("Helper and checkout overlap")
 
 
 def test_sha256_binary_preservation_and_materialization_limits(tmp_path, monkeypatch):
