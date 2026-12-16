@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeGuard
@@ -17,7 +17,6 @@ from .api_contracts import (
     _HTTP_METHODS,
     _OPENAPI_INPUT_LIMIT,
     ApiContractError,
-    _dereference,
     _json_pointer,
     _path_contains_link_or_reparse,
     load_openapi_document,
@@ -39,9 +38,24 @@ _REVIEW_SCHEMA = "Review composed, recursive or unresolved request schemas in th
 _PARAMETER_LOCATIONS = {"path", "query", "header", "cookie"}
 _PATH_ITEM_METADATA = {"$ref", "description", "servers", "summary"}
 _PATH_ITEM_FIELDS = _PATH_ITEM_METADATA | {"parameters", *_HTTP_METHODS}
+_OPERATION_PROJECTION = {"parameters", "requestBody", "responses"}
+_OPERATION_FIELDS = _OPERATION_PROJECTION | {
+    "callbacks", "deprecated", "description", "externalDocs", "operationId",
+    "security", "servers", "summary", "tags",
+}
+_PARAMETER_PROJECTION = {"in", "name", "required"}
+_PARAMETER_FIELDS = _PARAMETER_PROJECTION | {
+    "allowEmptyValue", "allowReserved", "content", "deprecated", "description",
+    "example", "examples", "explode", "schema", "style",
+}
+_BODY_PROJECTION = {"content", "required"}
+_BODY_FIELDS = _BODY_PROJECTION | {"description"}
+_REFERENCE_FIELDS = {"$ref", "description", "summary"}
+_SCHEMA_REQUIREMENTS = {"items", "properties", "readOnly", "required", *_UNCERTAIN_SCHEMA}
 _VERSION = re.compile(r"3\.[01]\.(?:0|[1-9][0-9]*)")
 _SLOT = re.compile(r"\{([^{}]+)\}")
 _UNSAFE_TOKEN = re.compile(r"[\s\x00-\x1f\x7f\ud800-\udfff]")
+_FIELD_SEPARATORS = re.compile(r"[\s_-]+")
 _OperationKey = tuple[str, str]
 _WireKey = tuple[str, str]
 _Document = Mapping[str, Any]
@@ -83,6 +97,87 @@ def _token(value: object) -> TypeGuard[str]:
 
 def _extension(key: object) -> bool:
     return isinstance(key, str) and key.startswith("x-")
+
+
+def _misspelled_fields(value: Mapping, fields: set[str]) -> set[str]:
+    """Recognize common spelling variants of just the fields this rule reads."""
+    by_spelling = {name.casefold(): name for name in fields}
+    misspelled = set()
+    for key in value:
+        if not isinstance(key, str) or key in fields or _extension(key):
+            continue
+        spelling = _FIELD_SEPARATORS.sub("", key.casefold())
+        if spelling in by_spelling:
+            misspelled.add(by_spelling[spelling])
+    return misspelled
+
+
+def _close_spelling(left: str, right: str) -> bool:
+    """Localize a typo of one character, including a neighboring transposition."""
+    if len(left) > len(right):
+        left, right = right, left
+    if len(right) - len(left) > 1:
+        return False
+    first = next((index for index, (a, b) in enumerate(zip(left, right)) if a != b), len(left))
+    if len(left) < len(right):
+        return left[first:] == right[first + 1:]
+    return (left[first + 1:] == right[first + 1:]
+            or left[first:first + 2] == right[first:first + 2][::-1]
+            and left[first + 2:] == right[first + 2:])
+
+
+def _closed_fields(value: Mapping, allowed: set[str], projected: set[str]) -> tuple[set[str], bool]:
+    """Qualify unknown keys and localize those resembling a projected field."""
+    ambiguous = set()
+    unclassified = False
+    for key in value:
+        if key in allowed or _extension(key):
+            continue
+        spelling = _FIELD_SEPARATORS.sub("", key.casefold()) if isinstance(key, str) else ""
+        fields = {field for field in projected if _close_spelling(spelling, field.casefold())}
+        ambiguous.update(fields)
+        if not fields:
+            unclassified = True
+    return ambiguous, unclassified
+
+
+def _local_objects(raw: Any, document: _Document) -> Iterator[Mapping]:
+    seen = set()
+    while isinstance(raw, Mapping):
+        yield raw
+        ref = raw.get("$ref")
+        if not isinstance(ref, str) or not ref.startswith("#/") or ref in seen:
+            break
+        seen.add(ref)
+        raw = _json_pointer(document, ref)
+
+
+def _resolve_fields(
+    raw: Any, document: _Document, fields: set[str], *, allowed: set[str] | None = None,
+) -> tuple[Mapping | None, set[str]]:
+    """Track ambiguous projected keys through each local reference wrapper."""
+    ambiguous = set()
+    projected = fields | {"$ref"}
+    for value in _local_objects(raw, document):
+        if allowed is None:
+            ambiguous.update(_misspelled_fields(value, projected))
+        else:
+            spelling, unclassified = _closed_fields(
+                value, _REFERENCE_FIELDS if "$ref" in value else allowed, projected,
+            )
+            ambiguous.update(spelling)
+            if spelling or unclassified:
+                # Closed parameter and body objects must be valid before
+                # their default required flag can establish requiredness.
+                ambiguous.add("required")
+        if "$ref" in ambiguous:
+            break
+        if "$ref" not in value:
+            return value, ambiguous
+        # A wrapper's projected fields cannot override a resolved declaration.
+        # Keep the qualified fields and independently known values of the target.
+        ambiguous.update(fields & value.keys())
+    return None, ambiguous
 
 
 def _check_mapping_keys(candidate: Path, format_name: str) -> None:
@@ -128,8 +223,9 @@ def _parameters(
             return None
         seen: set[_WireKey] = set()
         for raw in level:
-            value = _dereference(raw, document, [], context="")
-            if not isinstance(value, Mapping):
+            value, ambiguous = _resolve_fields(raw, document, _PARAMETER_PROJECTION,
+                                               allowed=_PARAMETER_FIELDS)
+            if value is None or {"in", "name"} & ambiguous:
                 return None
             name, location = value.get("name"), value.get("in")
             required = value.get("required", False)
@@ -139,7 +235,7 @@ def _parameters(
             key = _wire_key(parameter, path)
             if key is not None:
                 previous = wires.get(key)
-                if (key in seen or type(required) is not bool
+                if (key in seen or "required" in ambiguous or type(required) is not bool
                         or previous is not None and previous["wire_name"] != name
                         or location == "path" and (name not in slots or not required)):
                     unknown.add(key)
@@ -153,7 +249,7 @@ def _nested_requirements(content: Mapping[str, Any], document: _Document) -> dic
     """Observe plain property requirements without expanding recursive schemas."""
     pending = []
     for media, value in content.items():
-        if not isinstance(value, Mapping):
+        if not isinstance(value, Mapping) or _misspelled_fields(value, {"schema"}):
             return None
         if "schema" in value:
             pending.append((media, "", value["schema"]))
@@ -161,8 +257,8 @@ def _nested_requirements(content: Mapping[str, Any], document: _Document) -> dic
     result: dict[str, list[str]] = {}
     while pending:
         media, prefix, raw = pending.pop()
-        schema = _dereference(raw, document, [], context="")
-        if (not isinstance(schema, Mapping) or _UNCERTAIN_SCHEMA & schema.keys()
+        schema, ambiguous = _resolve_fields(raw, document, _SCHEMA_REQUIREMENTS)
+        if (schema is None or ambiguous or _UNCERTAIN_SCHEMA & schema.keys()
                 or id(schema) in visited):
             return None
         visited.add(id(schema))
@@ -186,15 +282,14 @@ def _nested_requirements(content: Mapping[str, Any], document: _Document) -> dic
 
 def _path_item(raw: Any, document: _Document) -> Mapping | None:
     """Resolve local reference chains whose wrappers leave the HTTP facts unambiguous."""
-    seen = set()
-    while isinstance(raw, Mapping) and "$ref" in raw:
-        ref = raw["$ref"]
-        if (not isinstance(ref, str) or not ref.startswith("#/") or ref in seen
-                or any(key not in _PATH_ITEM_METADATA and not _extension(key) for key in raw)):
-            return None
-        seen.add(ref)
-        raw = _json_pointer(document, ref)
-    return raw if isinstance(raw, Mapping) else None
+    for item in _local_objects(raw, document):
+        if _misspelled_fields(item, {"$ref"}):
+            break
+        if "$ref" not in item:
+            return item
+        if any(key not in _PATH_ITEM_METADATA and not _extension(key) for key in item):
+            break
+    return None
 
 
 def _qualify_path_fields(item: Mapping, shape: str, spec: _Spec) -> bool:
@@ -205,7 +300,7 @@ def _qualify_path_fields(item: Mapping, shape: str, spec: _Spec) -> bool:
             continue
         spec.gaps.add("path item fields")
         spec.unknown_method_rosters.add(shape)
-        spelling = key.strip().lower() if isinstance(key, str) else ""
+        spelling = _FIELD_SEPARATORS.sub("", key.casefold()) if isinstance(key, str) else ""
         if spelling in _HTTP_METHODS:
             spec.unknown_operations.add((spelling.upper(), shape))
         elif spelling == "parameters" or spelling not in _PATH_ITEM_FIELDS:
@@ -252,25 +347,39 @@ def _read_operations(document: _Document) -> _Spec:
                 spec.gaps.add("operations")
                 spec.unknown_operations.add(key)
                 continue
+            ambiguous, unclassified = _closed_fields(operation, _OPERATION_FIELDS, _OPERATION_PROJECTION)
+            if ambiguous or unclassified:
+                spec.gaps.add("operation fields")
+            if unclassified:
+                ambiguous.update({"parameters", "requestBody"})
+            if "responses" in ambiguous:
+                spec.gaps.add("operations")
+                spec.unknown_operations.add(key)
+                continue
             wires = (_parameters(item.get("parameters", []), operation.get("parameters", []), document, path)
-                     if parameters_known else None)
+                     if parameters_known and "parameters" not in ambiguous else None)
             if wires is None or wires.unknown:
                 spec.gaps.add("wire parameters or their references")
             required = None
-            body_unavailable = False
-            nested = {}
-            if "requestBody" in operation:
-                body = _dereference(operation["requestBody"], document, [], context="")
-                if (not isinstance(body, Mapping) or type(body.get("required", False)) is not bool
-                        or not isinstance(body.get("content"), Mapping) or not body["content"]
-                        or not all(_token(media) and isinstance(value, Mapping)
-                                   for media, value in body["content"].items())):
-                    spec.gaps.add("request bodies or their references")
+            body_unavailable = "requestBody" in ambiguous
+            nested = None if body_unavailable else {}
+            if not body_unavailable and "requestBody" in operation:
+                body, body_fields = _resolve_fields(operation["requestBody"], document, _BODY_PROJECTION,
+                                                   allowed=_BODY_FIELDS)
+                content = body.get("content") if body is not None else None
+                if ("content" in body_fields or not isinstance(content, Mapping) or not content
+                        or not all(_token(media) and isinstance(value, Mapping) for media, value in content.items())):
                     body_unavailable = True
                     nested = None
                 else:
-                    required = body.get("required", False)
-                    nested = _nested_requirements(body["content"], document)
+                    assert body is not None
+                    flag = body.get("required", False)
+                    body_unavailable = "required" in body_fields or type(flag) is not bool
+                    if not body_unavailable:
+                        required = flag
+                    nested = _nested_requirements(content, document)
+            if body_unavailable:
+                spec.gaps.add("request bodies or their references")
             spec.operations[key] = _Operation(path, wires, required, body_unavailable, nested)
     return spec
 

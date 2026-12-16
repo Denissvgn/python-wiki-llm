@@ -393,3 +393,167 @@ def test_path_item_references_qualify_malformed_intermediate_fields(repo):
     assert "`filter` | query | `string` | no |" in before
     assert "`filter` | query | `string` | yes |" in after
     assert json.loads(change.after.value)["required"] is True
+
+
+@pytest.mark.parametrize(("parameter_key", "body_key"), [
+    ("parameters ", "requestbody"),
+    ("paramters", "request_body"),
+])
+def test_misspelled_operation_fields_preserve_only_independent_facts(repo, parameter_key, body_key):
+    parameter = _query("tag", required=True)
+    _spec(repo, {
+        "/parameters": {"post": _operation(parameters=[parameter], requestBody=_body())},
+        "/body": {"post": _operation(parameters=[_query("filter")], requestBody=_body(nested=True))},
+        "/omitted": {"post": _operation(parameters=[parameter], requestBody=_body())},
+    })
+    _commit(repo, "base")
+    _spec(repo, {
+        "/parameters": {"post": _operation(requestBody=_body(required=True), **{parameter_key: [parameter]})},
+        "/body": {"post": _operation(parameters=[_query("filter", required=True)],
+                                    **{body_key: _body(nested=True)})},
+        "/omitted": {"post": _operation(**{"x-parameters": [parameter], "x-requestBody": _body()})},
+    })
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    assert facts.coverage[1]["recovery"]
+    assert {
+        (change.category, json.loads(change.entity)[2], change.after is None, change.review_only)
+        for change in facts.changes
+    } == {
+        ("openapi-request-body", "/parameters", False, False),
+        ("openapi-wire-parameter", "/body", False, False),
+        ("openapi-wire-parameter", "/omitted", True, False),
+        ("openapi-request-body", "/omitted", True, False),
+    }
+
+
+@pytest.mark.parametrize("position", ["inline", "target", "reference"])
+@pytest.mark.parametrize(("parameter_key", "body_key"), [
+    ("required ", "Required"),
+    ("requred", "reqiured"),
+])
+def test_misspelled_required_fields_qualify_known_wires_and_bodies(repo, position, parameter_key, body_key):
+    def document(candidate):
+        parameter = _query("tag", required=True)
+        body = _body(required=True, nested=candidate)
+        if candidate and position != "reference":
+            parameter[parameter_key] = parameter.pop("required")
+            body[body_key] = body.pop("required")
+        query: dict[str, object] = parameter
+        request_body: dict[str, object] = body
+        if position != "inline":
+            query = {"$ref": "#/components/parameters/Tag"}
+            request_body = {"$ref": "#/components/requestBodies/Body"}
+        if candidate and position == "reference":
+            query[parameter_key] = True
+            request_body[body_key] = True
+        return dict(_document({
+            "/upload": {"post": _operation(
+                parameters=[query, _query("filter", required=candidate)], requestBody=request_body,
+            )},
+            "/defaults": {"post": _operation(parameters=[_query("plain", required=True)],
+                                             requestBody=_body(required=True))},
+        }), components={"parameters": {"Tag": parameter}, "requestBodies": {"Body": body}})
+
+    _write(repo, _SPEC, json.dumps(document(candidate=False)))
+    _commit(repo, "base")
+    after = document(candidate=True)
+    del after["paths"]["/defaults"]["post"]["parameters"][0]["required"]
+    del after["paths"]["/defaults"]["post"]["requestBody"]["required"]
+    after["paths"]["/defaults"]["post"]["parameters"][0]["x-required"] = True
+    after["paths"]["/defaults"]["post"]["requestBody"]["x-Required"] = True
+    _write(repo, _SPEC, json.dumps(after))
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    assert facts.coverage[1]["recovery"]
+    assert {
+        (change.category, *json.loads(change.entity)[2:]) for change in facts.changes
+    } == {
+        ("openapi-request-body", "/defaults"),
+        ("openapi-wire-parameter", "/defaults", "query", "plain"),
+        ("openapi-wire-parameter", "/upload", "query", "filter"),
+        ("openapi-request-schema", "/upload"),
+    }
+    assert any(change.review_only and change.after and "value" in change.after.value for change in facts.changes)
+
+
+def test_misspelled_wire_identity_does_not_certify_an_inherited_removal(repo):
+    param = _query("tag", required=True)
+    _spec(repo, {"/upload": {"parameters": [param], "post": _operation(requestBody=_body())}})
+    _commit(repo, "base")
+    _spec(repo, {"/upload": {"post": _operation(
+        parameters=[dict(param, **{"Name ": "another"})], requestBody=_body(required=True),
+    )}})
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    body, = facts.changes
+    assert body.category == "openapi-request-body" and body.after and body.after.value == "true"
+
+
+@pytest.mark.parametrize("field", ["Required ", "Schema", "ref-sibling"])
+def test_misspelled_nested_fields_preserve_whole_body_changes(repo, field):
+    schema = {"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]}
+
+    def body(candidate):
+        media: dict[str, dict[str, object]] = {"schema": {"$ref": "#/components/schemas/Model"}}
+        model = dict(schema)
+        if candidate:
+            if field == "Schema":
+                media[field] = media.pop("schema")
+            elif field == "ref-sibling":
+                media["schema"]["Required "] = model.pop("required")
+            else:
+                model[field] = model.pop("required")
+        return dict(_document({
+            "/upload": {"post": _operation(requestBody={"required": candidate, "content": {
+                "application/json": media,
+            }})},
+        }), components={"schemas": {"Model": model}})
+
+    _write(repo, _SPEC, json.dumps(body(candidate=False)))
+    _commit(repo, "base")
+    _write(repo, _SPEC, json.dumps(body(candidate=True)))
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert facts.complete and any("unresolved request schemas" in item for item in facts.limitations)
+    change, = facts.changes
+    assert change.category == "openapi-request-body" and not change.review_only
+
+
+def test_unknown_closed_fields_preserve_known_operations_and_accept_metadata(repo):
+    parameter = dict(_query("tag", required=True), description="Tag", style="form", explode=True)
+    body = dict(_body(required=True), description="Body")
+    operation = _operation(
+        parameters=[parameter], requestBody=body, operationId="sample", summary="Sample",
+        deprecated=False, externalDocs={"url": "https://example.invalid/docs"},
+    )
+    operation["x-label"] = "sample"
+    _spec(repo, {
+        "/metadata": {"post": operation},
+        "/uncertain": {"post": _operation(parameters=[parameter], requestBody=body)},
+        "/retired": {"delete": _operation()},
+    })
+    _commit(repo, "base")
+    _spec(repo, {
+        "/metadata": {"post": dict(operation, parameters=[dict(parameter, required=False)],
+                                   requestBody=dict(body, required=False))},
+        "/uncertain": {"post": _operation(unknown_field=[parameter])},
+    })
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert facts.coverage[0]["status"] == "complete" and facts.coverage[1]["status"] == "partial"
+    assert {
+        (change.category, json.loads(change.entity)[2]) for change in facts.changes
+    } == {
+        ("openapi-operation", "/retired"),
+        ("openapi-wire-parameter", "/metadata"),
+        ("openapi-request-body", "/metadata"),
+    }
