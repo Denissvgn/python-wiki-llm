@@ -23,7 +23,7 @@ from .knowledge_storage import (
     KnowledgeSlice, KnowledgeStorageError, KnowledgeStoreReader, canonical_bytes, digest,
     _selected_collections,
 )
-from .knowledge_storage_io import StorageReadSession
+from .knowledge_storage_io import StorageReadSession, _absolute_path
 from .knowledge_packs import PACKED_SCHEMAS, open_knowledge_store
 from .sync_manifest import MANIFEST_FILENAME
 from .manifest_storage import ValidatedManifestHeader, read_manifest_header
@@ -56,24 +56,33 @@ def capture_knowledge_slice(
     max_records: int = 1000, max_expanded_bytes: int = 16_777_216,
     include_graph: bool = False, collections: Iterable[str] | None = None,
     coalesce_rechecks: bool = False, cancelled=None,
+    session: StorageReadSession | None = None, observe_reader=None,
+    max_selected_records: int | None = None,
 ) -> ScopedKnowledgeRead:
     """Capture selected stored observations without enumerating the wiki tree.
 
     The v6 commit header and policy are read completely. Unread catalogs remain
     unverified; the receipt never represents a full artifact or a live source
     evaluation. The owning request calls ``finish`` before publishing its result.
+    An existing session lets several slices share observations and charge all
+    reads, even if a capture raises before returning a slice.
     """
     if type(include_graph) is not bool or isinstance(selectors, (str, bytes)):
         raise KnowledgeStorageError("selectors", "must be a collection of selectors")
     keys = list(selectors)
     if len(keys) > 100 or any(not isinstance(key, str) or not key or len(key) > 16_384 for key in keys):
         raise KnowledgeStorageError("selectors", "requires at most 100 bounded strings")
-    session = StorageReadSession(wiki_dir, max_bytes=max_bytes, coalesce_rechecks=coalesce_rechecks, cancelled=cancelled)
+    if session is None:
+        session = StorageReadSession(wiki_dir, max_bytes=max_bytes, coalesce_rechecks=coalesce_rechecks, cancelled=cancelled)
+    elif session.root != _absolute_path(Path(wiki_dir)):
+        raise KnowledgeStorageError("session", "requires the same wiki root")
     with session.phase():
-        return _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections)
+        return _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
+                              observe_reader, max_selected_records)
 
 
-def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections):
+def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
+                   observe_reader, max_selected_records):
     adoption = _captured_adoption_marker(session)
     raw = session.read(ROOT_FILENAME, MAX_ROOT_BYTES)
     try:
@@ -98,7 +107,9 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         raise KnowledgeStorageError("schema_version", "selected native reads require explicit sharded or packed storage adoption",
                                     code=code)
     reader = open_knowledge_store(raw, session.read, read_range=session.read_range, max_bytes=max_bytes,
-                                  max_expanded_bytes=max_expanded_bytes)
+                                  max_expanded_bytes=max_expanded_bytes, max_selected_records=max_selected_records)
+    if observe_reader is not None:
+        observe_reader(reader)
     manifest_bytes = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
     from .knowledge_artifacts import _decode_json_object
     try:

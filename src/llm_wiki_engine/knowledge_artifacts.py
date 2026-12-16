@@ -311,6 +311,8 @@ def validate_knowledge_artifacts(
     manifest: SyncManifest,
     object_reader: Callable[[str, int], bytes] | None = None,
     wiki_dir: str | Path | None = None,
+    max_storage_bytes: int = MAX_EXPANDED_BYTES,
+    max_storage_expanded_bytes: int = MAX_EXPANDED_BYTES,
     _validation_receipt: object | None = None,
     _receipt_wiki_root: Path | None = None,
     _storage_validation_receipt: object | None = None,
@@ -382,10 +384,17 @@ def validate_knowledge_artifacts(
                 if captured_manifest.to_payload() != manifest.to_payload():
                     raise KnowledgeStorageError("manifest", "changed before object capture", code="storage-mutation")
                 storage_objects = freeze(captured_manifest.storage_objects)
-            store_reader = open_knowledge_store(knowledge_index_bytes, object_reader)
+            store_reader = open_knowledge_store(
+                knowledge_index_bytes, object_reader,
+                max_bytes=max_storage_bytes,
+                max_expanded_bytes=max_storage_expanded_bytes,
+            )
             knowledge_payload = store_reader.materialize()
             storage_objects = freeze({**storage_objects, **physical_objects(store_reader)})
-            storage_statistics = freeze(store_reader.statistics())
+            statistics = store_reader.statistics()
+            if max_storage_expanded_bytes != MAX_EXPANDED_BYTES:
+                statistics["expanded_bytes"] = store_reader.expanded_bytes
+            storage_statistics = freeze(statistics)
             store_reader.release_capture()
             if storage_session is not None:
                 storage_session.recheck()
