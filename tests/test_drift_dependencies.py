@@ -92,7 +92,8 @@ if TYPE_CHECKING:
     assert all(change.review_only and change.reason for change in result.changes)
 
 
-def test_ambiguous_packaging_alias_never_invents_resolution_or_removal(repo):
+@pytest.mark.parametrize("import_statement", ["import shared.client as renamed", "from shared import client as renamed"])
+def test_ambiguous_packaging_alias_never_invents_resolution_or_removal(repo, import_statement):
     _write(repo, "app/service.py", "import shared.client\nimport stable.module\n")
     _write(repo, "one/pyproject.toml", '[project]\nname="one"\n')
     _write(repo, "one/shared/client.py", "class Token: pass\n")
@@ -100,7 +101,7 @@ def test_ambiguous_packaging_alias_never_invents_resolution_or_removal(repo):
     base = _commit(repo, "one provider")
     _write(repo, "two/pyproject.toml", '[project]\nname="two"\n')
     _write(repo, "two/shared/client.py", "class Alternate: pass\n")
-    _write(repo, "app/service.py", "import shared.client as renamed\n")
+    _write(repo, "app/service.py", import_statement + "\n")
     _commit(repo, "ambiguous provider and independent deletion")
 
     result = _compare(repo, base, boundaries={"app": "App", "one": "One", "two": "Two", "stable": "Stable"})
@@ -122,7 +123,7 @@ def test_partial_capture_retains_independent_changes(repo):
     _write(repo, "peer_pkg/stable.py", "VALUE = 2\n")
     base = _commit(repo, "working sources")
     _write(repo, "app/broken.py", "import (\n")
-    _write(repo, "app/available.py", "import peer_pkg.broken\n")
+    _write(repo, "app/available.py", "from peer_pkg import broken as alias\n")
     _write(repo, "peer_pkg/broken.py", "VALUE = [\n")
     _commit(repo, "unavailable sources and independently removed edge")
 
@@ -145,7 +146,8 @@ def test_real_target_deletion_and_runtime_lookups(repo):
     (repo / "peer_pkg/gone.py").unlink()
     _write(repo, "app/service.py", """\
 import peer_pkg.gone
-from importlib import import_module as load
+import importlib as runtime
+load = runtime.import_module
 load(computed_name)
 import sibling
 """)
@@ -199,10 +201,18 @@ docs = ["render==2"]
 
 def test_lock_only_and_absent_manifest_on_one_side(repo):
     _write(repo, "package.py", "VALUE = 1\n")
-    _write(repo, "pyproject.toml", '[project]\nname="pkg"\ndependencies=["sample>=1"]\n')
+    _write(repo, "pyproject.toml", """\
+[project]
+name="pkg"
+dependencies=["sample>=01.00", "pre==v00!01.02.003-RC01", "post==1.2-2", "local==1.0+05-ABC"]
+""")
     _write(repo, "uv.lock", "old lock bytes")
     base = _commit(repo, "lock basis")
-    _write(repo, "pyproject.toml", '[project]\nname="pkg"\ndependencies=[ "sample >= 1" ]\n')
+    _write(repo, "pyproject.toml", """\
+[project]
+name="pkg"
+dependencies=["sample >= 1", "pre==1.2.3rc1", "post==1.2.post2", "local==1+5.abc"]
+""")
     _write(repo, "uv.lock", "new lock bytes")
     _write(repo, "sub/requirements.txt", "example==1\n")
     _commit(repo, "lock churn and unrelated declaration")
@@ -246,6 +256,48 @@ def test_invalid_and_unsupported_inputs_do_not_turn_into_removals(repo):
     assert any("unsupported for this source" in (row["reason"] or "") for row in result.coverage)
     assert any(row["origin"] == "dependency-declarations" and row["status"] == "unavailable"
                for row in result.coverage)
+
+
+def test_version_precision_and_invalid_pep_requirements(repo):
+    _write(repo, "package.py", "VALUE = 1\n")
+    path = "pyproject.toml"
+    previous = [
+        "compatible~=1.2", "prefix==1.2.*", "short==1", "wildcard==1",
+        "local==1", "marker==1", "implicit-string==1",
+    ]
+    _write(repo, path, "[project]\ndependencies=" + json.dumps(previous))
+    base = _commit(repo, "valid precision and checks")
+    updated = [
+        "compatible~=1.2.0", "prefix==1.2.0.*", "short~=1", "wildcard==1.0rc1.*",
+        "local>=1.2+build", "marker==1; python_version == '3.12' # invalid",
+        "implicit-string==1; python_version == '3.' '12'",
+    ]
+    _write(repo, path, "[project]\ndependencies=" + json.dumps(updated))
+    _commit(repo, "precision changes and invalid declarations")
+
+    result = _compare(repo, base, manifests=(path,))
+    assert not result.complete
+    changes = _changes(result, "direct-dependency")
+    assert set(changes) == {(path, "", "compatible"), (path, "", "prefix")}
+    for package, version in (("compatible", "~=1.2.0"), ("prefix", "==1.2.0.*")):
+        after = changes[path, "", package].after
+        assert after and json.loads(after.value)[0]["version"] == [version]
+    assert any(row["omitted"] == 5 for row in result.coverage)
+
+
+@pytest.mark.parametrize("source", ["artifacts/demo.whl", "demo.whl", "demo-1.0.tar.gz", "./vendor/demo"])
+def test_local_requirements_cannot_prove_package_removal(repo, source):
+    _write(repo, "package.py", "VALUE = 1\n")
+    path = "requirements.txt"
+    _write(repo, path, "demo==1\nstable==1\n")
+    base = _commit(repo, "named declarations")
+    _write(repo, path, source + "\nstable==2\n")
+    _commit(repo, "opaque local source")
+
+    result = _compare(repo, base, manifests=(path,))
+    assert not result.complete
+    assert set(_changes(result, "direct-dependency")) == {(path, "", "stable")}
+    assert source not in repr(result)
 
 
 def test_configured_paths_validate_and_empty_selection_still_has_rows(repo):

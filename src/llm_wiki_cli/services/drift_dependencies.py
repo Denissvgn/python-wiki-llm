@@ -6,8 +6,8 @@ import ast
 import json
 import re
 import tomllib
-from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections import Counter, defaultdict, deque
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -84,8 +84,9 @@ def _lexical_imports(content: bytes) -> tuple[Counter[_Import], dict[_Import, se
     roles: dict[_Import, set[str]] = defaultdict(set)
     direct_loaders = {"__import__"}
     loader_modules = {"importlib": "import_module", "builtins": "__import__"}
-    module_loaders = dict(loader_modules)
-    calls: list[ast.expr] = []
+    module_loaders = {(module, name) for module, name in loader_modules.items()}
+    name_reads: set[str] = set()
+    attribute_reads: set[tuple[str, str]] = set()
     pending: list[tuple[ast.AST, str]] = [(tree, "unconditional")]
     while pending:
         node, role = pending.pop()
@@ -95,14 +96,17 @@ def _lexical_imports(content: bytes) -> tuple[Counter[_Import], dict[_Import, se
                 roles[key].add(role)
             for alias in node.names:
                 if isinstance(node, ast.Import) and alias.name in loader_modules:
-                    module_loaders[alias.asname or alias.name] = loader_modules[alias.name]
+                    module_loaders.add((alias.asname or alias.name, loader_modules[alias.name]))
                 if (isinstance(node, ast.ImportFrom) and node.level == 0
                         and (node.module, alias.name) in {
                             ("importlib", "import_module"), ("builtins", "__import__"),
                         }):
                     direct_loaders.add(alias.asname or alias.name)
-        if isinstance(node, ast.Call):
-            calls.append(node.func)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            name_reads.add(node.id)
+        if (isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load)
+                and isinstance(node.value, ast.Name)):
+            attribute_reads.add((node.value.id, node.attr))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             pending.extend(
                 (child, "deferred" if field_name == "body" and role != "optional" else role)
@@ -125,12 +129,9 @@ def _lexical_imports(content: bytes) -> tuple[Counter[_Import], dict[_Import, se
             )):
                 role = "conditional"
             pending.extend((child, role) for child in ast.iter_child_nodes(node))
-    dynamic = any(
-        (isinstance(call, ast.Name) and call.id in direct_loaders)
-        or (isinstance(call, ast.Attribute) and isinstance(call.value, ast.Name)
-            and module_loaders.get(call.value.id) == call.attr)
-        for call in calls
-    )
+    # A loader reference can escape in an assignment or argument. Its callers
+    # and targets cannot be inferred safely from the static import inventory.
+    dynamic = bool(name_reads & direct_loaders or attribute_reads & module_loaders)
     return counts, roles, dynamic
 
 
@@ -141,13 +142,15 @@ class _Graph:
     edges: dict[_Edge, set[str]] = field(default_factory=lambda: defaultdict(set))
     origins: dict[_Edge, set[_Import]] = field(default_factory=lambda: defaultdict(set))
     unsettled: dict[str, set[_Import]] = field(default_factory=lambda: defaultdict(set))
+    possible_targets: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     unresolved: dict[_Unresolved, set[tuple]] = field(default_factory=lambda: defaultdict(set))
 
     def can_compare_edge(self, edge: _Edge, other: _Graph) -> bool:
         source, target = edge
         return source not in self.hard_gaps and (
             target not in self.selected
-            or not (other.origins.get(edge, set()) & self.unsettled.get(source, set()))
+            or (target not in self.possible_targets.get(source, ())
+                and not (other.origins.get(edge, set()) & self.unsettled.get(source, set())))
         )
 
 
@@ -227,6 +230,7 @@ def _resolve_graph(
             if status:
                 missing += counts[key]
                 graph.unsettled[path].add(reference)
+                graph.possible_targets[path].update(candidates)
                 identity = (path, *reference)
                 graph.unresolved[identity].add((status, tuple(sorted(modes)), tuple(sorted(candidates))))
             elif candidates:
@@ -283,41 +287,118 @@ def _edge_changes(base: _Graph, head: _Graph, boundaries: Mapping[str, str]) -> 
 
 _NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
 _REQUIREMENT = re.compile(rf"({_NAME})(?:\s*\[\s*({_NAME}(?:\s*,\s*{_NAME})*)\s*\])?\s*(.*)")
-_VERSION = r"v?(?:\d+!)?\d+(?:\.\d+)*(?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?\d*)?(?:-\d+|[-_.]?(?:post|rev|r)[-_.]?\d*)?(?:[-_.]?dev[-_.]?\d*)?"
-_SPECIFIER = re.compile(rf"(~=|==|!=|<=|>=|<|>)\s*({_VERSION}(?:\.\*|\+[a-z0-9]+(?:[-_.][a-z0-9]+)*)?)", re.I)
+_SPECIFIER = re.compile(
+    r"(?P<op>~=|==|!=|<=|>=|<|>)[ \t]*v?"
+    r"(?:(?P<epoch>[0-9]+)!)?(?P<release>[0-9]+(?:\.[0-9]+)*)"
+    r"(?:[-_.]?(?P<pre>a|b|c|rc|alpha|beta|pre|preview)[-_.]?(?P<pre_number>[0-9]+)?)?"
+    r"(?:-(?P<post_short>[0-9]+)|[-_.]?(?P<post>post|rev|r)[-_.]?(?P<post_number>[0-9]+)?)?"
+    r"(?:[-_.]?(?P<dev>dev)[-_.]?(?P<dev_number>[0-9]+)?)?"
+    r"(?:(?P<wildcard>\.\*)|\+(?P<local>[a-z0-9]+(?:[-_.][a-z0-9]+)*))?",
+    re.IGNORECASE | re.ASCII,
+)
+_PRE_LABELS = {"a": "a", "alpha": "a", "b": "b", "beta": "b", "c": "rc",
+               "rc": "rc", "pre": "rc", "preview": "rc"}
 _MARKER_NAMES = frozenset({
     "extra", "implementation_name", "implementation_version", "os_name",
     "platform_machine", "platform_python_implementation", "platform_release",
     "platform_system", "platform_version", "python_full_version", "python_version", "sys_platform",
 })
-_MARKER_OPERATORS = {
-    ast.Eq: "==", ast.NotEq: "!=", ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=",
-    ast.In: "in", ast.NotIn: "not in",
-}
-_MARKER_LITERAL = re.compile(r"[A-Za-z0-9._+ *,!-]*")
+_MARKER_OPERATORS = frozenset({"==", "!=", "<", "<=", ">", ">=", "in", "not in"})
+_MARKER_TOKEN = re.compile(
+    r"""[ \t]*("[A-Za-z0-9._+ *,!-]*"|'[A-Za-z0-9._+ *,!-]*'|[A-Za-z_][A-Za-z0-9_]*|==|!=|<=|>=|[<>()])"""
+)
 _HASH_START = re.compile(r"(?<!\S)--hash=")
 _HASH = re.compile(r"--hash=sha256:[0-9A-Fa-f]{64}")
+_ARCHIVE_SUFFIXES = (".whl", ".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
 
 
-def _marker(node: ast.AST) -> list:
-    if isinstance(node, ast.BoolOp):
-        return ["and" if isinstance(node.op, ast.And) else "or", *(_marker(value) for value in node.values)]
-    if isinstance(node, ast.Compare) and len(node.ops) == 1:
-        operator = _MARKER_OPERATORS.get(type(node.ops[0]))
-        operands = (node.left, node.comparators[0])
-        if operator and any(isinstance(value, ast.Name) for value in operands):
-            values = []
-            for value in operands:
-                if isinstance(value, ast.Name) and value.id in _MARKER_NAMES:
-                    values.append(["name", value.id])
-                elif (isinstance(value, ast.Constant) and isinstance(value.value, str)
-                      and _MARKER_LITERAL.fullmatch(value.value)):
-                    values.append(["value", value.value])
-                else:
-                    break
-            if len(values) == 2:
-                return [operator, *values]
-    raise ValueError("Unsupported dependency marker")
+def _decimal(value: str | None) -> str:
+    return (value or "").lstrip("0") or "0"
+
+
+def _normalize_specifier(text: str) -> str:
+    match = _SPECIFIER.fullmatch(text)
+    if not match:
+        raise ValueError("Unsupported dependency version")
+    op, pre, post, post_short, dev, wildcard, local = match.group(
+        "op", "pre", "post", "post_short", "dev", "wildcard", "local",
+    )
+    release = [_decimal(part) for part in match["release"].split(".")]
+    if ((wildcard or local) and op not in {"==", "!="}
+            or wildcard and (pre or post or post_short or dev)
+            or op == "~=" and len(release) < 2):
+        raise ValueError("Unsupported version qualifier")
+    if op != "~=" and not wildcard:
+        while len(release) > 1 and release[-1] == "0":
+            release.pop()
+    epoch = _decimal(match["epoch"])
+    suffix = ""
+    if pre:
+        suffix += _PRE_LABELS[pre.lower()] + _decimal(match["pre_number"])
+    if post or post_short:
+        suffix += ".post" + _decimal(post_short or match["post_number"])
+    if dev:
+        suffix += ".dev" + _decimal(match["dev_number"])
+    if local:
+        parts = re.split(r"[-_.]", local.lower())
+        suffix += "+" + ".".join(_decimal(part) if part.isdecimal() else part for part in parts)
+    prefix = f"{epoch}!" if epoch != "0" else ""
+    return op + prefix + ".".join(release) + suffix + (wildcard or "")
+
+
+def _marker(text: str) -> list:
+    """Parse a bounded marker subset without accepting Python expression syntax."""
+    tokens: deque[str] = deque()
+    position = 0
+    while position < len(text):
+        match = _MARKER_TOKEN.match(text, position)
+        if not match:
+            raise ValueError("Unsupported dependency marker token")
+        tokens.append(match[1])
+        position = match.end()
+
+    def take() -> str:
+        if not tokens:
+            raise ValueError("Incomplete dependency marker")
+        return tokens.popleft()
+
+    def value() -> list[str]:
+        token = take()
+        if token in _MARKER_NAMES:
+            return ["name", token]
+        if token.startswith(("'", '"')):
+            return ["value", token[1:-1]]
+        raise ValueError("Unsupported dependency marker operand")
+
+    def atom() -> list:
+        if tokens and tokens[0] == "(":
+            take()
+            grouped = junction("or", conjunction)
+            if take() != ")":
+                raise ValueError("Unclosed dependency marker group")
+            return grouped
+        left, op = value(), take()
+        if op == "not":
+            op += " " + take()
+        right = value()
+        if op not in _MARKER_OPERATORS or left[0] == right[0] == "value":
+            raise ValueError("Unsupported dependency marker comparison")
+        return [op, left, right]
+
+    def conjunction() -> list:
+        return junction("and", atom)
+
+    def junction(op: str, parse: Callable[[], list]) -> list:
+        values = [parse()]
+        while tokens and tokens[0] == op:
+            take()
+            values.append(parse())
+        return [op, *values] if len(values) > 1 else values[0]
+
+    result = junction("or", conjunction)
+    if tokens:
+        raise ValueError("Unexpected trailing dependency marker tokens")
+    return result
 
 
 def _normalize_requirement(text: str) -> tuple[str, str]:
@@ -331,19 +412,11 @@ def _normalize_requirement(text: str) -> tuple[str, str]:
     version = version.strip()
     if version.startswith("(") and version.endswith(")"):
         version = version[1:-1].strip()
-    clauses = set()
-    if version:
-        for term in version.split(","):
-            specifier = _SPECIFIER.fullmatch(term.strip())
-            if not specifier:
-                raise ValueError("Unsupported dependency version")
-            op, value = specifier.groups()
-            if (value.endswith(".*") or "+" in value) and op not in {"==", "!="}:
-                raise ValueError("Unsupported version qualifier")
-            clauses.add(op + value.lower().removeprefix("v"))
-    if delimiter and (not marker.strip() or len(marker) > 4096):
+    clauses = {_normalize_specifier(term.strip()) for term in version.removesuffix(",").split(",")} if version else set()
+    marker = marker.strip(" \t")
+    if delimiter and (not marker or len(marker) > 4096):
         raise ValueError("Unsupported dependency marker")
-    condition = _marker(ast.parse(marker.strip(), mode="eval").body) if delimiter else None
+    condition = _marker(marker) if delimiter else None
     return _normal_python(name), compact_text({
         "extras": sorted({_normal_python(part) for part in extras.split(",")}) if extras else [],
         "version": sorted(clauses), "marker": condition,
@@ -373,9 +446,11 @@ class _Manifest:
             return
         try:
             name, value = _normalize_requirement(text)
-        except (ValueError, SyntaxError, RecursionError):
-            match = re.match(_NAME, text.strip())
-            if match:
+        except (ValueError, RecursionError):
+            stripped = text.strip()
+            match = re.match(_NAME, stripped)
+            remainder = stripped[match.end():].lstrip() if match else stripped
+            if match and (not remainder or remainder[0] in "[<>=!~(@;"):
                 self.uncertain.add((group, _normal_python(match.group())))
                 self.omitted += 1
             else:
@@ -417,6 +492,20 @@ def _project_manifest(content: bytes, result: _Manifest) -> None:
             result.add(group, text)
 
 
+def _requirements_source(text: str) -> bool:
+    """Distinguish source syntax from named distribution requirements."""
+    parts = text.split(maxsplit=1)
+    if not parts:
+        return False
+    token = parts[0]
+    archive = re.split(r"[#?\[]", token, maxsplit=1)[0].lower().endswith(_ARCHIVE_SUFFIXES)
+    return (
+        token.startswith(("-", ".", "/", "~"))
+        or "/" in token or "\\" in token or archive
+        or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", token) is not None
+    )
+
+
 def _requirements_manifest(content: bytes, result: _Manifest) -> None:
     pending: list[str] = []
     for line in content.decode("utf-8-sig").splitlines():
@@ -436,7 +525,7 @@ def _requirements_manifest(content: bytes, result: _Manifest) -> None:
         start = _HASH_START.search(declaration)
         if start and all(_HASH.fullmatch(token) for token in declaration[start.start():].split()):
             declaration = declaration[:start.start()].rstrip()
-        if declaration.startswith(("-", ".", "/")) or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", declaration):
+        if _requirements_source(declaration):
             result.unsupported()
         else:
             result.add("", declaration)
