@@ -309,7 +309,10 @@ _MARKER_TOKEN = re.compile(
 )
 _HASH_START = re.compile(r"(?<!\S)--hash=")
 _HASH = re.compile(r"--hash=sha256:[0-9A-Fa-f]{64}")
-_ARCHIVE_SUFFIXES = (".whl", ".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
+_ARCHIVE_SUFFIXES = (
+    ".whl", ".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz", ".tbz2",
+    ".tar.xz", ".txz", ".tar.lz", ".tlz", ".tar.lzma",
+)
 
 
 def _decimal(value: str | None) -> str:
@@ -498,7 +501,7 @@ def _requirements_source(text: str) -> bool:
     if not parts:
         return False
     token = parts[0]
-    archive = re.split(r"[#?\[]", token, maxsplit=1)[0].lower().endswith(_ARCHIVE_SUFFIXES)
+    archive = re.split(r"[;#?\[]", token, maxsplit=1)[0].lower().endswith(_ARCHIVE_SUFFIXES)
     return (
         token.startswith(("-", ".", "/", "~"))
         or "/" in token or "\\" in token or archive

@@ -285,7 +285,13 @@ def test_version_precision_and_invalid_pep_requirements(repo):
     assert any(row["omitted"] == 5 for row in result.coverage)
 
 
-@pytest.mark.parametrize("source", ["artifacts/demo.whl", "demo.whl", "demo-1.0.tar.gz", "./vendor/demo"])
+@pytest.mark.parametrize("source", [
+    "artifacts/demo.whl", "demo.whl", "demo-1.0.tar.gz", "./vendor/demo",
+    "demo-1.0-py3-none-any.whl; python_version < '3.11'",
+    "demo-1.0.zip[docs]; python_version < '3.11'",
+    "demo-1.0.whl#sha256=abc", "demo-1.0.whl?opaque=1",
+    "demo-1.0.tbz", "demo-1.0.tlz", "demo-1.0.tar.lz", "demo-1.0.tar.lzma",
+])
 def test_local_requirements_cannot_prove_package_removal(repo, source):
     _write(repo, "package.py", "VALUE = 1\n")
     path = "requirements.txt"
