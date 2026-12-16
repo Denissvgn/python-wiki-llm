@@ -32,9 +32,12 @@ _Auto-generated from `DriftLookups` in `src/llm_wiki_cli/services/drift_lookups.
 flowchart LR
     n0["DriftLookups (src/llm_wiki_cli/services/drift_lookups.py)"]
     n1["collect_drift_lookups (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n2["_join (src/llm_wiki_cli/services/drift_sections.py)"]
     n1 --> n0
+    n2 --> n0
     click n0 "../modules/drift_lookups.md"
     click n1 "../modules/drift_lookups.md"
+    click n2 "../modules/drift_sections.md"
 ```
 
 ### Summary
@@ -49,3 +52,4 @@ flowchart LR
 |---|---|---|---:|
 | `collect_drift_lookups` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `collect_drift_lookups` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
+| `_join` | type_reference | [drift_sections](../modules/drift_sections.md) | — |

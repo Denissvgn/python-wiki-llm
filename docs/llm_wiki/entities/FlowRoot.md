@@ -29,10 +29,13 @@ _Auto-generated from `FlowRoot` in `src/llm_wiki_cli/services/drift_reachability
 ```mermaid
 flowchart LR
     n0["FlowRoot (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n1["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n1["src/llm_wiki_cli/services/drift_dependents.py"]
+    n2["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
     n1 --> n0
+    n2 --> n0
     click n0 "../modules/drift_reachability.md"
-    click n1 "../modules/drift_reachability.md"
+    click n1 "../modules/drift_dependents.md"
+    click n2 "../modules/drift_reachability.md"
 ```
 
 ### Summary
@@ -45,4 +48,5 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `drift_dependents` | import | [drift_dependents](../modules/drift_dependents.md) | — |
 | `_capture` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |

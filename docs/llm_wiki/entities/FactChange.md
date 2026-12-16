@@ -38,22 +38,25 @@ flowchart LR
     n1["_edge_changes (src/llm_wiki_cli/services/drift_dependencies.py)"]
     n2["_manifest_changes (src/llm_wiki_cli/services/drift_dependencies.py)"]
     n3["compare_dependencies (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n4["_changes (src/llm_wiki_cli/services/drift_openapi.py)"]
-    n5["_module_changes (src/llm_wiki_cli/services/drift_python.py)"]
-    n6["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
+    n4["_paths (src/llm_wiki_cli/services/drift_mapping.py)"]
+    n5["_changes (src/llm_wiki_cli/services/drift_openapi.py)"]
+    n6["_module_changes (src/llm_wiki_cli/services/drift_python.py)"]
+    n7["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
     n6 --> n0
+    n7 --> n0
     click n0 "../modules/drift_facts.md"
     click n1 "../modules/drift_dependencies.md"
     click n2 "../modules/drift_dependencies.md"
     click n3 "../modules/drift_dependencies.md"
-    click n4 "../modules/drift_openapi.md"
-    click n5 "../modules/drift_python.md"
+    click n4 "../modules/drift_mapping.md"
+    click n5 "../modules/drift_openapi.md"
     click n6 "../modules/drift_python.md"
+    click n7 "../modules/drift_python.md"
 ```
 
 ### Summary
@@ -71,6 +74,7 @@ flowchart LR
 | `_manifest_changes` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
 | `_manifest_changes` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `compare_dependencies` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
+| `_paths` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_changes` | type_reference | [drift_openapi](../modules/drift_openapi.md) | — |
 | `_module_changes` | call | [drift_python](../modules/drift_python.md) | 3 |
 | `_module_changes` | type_reference | [drift_python](../modules/drift_python.md) | — |

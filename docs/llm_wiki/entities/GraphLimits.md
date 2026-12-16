@@ -30,13 +30,19 @@ Admission caps per endpoint, counting declarations and call occurrences.
 ```mermaid
 flowchart LR
     n0["GraphLimits (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n1["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n2["discover_flow_impact (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n1["discover_dependents (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n2["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
+    n3["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n4["discover_flow_impact (src/llm_wiki_cli/services/drift_reachability.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
+    n4 --> n0
     click n0 "../modules/drift_reachability.md"
-    click n1 "../modules/drift_reachability.md"
-    click n2 "../modules/drift_reachability.md"
+    click n1 "../modules/drift_dependents.md"
+    click n2 "../modules/drift_mapping.md"
+    click n3 "../modules/drift_reachability.md"
+    click n4 "../modules/drift_reachability.md"
 ```
 
 ### Summary
@@ -49,5 +55,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `discover_dependents` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
+| `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_capture` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `discover_flow_impact` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |

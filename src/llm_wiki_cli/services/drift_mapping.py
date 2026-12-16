@@ -1,0 +1,291 @@
+"""Join committed source facts to candidate wiki sections, without deciding drift.
+
+Use only inside open_drift_snapshots. A source-derived destination is independent
+of a claim in a committed wiki. Even an exact locator match says nothing about
+the contents of the section.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.wiki_surface import PageKind
+
+from .change_selection import _safe_diff_path
+from .drift_dependencies import compare_dependencies
+from .drift_dependents import EndpointDependents, discover_dependents
+from .drift_evidence import Collector
+from .drift_facts import FactChange, RuleFacts, SourceFact
+from .drift_lookups import LookupLimits
+from .drift_openapi import compare_openapi
+from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
+from .drift_python import PythonExport, compare_python
+from .drift_reachability import GraphLimits
+from .drift_sections import (
+    ObservedSection, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
+)
+from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .drift_views import ViewDiscovery, ViewPage, discover_views
+
+_EDGES = {"boundary-edge", "conditional-edge", "optional-edge"}
+_SOURCE = _EDGES | {"python-module", "python-api", "unresolved-import"}
+
+
+@dataclass(frozen=True)
+class PageTarget:
+    """A missing projection or observation is meaningful only with its coverage."""
+
+    source: str
+    path: str
+    expected: OwnedPage | None
+    observed: tuple[ObservedSection, ...]
+
+    @property
+    def kind(self) -> PageKind:
+        return self.expected.kind if self.expected else PageKind(self.observed[0].page_kind)
+
+    @property
+    def uid(self) -> str | None:
+        return self.observed[0].uid if self.observed else None
+
+    @property
+    def matches(self) -> tuple[tuple[OwnedSection, ObservedSection | None], ...]:
+        """Match exact coordinates. Retired and additional sections stay in observed."""
+        if self.expected is None:
+            return ()
+        candidates = {(s.locator, s.heading_path): s for s in self.observed}
+        return tuple((s, candidates.get((s.locator, s.heading_path))) for s in self.expected.sections)
+
+
+@dataclass(frozen=True)
+class EndpointMapping:
+    sha: str
+    paths: frozenset[str]
+    targets: tuple[PageTarget, ...]
+    lookup: SectionDiscovery
+    views: ViewDiscovery
+
+
+@dataclass(frozen=True)
+class FactImpact:
+    """Direct destinations. The endpoint also carries the shared indirect work."""
+
+    rule: str
+    change: FactChange
+    before: tuple[PageTarget | ViewPage, ...]
+    after: tuple[PageTarget | ViewPage, ...]
+
+
+@dataclass(frozen=True)
+class SectionImpact:
+    base: EndpointMapping
+    head: EndpointMapping
+    changes: tuple[FactImpact, ...]
+    identities: tuple[tuple[PageTarget, PageTarget], ...]
+    rules: tuple[RuleFacts, ...]
+
+    @property
+    def complete(self) -> bool:
+        return all(rule.complete for rule in self.rules)
+
+
+def _paths(change: FactChange, fact: SourceFact) -> tuple[str, ...]:
+    # Only module facts use source-relative coordinates. A repository-relative
+    # export or lockfile can have the same spelling as an unrelated source.
+    if change.category in _EDGES:
+        return fact.source, json.loads(fact.value)["target"]
+    return (fact.source,) if change.category in _SOURCE else ()
+
+
+def _join(
+    owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str],
+) -> tuple[PageTarget, ...]:
+    by_page: dict[str, list[ObservedSection]] = defaultdict(list)
+    for section in lookup.sections:
+        if section.page_kind in (PageKind.MODULES.value, PageKind.ENTITIES.value):
+            by_page[section.path].append(section)
+
+    targets = []
+    for path in sorted(paths):
+        for page in owners.pages.get(path, ()):
+            rows = by_page.get(page.path, [])
+            if rows:
+                first = rows[0]
+                # A vacated slug can be used by a completely different owner.
+                # A retained page is a previous observation, never a live match.
+                if (not first.retained and first.source == path and first.page_locator == page.locator
+                        and (first.entity_name, first.occurrence) == (page.symbol, page.occurrence)):
+                    by_page.pop(page.path)
+                else:
+                    rows = []
+            targets.append(PageTarget(path, page.path, page, tuple(rows)))
+    # Include stale coordinates and tombstones even for a removed source.
+    targets.extend(PageTarget(rows[0].source, path, None, tuple(rows))
+                   for path, rows in sorted(by_page.items()))
+    if lookup.evidence.complete and any(t.expected and not t.observed for t in targets):
+        gaps.add("Projected destinations have no matching committed owners")
+    return tuple(targets)
+
+
+def _identities(
+    base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str],
+) -> tuple[tuple[PageTarget, PageTarget], ...]:
+    """Pair governed observations only if provenance corroborates continuity."""
+    moves = set()
+    for change in python.changes:
+        if change.before and change.after and change.before.source != change.after.source:
+            symbol = (json.loads(change.before.value)["symbol"].split(".")[0]
+                      if change.category == "python-api" else None)
+            moves.add((change.before.source, change.after.source, symbol))
+    previous = {t.uid: t for t in base.targets if t.uid is not None}
+    pairs = []
+    for target in head.targets:
+        if target.uid is None or target.uid not in previous:
+            continue
+        old = previous[target.uid]
+        before, after = old.observed[0], target.observed[0]
+        if ((before.page_kind, before.entity_name, before.occurrence)
+                != (after.page_kind, after.entity_name, after.occurrence)
+                or (old.source != target.source
+                    and (old.source, target.source, before.entity_name) not in moves
+                    and (old.source, target.source, None) not in moves)):
+            gaps.add("Governance identity changed owner without a verified move")
+        else:
+            pairs.append((old, target))
+    return tuple(pairs)
+
+
+def _destinations(endpoint: EndpointMapping):
+    by_path: dict[str, list[PageTarget]] = defaultdict(list)
+    by_name: dict[tuple[str, str | None], list[PageTarget]] = defaultdict(list)
+    for target in endpoint.targets:
+        by_path[target.source].append(target)
+        name = target.expected.symbol if target.expected else target.observed[0].entity_name
+        by_name[target.source, name].append(target)
+    by_source = {source: tuple(group) for source, group in by_path.items()}
+    api = tuple(p for p in endpoint.views.pages if p.kind in {PageKind.API_CONTRACTS, PageKind.INDEX})
+    dependencies = tuple(p for p in endpoint.views.pages if p.kind in {
+        PageKind.DEPENDENCIES, PageKind.LOAD_ORDER, PageKind.INDEX,
+    })
+
+    def select(change: FactChange, fact: SourceFact | None) -> tuple[PageTarget | ViewPage, ...]:
+        if fact is None:
+            return ()
+        paths = _paths(change, fact)
+        if not paths:
+            return api if change.category.startswith("openapi-") else dependencies
+        if change.category == "python-api":
+            symbol = json.loads(fact.value)["symbol"].split(".")[0]
+            return (*by_name.get((fact.source, None), ()), *by_name.get((fact.source, symbol), ()))
+        direct = by_source.get(paths[0], ())
+        if len(paths) == 2:
+            return direct + by_source.get(paths[1], ()) + dependencies
+        return direct
+
+    return select
+
+
+def map_affected_sections(
+    snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir,
+    public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] | None = None,
+    manifests: Iterable[str] = (), lockfiles: Iterable[str] = (),
+    page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(),
+    graph_limits: GraphLimits = GraphLimits(),
+) -> SectionImpact:
+    """Discover candidates on both endpoints under the accepted source policy.
+
+    Keep each rule's evidence separate so a missing response cannot be hidden
+    by a complete response from another rule. No checkout or helper writes.
+    """
+    if wiki_dir != ".":
+        wiki_dir = _safe_diff_path(wiki_dir)
+    python = compare_python(snapshots, public_api=public_api)
+    dependencies = compare_dependencies(
+        snapshots, boundaries=boundaries, manifests=manifests, lockfiles=lockfiles,
+    )
+    api = compare_openapi(snapshots)
+    facts = (python, dependencies, api)
+    prior = read_recorded_ownership(snapshots.base, wiki_dir, limits=lookup_limits)
+    owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
+    seeds = set(owners.changed_paths)
+    gaps: set[str] = set()
+    global_change = bool(snapshots.base.changed_controls or snapshots.head.changed_controls)
+    if global_change:
+        gaps.add("Selection controls changed, review proposed ownership separately")
+    for rule in facts:
+        for change in rule.changes:
+            if change.category not in _SOURCE:
+                global_change = True
+            for fact in (change.before, change.after):
+                if fact and change.category in _SOURCE:
+                    # The other end of an import needs an inbound-table check.
+                    # It is not itself a changed provider for all its clients.
+                    seeds.add(fact.source)
+    dependents = discover_dependents(snapshots, seeds=seeds, limits=graph_limits)
+    # Even absent files may have old provenance or surviving tombstones on the
+    # opposite endpoint. Read both generations with the same union of selectors.
+    selected = dependents.base.paths | dependents.head.paths | seeds
+    selectors = set(selected)
+    inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
+    current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
+
+    def views_for(
+        scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, recorded: RecordedOwnership | None,
+    ) -> ViewDiscovery:
+        return discover_views(
+            endpoint, affected, wiki_dir=wiki_dir, scope=scope, limits=lookup_limits, recorded=recorded,
+            global_change=global_change or bool(selected and not affected.paths),
+        )
+
+    old_views = views_for("base", snapshots.base, dependents.base, prior)
+    new_views = views_for("head", snapshots.head, dependents.head, current)
+    # A previous occupant may have disappeared before this range even began.
+    # Head metadata may add lookups, never change the projection or remove work.
+    destinations = {page.path for side in (owners.base, owners.head) for path in selected
+                    for page in side.pages.get(path, ())}
+    destinations.update(p.path for views in (old_views, new_views) for p in views.pages if p.source)
+    for recorded in (prior, current):
+        if recorded:
+            selectors.update(recorded.occupants(destinations))
+
+    def capture(
+        scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, projected: EndpointOwnership,
+        views: ViewDiscovery,
+    ) -> EndpointMapping:
+        lookup = discover_sections(
+            endpoint, sorted(selectors), wiki_dir=wiki_dir, scope=scope, rule="section-" + scope,
+            page_size=page_size, limits=lookup_limits,
+        )
+        return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
+                               lookup, views)
+
+    base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
+    head = capture("head", snapshots.head, dependents.head, owners.head, new_views)
+    for scope, recorded, side in (("Base", prior, base), ("Head", current, head)):
+        if inspect_wiki and not recorded:
+            gaps.add(f"{scope} committed ownership unavailable")
+        elif selectors and recorded and (not side.lookup.snapshot
+                                         or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
+            gaps.add(f"{scope} retention could not be bound to the committed section lookup")
+    identities = _identities(base, head, python, gaps)
+    before, after = _destinations(base), _destinations(head)
+    changes = tuple(
+        FactImpact(rule.rule, change, before(change, change.before), after(change, change.after))
+        for rule in facts for change in rule.changes
+    )
+    request = Collector("section-join", "base/head")
+    count = len(base.targets) + len(head.targets)
+    row = request.row(
+        "section-mapping", observed=None if gaps else count, emitted=count,
+        reason=", ".join(sorted(gaps)) or None,
+        recovery="Verify source selection and committed wiki ownership" if gaps else None,
+    )
+    joined = RuleFacts("section-mapping", "1", (request,), (row,), limitations=tuple(gaps))
+    return SectionImpact(base, head, changes, identities, (
+        *facts, owners.evidence, dependents.evidence, base.lookup.evidence, head.lookup.evidence,
+        base.views.evidence, head.views.evidence, joined,
+    ))

@@ -31,12 +31,12 @@ flowchart LR
     n4["src/llm_wiki_cli/commands/publication_cmd.py"]
     n5["src/llm_wiki_cli/commands/task_cmd.py"]
     n6["src/llm_wiki_cli/services/drift_dependencies.py"]
-    n7["_budget (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n8["_Capture.batch (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n9["_Capture.finish (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n10["_Capture.full (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n11["_Capture.lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n12["_full_records (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n7["src/llm_wiki_cli/services/drift_dependents.py"]
+    n8["_budget (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n9["_Capture.batch (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n10["_Capture.finish (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n11["_Capture.full (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n12["_Capture.lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -55,7 +55,7 @@ flowchart LR
     click n4 "../modules/publication_cmd.md"
     click n5 "../modules/task_cmd.md"
     click n6 "../modules/drift_dependencies.md"
-    click n7 "../modules/drift_lookups.md"
+    click n7 "../modules/drift_dependents.md"
     click n8 "../modules/drift_lookups.md"
     click n9 "../modules/drift_lookups.md"
     click n10 "../modules/drift_lookups.md"
@@ -84,12 +84,12 @@ flowchart LR
 | `publication_cmd` | import | [publication_cmd](../modules/publication_cmd.md) | — |
 | `task_cmd` | import | [task_cmd](../modules/task_cmd.md) | — |
 | `drift_dependencies` | import | [drift_dependencies](../modules/drift_dependencies.md) | — |
+| `drift_dependents` | import | [drift_dependents](../modules/drift_dependents.md) | — |
 | `_budget` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `_budget` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `_Capture.batch` | call | [drift_lookups](../modules/drift_lookups.md) | 2 |
 | `_Capture.finish` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `_Capture.full` | call | [drift_lookups](../modules/drift_lookups.md) | 4 |
 | `_Capture.lookup` | call | [drift_lookups](../modules/drift_lookups.md) | 3 |
-| `_full_records` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 
-> References: showing 12 of 121 logical references; 109 omitted by the 12-row generated summary limit.
+> References: showing 12 of 128 logical references; 116 omitted by the 12-row generated summary limit.

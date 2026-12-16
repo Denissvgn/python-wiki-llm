@@ -31,11 +31,14 @@ flowchart LR
     n0["LookupSnapshot (src/llm_wiki_cli/services/drift_lookups.py)"]
     n1["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
     n2["exhaust_lookup_pages (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n3["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/drift_lookups.md"
     click n1 "../modules/drift_lookups.md"
     click n2 "../modules/drift_lookups.md"
+    click n3 "../modules/drift_sections.md"
 ```
 
 ### Summary
@@ -50,3 +53,5 @@ flowchart LR
 |---|---|---|---:|
 | `capture_impact_lookup` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `exhaust_lookup_pages` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
+| `_owners` | call | [drift_sections](../modules/drift_sections.md) | 1 |
+| `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |

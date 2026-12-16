@@ -41,6 +41,7 @@ Compare verified Python boundary edges and explicitly selected dependency files.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_dependencies.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_dependencies.md"
 ```
@@ -51,9 +52,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
+| Inbound | `src` (2) |
 | Outbound | `src` (14) |
 
-> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 16 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

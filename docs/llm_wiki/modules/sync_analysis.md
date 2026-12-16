@@ -27,56 +27,62 @@ Read-only source/manifest diff analysis shared by sync and lint.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/bootstrap_runtime.py"]
-    n1["src/llm_wiki_cli/services/lint_service.py"]
-    n2["src/llm_wiki_cli/services/sync_analysis.py"]
-    n3["src/llm_wiki_cli/services/sync_runtime.py"]
-    n4["src/llm_wiki_cli/services/sync_transitions.py"]
-    n5["src/llm_wiki_engine/knowledge_evidence.py"]
-    n6["src/llm_wiki_engine/sync_manifest.py"]
-    n7["src/llm_wiki_engine/sync_ownership.py"]
-    n8["src/llm_wiki_engine/validation.py"]
-    n0 --> n6
-    n0 --> n8
-    n1 --> n0
-    n1 --> n2
-    n1 --> n6
-    n1 --> n8
+    n1["src/llm_wiki_cli/services/drift_sections.py"]
+    n2["src/llm_wiki_cli/services/lint_service.py"]
+    n3["src/llm_wiki_cli/services/sync_analysis.py"]
+    n4["src/llm_wiki_cli/services/sync_runtime.py"]
+    n5["src/llm_wiki_cli/services/sync_transitions.py"]
+    n6["src/llm_wiki_engine/knowledge_evidence.py"]
+    n7["src/llm_wiki_engine/sync_manifest.py"]
+    n8["src/llm_wiki_engine/sync_ownership.py"]
+    n9["src/llm_wiki_engine/validation.py"]
+    n0 --> n7
+    n0 --> n9
+    n1 --> n3
+    n1 --> n7
+    n1 --> n9
     n2 --> n0
-    n2 --> n5
-    n2 --> n6
+    n2 --> n3
     n2 --> n7
-    n2 --> n8
+    n2 --> n9
     n3 --> n0
-    n3 --> n1
-    n3 --> n2
-    n3 --> n4
-    n3 --> n5
     n3 --> n6
+    n3 --> n7
     n3 --> n8
+    n3 --> n9
     n4 --> n0
     n4 --> n2
+    n4 --> n3
     n4 --> n5
     n4 --> n6
     n4 --> n7
-    n4 --> n8
+    n4 --> n9
+    n5 --> n0
+    n5 --> n3
+    n5 --> n6
+    n5 --> n7
     n5 --> n8
-    n6 --> n5
-    n6 --> n8
+    n5 --> n9
+    n6 --> n9
+    n7 --> n6
+    n7 --> n9
     click n0 "../modules/bootstrap_runtime.md"
-    click n1 "../modules/lint_service.md"
-    click n2 "../modules/sync_analysis.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/sync_transitions.md"
-    click n5 "../modules/knowledge_evidence.md"
-    click n6 "../modules/sync_manifest.md"
-    click n7 "../modules/sync_ownership.md"
-    click n8 "../modules/validation.md"
+    click n1 "../modules/drift_sections.md"
+    click n2 "../modules/lint_service.md"
+    click n3 "../modules/sync_analysis.md"
+    click n4 "../modules/sync_runtime.md"
+    click n5 "../modules/sync_transitions.md"
+    click n6 "../modules/knowledge_evidence.md"
+    click n7 "../modules/sync_manifest.md"
+    click n8 "../modules/sync_ownership.md"
+    click n9 "../modules/validation.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_sections](../modules/drift_sections.md) |
 | Inbound | [lint_service](../modules/lint_service.md) |
 | Inbound | [sync_runtime](../modules/sync_runtime.md) |
 | Inbound | [sync_transitions](../modules/sync_transitions.md) |
