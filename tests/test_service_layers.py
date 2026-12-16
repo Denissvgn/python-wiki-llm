@@ -250,6 +250,7 @@ PRODUCT_SERVICES = frozenset(
         "documentation_wiki_input",
         "documentation_worklist",
         "drift_evidence",
+        "drift_facts",
         "drift_render",
         "drift_report",
         "drift_snapshots",
