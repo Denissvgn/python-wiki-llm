@@ -41,6 +41,10 @@ def _query(name, required=False):
     return {"in": "query", "name": name, "required": required, "schema": {"type": "string"}}
 
 
+def _path_parameter(name):
+    return {"in": "path", "name": name, "required": True, "schema": {"type": "string"}}
+
+
 def _body(*, required=False, nested=False):
     return {
         "required": required,
@@ -82,7 +86,7 @@ def test_committed_facts_match_markdown_rendering(repo, monkeypatch):
     def paths(slot, *, candidate):
         routes = {
             f"/items/{{{slot}}}": {"get": _operation(operationId="items", parameters=[
-                {"in": "path", "name": slot, "required": True, "schema": {"type": "string"}},
+                _path_parameter(slot),
                 _query("filter", required=candidate),
             ])},
             "/upload": {"post": _operation(requestBody=_body(required=candidate))},
@@ -174,8 +178,8 @@ def test_path_and_wire_ambiguity_do_not_suppress_independent_required_facts(repo
         "/keep": {"post": _operation(parameters=[_query("duplicate"), _query("filter")],
                                     requestBody=_body())},
         "/malformed": {"get": _operation()},
-        "/external/{before}": {"get": _operation()},
-        "/ambiguous/{before}": {"get": _operation()},
+        "/external/{before}": {"get": _operation(parameters=[_path_parameter("before")])},
+        "/ambiguous/{before}": {"get": _operation(parameters=[_path_parameter("before")])},
         "/retired": {"delete": _operation()},
     })
     _commit(repo, "base")
@@ -275,3 +279,117 @@ def test_duplicate_operation_keys_cannot_certify_any_removal(repo, suffix):
     assert not facts.complete and not facts.changes
     assert facts.coverage[1]["status"] == "unavailable"
     assert facts.coverage[1]["recovery"]
+
+
+@pytest.mark.parametrize("bad_key", ["get ", "get-route", "parameters "])
+def test_malformed_path_item_fields_leave_scoped_coverage(repo, bad_key):
+    parameter = _query("filter", required=True)
+    _spec(repo, {
+        "/affected": {"get": _operation(), "post": _operation(), "parameters": [parameter]},
+        "/retired": {"delete": _operation()},
+    })
+    _commit(repo, "base")
+    item = {
+        "post": _operation(requestBody=_body(required=True)), "x-metadata": {"label": "allowed"},
+    }
+    if bad_key.startswith("get"):
+        item[bad_key] = _operation()
+        item["parameters"] = [parameter]
+    else:
+        item["get"] = _operation()
+        item[bad_key] = [parameter]
+    _spec(repo, {"/affected": item})
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    assert facts.coverage[1]["recovery"]
+    removed, body = facts.changes
+    assert removed.category == "openapi-operation" and removed.before
+    assert "/retired" in removed.before.value and removed.after is None
+    assert body.category == "openapi-request-body" and body.after and body.after.value == "true"
+
+
+@pytest.mark.parametrize(("version", "valid"), [("3.1.foo", False), ("3.1.0tail", False), ("3.0.4", True)])
+def test_only_valid_supported_versions_certify_absence(repo, version, valid):
+    _spec(repo, {"/retired": {"delete": _operation()}})
+    _commit(repo, "base")
+    _write(repo, _SPEC, json.dumps(dict(_document({}), openapi=version)))
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert facts.complete is valid
+    if valid:
+        removal, = facts.changes
+        assert removal.category == "openapi-operation" and removal.before and removal.after is None
+    else:
+        assert not facts.changes and facts.coverage[1]["status"] == "unavailable"
+        assert facts.coverage[1]["recovery"]
+
+
+def test_missing_inherited_path_wire_preserves_an_independent_query_update(repo):
+    first, second = _path_parameter("folder"), _path_parameter("item")
+    path = "/folders/{folder}/items/{item}"
+    _spec(repo, {path: {"parameters": [first], "get": _operation(parameters=[second, _query("filter")])}})
+    _commit(repo, "base")
+    _spec(repo, {path: {"get": _operation(parameters=[second, _query("filter", required=True)])}})
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        before, after = _render(pair.base), _render(pair.head)
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    assert "`folder` | path |" in before and "`folder` | path |" not in after
+    assert "`item` | path |" in before and "`item` | path |" in after
+    assert "`filter` | query | `string` | yes |" in after
+    change, = facts.changes
+    assert change.category == "openapi-wire-parameter" and change.after
+    assert json.loads(change.after.value)["wire_name"] == "filter"
+
+
+@pytest.mark.parametrize("ref", ["#/missing", "https://example.invalid/body"])
+def test_unresolved_request_body_has_no_schema_advisory(repo, monkeypatch, ref):
+    _spec(repo, {"/upload": {"post": _operation(requestBody=_body(nested=True),
+                                               parameters=[_query("filter")])}})
+    _commit(repo, "base")
+    _spec(repo, {"/upload": {"post": _operation(requestBody={"$ref": ref},
+                                               parameters=[_query("filter", required=True)])}})
+    _commit(repo, "head")
+    _protect(monkeypatch)
+    with _capture(repo, _SPEC) as pair:
+        facts = compare_openapi(pair)
+    assert not facts.complete and facts.coverage[1]["status"] == "partial"
+    assert facts.coverage[1]["recovery"] and ref not in repr(facts)
+    change, = facts.changes
+    assert change.category == "openapi-wire-parameter" and not change.review_only
+
+
+def test_path_item_references_qualify_malformed_intermediate_fields(repo):
+    def document(candidate):
+        shortcut: dict[str, object] = {
+            "$ref": "#/components/pathItems/Leaf", "summary": "Path Item reference",
+        }
+        leaf = {"get": _operation()} if not candidate else {}
+        if candidate:
+            shortcut["get "] = _operation()
+        return dict(_document({
+            "/ambiguous": {"$ref": "#/components/pathItems/Shortcut"},
+            "/supported": {"$ref": "#/components/pathItems/Supported", "x-label": "allowed"},
+        }), components={"pathItems": {
+            "Shortcut": shortcut,
+            "Leaf": leaf,
+            "Supported": {"get": _operation(parameters=[_query("filter", required=candidate)])},
+        }})
+
+    _write(repo, _SPEC, json.dumps(document(candidate=False)))
+    _commit(repo, "base")
+    _write(repo, _SPEC, json.dumps(document(candidate=True)))
+    _commit(repo, "head")
+    with _capture(repo, _SPEC) as pair:
+        before, after = _render(pair.base), _render(pair.head)
+        facts = compare_openapi(pair)
+    assert facts.coverage[0]["status"] == "complete" and facts.coverage[1]["status"] == "partial"
+    change, = facts.changes
+    assert change.category == "openapi-wire-parameter" and change.after
+    assert "`filter` | query | `string` | no |" in before
+    assert "`filter` | query | `string` | yes |" in after
+    assert json.loads(change.after.value)["required"] is True

@@ -18,6 +18,7 @@ from .api_contracts import (
     _OPENAPI_INPUT_LIMIT,
     ApiContractError,
     _dereference,
+    _json_pointer,
     _path_contains_link_or_reparse,
     load_openapi_document,
 )
@@ -36,6 +37,9 @@ _STATIC = "Static FastAPI observations and runtime-only routes require separate 
 _NESTED = "Nested request schema requirements have no generated API contracts section."
 _REVIEW_SCHEMA = "Review composed, recursive or unresolved request schemas in the source exports."
 _PARAMETER_LOCATIONS = {"path", "query", "header", "cookie"}
+_PATH_ITEM_METADATA = {"$ref", "description", "servers", "summary"}
+_PATH_ITEM_FIELDS = _PATH_ITEM_METADATA | {"parameters", *_HTTP_METHODS}
+_VERSION = re.compile(r"3\.[01]\.(?:0|[1-9][0-9]*)")
 _SLOT = re.compile(r"\{([^{}]+)\}")
 _UNSAFE_TOKEN = re.compile(r"[\s\x00-\x1f\x7f\ud800-\udfff]")
 _OperationKey = tuple[str, str]
@@ -63,16 +67,22 @@ class _Spec:
     operations: dict[_OperationKey, _Operation] = field(default_factory=dict)
     unknown_routes: set[str] = field(default_factory=set)
     unknown_operations: set[_OperationKey] = field(default_factory=set)
+    unknown_method_rosters: set[str] = field(default_factory=set)
     gaps: set[str] = field(default_factory=set)
 
     def knows(self, key: _OperationKey) -> bool:
         if key[1] in self.unknown_routes or key in self.unknown_operations:
             return False
-        return key in self.operations or "path keys" not in self.gaps
+        return key in self.operations or (key[1] not in self.unknown_method_rosters
+                                          and "path keys" not in self.gaps)
 
 
 def _token(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(value) and _UNSAFE_TOKEN.search(value) is None
+
+
+def _extension(key: object) -> bool:
+    return isinstance(key, str) and key.startswith("x-")
 
 
 def _check_mapping_keys(candidate: Path, format_name: str) -> None:
@@ -110,6 +120,7 @@ def _parameters(
     # Apply the same path-to-operation overrides as the contract inventory.
     # A case-insensitive header collision at different spellings would still
     # produce two rows in Markdown, so it has no unique wire observation.
+    slots = _SLOT.findall(path)
     wires: dict[_WireKey, dict] = {}
     unknown: set[_WireKey] = set()
     for level in (inherited, local):
@@ -130,10 +141,11 @@ def _parameters(
                 previous = wires.get(key)
                 if (key in seen or type(required) is not bool
                         or previous is not None and previous["wire_name"] != name
-                        or location == "path" and (name not in _SLOT.findall(path) or not required)):
+                        or location == "path" and (name not in slots or not required)):
                     unknown.add(key)
                 seen.add(key)
                 wires[key] = parameter
+    unknown.update({("path", str(index)) for index in range(len(slots))} - wires.keys())
     return _WireParameters(wires, unknown)
 
 
@@ -172,11 +184,40 @@ def _nested_requirements(content: Mapping[str, Any], document: _Document) -> dic
     return result
 
 
+def _path_item(raw: Any, document: _Document) -> Mapping | None:
+    """Resolve local reference chains whose wrappers leave the HTTP facts unambiguous."""
+    seen = set()
+    while isinstance(raw, Mapping) and "$ref" in raw:
+        ref = raw["$ref"]
+        if (not isinstance(ref, str) or not ref.startswith("#/") or ref in seen
+                or any(key not in _PATH_ITEM_METADATA and not _extension(key) for key in raw)):
+            return None
+        seen.add(ref)
+        raw = _json_pointer(document, ref)
+    return raw if isinstance(raw, Mapping) else None
+
+
+def _qualify_path_fields(item: Mapping, shape: str, spec: _Spec) -> bool:
+    """Keep known methods and qualify absences against a malformed method roster."""
+    parameters_known = True
+    for key in item:
+        if key in _PATH_ITEM_FIELDS or _extension(key):
+            continue
+        spec.gaps.add("path item fields")
+        spec.unknown_method_rosters.add(shape)
+        spelling = key.strip().lower() if isinstance(key, str) else ""
+        if spelling in _HTTP_METHODS:
+            spec.unknown_operations.add((spelling.upper(), shape))
+        elif spelling == "parameters" or spelling not in _PATH_ITEM_FIELDS:
+            parameters_known = False
+    return parameters_known
+
+
 def _read_operations(document: _Document) -> _Spec:
     spec = _Spec()
     routes = {}
     for path, raw in document["paths"].items():
-        if isinstance(path, str) and path.startswith("x-"):
+        if _extension(path):
             continue
         if (not _token(path) or not path.startswith("/") or "?" in path or "#" in path
                 or any(c in _SLOT.sub("", path) for c in "{}")
@@ -194,21 +235,16 @@ def _read_operations(document: _Document) -> _Spec:
     for shape, (path, raw) in routes.items():
         if shape in spec.unknown_routes:
             continue
-        item = _dereference(raw, document, [], context="")
-        if (not isinstance(item, Mapping) or isinstance(raw, Mapping) and "$ref" in raw
-                and ({"parameters", *_HTTP_METHODS} & raw.keys())):
+        item = _path_item(raw, document)
+        if item is None:
             spec.gaps.add("path items or their references")
             spec.unknown_routes.add(shape)
             continue
-        for item_key in item:
-            if (isinstance(item_key, str) and item_key not in _HTTP_METHODS
-                    and item_key.lower() in _HTTP_METHODS):
-                spec.gaps.add("HTTP method keys")
-                spec.unknown_operations.add((item_key.upper(), shape))
+        parameters_known = _qualify_path_fields(item, shape, spec)
         for method in _HTTP_METHODS:
-            if method not in item:
-                continue
             key = method.upper(), shape
+            if method not in item or key in spec.unknown_operations:
+                continue
             operation = item[method]
             if (not isinstance(operation, Mapping)
                     or not isinstance(operation.get("responses"), Mapping)
@@ -216,7 +252,8 @@ def _read_operations(document: _Document) -> _Spec:
                 spec.gaps.add("operations")
                 spec.unknown_operations.add(key)
                 continue
-            wires = _parameters(item.get("parameters", []), operation.get("parameters", []), document, path)
+            wires = (_parameters(item.get("parameters", []), operation.get("parameters", []), document, path)
+                     if parameters_known else None)
             if wires is None or wires.unknown:
                 spec.gaps.add("wire parameters or their references")
             required = None
@@ -230,6 +267,7 @@ def _read_operations(document: _Document) -> _Spec:
                                    for media, value in body["content"].items())):
                     spec.gaps.add("request bodies or their references")
                     body_unavailable = True
+                    nested = None
                 else:
                     required = body.get("required", False)
                     nested = _nested_requirements(body["content"], document)
@@ -255,6 +293,9 @@ def _observe(endpoint: DriftEndpoint, path: str, collector: Collector, rule: str
             return None, collector.unavailable(rule, "OpenAPI input exceeds the 16 MiB limit",
                                                "Reduce the required spec within the input limit and repeat")
         loaded = load_openapi_document(candidate, source_root=endpoint.root)
+        version = loaded["document"].get("openapi")
+        if not isinstance(version, str) or _VERSION.fullmatch(version) is None:
+            raise ApiContractError("Unsupported OpenAPI version")
         _check_mapping_keys(candidate, loaded["format"])
         spec = _read_operations(loaded["document"])
     except (OSError, RecursionError, ValueError, yaml.YAMLError):
