@@ -1,0 +1,253 @@
+"""Structural verification against committed ranges, including existing debt."""
+
+import json
+
+import pytest
+
+from llm_wiki_cli import api
+from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.drift_content import verify_generated_content
+from llm_wiki_cli.services.drift_lookups import LookupLimits
+from llm_wiki_cli.services.drift_python import PythonExport
+from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
+from llm_wiki_engine.historical_sources import STALE_HEADER
+from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
+from tests.test_change_selection import git
+from tests.test_drift_snapshots import _protect, _state
+from tests.test_exact_change_ranges import _commit, _write
+
+_SRC = "project/src"
+_WIKI = "docs/wiki"
+_PATH = "modules/app.md"
+_OLD = "def run(value: int) -> int:\n    return value\n"
+_NEW = "def run(value: str) -> str:\n    return value\n"
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, f"{_SRC}/app.py", _OLD)
+    return tmp_path
+
+
+def _check(repo, *, base="HEAD~", **options):
+    selected = select_diff_range(repo, f"{base}..HEAD", source_root=_SRC)
+    with open_drift_snapshots(repo, selected, policy_sha=selected.base_sha, allow_partial=True) as snapshots:
+        return verify_generated_content(
+            snapshots, wiki_dir=_WIKI, public_api=[PythonExport("entry", "run", ("app.py",))], **options,
+        )
+
+
+def _errors(check):
+    return [(rule.rule, r["reason"]) for rule in check.rules for r in rule.coverage
+            if r["status"] in ("partial", "unavailable")]
+
+
+def _edit(repo, path, old, new):
+    page = repo / _WIKI / path
+    md = page.read_text(encoding="utf-8")
+    assert old in md
+    page.write_text(md.replace(old, new), encoding="utf-8")
+
+
+def _functions(rows):
+    return [r for r in rows if r.path == _PATH and r.difference.heading_path[-1:] == ("Functions",)]
+
+
+def test_stale_touched_repaired_and_existing_debt_keep_distinct_evidence(repo, monkeypatch):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "current wiki")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "change the signature")
+    stale = _check(repo, page_size=1)
+    assert stale.complete, _errors(stale)
+    issue, = stale.introduced
+    assert _functions(stale.introduced) == [issue]
+    assert issue.source == "app.py" and issue.difference.reason == "stale-section"
+    assert not stale.base_debt and not stale.resolved and not stale.unclassified
+
+    _edit(repo, _PATH, "## Description", "## Description\n\nWritten by an owner.")
+    _write(repo, "docs/guide.md", "# Human guide\n")
+    _commit(repo, "touch the page and edit an unrelated guide")
+    assert _check(repo, base=start).introduced == (issue,)
+    previous = _check(repo)
+    assert previous.base_debt == (issue,) and not previous.introduced
+
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "regenerate and preserve prose")
+    repaired = _check(repo, base=start)
+    assert repaired.complete, _errors(repaired)
+    assert not repaired.introduced and not repaired.base_debt and not repaired.unclassified
+    assert "Written by an owner." in (repo / _WIKI / _PATH).read_text(encoding="utf-8")
+    repair_only = _check(repo)
+    assert issue in repair_only.resolved and not repair_only.introduced
+    _write(repo, f"{_SRC}/app.py", "broken(")
+    _write(repo, f"{_WIKI}/{_PATH}", "changed after commit")
+    _protect(monkeypatch)
+    before = _state(repo)
+    assert _check(repo, base=start).introduced == repaired.introduced
+    assert _state(repo) == before
+
+
+def test_manifest_and_renamed_heading_cannot_discharge_a_signature(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "source and old manifest")
+    previous = (repo / _WIKI / _PATH).read_text(encoding="utf-8")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    api.sync_wiki(_SRC, _WIKI)
+    _write(repo, f"{_WIKI}/{_PATH}", previous)
+    _commit(repo, "current manifest but stale Markdown")
+    stale = _check(repo)
+    assert _functions(stale.introduced)
+    _edit(repo, _PATH, "## Functions", "## Human function notes")
+    _commit(repo, "rename the required heading")
+    renamed = _check(repo, base=start)
+    missing, = _functions(renamed.introduced)
+    assert missing.difference.reason == "missing-section"
+
+    _write(repo, f"{_WIKI}/{MANIFEST_FILENAME}", json.dumps({"sources": {}}))
+    _commit(repo, "rewrite ownership metadata")
+    untrusted = _check(repo, base=start)
+    assert not untrusted.complete and missing in untrusted.introduced
+    assert not untrusted.resolved
+
+
+def test_wiki_only_change_to_generated_link_is_a_regression(repo):
+    _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "has entity link")
+    _edit(repo, _PATH, "../entities/Entry.md", "../entities/Other.md")
+    _commit(repo, "change only a generated destination")
+    check = _check(repo)
+    assert any(r.path == _PATH and r.difference.heading_path[-1:] == ("Classes",)
+               for r in check.introduced)
+
+
+def test_missing_page_and_incomplete_lookup_cannot_erase_proven_drift(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "owns module")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    (repo / _WIKI / _PATH).unlink()
+    _commit(repo, "missing committed module")
+    missing = _check(repo, page_size=1, lookup_limits=LookupLimits(pages=2))
+    assert not missing.complete
+    assert any(i.path == _PATH and i.difference.reason == "missing-page" for i in missing.introduced)
+    assert not missing.resolved
+
+
+def test_deleted_module_and_entity_need_real_retirement_or_removal(repo):
+    _write(repo, f"{_SRC}/gone.py", "class Gone: pass\n")
+    for n in range(6):
+        _write(repo, f"{_SRC}/kept{n}.py", f"class Other{n}: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "formerly live")
+    (repo / _SRC / "gone.py").unlink()
+    _commit(repo, "deleted declaration")
+    stale = _check(repo)
+    paths = {"modules/gone.md", "entities/Gone.md"}
+    assert paths == {r.path for r in stale.introduced if r.difference.reason == "obsolete-page"}
+    page = repo / _WIKI / "entities/Gone.md"
+    original = page.read_text(encoding="utf-8")
+    page.write_text(STALE_HEADER + original, encoding="utf-8")
+    _commit(repo, "unauthenticated marker")
+    assert any(r.path == "entities/Gone.md" for r in _check(repo, base=start).introduced)
+    page.write_text(original, encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "sync records the removal")
+    retired = _check(repo, base=start)
+    assert not retired.introduced, retired.introduced
+    assert not retired.unclassified and not retired.base_debt
+
+
+def test_ambiguous_duplicate_heading_cannot_mask_an_independent_change(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "valid initial module")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _edit(repo, _PATH, "## Functions", "## Functions\n\n## Functions")
+    _commit(repo, "ambiguous")
+    result = _check(repo)
+    assert not result.complete and _functions(result.introduced)
+    assert any("ambiguous" in reason.lower() or "duplicate" in reason.lower()
+               for _, reason in _errors(result))
+
+
+def test_disabled_surfaces_are_not_inferred_from_candidate_claims(repo):
+    api.bootstrap_wiki(_SRC, _WIKI, skip_dependencies=True, skip_flows=True, skip_workflows=True)
+    _commit(repo, "reduced profile")
+    _write(repo, f"{_SRC}/app.py", "\n\n" + _OLD)
+    _commit(repo, "line shift")
+    clean = _check(repo)
+    assert clean.complete, _errors(clean)
+    assert not clean.introduced and not clean.base_debt
+
+
+def test_repairing_one_section_keeps_the_other_as_existing_debt(repo):
+    _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / _PATH
+    original = page.read_text(encoding="utf-8")
+    _edit(repo, _PATH, "../entities/Entry.md", "../entities/Unrelated.md")
+    _edit(repo, _PATH, "run", "obsolete")
+    _commit(repo, "two already damaged sections")
+    _edit(repo, _PATH, "obsolete", "run")
+    _commit(repo, "repair one of them")
+    check = _check(repo)
+    assert not check.introduced and not check.unclassified
+    assert [r.difference.heading_path[-1] for r in check.base_debt] == ["Classes"]
+    assert _functions(check.resolved)
+    assert page.read_text(encoding="utf-8") != original
+
+
+def test_move_and_collision_check_old_new_and_unchanged_owners(repo):
+    _write(repo, f"{_SRC}/fixed/name.py", "class Fixed: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "before")
+    (repo / _SRC / "other").mkdir()
+    (repo / _SRC / "app.py").rename(repo / _SRC / "other/name.py")
+    _commit(repo, "qualify owner of unchanged module")
+    stale = _check(repo)
+    missing = {r.path for r in stale.introduced if r.difference.reason == "missing-page"}
+    assert {"modules/fixed_name.md", "modules/other_name.md"} <= missing
+    obsolete = {r.path for r in stale.introduced if r.difference.reason == "obsolete-page"}
+    assert {"modules/app.md", "modules/name.md"} <= obsolete
+    assert any(r.path == "entities/Fixed.md" for r in stale.introduced)
+    assert any(r.path == "index.md" for r in stale.introduced)
+    api.bootstrap_wiki(_SRC, "fresh")
+    (repo / _WIKI).rename(repo / "original")
+    (repo / "fresh").rename(repo / _WIKI)
+    _commit(repo, "current structure with qualified destinations")
+    clean = _check(repo, base=start)
+    assert clean.complete, _errors(clean)
+    assert not clean.introduced and not clean.base_debt and not clean.unclassified
+
+
+def test_guide_only_edit_updates_the_expected_generated_index(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "before guide")
+    _write(repo, f"{_WIKI}/guides/guide.md", "# Human guide\n")
+    _commit(repo, "guide missing from index")
+    result = _check(repo)
+    assert any(r.path == "index.md" and r.difference.heading_path[-1:] == ("Guides",)
+               for r in result.introduced)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "guide indexed")
+    current = _check(repo, base=start)
+    assert not current.introduced and not current.base_debt, current.introduced
+
+
+def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
+    for name in "abc":
+        _write(repo, f"{_SRC}/{name}.py", "def read(): pass\n")
+    _write(repo, f"{_SRC}/app.py", "import a, b, c\ndef launch(): a.read(); b.read(); c.read()\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "three modules trigger workflow")
+    _write(repo, f"{_SRC}/app.py", "import a, b\ndef launch(): a.read(); b.read()\n")
+    _commit(repo, "now below the threshold")
+    stale = _check(repo)
+    assert any(r.path == "workflows/launch.md" and r.difference.reason == "obsolete-page"
+               for r in stale.introduced)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "retire generated workflow")
+    clean = _check(repo, base=start)
+    assert not clean.introduced and not clean.base_debt, clean.introduced

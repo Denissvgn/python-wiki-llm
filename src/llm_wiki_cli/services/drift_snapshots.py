@@ -82,6 +82,7 @@ class DriftSnapshots:
     policy_digest: str
     provider: str
     helpers: Mapping[str, str]
+    changed_paths: frozenset[str] = frozenset()  # Repository relative, including the wiki.
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -625,8 +626,10 @@ def _capture(
         language: handle.receipt["artifact_fingerprint"] for language, handle in helpers.items()
         if "llm-wiki/extractor/" + language in components
     }
+    before, after = trees[base.root], trees[head.root]
+    changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
-                               MappingProxyType(fingerprints))
+                               MappingProxyType(fingerprints), changed)
     return snapshots, node_runtime
 
 

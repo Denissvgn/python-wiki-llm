@@ -1,0 +1,349 @@
+"""Verify generated Markdown inside a pair of immutable drift snapshots.
+
+The committed base supplies rendering policy. Neither its Markdown nor the
+candidate's manifest is an oracle for the expected content of a live page.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Set
+from dataclasses import dataclass
+from pathlib import Path
+
+from llm_wiki_engine.historical_sources import STALE_HEADER
+from llm_wiki_engine.io import decode_markdown_bytes
+from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorageError
+from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.sync_manifest import SyncManifest, TOMBSTONE_SOURCE_MISSING
+from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
+
+from .change_selection import _safe_diff_path
+from .drift_comparison import SectionDifference, compare_page
+from .drift_evidence import Collector
+from .drift_facts import RuleFacts
+from .drift_lookups import LookupLimits
+from .drift_mapping import EndpointMapping, SectionImpact, map_affected_sections
+from .drift_owners import OwnedPage, _generator_inventory
+from .drift_projection import project_sources
+from .drift_python import PythonExport
+from .drift_reachability import GraphLimits
+from .drift_sections import _owners, _wiki_root
+from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .drift_view_projection import ViewProjection, project_views
+from .drift_views import ViewPage
+from .knowledge_orchestration import runtime_generation_options
+
+_SOURCE_KINDS = {PageKind.MODULES, PageKind.ENTITIES}
+_ENTRY_KINDS = {PageKind.FLOWS, PageKind.WORKFLOWS}
+_OTHER_KINDS = {PageKind.GUIDES, PageKind.INFRASTRUCTURE}
+_ERRORS = (ValueError, KeyError, TypeError, OSError, RecursionError, OverflowError)
+
+
+@dataclass(frozen=True)
+class ContentMismatch:
+    """An owned obligation. Human prose is absent from both comparison hashes."""
+
+    path: str
+    kind: PageKind
+    source: str | None
+    symbol: str | None
+    occurrence: int | None
+    category: str | None
+    difference: SectionDifference
+
+
+@dataclass(frozen=True)
+class ContentVerification:
+    """Base debt requires the same qualified owner, section and both digests."""
+
+    mapping: SectionImpact
+    introduced: tuple[ContentMismatch, ...]
+    base_debt: tuple[ContentMismatch, ...]
+    unclassified: tuple[ContentMismatch, ...]
+    resolved: tuple[ContentMismatch, ...]
+    rules: tuple[RuleFacts, ...]
+
+    @property
+    def complete(self) -> bool:
+        return all(rule.complete for rule in self.rules)
+
+
+@dataclass(frozen=True)
+class _Wiki:
+    root: Path | None
+    pages: Mapping[str, PageKind]
+    manifest: SyncManifest | None
+    gaps: tuple[str, ...]
+
+
+def _committed_wiki(
+    endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits,
+) -> _Wiki:
+    try:
+        root = _wiki_root(endpoint, wiki_dir)
+        pages = {p.relative_path: p.kind for p in collect_wiki_pages(root)}
+    except _ERRORS:
+        return _Wiki(None, {}, None, ("Missing or unsafe committed wiki",))
+
+    # Capture metadata separately. If it is unavailable we can still check
+    # source-derived candidates against the actual committed Markdown.
+    try:
+        session = StorageReadSession(root, max_bytes=limits.bytes)
+        with session.phase():
+            manifest, _, _, _, _ = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
+        session.recheck()
+    except _ERRORS:
+        return _Wiki(root, pages, None, ("Committed wiki ownership unavailable",))
+    return _Wiki(root, pages, manifest, ())
+
+
+def _enabled_views(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]:
+    manifest = prior.manifest
+    present = set(prior.pages.values())
+    if manifest is None:
+        return frozenset(present | {PageKind.INDEX}), True, "auto"
+    options = runtime_generation_options(
+        surfaces=manifest.surfaces, generation_inputs=manifest.generation_inputs,
+        include_tests=(), preserve_semantic=True,
+    )
+    enabled = {PageKind.INDEX} | (present & _OTHER_KINDS)
+    for surface, kinds in (
+        ("workflows", {PageKind.WORKFLOWS}), ("flows", {PageKind.FLOWS}),
+        ("dependencies", {PageKind.DEPENDENCIES, PageKind.LOAD_ORDER}),
+        ("api_contracts", {PageKind.API_CONTRACTS}),
+    ):
+        if options[surface + "_enabled"] or (surface not in manifest.surfaces and present & kinds):
+            enabled.update(kinds)
+    return frozenset(enabled), bool(options["data_flow_enabled"]), str(options["dependency_graph_detail"])
+
+
+@dataclass(frozen=True)
+class _Expected:
+    pages: Mapping[str, str]
+    owners: Mapping[str, OwnedPage | ViewPage]
+    views: ViewProjection
+    rules: tuple[RuleFacts, ...]
+
+
+def _expected_content(
+    endpoint: DriftEndpoint, mapping: EndpointMapping, scope: str, retained: frozenset[str],
+    *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits,
+) -> _Expected:
+    enabled, data_flow, detail = _enabled_views(wiki)
+    modules = project_sources(
+        endpoint, mapping, retained_paths=retained, scope=scope,
+        dependencies_enabled=PageKind.DEPENDENCIES in enabled,
+    )
+    views = project_views(
+        endpoint, mapping, retained_paths=retained, scope=scope, enabled=enabled,
+        prior=prior if wiki.root else None, accepted_manifest=wiki.manifest, wiki_dir=wiki_dir,
+        data_flow=data_flow, dependency_graph_detail=detail, limits=limits,
+    )
+    owners: dict[str, OwnedPage | ViewPage] = {
+        t.path: t.expected for t in mapping.targets if t.expected is not None
+    }
+    owners.update((p.path, p) for p in mapping.views.pages if p.path in views.pages)
+    return _Expected({**modules.pages, **views.pages}, owners, views, (modules.evidence, views.evidence))
+
+
+def _retired_content(
+    path: str, text: str, owner: OwnedPage | ViewPage, prior: _Wiki, wiki: _Wiki,
+) -> bool:
+    """A marker alone cannot retire a live page or prove the old identity."""
+    if (not isinstance(owner, OwnedPage) or not text.startswith(STALE_HEADER)
+            or not prior.manifest or not wiki.manifest):
+        return False
+    old = prior.manifest.page_source_mappings.get(path)
+    basis = prior.manifest.evidence_baselines.get(path)
+    tombstone = wiki.manifest.tombstones.get(path)
+    return bool(
+        old and old.source_path == owner.source and old.entity_name == owner.symbol
+        and old.occurrence == owner.occurrence and old == wiki.manifest.page_source_mappings.get(path)
+        and basis and tombstone and tombstone.reason == TOMBSTONE_SOURCE_MISSING
+        and tombstone.last_valid_basis == basis.basis
+    )
+
+
+def _difference(
+    owner: OwnedPage | ViewPage, difference: SectionDifference,
+) -> ContentMismatch:
+    return ContentMismatch(
+        owner.path, owner.kind, owner.source, owner.symbol,
+        owner.occurrence if isinstance(owner, OwnedPage) else None,
+        owner.category if isinstance(owner, ViewPage) else None, difference,
+    )
+
+
+@dataclass(frozen=True)
+class _Inspection:
+    checked: frozenset[str]
+    mismatches: tuple[ContentMismatch, ...]
+    evidence: RuleFacts
+
+
+def _inspect_content(
+    scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
+    prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
+) -> _Inspection:
+    """Bound the read and its mandatory recheck together, separately per endpoint."""
+    rule = "generated-" + scope
+    # Reserve the front of a bounded inspection for direct source destinations
+    # and retirements. A truncated global view must not hide an API mismatch.
+    direct = {p for p, owner in expected.owners.items() if isinstance(owner, OwnedPage)}
+    paths = sorted(
+        expected.pages.keys() | retired.keys(),
+        key=lambda path: (path not in direct and path not in retired, path),
+    )
+    request = Collector("generated-pages", scope, limits.pages, limits.pages)
+    gaps: set[str] = set(wiki.gaps)
+    differences: list[ContentMismatch] = []
+    checked: set[str] = set()
+    if unowned:
+        gaps.add("Changed generated destinations without a verified owner: " + ", ".join(sorted(unowned)))
+    if len(paths) > limits.pages:
+        gaps.add("Generated page inspection budget exhausted")
+    if wiki.root is not None:
+        session = StorageReadSession(wiki.root, max_bytes=limits.bytes)
+        try:
+            with session.phase():
+                for path in paths[:limits.pages]:
+                    owner = retired.get(path) or expected.owners.get(path)
+                    if owner is None:
+                        gaps.add(f"Missing generated owner for {path}")
+                        continue
+                    text = None
+                    if path in wiki.pages:
+                        remaining = min(limits.bytes // 2, limits.expanded_bytes) - session.bytes_read
+                        if remaining <= 0:
+                            gaps.add("Generated content byte budget exhausted")
+                            break
+                        try:
+                            raw = session.read(path, min(remaining, MAX_OBJECT_BYTES))
+                            text = decode_markdown_bytes(raw)
+                        except (KnowledgeStorageError, ValueError):
+                            gaps.add(f"Unsafe, unreadable or over-budget Markdown at {path}")
+                            continue
+                    if path in retired:
+                        if text is not None and not _retired_content(path, text, owner, prior, wiki):
+                            # Use the same structural commitment as for a missing
+                            # page. The surviving prose is not part of the proof.
+                            current = compare_page(kind=owner.kind, locator=owner.locator,
+                                                   expected=text, actual=None)
+                            gaps.update(f"{path}: {reason}" for reason in current.limitations)
+                            digest = current.differences[0].expected_hash
+                            differences.append(_difference(owner, SectionDifference(
+                                owner.locator, (), "obsolete-page", None, digest,
+                            )))
+                        checked.add(path)
+                        continue
+                    result = compare_page(
+                        kind=owner.kind, locator=owner.locator,
+                        expected=expected.pages[path], actual=text,
+                        excluded_headings=expected.views.excluded_headings
+                        if owner.kind is PageKind.INDEX else frozenset(),
+                    )
+                    differences.extend(_difference(owner, delta) for delta in result.differences)
+                    if result.limitations:
+                        gaps.update(f"{path}: {reason}" for reason in result.limitations)
+                    else:
+                        checked.add(path)
+            session.recheck()
+        except _ERRORS:
+            # Nothing from an unverified read phase can establish a verdict.
+            checked.clear()
+            differences.clear()
+            gaps.add("Generated page inspection or recheck failed")
+    row = request.row(
+        rule, observed=len(paths), emitted=len(checked), reason="; ".join(sorted(gaps)) or None,
+        recovery="Restore unambiguous committed page ownership and repeat verification" if gaps else None,
+    )
+    return _Inspection(frozenset(checked), tuple(differences), RuleFacts(
+        rule, "1", (request,), (row,), limitations=tuple(gaps),
+    ))
+
+
+def verify_generated_content(
+    snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir,
+    public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] | None = None,
+    manifests: Iterable[str] = (), lockfiles: Iterable[str] = (),
+    page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(),
+    graph_limits: GraphLimits = GraphLimits(),
+) -> ContentVerification:
+    """Compare actual bytes on both sides, using the accepted base rendering policy.
+
+    Use the result after the snapshot context exits successfully. Incomplete
+    evidence cannot establish freshness, even when there are no mismatches.
+    """
+    if wiki_dir != ".":
+        wiki_dir = _safe_diff_path(wiki_dir)
+    prior = _committed_wiki(snapshots.base, wiki_dir, lookup_limits)
+    wiki = _committed_wiki(snapshots.head, wiki_dir, lookup_limits)
+    prefix = "" if wiki_dir == "." else wiki_dir + "/"
+    changed = frozenset(
+        canonical_path(PageKind.INDEX) if kind is PageKind.GUIDES else path
+        for path, kind in {**prior.pages, **wiki.pages}.items()
+        if prefix + path in snapshots.changed_paths and kind not in {PageKind.INFRASTRUCTURE, PageKind.LOG}
+    )
+    mapping = map_affected_sections(
+        snapshots, wiki_dir=wiki_dir, public_api=public_api, boundaries=boundaries,
+        manifests=manifests, lockfiles=lockfiles, page_size=page_size, lookup_limits=lookup_limits,
+        graph_limits=graph_limits, changed_pages=changed,
+    )
+    retained = frozenset(
+        owner.source_path for owner in prior.manifest.page_source_mappings.values() if owner.scope == "module"
+    ) if prior.manifest else frozenset()
+    before = _expected_content(
+        snapshots.base, mapping.base, "base", retained, prior=snapshots.base,
+        wiki_dir=wiki_dir, wiki=prior, limits=lookup_limits,
+    )
+    survivors = retained.union(_generator_inventory(snapshots.base.accepted, retained))
+    after = _expected_content(
+        snapshots.head, mapping.head, "head", survivors, prior=snapshots.base,
+        wiki_dir=wiki_dir, wiki=prior, limits=lookup_limits,
+    )
+    retired: dict[str, OwnedPage | ViewPage] = {}
+    for path, owner in before.owners.items():
+        if isinstance(owner, OwnedPage):
+            if path not in after.owners and after.rules[0].complete and snapshots.head.accepted.admission.complete:
+                retired[path] = owner
+        elif (owner.kind in _ENTRY_KINDS and after.views.active is not None
+              and path not in after.views.active):
+            retired[path] = owner
+
+    baseline = _inspect_content("base", prior, before, limits=lookup_limits,
+                                prior=prior, retired={}, unowned=set())
+    candidate = _inspect_content(
+        "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired,
+        unowned=changed - after.owners.keys() - retired.keys(),
+    )
+    debt = set(baseline.mismatches)
+    previous = set(before.owners)
+    introduced, inherited, unknown = [], [], []
+    for item in candidate.mismatches:
+        if item in debt and item.path in baseline.checked:
+            inherited.append(item)
+        elif item.path in baseline.checked or (
+            item.path not in previous and (
+                before.rules[0].complete if item.kind in _SOURCE_KINDS
+                else before.views.active is not None and item.path not in before.views.active
+            )
+        ):
+            introduced.append(item)
+        else:
+            unknown.append(item)
+    # A repair of one mixed table is independent of another on the same page.
+    # Page-wide damage, such as a missing page, cannot resolve any of them.
+    outstanding = {(item.path, item.difference.locator) for item in candidate.mismatches}
+    whole_page = {item.path for item in candidate.mismatches if not item.difference.heading_path}
+    unresolved = {path for path, _ in outstanding}
+    resolved = tuple(
+        item for item in baseline.mismatches
+        if item.path in candidate.checked and item.path not in whole_page
+        and (item.path, item.difference.locator) not in outstanding
+        and (item.difference.heading_path or item.path not in unresolved)
+    )
+    return ContentVerification(
+        mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved,
+        (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence),
+    )

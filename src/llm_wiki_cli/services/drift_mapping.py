@@ -195,6 +195,7 @@ def map_affected_sections(
     manifests: Iterable[str] = (), lockfiles: Iterable[str] = (),
     page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(),
     graph_limits: GraphLimits = GraphLimits(),
+    changed_pages: frozenset[str] = frozenset(),
 ) -> SectionImpact:
     """Discover candidates on both endpoints under the accepted source policy.
 
@@ -212,6 +213,13 @@ def map_affected_sections(
     prior = read_recorded_ownership(snapshots.base, wiki_dir, limits=lookup_limits)
     owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
     seeds = set(owners.changed_paths)
+    if changed_pages:
+        # A wiki-only repair or regression must also inspect the owning
+        # source, even if the candidate drops its provenance altogether.
+        seeds.update(page.source for side in (owners.base, owners.head)
+                     for pages in side.pages.values() for page in pages if page.path in changed_pages)
+        if prior:
+            seeds.update(prior.occupants(changed_pages))
     gaps: set[str] = set()
     global_change = bool(snapshots.base.changed_controls or snapshots.head.changed_controls)
     if global_change:
@@ -225,6 +233,7 @@ def map_affected_sections(
                     # The other end of an import needs an inbound-table check.
                     # It is not itself a changed provider for all its clients.
                     seeds.add(fact.source)
+    global_change |= any(not path.startswith(("modules/", "entities/")) for path in changed_pages)
     dependents = discover_dependents(snapshots, seeds=seeds, limits=graph_limits)
     # Even absent files may have old provenance or surviving tombstones on the
     # opposite endpoint. Read both generations with the same union of selectors.

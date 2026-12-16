@@ -145,6 +145,7 @@
     "services/documentation_worklist.py",
     "services/drift_admission.py",
     "services/drift_comparison.py",
+    "services/drift_content.py",
     "services/drift_dependencies.py",
     "services/drift_dependents.py",
     "services/drift_evidence.py",
