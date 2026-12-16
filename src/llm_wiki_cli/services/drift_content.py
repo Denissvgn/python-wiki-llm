@@ -7,7 +7,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from llm_wiki_engine.historical_sources import STALE_HEADER
@@ -180,6 +180,17 @@ def _difference(
     )
 
 
+def _row_mismatches(item: ContentMismatch) -> tuple[ContentMismatch, ...]:
+    """Keep row identities qualified by the same page, owner and locator."""
+    section = item.difference
+    return tuple(
+        replace(item, difference=SectionDifference(
+            section.locator, section.heading_path, "obsolete-row", None, digest,
+        ))
+        for digest in section.obsolete_rows
+    )
+
+
 @dataclass(frozen=True)
 class _Inspection:
     checked: frozenset[str]
@@ -340,10 +351,17 @@ def verify_generated_content(
         previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys(),
     )
     debt = set(baseline.mismatches)
+    # A baseline section can span several obsolete rows. A partial fix may
+    # leave a smaller section, or just a single row under another heading.
+    for existing in baseline.mismatches:
+        debt.update(_row_mismatches(existing))
     previous = set(before.owners)
     introduced, inherited, unknown = [], [], []
     for item in candidate.mismatches:
-        if item in debt and item.path in baseline.checked:
+        remaining = _row_mismatches(item) if item.difference.reason == "obsolete-section" else ()
+        if item.path in baseline.checked and (
+            item in debt or (remaining and len(set(remaining)) == len(remaining) and all(r in debt for r in remaining))
+        ):
             inherited.append(item)
         elif item.path in baseline.checked or (
             item.path not in previous and (

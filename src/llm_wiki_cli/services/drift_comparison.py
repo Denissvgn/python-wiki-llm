@@ -32,6 +32,9 @@ class SectionDifference:
     reason: str
     expected_hash: str | None
     actual_hash: str | None
+    # A partial repair can leave just one of a section's obsolete entries.
+    # Keep only structural commitments, never authored cell contents.
+    obsolete_rows: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -337,6 +340,10 @@ def _comparison_retired(
 
     differences: list[SectionDifference] = []
     for key, digests in matches.items():
+        if key in target.sections and key not in observed.sections:
+            # The missing required section already covers the renamed table.
+            # A separate obsolete row matters when the canonical table survives.
+            continue
         former = whole.get((key, hash_json(digests)))
         if former:
             # Reuse the canonical locator and section digest for existing debt.
@@ -414,6 +421,7 @@ def compare_page(
         section = (reference or present[0]).section
         expected_hash = reference.digest if reference else None
         actual_hash = present[0].digest if present else None
+        obsolete_rows: tuple[str, ...] = ()
         if len(present) > 1:
             reason = "duplicate-section"
             actual_hash = hash_json([s.digest for s in present])
@@ -424,7 +432,12 @@ def compare_page(
             if expected_hash == actual_hash:
                 continue
             reason = "stale-section" if reference else "obsolete-section"
+            live = {entry.digest for entry in _comparison_entries(kind, reference.section, {})} if reference else set()
+            obsolete_rows = tuple(
+                entry.digest for entry in _comparison_entries(kind, present[0].section, {})
+                if entry.digest not in live
+            )
         differences.append(SectionDifference(
-            section.locator, section.heading_path, reason, expected_hash, actual_hash,
+            section.locator, section.heading_path, reason, expected_hash, actual_hash, obsolete_rows,
         ))
     return PageComparison(tuple(differences), tuple(sorted(gaps)))

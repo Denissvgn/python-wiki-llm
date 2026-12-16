@@ -282,9 +282,10 @@ def test_retired_row_under_another_heading_stays_visible(repo, keep_one):
     page = repo / _WIKI / _PATH
     table = page.read_text(encoding="utf-8").partition("## Functions")[2]
     _write(repo, f"{_SRC}/app.py", current + (first if keep_one else ""))
+    already_stale = _commit(repo, "accept the old generated table as existing debt")
     api.sync_wiki(_SRC, _WIKI)
     _commit(repo, "retire one or both functions")
-    clean = _check(repo)
+    clean = _check(repo, base=start)
     assert clean.complete and not clean.introduced, _errors(clean)
     if not keep_one:
         table = "\n".join(line for line in table.split("\n") if "`keep`" not in line)
@@ -296,6 +297,19 @@ def test_retired_row_under_another_heading_stays_visible(repo, keep_one):
     stale = _check(repo, base=start)
     retired, = _functions(stale.introduced)
     assert retired.difference.reason == "obsolete-row" and not stale.resolved
+    partial = _check(repo, base=already_stale)
+    assert partial.base_debt == (retired,) and not partial.introduced
+    assert not _functions(partial.resolved)
+    if not keep_one:
+        _edit(repo, _PATH, "## Available functions", "## Functions")
+        _commit(repo, "keep only one original obsolete row under its canonical heading")
+        subset = _check(repo, base=already_stale)
+        carried, = _functions(subset.base_debt)
+        assert carried.difference.reason == "obsolete-section" and not subset.introduced
+        _edit(repo, _PATH, "`run`", "`new_name`")
+        _commit(repo, "substitute a different obsolete row")
+        replaced = _check(repo, base=already_stale)
+        assert _functions(replaced.introduced) and not replaced.base_debt
 
 
 def test_renamed_retired_table_with_refreshed_metadata_cannot_pass(repo):

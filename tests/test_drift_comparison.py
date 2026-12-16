@@ -356,6 +356,8 @@ def test_retired_row_survives_partial_table_and_live_heading_with_updated_metada
     assert check(expected) == _CLEAN
     if keep_one:
         assert check(expected + custom + active) == _CLEAN
+        missing, = check(_INTRO + custom + active + removed).differences
+        assert missing.reason == "missing-section" and missing.heading_path[-1] == "Functions"
     result = check(stale)
     assert not result.limitations
     item, = result.differences
