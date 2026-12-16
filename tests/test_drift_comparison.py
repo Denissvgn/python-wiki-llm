@@ -1,0 +1,228 @@
+"""Structural comparisons use the rendered projection, never a sync receipt."""
+
+import pytest
+
+from llm_wiki_cli.services.bootstrap_runtime import _generate_index_md, _generate_module_md
+from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
+from llm_wiki_cli.services.drift_comparison import PageComparison, compare_page
+from llm_wiki_cli.services.sync_generated_sections import repair_source_sections
+from llm_wiki_engine.markdown_sections import GENERATED_OVERLOADS_HEADING
+from llm_wiki_engine.wiki_surface import PageKind, mcp_uri
+
+_LOCATOR = mcp_uri(PageKind.MODULES, "app")
+_INTRO = "# app Module\n\n**Path:** `app.py`\n\n## Description\n\nOverview\n\n"
+_IMPORTS = "## Imports\n\n| Source | Symbols |\n|---|---|\n| `models` | `Item` |\n\n"
+_CLASS = ("## Classes\n\n| Class | Line | Bases | Description |\n|---|---|---|---|\n"
+          "| [Item](../entities/Item.md) | 9 | `Base` | — |\n\n")
+_MODULE = _INTRO + _IMPORTS + _CLASS
+_CLEAN = PageComparison((), ())
+
+
+def _compared(actual: str | None, expected: str = _MODULE) -> PageComparison:
+    return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=expected, actual=actual)
+
+
+def test_touched_but_stale_signature_survives_prose_edits_and_clears_after_sync_repair():
+    with using_pack(CODE_DOCS_PACK):
+        expected = _generate_module_md("app.py", {
+            "functions": [{"name": "find", "return_type": "int", "docstring": "Default."}],
+        })
+    stale = expected.replace("-> int", "-> str")
+    edited = stale.replace("Default.", r"Human \| `a|b`").replace(
+        "_Auto-generated from `app.py`._", "Human description.\n\n### Examples\n\n```\n## Functions\n```",
+    ) + "\n## Additional notes\n\nEdited.\n"
+    result = _compared(stale, expected)
+    assert result == _compared(edited, expected)
+    assert not result.limitations
+    difference, = result.differences
+    assert difference.heading_path == ("app Module", "Functions")
+    assert difference.locator.startswith(_LOCATOR + "#section/")
+    assert difference.reason == "stale-section"
+    assert difference.expected_hash != difference.actual_hash
+
+    repaired = repair_source_sections(edited, expected, PageKind.MODULES, "modules/app.md")
+    assert r"Human \| `a|b`" in repaired and "Human description." in repaired and "Edited." in repaired
+    assert _compared(repaired, expected) == _CLEAN
+
+
+def test_missing_page_digest_ignores_only_authored_content_and_source_coordinates():
+    changed = _MODULE.replace("Overview", "Custom").replace("| 9 |", "| 77 |").replace("—", "Personal")
+    changed = changed.replace("\n", "\r\n")
+    assert _compared(changed) == _CLEAN
+    missing = _compared(None)
+    assert missing == _compared(None, changed)
+    item, = missing.differences
+    assert item.reason == "missing-page" and item.locator == _LOCATOR
+    assert not item.heading_path and item.actual_hash is None and item.expected_hash
+    for target in ("app.py", "Base", "Item.md", "models"):
+        assert missing != _compared(None, _MODULE.replace(target, "other"))
+
+
+@pytest.mark.parametrize(("actual", "reason"), [
+    (_MODULE.replace("app.py", "other.py"), "stale-header"),
+    (_MODULE.replace("Item.md", "old.md"), "stale-section"),
+    (_MODULE.replace("Classes", "CLASSES"), "stale-section"),
+    (_MODULE.replace("Classes", "Old classes"), "missing-section"),
+    (_MODULE.replace("## Classes", "### Classes"), "missing-section"),
+    (_MODULE + "## Module Signals\n\nLegacy.", "obsolete-section"),
+    (_INTRO + _CLASS + _IMPORTS, "reordered-sections"),
+    (_MODULE.replace(" 9 ", " `other` "), "stale-section"),
+    (_MODULE.replace("| `Base` |", "| `Base:99` |"), "stale-section"),
+])
+def test_unfulfilled_obligations(actual, reason):
+    assert reason in {difference.reason for difference in _compared(actual).differences}
+
+
+@pytest.mark.parametrize("extra", [
+    "## classes\n\nOther\n", "## Classes\n\nOther\n", "# Second title\n\n" + _CLASS,
+])
+def test_ambiguous_repeated_ownership_keeps_an_independent_discrepancy(extra):
+    result = _compared(_MODULE.replace("models", "wrong") + extra)
+    assert result.limitations
+    assert {s.reason for s in result.differences} == {"duplicate-section", "stale-section"}
+
+
+@pytest.mark.parametrize("actual", [
+    _MODULE + "| [Item](../entities/Item.md) | 9 | `Base` | authored |\n",
+    _MODULE.rstrip() + "\n| [Item](../entities/Other.md) | 9 | `Base` | — |\n",
+    _MODULE.replace("— |", "— | extra |"),
+    _MODULE.replace("Bases", "Description"),
+    _MODULE.replace("[Item]", "[Old]").replace("—", "Authored"),
+])
+def test_mixed_ambiguity_is_explicit_and_never_masks_structural_changes(actual):
+    result = _compared(actual)
+    assert result.limitations and result.differences
+
+
+def test_retired_section_with_unmatched_authored_cells():
+    result = _compared(_MODULE.replace("—", "Keep this"), _INTRO + _IMPORTS)
+    assert result.limitations
+    retired, = result.differences
+    assert retired.reason == "obsolete-section" and retired.expected_hash is None
+    assert retired.actual_hash
+    assert not _compared(_MODULE, _INTRO + _IMPORTS).limitations
+
+
+def test_forged_markers_and_comment_hidden_headings_are_untrusted():
+    expected = _MODULE + f"## {GENERATED_OVERLOADS_HEADING}\n\nSignatures.\n"
+    altered = expected.replace("generated:overloads", "generated:fake")
+    result = _compared(altered, expected)
+    assert result.limitations and result.differences[0].reason == "missing-section"
+    hidden = _MODULE.replace("Overview", "Overview\n<!--")
+    assert _compared(hidden).limitations
+    assert _compared(_MODULE + "## Imports <!-- other -->\n").limitations
+    assert _compared(_MODULE + "## Overloads\n\nAuthor's guidance.\n") == _CLEAN
+
+
+def test_only_index_headings_can_be_excluded():
+    ignored = frozenset({"guides", "imports"})
+    with using_pack(CODE_DOCS_PACK):
+        expected = _generate_index_md([], [{"name": "app", "path": "app.py"}])
+    actual = expected.replace("`app.py`", "Updated summary") + "## Guides\n\n- Example\n"
+
+    def check(index: str) -> PageComparison:
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=expected, actual=index, excluded_headings=ignored)
+
+    assert check(actual) == _CLEAN
+    assert check(actual.replace("app.md", "stale.md")).differences
+    assert compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=_MODULE,
+                        actual=_INTRO + _CLASS, excluded_headings=ignored).differences
+
+
+@pytest.mark.parametrize(("kind", "header", "section", "semantic", "literal"), [
+    (PageKind.ENTITIES, "**Location:** `app.py:11`\n**Module:** [app](../modules/app.md)",
+     "## Relationships\n\n### Bases\n\n- [Base](Base.md)", "Description", "Base.md"),
+    (PageKind.FLOWS, "**Entry point:** `app` (`api`)\n**Source:** [app](../modules/app.md)",
+     "## Data flow\n\n### Call data\n\n| Line | Call |\n|---|---|\n| 11 | `http:45` |", "Behavior", "http:45"),
+    (PageKind.WORKFLOWS, "**Entry point:** `app.start`\n**Modules involved:** [app](../modules/app.md)",
+     "## Sequence\n\n1. `app.run`", "Behavior", "app.run"),
+    (PageKind.API_CONTRACTS, "**Authority:** OpenAPI 3 from `app.yaml`",
+     "## Applications\n\n| Binding | Source |\n|---|---|\n| `api` | `app.py:11` |\n\n"
+     "## GET /items:45\n\n### Parameters\n\nRequired", "Notes", "items:45"),
+    (PageKind.LOAD_ORDER, "Generated", "## Load order\n\n1. [app](modules/app.md)", "Notes", "app.md"),
+    (PageKind.DEPENDENCIES, "Generated", "## Cycles\n\n- [app](modules/app.md)", "Notes", "app.md"),
+])
+def test_generated_views_check_header_descendants_and_links(kind, header, section, semantic, literal):
+    expected = f"# Title\n\n{header}\n\n{section}\n\n## {semantic}\n\nNotes\n"
+    locator = mcp_uri(kind, "Title" if kind in (PageKind.ENTITIES, PageKind.FLOWS, PageKind.WORKFLOWS) else None)
+
+    def check(actual):
+        return compare_page(kind=kind, locator=locator, expected=expected, actual=actual)
+
+    edited = expected.replace("11", "99").replace("\nNotes\n", "\nHuman\n\n### Detail\n")
+    assert check(edited) == _CLEAN
+    assert check(edited.replace(literal, "wrong")).differences
+    assert check(edited.replace(header.split(":")[0], "Other", 1)).differences[0].reason == "stale-header"
+
+
+def test_source_proven_repeated_names_keep_all_rows_and_require_unambiguous_description_ownership():
+    overloaded = _INTRO + (
+        "## Functions\n\n| Function | Signature | Description |\n|---|---|---|\n"
+        "| `get` | `(x: int)` | — |\n| `get` | `(x: str)` | — |\n"
+    )
+    assert _compared(overloaded, overloaded) == _CLEAN
+    changed = _compared(overloaded.replace("x: str", "x: float"), overloaded)
+    assert changed.differences and not changed.limitations
+    authored = _compared(overloaded.replace("—", "Personal", 1), overloaded)
+    assert authored.limitations and not authored.differences
+
+
+def test_indented_rows_cannot_be_treated_as_an_intact_description_table():
+    edited = _MODULE.replace("| [Item]", "    | [Item]")
+    assert _compared(edited).limitations
+
+
+def test_openapi_spec_hash_is_not_a_structural_obligation_but_the_authority_path_is():
+    rendered = ("# API contracts\n\n**Authority:** OpenAPI 3 from `openapi.json`\n"
+                f"**Source hash:** `{'a' * 64}`\n\n## Operations\n\nNo routes.\n")
+    moved = rendered.replace("a" * 64, "b" * 64)
+
+    def check(actual):
+        return compare_page(kind=PageKind.API_CONTRACTS, locator=mcp_uri(PageKind.API_CONTRACTS),
+                            expected=rendered, actual=actual)
+
+    assert check(moved) == _CLEAN
+    assert check(moved.replace("openapi.json", "other.json")).differences
+
+
+def test_unresolved_import_line_shift_preserves_reason_and_scope():
+    unresolved = _MODULE.replace("`models` | `Item`", "Unresolved `dynamic` | — (line 42; deferred)")
+    moved = unresolved.replace("line 42", "line 45")
+    assert _compared(moved, unresolved) == _CLEAN
+    assert _compared(moved.replace("; deferred", ""), unresolved).differences
+    assert _compared(moved.replace("dynamic", "invalid"), unresolved).differences
+
+
+def test_module_with_only_a_path_still_requires_the_header_and_checks_retired_entries():
+    assert _compared(_INTRO.replace("Overview", "Authored"), _INTRO) == _CLEAN
+    changed = _compared(_INTRO.replace("app.py", "other.py"), _INTRO)
+    assert changed.differences[0].reason == "stale-header"
+    assert _compared(_MODULE, _INTRO).differences[0].reason == "obsolete-section"
+
+
+def test_unique_edit_does_not_invalidate_unrelated_source_proven_repeated_names():
+    mixed = _INTRO + (
+        "## Functions\n\n| Function | Signature | Description |\n|---|---|---|\n"
+        "| `get` | `(x: int)` | Integer |\n| `get` | `(x: str)` | String |\n"
+        "| `put` | `()` | Default |\n"
+    )
+    assert _compared(mixed.replace("Default", "Hand-written"), mixed) == _CLEAN
+
+
+def test_generated_index_aliases_stay_with_their_targets_across_excluded_sections():
+    with using_pack(CODE_DOCS_PACK):
+        def index(**options):
+            return _generate_index_md([], [{"name": "app"}], flow_entries=[{"id": "api-run"}],
+                                      api_contracts_present=True, **options)
+        expected = index()
+        actual = index(guide_entries=[{"name": "guide"}], infra_entries=[{"name": "config"}])
+
+    def check(text: str):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=expected, actual=text,
+                            excluded_headings=frozenset({"Surface Overview", "Guides", "Infrastructure"}))
+
+    assert check(actual) == _CLEAN
+    for anchor in ("user-flows", "api-contracts"):
+        assert check(actual.replace(f'id="{anchor}"', 'id="forged"')).differences
