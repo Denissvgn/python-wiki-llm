@@ -220,3 +220,25 @@ def test_missing_and_inconsistent_lookup_responses_fail_closed(repo, monkeypatch
         assert {s.page_kind for s in result.sections} == {"flows", "modules"}
     else:
         assert not result.sections
+
+
+@pytest.mark.parametrize("dimension", ["bytes", "records", "selectors", "result_pages", "expanded_bytes"])
+def test_endpoint_preserves_actual_budget_failure_and_counters(repo, dimension):
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    field = "pages" if dimension == "result_pages" else dimension
+    with _pair(repo) as pair:
+        result = _discover(pair.head, page_size=1, limits=LookupLimits(**{field: 1}))
+    assert not result.evidence.complete and not result.missing and not result.sections
+    assert result.exhausted == dimension
+    assert dimension in result.evidence.coverage[0]["reason"]
+    assert result.work["records_read"] <= (1 if field == "records" else 10_000)
+    if dimension == "records":
+        assert result.work["records_denied"] > 1
+    if dimension == "result_pages":
+        assert result.work["result_pages"] == 1
+        assert result.work["result_bytes"] > 0
+        assert result.work["read_operations"] > 0
+    if dimension == "expanded_bytes":
+        assert result.fallback == "skipped-expanded-limit"

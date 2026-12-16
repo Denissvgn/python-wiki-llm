@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from llm_wiki_engine.integrations import attributes
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -42,6 +42,7 @@ class ScopedKnowledgeRead:
     session: StorageReadSession = field(repr=False)
     maintenance_validation: dict[str, Any] | None = field(default=None)
     maintenance_marker_present: bool = field(default=False, repr=False)
+    _implementation_inputs: tuple[dict, dict] | None = field(default=None, repr=False)
 
     def finish(self) -> dict[str, Any]:
         self.session.recheck()
@@ -58,6 +59,9 @@ def capture_knowledge_slice(
     coalesce_rechecks: bool = False, cancelled=None,
     session: StorageReadSession | None = None, observe_reader=None,
     max_selected_records: int | None = None,
+    max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES,
+    previous: ScopedKnowledgeRead | None = None,
+    selector_collections: Mapping[str, str] | None = None,
 ) -> ScopedKnowledgeRead:
     """Capture selected stored observations without enumerating the wiki tree.
 
@@ -66,6 +70,8 @@ def capture_knowledge_slice(
     evaluation. The owning request calls ``finish`` before publishing its result.
     An existing session lets several slices share observations and charge all
     reads, even if a capture raises before returning a slice.
+    A continuation consumes its previous reader in the same session. Its
+    allowances are residual, and only the final recheck accepts those reads.
     """
     if type(include_graph) is not bool or isinstance(selectors, (str, bytes)):
         raise KnowledgeStorageError("selectors", "must be a collection of selectors")
@@ -76,13 +82,18 @@ def capture_knowledge_slice(
         session = StorageReadSession(wiki_dir, max_bytes=max_bytes, coalesce_rechecks=coalesce_rechecks, cancelled=cancelled)
     elif session.root != _absolute_path(Path(wiki_dir)):
         raise KnowledgeStorageError("session", "requires the same wiki root")
+    if previous is not None and (session is not previous.session or max_selected_records is None):
+        raise KnowledgeStorageError("session", "continuation requires the same bounded read session")
+    if include_graph and selector_collections is not None:
+        raise KnowledgeStorageError("selectors", "selector projection cannot include implicit graph routes")
     with session.phase():
         return _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
-                              observe_reader, max_selected_records)
+                              observe_reader, max_selected_records, max_slice_expanded_bytes, previous,
+                              selector_collections)
 
 
 def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
-                   observe_reader, max_selected_records):
+                   observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections):
     adoption = _captured_adoption_marker(session)
     raw = session.read(ROOT_FILENAME, MAX_ROOT_BYTES)
     try:
@@ -106,8 +117,16 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
                 code = "flat-native-adoption-required"
         raise KnowledgeStorageError("schema_version", "selected native reads require explicit sharded or packed storage adoption",
                                     code=code)
-    reader = open_knowledge_store(raw, session.read, read_range=session.read_range, max_bytes=max_bytes,
-                                  max_expanded_bytes=max_expanded_bytes, max_selected_records=max_selected_records)
+    if previous is None:
+        reader = open_knowledge_store(raw, session.read, read_range=session.read_range, max_bytes=max_bytes,
+                                      max_expanded_bytes=max_expanded_bytes, max_selected_records=max_selected_records,
+                                      max_slice_expanded_bytes=max_slice_expanded_bytes)
+    else:
+        reader = previous.reader
+        if reader.root_bytes != raw or previous.maintenance_marker_present != (adoption is not None):
+            raise KnowledgeStorageError("root", "continuation changed generation", code="storage-mutation")
+        reader.next_selection(max_bytes=max_bytes, max_records=max_selected_records,
+                              max_expanded_bytes=max_expanded_bytes, max_slice_expanded_bytes=max_slice_expanded_bytes)
     if observe_reader is not None:
         observe_reader(reader)
     manifest_bytes = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
@@ -115,6 +134,8 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
     try:
         manifest = read_manifest_header(manifest_bytes, session.read)
         bundle = _parse_bundle(reader.root["bundle"], "bundle")
+    except KnowledgeStorageError:
+        raise
     except ValueError as exc:
         raise KnowledgeStorageError("manifest", str(exc)) from exc
     marker = manifest.artifact_hashes
@@ -149,7 +170,8 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
     # its budget twice. Anchors remain captured validation dependencies even
     # when the caller omits concepts from the output projection.
     seed_collections = ("concepts",) if include_graph else collections
-    selected = reader.select(keys, max_records=max_records, collections=seed_collections)
+    selected = reader.select(keys, max_records=max_records, collections=seed_collections,
+                             selector_collections=selector_collections)
     if include_graph:
         seeds = selected.to_payload()
         expanded = set(keys)
@@ -174,6 +196,7 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
     validate_concept_implementation, validate_implementation_collection = attributes("implementation_evidence", "validate_concept_implementation", "validate_implementation_collection")
     observed = [c for c in reader.consumed_concepts.values()
                 if set(c.get("extensions", {})) & {IMPLEMENTATION_KEY, DECLARATIONS_KEY}]
+    inputs = previous._implementation_inputs if previous is not None else None
     if observed:
         try:
             validate_implementation_collection(observed, producer=bundle.producer, complete=False)
@@ -181,16 +204,18 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
             raise KnowledgeStorageError("implementation", str(exc)) from exc
         # v6 currently catalogs whole fields. These reads stay within the
         # request session budget and never claim whole-store validation.
-        manifest_payload = _decode_json_object(manifest_bytes, "manifest")
-        if manifest.storage_version in {6, 8}:
-            from .manifest_storage import ManifestStoreReader
-            catalogs = ManifestStoreReader(manifest_payload, session.read)
-            sources = catalogs.field("sources")
-            mappings = catalogs.field("page_source_mappings")
-        else:
-            sources = manifest_payload.get("sources", {})
-            mappings = manifest_payload.get("page_source_mappings", {})
-        source_hashes = {path: row.get("hash") for path, row in sources.items()}
+        if inputs is None:
+            manifest_payload = _decode_json_object(manifest_bytes, "manifest")
+            if manifest.storage_version in {6, 8}:
+                from .manifest_storage import ManifestStoreReader
+                catalogs = ManifestStoreReader(manifest_payload, session.read)
+                sources = catalogs.field("sources")
+                mappings = catalogs.field("page_source_mappings")
+            else:
+                sources = manifest_payload.get("sources", {})
+                mappings = manifest_payload.get("page_source_mappings", {})
+            inputs = {path: row.get("hash") for path, row in sources.items()}, mappings
+        source_hashes, mappings = inputs
         for concept in observed:
             path = concept["document"]["canonical_path"]
             if path not in mappings:
@@ -205,7 +230,10 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
     for concept in reader.consumed_concepts.values():
         relative = concept["document"]["canonical_path"]
         if relative not in markdown:
-            content = session.read(relative, MAX_OBJECT_BYTES)
+            # Reuse an earlier slice's guarded bytes only inside the same
+            # request. Every observation is still re-read at finalization.
+            prior = session.observations.get(relative) if previous is not None else None
+            content = prior.content if prior and len(prior.content) <= MAX_OBJECT_BYTES else session.read(relative, MAX_OBJECT_BYTES)
             try:
                 decoded = decode_markdown_bytes(content)
             except UnicodeError as exc:
@@ -282,7 +310,8 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
             raise KnowledgeStorageError("governance", str(exc)) from exc
     elif any(GOVERNANCE_EXTENSION_KEY in c.get("extensions", {}) for c in reader.consumed_concepts.values()):
         raise KnowledgeStorageError("governance", "selected governance has no committed authority")
-    return ScopedKnowledgeRead(selected, manifest, markdown, reader, session, maintenance_validation, adoption is not None)
+    return ScopedKnowledgeRead(selected, manifest, markdown, reader, session, maintenance_validation,
+                               adoption is not None, inputs)
 
 
 def _captured_adoption_marker(session) -> dict[str, Any] | None:

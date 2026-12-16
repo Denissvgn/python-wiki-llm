@@ -1063,8 +1063,9 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
             if position != len(content):
                 _fail("index", "index container has uncommitted trailing data")
 
-    def select(self, selectors, *, max_records: int = 1000, collections=None) -> KnowledgeSlice:
-        payload = super().select(selectors, max_records=max_records, collections=collections).to_payload()
+    def select(self, selectors, *, max_records: int = 1000, collections=None, selector_collections=None) -> KnowledgeSlice:
+        payload = super().select(selectors, max_records=max_records, collections=collections,
+                                 selector_collections=selector_collections).to_payload()
         payload.update(schema_version="llm-wiki-knowledge-slice/v2" if collections is None else "llm-wiki-knowledge-slice/v3",
                        storage_format=self.storage_format,
                        archive_validation_scope="selected-members")

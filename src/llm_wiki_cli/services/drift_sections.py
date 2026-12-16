@@ -67,6 +67,7 @@ class SectionDiscovery:
     snapshot: LookupSnapshot | None
     fallback: str | None
     work: Mapping[str, int]
+    exhausted: str | None = None
 
 
 def _wiki_root(endpoint: DriftEndpoint, wiki_dir: str) -> Path:
@@ -85,9 +86,11 @@ def _bound(session: StorageReadSession, path: str, expected: str) -> bytes:
 
 
 def _check_budget(work: dict[str, int], field: str, count: int, maximum: int) -> None:
+    if work[field] + count > maximum:
+        dimension = "records" if field == "records_read" else field
+        work[dimension + "_denied"] = count
+        raise drift_lookups.LookupBudgetError(dimension)
     work[field] += count
-    if work[field] > maximum:
-        raise KnowledgeStorageError(field, "lookup budget exhausted", code="storage-budget-exhausted")
 
 
 def _owners(
@@ -296,13 +299,15 @@ def discover_sections(
 ) -> SectionDiscovery:
     """Read only the endpoint's repository-relative wiki. Selectors are source-relative."""
     request = Collector("lookup", scope, limits.records, limits.records)
+    work: dict[str, int] = {}
+    fallback = exhausted = None
     try:
         if isinstance(paths, (str, bytes, Mapping)):
             raise ValueError("Expected source path collection")
         selected: set[str] = set()
         for index, path in enumerate(paths, 1):
             if index * 2 > limits.selectors:
-                raise KnowledgeStorageError("selectors", "too many paths", code="storage-budget-exhausted")
+                raise drift_lookups.LookupBudgetError("selectors")
             selected.add(_safe_diff_path(path))
         if not selected:
             request = Collector("lookup", scope, applicable=False)
@@ -315,6 +320,7 @@ def discover_sections(
         if not isinstance(result, DriftLookups) or not isinstance(result.snapshot, LookupSnapshot):
             raise ValueError("Missing lookup response")
         work = dict(result.work)
+        fallback = result.fallback
         count = sum(len(rows) for rows in result.records.values())
         if (work["result_records"] != count or count > limits.records
                 or result.evidence != request.row(rule, observed=count, emitted=count)):
@@ -322,11 +328,19 @@ def discover_sections(
         if work["bytes_read"] >= limits.bytes:
             raise KnowledgeStorageError("bytes", "no remaining budget", code="storage-budget-exhausted")
         session = StorageReadSession(wiki, max_bytes=limits.bytes - work["bytes_read"])
-        with session.phase():
-            found, issues = _join(session, result, selected, limits, work)
-        session.recheck()
-        work["bytes_read"] += session.bytes_read
-        work["read_operations"] += session.reads
+        try:
+            with session.phase():
+                found, issues = _join(session, result, selected, limits, work)
+            before, reads = session.bytes_read, session.reads
+            try:
+                session.recheck()
+            finally:
+                work["recheck_bytes"] += session.bytes_read - before
+                work["recheck_operations"] += session.reads - reads
+        finally:
+            work["bytes_read"] += session.bytes_read
+            work["read_operations"] += session.reads
+            work["recheck_bytes_required"] += session.recheck_work()["bytes"]
         mapped = {item.source for item in found}
         rows = result.records["paths"]
         if (len(rows) != len(selected) or {row["path"] for row in rows} != selected
@@ -340,8 +354,14 @@ def discover_sections(
         missing = () if issues else tuple(sorted(selected - mapped))
         return SectionDiscovery(tuple(found), missing, facts, result.snapshot, result.fallback, freeze(work))
     except (KnowledgeStorageError, KnowledgeArtifactError, SyncManifestError) as exc:
+        if exc.code == "storage-budget-exhausted":
+            if isinstance(exc, drift_lookups.LookupBudgetError) and not work:
+                work = dict(exc.work)
+                fallback = exc.fallback
+            exc = drift_lookups.LookupBudgetError(exc.field, work, fallback)
+            exhausted = exc.field
         gap = dict(drift_lookups.lookup_gap(rule, request, exc))
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
         gap = request.unavailable(rule, "Invalid section lookup", "Verify the endpoint wiki and its source mappings")
     facts = RuleFacts(rule, "v1", (request,), (gap,), limitations=(gap["reason"],))
-    return SectionDiscovery((), (), facts, None, None, {})
+    return SectionDiscovery((), (), facts, None, fallback, freeze(work), exhausted)
