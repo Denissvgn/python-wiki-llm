@@ -58,7 +58,7 @@ flowchart LR
     n8["_apply_sync_changes (src/llm_wiki_cli/services/sync_runtime.py)"]
     n9["_discover_infrastructure_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
     n10["_exit_if_large_unforced_diff (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_initialization_infrastructure_index_entries (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_infrastructure_guards (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -105,6 +105,6 @@ flowchart LR
 | `_apply_sync_changes` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_discover_infrastructure_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_exit_if_large_unforced_diff` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_initialization_infrastructure_index_entries` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_infrastructure_guards` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
 > References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.

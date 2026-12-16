@@ -1,0 +1,38 @@
+# Render both pins from the same reviewed provider commit. Use a protected
+# workflow definition (e.g. a ruleset in a separate repository). Protect the
+# target branch, accepted policy and baselines from unreviewed changes.
+# A PR-editable copy cannot establish authority for a required check.
+name: LLM Wiki drift
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, converted_to_draft, ready_for_review]
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+# A new revision cancels the previous run. A cancelled job has no verdict.
+concurrency:
+  group: llm-wiki-drift-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: LLM Wiki drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # Use the same read-only path for drafts, forks and ready PRs.
+      - uses: Denissvgn/python-wiki-llm/integrations/wiki-integrity/drift@__PROVIDER_SHA__
+        with:
+          provider-sha: "__PROVIDER_SHA__"
+          trusted-base-ref: refs/heads/main
+          src-dir: .
+          wiki-dir: docs/llm_wiki
+          enforcement: advisory

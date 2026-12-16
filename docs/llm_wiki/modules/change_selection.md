@@ -20,12 +20,19 @@ Callers can supply already captured page contents to preserve their read basis.
 | `.extraction_service` | `_git_name_status_paths`, `_partition_snapshot_git_changes` |
 | `__future__` | `annotations` |
 | `ast` | `ast` |
+| `collections.abc` | `Iterable` |
+| `dataclasses` | `dataclass` |
 | `hashlib` | `hashlib` |
 | `json` | `json` |
 | `llm_wiki_engine.context_request_format` | `portable_path`, `validate_changes` |
 | `llm_wiki_engine.host` | `current_host` |
+| `llm_wiki_engine.source_selection` | `SOURCE_SELECTION_PATH` |
+| `llm_wiki_engine.validation` | `require_portable_relative_path` |
+| `os` | `os` |
+| `pathlib` | `Path` |
 | `re` | `re` |
 | `subprocess` | `subprocess` |
+| `sys` | `sys` |
 | `typing` | `Mapping` |
 
 ## Local dependency map
@@ -47,14 +54,30 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (8) |
-| Outbound | `src` (4) |
+| Outbound | `src` (6) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+
+## Classes
+
+| Class | Line | Bases | Description |
+|-------|------|-------|-------------|
+| [GitChangeSide](../entities/GitChangeSide.md) | 51 | — | One endpoint entry, with its exact Git and source-relative paths. |
+| [GitRangeChange](../entities/GitRangeChange.md) | 62 | — | — |
+| [GitRangeSelection](../entities/GitRangeSelection.md) | 69 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `parse_diff_range` | `(diff: str) -> tuple[str, str]` | — | Parse BASE..HEAD with two explicit single-commit expressions. |
+| `_range_git` | `(repository: str \| Path, *arguments: str, error: str) -> bytes` | — | — |
+| `_resolve_endpoint` | `(repository: str \| Path, endpoint: str, role: str) -> str` | — | — |
+| `_portable_diff_path` | `(path: str) -> str` | — | — |
+| `_safe_diff_path` | `(path: str) -> str` | — | — |
+| `_change_side` | `(path: str, mode: bytes, oid: bytes, source_root: str, controls: frozenset[str]) -> GitChangeSide` | — | — |
+| `_parse_diff_changes` | `(output: bytes, oid_length: int, source_root: str, controls: frozenset[str]) -> tuple[GitRangeChange, ...]` | — | — |
+| `select_diff_range` | `(repository: str \| Path, diff: str, *, source_root: str = '.', selection_controls: Iterable[str] = ()) -> GitRangeSelection` | — | Compare two pinned trees and retain repository paths outside the source root. |
 | `changes_from_args` | `(args) -> dict \| None` | — | — |
 | `_git` | `(root, *arguments) -> str` | — | — |
 | `source_relative_paths` | `(paths, root, *, prefix = None) -> list[str]` | — | Map repo-relative Git/patch paths through an exact source-root prefix. |

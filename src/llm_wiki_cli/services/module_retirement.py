@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from llm_wiki_engine.filesystem_guard import unlink_guarded_bytes
 from llm_wiki_engine.historical_sources import STALE_HEADER, read_records, latest_released_pages
@@ -59,11 +60,54 @@ def body_records(manifest, rendered, prior):
     return records
 
 
-def plan(options, manifest, committed, snapshot, inventory, transitions, generation_inputs):
+@dataclass(frozen=True)
+class DeselectedPageEvidence:
+    """Whole-body evidence for concept pages leaving the selected scope."""
+
+    edited: int = 0
+    unverified: int = 0
+
+
+def _matches_generated_body(manifest, path, raw, row):
+    body = raw.removeprefix(_HEADER) if path in manifest.tombstones else raw
+    return sha256_bytes(body) == row["body_hash"]
+
+
+def inspect_deselections(wiki_dir, manifest, committed, paths) -> DeselectedPageEvidence:
+    """Inspect prior mappings before pruning. This does not select pages for deletion."""
+    if not paths:
+        return DeselectedPageEvidence()
+    committed.require_for(wiki_dir)
+    records = body_records(manifest, {}, committed.artifacts)
+    edited = unverified = 0
+    with StorageReadSession(wiki_dir).phase() as reader:
+        for path in paths:
+            if not (wiki_dir / path).is_file():
+                continue
+            row = records.get(path)
+            if row is None:
+                # Entity pages and legacy modules may lack a full renderer
+                # commitment. Membership alone cannot establish authorship.
+                unverified += 1
+            elif not _matches_generated_body(manifest, path, reader.read(path, MAX_EXPANDED_BYTES), row):
+                edited += 1
+    return DeselectedPageEvidence(edited, unverified)
+
+
+@dataclass(frozen=True)
+class ModuleRetirementPlan:
+    """Potential removals and retained pages, independent of write permission."""
+
+    candidates: dict[str, tuple[str, str]] = field(default_factory=dict)
+    edited: int = 0
+    unverified: int = 0
+
+
+def plan(options, manifest, committed, snapshot, inventory, transitions, generation_inputs) -> ModuleRetirementPlan:
     """Select exact preimages before sync can change either pages or source mappings."""
-    if (transitions is None or not (options.force or options.dry_run) or options.repair_paths
+    if (transitions is None or options.repair_paths
             or options.initialize_surfaces or snapshot.only_files is not None):
-        return {}
+        return ModuleRetirementPlan()
     claimed = {portable_path_key(path) for item in transitions.transitions
                for path in (item.old_path, item.source_path, item.final_path) if path is not None}
     claimed.update(portable_path_key(item.path) for item in transitions.retained_page_repairs)
@@ -78,26 +122,31 @@ def plan(options, manifest, committed, snapshot, inventory, transitions, generat
     }
     missing = confirmed_missing_source_paths(snapshot, {owner.source_path for owner in outgoing.values()})
     if not missing:
-        return {}
+        return ModuleRetirementPlan()
     committed.require_for(options.wiki_dir)
     records = body_records(manifest, {}, committed.artifacts)
     result = {}
+    edited = unverified = 0
+    describe_removals = options.force or options.dry_run
     with StorageReadSession(options.wiki_dir).phase() as reader:
         for path, owner in sorted(outgoing.items()):
             if owner.source_path not in missing or not (options.wiki_dir / path).is_file():
                 continue
             row = records.get(path)
             if row is None:
-                emit(f"  KEEP module: {path} (missing generated-body evidence). Restore the matching source "
-                     "and wiki snapshot, run sync --rebuild-knowledge, then preview the deletion again.")
+                unverified += 1
+                if describe_removals:
+                    emit(f"  KEEP module: {path} (missing generated-body evidence). Restore the matching source "
+                         "and wiki snapshot, run sync --rebuild-knowledge, then preview the deletion again.")
                 continue
             raw = reader.read(path, MAX_EXPANDED_BYTES)
-            body = raw.removeprefix(_HEADER) if path in manifest.tombstones else raw
-            if sha256_bytes(body) != row["body_hash"]:
-                emit(f"  KEEP module: {path} (page differs from the generated body)")
+            if not _matches_generated_body(manifest, path, raw, row):
+                edited += 1
+                if describe_removals:
+                    emit(f"  KEEP module: {path} (page differs from the generated body)")
                 continue
             result[path] = (owner.source_path, sha256_bytes(raw))
-    return result
+    return ModuleRetirementPlan(result, edited, unverified)
 
 
 def confirm_absence(snapshot, sources):

@@ -1,6 +1,6 @@
 # SyncOutcome
 
-**Location:** `src/llm_wiki_cli/services/sync_service.py:64`
+**Location:** `src/llm_wiki_cli/services/sync_service.py:65`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_service](../modules/sync_service.md)
@@ -21,6 +21,7 @@ What one sync did; human-readable progress went to the host streams.
 | `regenerated_evidence_pages` | `tuple[str, ...]` | `()` | — |
 | `storage_cleanup` | `Mapping[str, Any] \| None` | `None` | — |
 | `historical_release` | `Mapping[str, Any] \| None` | `None` | — |
+| `guard_plan` | `SyncGuardPlan \| None` | `field(default=None, repr=False, compare=False)` | — |
 
 ## Methods
 
@@ -50,7 +51,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_service](../modules/sync_service.md) | 1 | `dry_run`, `historical_release`, `pages`, `regenerated_evidence_pages`, `status`, `storage_cleanup` |
+| [sync_service](../modules/sync_service.md) | 1 | `dry_run`, `guard_plan`, `historical_release`, `pages`, `regenerated_evidence_pages`, `status`, `storage_cleanup` |
 
 ### References
 

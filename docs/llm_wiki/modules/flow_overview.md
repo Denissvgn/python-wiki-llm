@@ -36,13 +36,16 @@ call do not establish runtime execution or consumption.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/bootstrap_runtime.py"]
-    n1["src/llm_wiki_cli/services/flow_overview.py"]
-    n2["src/llm_wiki_engine/immutable.py"]
-    n0 --> n1
+    n1["src/llm_wiki_cli/services/drift_evidence.py"]
+    n2["src/llm_wiki_cli/services/flow_overview.py"]
+    n3["src/llm_wiki_engine/immutable.py"]
+    n0 --> n2
     n1 --> n2
+    n2 --> n3
     click n0 "../modules/bootstrap_runtime.md"
-    click n1 "../modules/flow_overview.md"
-    click n2 "../modules/immutable.md"
+    click n1 "../modules/drift_evidence.md"
+    click n2 "../modules/flow_overview.md"
+    click n3 "../modules/immutable.md"
 ```
 
 ### Internal neighbors
@@ -50,6 +53,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [bootstrap_runtime](../modules/bootstrap_runtime.md) |
+| Inbound | [drift_evidence](../modules/drift_evidence.md) |
 | Outbound | [immutable](../modules/immutable.md) |
 
 ## Classes

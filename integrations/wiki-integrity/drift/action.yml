@@ -1,0 +1,71 @@
+name: LLM Wiki drift
+description: Bind read-only drift inputs to trusted GitHub revisions. Reports incomplete until analysis is available.
+
+inputs:
+  provider-sha:
+    description: Full reviewed commit of this Action in the protected caller.
+    required: true
+  trusted-base-ref:
+    description: Protected target ref that supplies accepted policy.
+    required: true
+  src-dir:
+    description: Repository-relative source root.
+    default: .
+  wiki-dir:
+    description: Repository-relative wiki root.
+    default: docs/llm_wiki
+  enforcement:
+    description: Only advisory mode is supported.
+    default: advisory
+
+outputs:
+  decision:
+    description: Incomplete unless the provider can verify the requested comparison.
+    value: ${{ steps.bind.outputs.decision }}
+  reason:
+    description: Machine-readable reason for an incomplete result.
+    value: ${{ steps.bind.outputs.reason }}
+  event-kind:
+    description: PR, fork or merge group, including draft status.
+    value: ${{ steps.bind.outputs.event-kind }}
+  base-sha:
+    description: Unique PR merge base or integration base.
+    value: ${{ steps.bind.outputs.base-sha }}
+  head-sha:
+    description: Exact PR head or merge group commit.
+    value: ${{ steps.bind.outputs.head-sha }}
+  head-tree:
+    description: Tree of the verified candidate.
+    value: ${{ steps.bind.outputs.head-tree }}
+  policy-sha:
+    description: Verified tip of the protected target.
+    value: ${{ steps.bind.outputs.policy-sha }}
+  policy-tree:
+    description: Only this target tree may supply accepted controls.
+    value: ${{ steps.bind.outputs.policy-tree }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python 3.13
+      id: setup-python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: "3.13.18"
+
+    - name: Bind drift revisions without a checkout
+      id: bind
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        ACTION_REPOSITORY: ${{ github.action_repository }}
+        ACTION_REF: ${{ github.action_ref }}
+        PROVIDER_SHA: ${{ inputs.provider-sha }}
+        TRUSTED_BASE_REF: ${{ inputs.trusted-base-ref }}
+        SRC_DIR: ${{ inputs.src-dir }}
+        WIKI_DIR: ${{ inputs.wiki-dir }}
+        ENFORCEMENT: ${{ inputs.enforcement }}
+        FETCH_TOKEN: ${{ github.token }}
+      run: >-
+        "${{ steps.setup-python.outputs.python-path }}" -I -S -B
+        "${GITHUB_ACTION_PATH}/bind.py"

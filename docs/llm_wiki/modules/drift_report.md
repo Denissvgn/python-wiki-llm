@@ -55,10 +55,12 @@ flowchart LR
 | `_path` | `(value: Any, name: str) -> None` | — | — |
 | `_digest` | `(value: object) -> str` | — | — |
 | `_labels` | `(values: list[str], name: str) -> list[str]` | — | — |
-| `_comparison` | `(inputs: dict, rules: dict) -> None` | — | — |
+| `_comparison` | `(inputs: dict) -> None` | — | — |
+| `_limit` | `(value: Any) -> None` | — | — |
+| `_rules` | `(rules: dict, *, require_collectors: bool = False) -> dict` | — | Canonicalize the trusted plan independently of collector responses. |
 | `_coverage` | `(rows: list[dict], rules: dict) -> list[dict]` | — | — |
 | `_findings` | `(rows: list[dict], rules: dict, coverage: list[dict]) -> list[dict]` | — | — |
 | `_outcome` | `(comparison: dict, rules: dict, coverage: list[dict], findings: list[dict]) -> tuple[str, int]` | — | — |
 | `_supplementary` | `(writer: dict, display: dict, runtime: dict, exit_code: int) -> None` | — | — |
 | `build_drift_report` | `(*, comparison: dict, rules: dict, coverage: list[dict], findings: list[dict], limitations: list[str], fallbacks: list[str], writer: dict, display: dict, runtime: dict) -> dict[str, Any]` | — | Derive stable IDs, ordering and the decision. Supply findings without IDs. |
-| `validate_drift_report` | `(document: object) -> None` | — | Reject malformed reports, including stale IDs, unsorted rows or a forged verdict. |
+| `validate_drift_report` | `(document: object, *, trusted_rules: dict \| None = None) -> None` | — | Check internal consistency and optionally bind every rule to an external plan. |

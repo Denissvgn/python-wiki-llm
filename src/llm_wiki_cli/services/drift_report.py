@@ -68,7 +68,7 @@ def _labels(values: list[str], name: str) -> list[str]:
     return sorted(values)
 
 
-def _comparison(inputs: dict, rules: dict) -> None:
+def _comparison(inputs: dict) -> None:
     _fields(inputs, "comparison", "mode", "base_sha", "head_sha", "source_root",
             "wiki_root", "baseline", "scope_digest", "policy_digest", "provider", "helpers")
     mode = inputs["mode"]
@@ -94,17 +94,58 @@ def _comparison(inputs: dict, rules: dict) -> None:
     for name, fingerprint in inputs["helpers"].items():
         _text(name, "helper name")
         _fingerprint(fingerprint, "helper fingerprint")
+
+
+def _limit(value: Any) -> None:
+    if value is not None:
+        _fields(value, "limit", "requested", "effective")
+        for bound in value.values():
+            _count(bound, "limit")
+
+
+def _rules(rules: dict, *, require_collectors: bool = False) -> dict:
+    """Canonicalize the trusted plan independently of collector responses."""
     _require(type(rules) is dict and rules, "Expected a nonempty rule roster")
+    require_collectors = require_collectors or any(
+        type(rule) is dict and "collectors" in rule for rule in rules.values()
+    )
+    rules = deepcopy(rules)
     for name, rule in rules.items():
         _text(name, "rule name")
-        _fields(rule, "rule", "version", "required")
+        if require_collectors:
+            _fields(rule, "rule", "version", "required", "collectors")
+        else:
+            _fields(rule, "rule", "version", "required")
         _text(rule["version"], "rule version")
         _require(type(rule["required"]) is bool, "Invalid required flag")
+        if not require_collectors:  # Existing v1 reports have no finer-grained plan.
+            continue
+        collectors = rule["collectors"]
+        if type(collectors) is not list or not collectors:
+            raise ValueError("Expected nonempty collectors")
+        indexed = {}
+        for item in collectors:
+            if type(item) is not dict:
+                raise ValueError("Expected collector object")
+            _fields(item, "collector", "origin", "source", "limit", "applicable")
+            _text(item["origin"], "collector origin")
+            _text(item["source"], "collector source")
+            _limit(item["limit"])
+            _require(type(item["applicable"]) is bool, "Invalid applicability")
+            key = item["origin"], item["source"]
+            _require(key not in indexed, "Duplicate collector")
+            indexed[key] = item
+        rule["collectors"] = [indexed[key] for key in sorted(indexed)]
+    return rules
 
 
 def _coverage(rows: list[dict], rules: dict) -> list[dict]:
     _require(type(rows) is list, "Invalid coverage")
     indexed = {}
+    expected = {
+        (name, item["origin"], item["source"]): item
+        for name, rule in rules.items() for item in rule.get("collectors", ())
+    }
     seen = set()
     for row in rows:
         _fields(row, "coverage", "rule", "origin", "source", "status", "observed",
@@ -141,10 +182,25 @@ def _coverage(rows: list[dict], rules: dict) -> list[dict]:
         for field in ("reason", "recovery", "continuation"):
             if row[field] is not None:
                 _text(row[field], field)
-        if row["limit"] is not None:
-            _fields(row["limit"], "limit", "requested", "effective")
-            for value in row["limit"].values():
-                _count(value, "limit")
+        _limit(row["limit"])
+        if "collectors" in rules[row["rule"]]:
+            _require(key in expected, "Unexpected collector response")
+            item = expected[key]
+            _require(item["limit"] == row["limit"], "Collector bounds changed")
+            if status != "unavailable":
+                _require(item["applicable"] == (status != "inapplicable"),
+                         "Collector applicability changed")
+            _require(not row["continuation"] or status in ("partial", "unavailable"),
+                     "Incomplete collector continuation")
+    for key in expected.keys() - indexed.keys():
+        name, origin, source = key
+        indexed[key] = {
+            "rule": name, "origin": origin, "source": source, "status": "unavailable",
+            "observed": None, "emitted": 0, "omitted": None, "unknown": True,
+            "limit": deepcopy(expected[key]["limit"]), "reason": "Missing collector response",
+            "recovery": "Repeat collection for this source", "continuation": None,
+        }
+        seen.add(name)
     # A missing collector response cannot silently narrow the requested scope.
     for name in rules.keys() - seen:
         indexed[name, "analysis", "scope"] = {
@@ -160,10 +216,19 @@ def _findings(rows: list[dict], rules: dict, coverage: list[dict]) -> list[dict]
     _require(type(rows) is list, "Invalid findings")
     # Missing evidence can coexist with proven findings. An explicit exclusion
     # of the whole rule or this source's projection contradicts the finding.
-    applicable = {row["rule"] for row in coverage if row["status"] != "inapplicable"}
+    excluded = {
+        (name, item["origin"], item["source"])
+        for name, rule in rules.items() for item in rule.get("collectors", ())
+        if not item["applicable"]
+    }
+    excluded.update((row["rule"], row["origin"], row["source"]) for row in coverage
+                    if row["status"] == "inapplicable")
+    applicable = {
+        row["rule"] for row in coverage
+        if (row["rule"], row["origin"], row["source"]) not in excluded
+    }
     excluded_projections = {
-        (row["rule"], row["source"]) for row in coverage
-        if row["origin"] == "projection" and row["status"] == "inapplicable"
+        (name, source) for name, origin, source in excluded if origin == "projection"
     }
     indexed = {}
     for row in rows:
@@ -223,7 +288,9 @@ def _supplementary(writer: dict, display: dict, runtime: dict, exit_code: int) -
     _require(type(display) is dict, "Invalid display")
     for surface, counts in display.items():
         _text(surface, "display surface")
-        _fields(counts, "display", "observed", "emitted", "omitted", "limit")
+        requested = type(counts) is dict and "requested" in counts
+        _fields(counts, "display", "observed", "emitted", "omitted", "limit",
+                *(["requested"] if requested else []))
         for name, value in counts.items():
             _count(value, name)
         _require(counts["emitted"] <= counts["limit"] and
@@ -243,7 +310,8 @@ def build_drift_report(
     limitations: list[str], fallbacks: list[str], writer: dict, display: dict, runtime: dict,
 ) -> dict[str, Any]:
     """Derive stable IDs, ordering and the decision. Supply findings without IDs."""
-    _comparison(comparison, rules)
+    _comparison(comparison)
+    rules = _rules(rules)
     coverage = _coverage(coverage, rules)
     findings = _findings(findings, rules, coverage)
     decision, exit_code = _outcome(comparison, rules, coverage, findings)
@@ -262,11 +330,18 @@ def build_drift_report(
     })
 
 
-def validate_drift_report(document: object) -> None:
-    """Reject malformed reports, including stale IDs, unsorted rows or a forged verdict."""
+def validate_drift_report(document: object, *, trusted_rules: dict | None = None) -> None:
+    """Check internal consistency and optionally bind every rule to an external plan.
+
+    A consumer relying on per-source completeness must supply its own trusted
+    rules. The embedded roster and digest alone cannot establish that scope.
+    """
     if type(document) is not dict:
         raise ValueError("Expected a drift report object")
     _fields(document, "report", *_INPUTS, *_OUTPUTS)
+    if trusted_rules is not None:
+        _require(document["rules"] == _rules(trusted_rules, require_collectors=True),
+                 "Report does not match trusted collectors")
     _count(document["exit_code"], "exit code")
     inputs = {name: document[name] for name in _INPUTS}
     findings = inputs["findings"]

@@ -6,12 +6,12 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 795 | [Open section](#entities) |
-| Modules | 328 | [Open section](#modules) |
+| Entities | 808 | [Open section](#entities) |
+| Modules | 331 | [Open section](#modules) |
 | Workflows | 335 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 515 | [Open section](#entry-point-flows) |
-| Infrastructure | 5 | [Open section](#infrastructure) |
+| Entry-point flows | 516 | [Open section](#entry-point-flows) |
+| Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
 | Log | 1 | [Open log](log.md) |
@@ -75,6 +75,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [CliContractProvider](entities/CliContractProvider.md)
 - [CodeContextSource](entities/CodeContextSource.md)
 - [CodeSourceClassifier](entities/CodeSourceClassifier.md)
+- [Collector](entities/Collector.md)
 - [CommandSelector](entities/CommandSelector.md)
 - [CommitStage](entities/CommitStage.md)
 - [CommittedKnowledgeState](entities/CommittedKnowledgeState.md)
@@ -131,6 +132,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DeliveryError](entities/DeliveryError.md)
 - [DependencyNeighborhoodResult](entities/DependencyNeighborhoodResult.md)
 - [DependencyResult](entities/DependencyResult.md)
+- [DeselectedPageEvidence](entities/DeselectedPageEvidence.md)
 - [DiagnosticCoverage](entities/DiagnosticCoverage.md)
 - [DigestSession](entities/DigestSession.md)
 - [Discard](entities/Discard.md)
@@ -244,9 +246,12 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [GeneratedSectionCoverage](entities/GeneratedSectionCoverage.md)
 - [GeneratedSurfacePruneError](entities/GeneratedSurfacePruneError.md)
 - [GeneratedSurfaceTransition](entities/GeneratedSurfaceTransition.md)
+- [GitChangeSide](entities/GitChangeSide.md)
 - [GitCommandResult](entities/GitCommandResult.md)
 - [GitHubWikiTarget](entities/GitHubWikiTarget.md)
 - [GitIgnoreMatcher](entities/GitIgnoreMatcher.md)
+- [GitRangeChange](entities/GitRangeChange.md)
+- [GitRangeSelection](entities/GitRangeSelection.md)
 - [GitResult](entities/GitResult.md)
 - [GitignoreRule](entities/GitignoreRule.md)
 - [GoExtractionRequest](entities/GoExtractionRequest.md)
@@ -262,6 +267,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [GovernanceWriteResult](entities/GovernanceWriteResult.md)
 - [GovernanceWriteStage](entities/GovernanceWriteStage.md)
 - [GraphConcept](entities/GraphConcept.md)
+- [GuardCategory](entities/GuardCategory.md)
+- [GuardInputs](entities/GuardInputs.md)
+- [GuardRefusal](entities/GuardRefusal.md)
 - [HTML](entities/HTML.md)
 - [HashedInputFile](entities/HashedInputFile.md)
 - [HaskellExtractionRequest](entities/HaskellExtractionRequest.md)
@@ -303,6 +311,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ImplementationComparison](entities/ImplementationComparison.md)
 - [ImplementationReport](entities/ImplementationReport.md)
 - [InboundRouteKind](entities/InboundRouteKind.md)
+- [Incomplete](entities/Incomplete.md)
 - [IndexValidationOperation](entities/IndexValidationOperation.md)
 - [IndexValidationProof](entities/IndexValidationProof.md)
 - [InfrastructureResult](entities/InfrastructureResult.md)
@@ -462,6 +471,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ModuleDependencyDiagram](entities/ModuleDependencyDiagram.md)
 - [ModulePageRequest](entities/ModulePageRequest.md)
 - [ModulePathResolver](entities/ModulePathResolver.md)
+- [ModuleRetirementPlan](entities/ModuleRetirementPlan.md)
 - [NativeEvidenceTransaction](entities/NativeEvidenceTransaction.md)
 - [NativeInspectionMaintenance](entities/NativeInspectionMaintenance.md)
 - [NativeInspectionResult](entities/NativeInspectionResult.md)
@@ -592,6 +602,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [RepositoryIdentitySource](entities/RepositoryIdentitySource.md)
 - [RepositoryMetadata](entities/RepositoryMetadata.md)
 - [RepositoryRecord](entities/RepositoryRecord.md)
+- [Request](entities/Request.md)
 - [RequiredKnowledgeErrorDetails](entities/RequiredKnowledgeErrorDetails.md)
 - [RequirementOptions](entities/RequirementOptions.md)
 - [Resolution](entities/Resolution.md)
@@ -687,6 +698,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SyncDiff](entities/SyncDiff.md)
 - [SyncEntryPointAnalysis](entities/SyncEntryPointAnalysis.md)
 - [SyncError](entities/SyncError.md)
+- [SyncGuard](entities/SyncGuard.md)
+- [SyncGuardPlan](entities/SyncGuardPlan.md)
 - [SyncManifest](entities/SyncManifest.md)
 - [SyncManifestError](entities/SyncManifestError.md)
 - [SyncOutcome](entities/SyncOutcome.md)
@@ -825,6 +838,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api_diff_cmd](modules/api_diff_cmd.md) - Compare supplied local OpenAPI exports without invoking target code.
 - [api_types](modules/api_types.md) - Static return contracts for the supported Python API.
 - [behavior_reference](modules/behavior_reference.md) - Versioned reference data derived from the llm-wiki provider's declarations.
+- [bind](modules/bind.md) - Resolve the protected caller's event in disposable, checkout-free Git storage.
 - [bootstrap_recovery](modules/bootstrap_recovery.md) - Recover only journaled first-use output before capturing fresh evidence.
 - [bootstrap_runtime](modules/bootstrap_runtime.md) - `src/llm_wiki_cli/services/bootstrap_runtime.py`
 - [bootstrap_service](modules/bootstrap_service.md) - Typed request/result contract for deterministic wiki bootstrap.
@@ -883,6 +897,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_wiki_input](modules/documentation_wiki_input.md) - Read-only adoption of an existing canonical LLM Wiki.
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
+- [drift_evidence](modules/drift_evidence.md) - Translate static observations into per-rule drift evidence.
 - [drift_report](modules/drift_report.md) - Build and verify deterministic read-only drift reports from supplied evidence.
 - [engine](modules/engine.md) - An engine that runs wiki use cases with no application code.
 - [engine___init__](modules/engine___init__.md) - Embeddable engine: run wiki operations on behalf of a host application.
@@ -1099,6 +1114,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [sync_analysis_cache](modules/sync_analysis_cache.md) - Optional static sync inputs authenticated by the last complete commit.
 - [sync_analysis_storage](modules/sync_analysis_storage.md) - Bounded content-addressed persistence for advisory sync analysis captures.
 - [sync_generated_sections](modules/sync_generated_sections.md) - Source-grounded repairs of retained entity/module generated sections.
+- [sync_guards](modules/sync_guards.md) - Sync planning evidence. A plan confers no authority to write or delete.
 - [sync_manifest](modules/sync_manifest.md) - Persistent sync state with explicit versioned maintenance adoption.
 - [sync_ownership](modules/sync_ownership.md) - Errors raised when a sync cannot keep verified page ownership.
 - [sync_recovery](modules/sync_recovery.md) - Explicit recovery of unchanged new Markdown pages from a rejected sync.
@@ -2017,6 +2033,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 **process**
 
+- [process-bind](flows/process-bind.md) - entry: `main`
 - [process-ci_report](flows/process-ci_report.md) - entry: `main`
 - [process-cli](flows/process-cli.md) - entry: `main`
 - [process-knowledge_maintenance](flows/process-knowledge_maintenance.md) - entry: `main`
@@ -2035,6 +2052,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [github action: action.yml](infrastructure/integrations_wiki-candidate_delivery_action_yml.md) - yaml_format
 - [github action: action.yml](infrastructure/integrations_wiki-impact_action_yml.md) - yaml_format
 - [github action: action.yml](infrastructure/integrations_wiki-integrity_action_yml.md) - yaml_format
+- [github action: action.yml](infrastructure/integrations_wiki-integrity_drift_action_yml.md) - yaml_format
 
 ## Dependency Architecture
 

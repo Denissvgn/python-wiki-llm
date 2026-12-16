@@ -1,6 +1,6 @@
 # _OutcomeRecorder
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:286`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:291`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -19,6 +19,7 @@ _Auto-generated from `_OutcomeRecorder` in `src/llm_wiki_cli/services/sync_runti
 | `result` | `'SyncResult \| None'` | `None` | — |
 | `storage_cleanup` | `dict \| None` | `None` | — |
 | `historical_release` | `dict \| None` | `None` | — |
+| `guard_plan` | `SyncGuardPlan \| None` | `None` | — |
 
 ## Methods
 
@@ -40,7 +41,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `historical_release`, `result`, `status`, `storage_cleanup` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `guard_plan`, `historical_release`, `result`, `status`, `storage_cleanup` |
 
 ### References
 

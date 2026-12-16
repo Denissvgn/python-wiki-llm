@@ -1,6 +1,6 @@
 # _SurfaceInitializationPlan
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1842`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1856`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -58,11 +58,11 @@ flowchart LR
     n4["_build_surface_initialization_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
     n5["_build_sync_graph_observations (src/llm_wiki_cli/services/sync_runtime.py)"]
     n6["_canonical_sync_surface_flow_targets (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_exit_if_large_unforced_surface_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_initialization_flow_entries (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_large_surface_message (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_print_dry_run_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_print_surface_summary (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_initialization_flow_entries (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_large_surface_message (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_print_surface_summary (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_regenerate_api_contracts_page (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_retained_initialization_source_overrides (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -105,10 +105,10 @@ flowchart LR
 | `_build_surface_initialization_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_build_sync_graph_observations` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_canonical_sync_surface_flow_targets` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_exit_if_large_unforced_surface_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_initialization_flow_entries` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_large_surface_message` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_print_dry_run_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_print_surface_summary` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_regenerate_api_contracts_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_retained_initialization_source_overrides` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.
+> References: showing 12 of 18 logical references; 6 omitted by the 12-row generated summary limit.

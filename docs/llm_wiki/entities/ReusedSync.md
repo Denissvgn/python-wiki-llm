@@ -1,6 +1,6 @@
 # _ReusedSync
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1920`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1944`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -17,6 +17,7 @@ _Auto-generated from `_ReusedSync` in `src/llm_wiki_cli/services/sync_runtime.py
 |------|------|---------|-------------|
 | `artifacts` | `KnowledgeCommitResult` | *required* | — |
 | `cache_stats` | `InventoryCacheStats \| None` | *required* | — |
+| `guard_plan` | `SyncGuardPlan` | `SyncGuardPlan((), 0, 0, unchanged=True)` | — |
 
 ## Methods
 
@@ -41,7 +42,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `artifacts`, `cache_stats` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `artifacts`, `cache_stats`, `guard_plan` |
 
 ### References
 

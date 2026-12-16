@@ -2,7 +2,7 @@
 
 **Entry point:** `sync_wiki` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 77 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 78 more
 
 **Complete modules touched:**
 
@@ -72,6 +72,7 @@
 - [sync_analysis_cache](../modules/sync_analysis_cache.md)
 - [sync_analysis_storage](../modules/sync_analysis_storage.md)
 - [sync_generated_sections](../modules/sync_generated_sections.md)
+- [sync_guards](../modules/sync_guards.md)
 - [sync_manifest](../modules/sync_manifest.md)
 - [sync_ownership](../modules/sync_ownership.md)
 - [sync_recovery](../modules/sync_recovery.md)
@@ -103,27 +104,27 @@ sequenceDiagram
     participant p5 as WorkspaceStateError
     participant p6 as recording_errors
     participant p7 as run_request
-    participant p8 as _sync_run_options_from_request
-    participant p9 as _outside_tree
-    participant p10 as ownership_write_refusal
-    participant p11 as maintenance_write_operation
-    participant p12 as run_release
-    participant p13 as _run_sync_options
-    participant p14 as finalize_knowledge_storage
-    participant p15 as _verify_written_wiki
-    participant p16 as _absolute_path
-    participant p17 as _prepare_sync_run
-    participant p18 as build_report
-    participant p19 as cache_options_for
-    participant p20 as wiki_ownership
-    participant p21 as guard_maintenance_owner
-    participant p22 as load_team_config
-    participant p23 as governance_writer_lock
-    participant p24 as capture_committed_knowledge
-    participant p25 as current_branch
-    participant p26 as storage_writer_lock
-    participant p27 as prepare_boundary
-    participant p28 as storage_report
+    participant p8 as _failed_guard_plan
+    participant p9 as _sync_run_options_from_request
+    participant p10 as _outside_tree
+    participant p11 as ownership_write_refusal
+    participant p12 as _record_guard_plan
+    participant p13 as maintenance_write_operation
+    participant p14 as run_release
+    participant p15 as _run_sync_options
+    participant p16 as finalize_knowledge_storage
+    participant p17 as _verify_written_wiki
+    participant p18 as _absolute_path
+    participant p19 as _prepare_sync_run
+    participant p20 as build_report
+    participant p21 as cache_options_for
+    participant p22 as wiki_ownership
+    participant p23 as guard_maintenance_owner
+    participant p24 as load_team_config
+    participant p25 as governance_writer_lock
+    participant p26 as capture_committed_knowledge
+    participant p27 as current_branch
+    participant p28 as storage_writer_lock
     participant p29 as str (src/llm_wiki_cli/api.py:sync_wiki)
     participant p30 as current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)
     p0->>p1: discarding_output
@@ -133,34 +134,34 @@ sequenceDiagram
     p0->>p5: WorkspaceStateError
     p2->>p6: recording_errors
     p2->>p7: run_request
-    p7->>p8: _sync_run_options_from_request
-    p7->>p9: _outside_tree
-    p7->>p10: ownership_write_refusal
-    p7->>p11: maintenance_write_operation
-    p7->>p12: run_release
-    p7->>p13: _run_sync_options
-    p7->>p14: finalize_knowledge_storage
-    p7->>p15: _verify_written_wiki
-    p9->>p16: _absolute_path
-    p13->>p17: _prepare_sync_run
-    p15->>p18: build_report
-    p8->>p19: cache_options_for
-    p10->>p20: wiki_ownership
-    p11->>p21: guard_maintenance_owner
-    p10->>p22: load_team_config
-    p11->>p23: governance_writer_lock
-    p12->>p24: capture_committed_knowledge
-    p10->>p25: current_branch
-    p11->>p26: storage_writer_lock
-    p13->>p27: prepare_boundary
-    p14->>p28: storage_report
+    p2->>p8: _failed_guard_plan
+    p7->>p9: _sync_run_options_from_request
+    p7->>p10: _outside_tree
+    p7->>p11: ownership_write_refusal
+    p7->>p12: _record_guard_plan
+    p7->>p13: maintenance_write_operation
+    p7->>p14: run_release
+    p7->>p15: _run_sync_options
+    p7->>p16: finalize_knowledge_storage
+    p7->>p17: _verify_written_wiki
+    p10->>p18: _absolute_path
+    p15->>p19: _prepare_sync_run
+    p17->>p20: build_report
+    p9->>p21: cache_options_for
+    p11->>p22: wiki_ownership
+    p13->>p23: guard_maintenance_owner
+    p11->>p24: load_team_config
+    p13->>p25: governance_writer_lock
+    p14->>p26: capture_committed_knowledge
+    p11->>p27: current_branch
+    p13->>p28: storage_writer_lock
     p0-->>p29: str (src/llm_wiki_cli/api.py:sync_wiki)(exc)
     p1-->>p30: current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)(stdout=_Discard(...), stderr=_Discard(...))
 ```
 
-> Call sequence diagram shows 30 of 2629 interactions; 2599 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2748 interactions; 2718 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 702 (701 omitted); unresolved 1 of 712 (711 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 734 (733 omitted); unresolved 1 of 730 (729 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -170,11 +171,11 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/host.py:using_host` | 4 | - | external | 2 |
 | `src/llm_wiki_engine/host.py:using_host` | 4 | - | unresolved | 2 |
 | `src/llm_wiki_engine/host.py:current_host` | 10 | - | unresolved | 1 |
-| `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | external | 6 |
-| `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | [src/llm_wiki_cli/services/sync_runtime.py](../modules/sync_runtime.md) | internal | 3 |
+| `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | external | 7 |
+| `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | [src/llm_wiki_cli/services/sync_runtime.py](../modules/sync_runtime.md) | internal | 6 |
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | unresolved | 4 |
 | `src/llm_wiki_engine/host.py:recording_errors` | 19 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 3 |
-> Omission summary shows 8 of 715 groups; 707 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 734 groups; 726 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -187,9 +188,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1216; effect analysis evaluated: 866, partial: 62, unavailable: 288. Counts include steps omitted from the displayed trace.
+Source steps: 1285; effect analysis evaluated: 892, partial: 64, unavailable: 329. Counts include steps omitted from the displayed trace.
 
-Collector observations for 928 source steps with known totals: observed: 6095, emitted: 5727, omitted: 368. Unavailable totals are excluded.
+Collector observations for 956 source steps with known totals: observed: 6335, emitted: 5956, omitted: 379. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

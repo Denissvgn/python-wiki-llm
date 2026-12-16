@@ -815,6 +815,320 @@
         "exit_code": 0,
         "decision_digest": "sha256:d02d9ded7ef337e775c348394a6f8f407e8b28784a19b0d32eb3db3a609e40b5"
       }
+    },
+    {
+      "name": "complete-trace-clipped-display",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "flow": {
+            "version": "1",
+            "required": true,
+            "collectors": [
+              {
+                "origin": "calls",
+                "source": "head/api-root",
+                "limit": {
+                  "requested": 9,
+                  "effective": 6
+                },
+                "applicable": true
+              },
+              {
+                "origin": "effects",
+                "source": "head/root/boundary_effects",
+                "limit": {
+                  "requested": 16,
+                  "effective": 8
+                },
+                "applicable": true
+              }
+            ]
+          }
+        },
+        "coverage": [
+          {
+            "rule": "flow",
+            "origin": "calls",
+            "source": "head/api-root",
+            "status": "complete",
+            "observed": 41,
+            "emitted": 41,
+            "omitted": 0,
+            "unknown": false,
+            "limit": {
+              "requested": 9,
+              "effective": 6
+            },
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          },
+          {
+            "rule": "flow",
+            "origin": "effects",
+            "source": "head/root/boundary_effects",
+            "status": "complete",
+            "observed": 1,
+            "emitted": 1,
+            "omitted": 0,
+            "unknown": false,
+            "limit": {
+              "requested": 16,
+              "effective": 8
+            },
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:46701bcf9954e39993446f811e1c069a0db22fd27289967aa6772a9eb4673a97",
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {
+          "steps": {
+            "observed": 41,
+            "emitted": 12,
+            "omitted": 29,
+            "requested": 48,
+            "limit": 12
+          },
+          "diagram": {
+            "observed": 40,
+            "emitted": 30,
+            "omitted": 10,
+            "requested": 30,
+            "limit": 30
+          }
+        },
+        "runtime": {}
+      }
+    },
+    {
+      "name": "missing-effect-response",
+      "valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "flow": {
+            "version": "1",
+            "required": true,
+            "collectors": [
+              {
+                "origin": "calls",
+                "source": "head/api-root",
+                "limit": {
+                  "requested": 9,
+                  "effective": 6
+                },
+                "applicable": true
+              },
+              {
+                "origin": "effects",
+                "source": "head/root/boundary_effects",
+                "limit": {
+                  "requested": 16,
+                  "effective": 8
+                },
+                "applicable": true
+              }
+            ]
+          }
+        },
+        "coverage": [
+          {
+            "rule": "flow",
+            "origin": "calls",
+            "source": "head/api-root",
+            "status": "complete",
+            "observed": 41,
+            "emitted": 41,
+            "omitted": 0,
+            "unknown": false,
+            "limit": {
+              "requested": 9,
+              "effective": 6
+            },
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          },
+          {
+            "rule": "flow",
+            "origin": "effects",
+            "source": "head/root/boundary_effects",
+            "status": "unavailable",
+            "observed": null,
+            "emitted": 0,
+            "omitted": null,
+            "unknown": true,
+            "limit": {
+              "requested": 16,
+              "effective": 8
+            },
+            "reason": "Missing collector response",
+            "recovery": "Repeat collection for this source",
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "decision": "incomplete",
+        "exit_code": 2,
+        "decision_digest": "sha256:3ed5e3fb6663c63901dfc0fd2c4e837ab801566c794acd92c31b9713e0eaeed4",
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {
+          "steps": {
+            "observed": 41,
+            "emitted": 12,
+            "omitted": 29,
+            "requested": 48,
+            "limit": 12
+          },
+          "diagram": {
+            "observed": 40,
+            "emitted": 30,
+            "omitted": 10,
+            "requested": 30,
+            "limit": 30
+          }
+        },
+        "runtime": {}
+      }
+    },
+    {
+      "name": "missing-effect-marked-clean",
+      "valid": false,
+      "schema_valid": true,
+      "document": {
+        "schema_version": "llm-wiki-drift/v1",
+        "comparison": {
+          "mode": "range",
+          "base_sha": "1111111111111111111111111111111111111111",
+          "head_sha": "2222222222222222222222222222222222222222",
+          "source_root": "src",
+          "wiki_root": "wiki",
+          "baseline": "verified",
+          "scope_digest": "sha256:447a7dfe2e04d9334ab5a988378a8b872f8b02fd7ed2eeca55deb662c7741ca5",
+          "policy_digest": "sha256:7498dcfeab7a48bd007f405f1dd04c9b659f3f5990636f5b0ba8b4b7a924a586",
+          "provider": "agent-wiki-cli@6.4.0",
+          "helpers": {
+            "python": "sha256:225fcd6ba9576bf6b1614ddb889c36eec6226d74ec7d2f7851eb55e918f1e6f0"
+          }
+        },
+        "rules": {
+          "flow": {
+            "version": "1",
+            "required": true,
+            "collectors": [
+              {
+                "origin": "calls",
+                "source": "head/api-root",
+                "limit": {
+                  "requested": 9,
+                  "effective": 6
+                },
+                "applicable": true
+              },
+              {
+                "origin": "effects",
+                "source": "head/root/boundary_effects",
+                "limit": {
+                  "requested": 16,
+                  "effective": 8
+                },
+                "applicable": true
+              }
+            ]
+          }
+        },
+        "coverage": [
+          {
+            "rule": "flow",
+            "origin": "calls",
+            "source": "head/api-root",
+            "status": "complete",
+            "observed": 41,
+            "emitted": 41,
+            "omitted": 0,
+            "unknown": false,
+            "limit": {
+              "requested": 9,
+              "effective": 6
+            },
+            "reason": null,
+            "recovery": null,
+            "continuation": null
+          }
+        ],
+        "findings": [],
+        "limitations": [],
+        "decision": "clean",
+        "exit_code": 0,
+        "decision_digest": "sha256:756677372e344d5cbbcaf736c9e92cb9d8b9c79b2c1ebea04fe01fc98e042092",
+        "fallbacks": [],
+        "writer": {
+          "disposition": "not-evaluated",
+          "reasons": []
+        },
+        "display": {
+          "steps": {
+            "observed": 41,
+            "emitted": 12,
+            "omitted": 29,
+            "requested": 48,
+            "limit": 12
+          },
+          "diagram": {
+            "observed": 40,
+            "emitted": 30,
+            "omitted": 10,
+            "requested": 30,
+            "limit": 30
+          }
+        },
+        "runtime": {}
+      }
     }
   ]
 }

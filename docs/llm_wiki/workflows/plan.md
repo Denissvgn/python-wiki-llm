@@ -18,9 +18,8 @@
 8. `source_snapshot.confirmed_missing_source_paths`
 9. `knowledge_storage_io.StorageReadSession`
 10. `host.emit`
-11. `canonical_json.sha256_digest`
-12. `host.emit`
-13. `canonical_json.sha256_digest`
+11. `host.emit`
+12. `canonical_json.sha256_digest`
 
 ## Touches
 

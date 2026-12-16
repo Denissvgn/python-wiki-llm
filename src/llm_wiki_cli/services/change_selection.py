@@ -5,8 +5,13 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Mapping
 
 from llm_wiki_engine.context_request_format import (  # re-exported: format checks live there
@@ -14,12 +19,281 @@ from llm_wiki_engine.context_request_format import (  # re-exported: format chec
     validate_changes as validate_changes,
 )
 from llm_wiki_engine.host import current_host
+from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH
+from llm_wiki_engine.validation import require_portable_relative_path
 from .bootstrap_runtime import (
     build_entity_occurrence_page_map,
     build_entity_page_map,
     build_module_page_map,
 )
 from .extraction_service import _git_name_status_paths, _partition_snapshot_git_changes
+
+
+_COMMIT_ENDPOINT = re.compile(
+    r"([^\s~^:?*\\\[\x00-\x1f\x7f]+)(?:[~^][0-9]*|\^\{(?:commit)?\})*"
+)
+_GIT_OID = re.compile(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+_DIFF_HEADER = re.compile(
+    rb":(000000|100644|100755|120000|160000) (000000|100644|100755|120000|160000)"
+    rb" ([0-9a-f]+) ([0-9a-f]+) (A|D|M|T|R100)"
+)
+_AMBIGUOUS_REF_WARNING = re.compile(rb"warning: refname '.+' is ambiguous\.")
+_DEPRECATED_FSYNC_WARNING = b"warning: core.fsyncObjectFiles is deprecated; use core.fsync instead"
+# Git's HFS name comparison skips these code points when checking for .git.
+_HFS_IGNORABLE = str.maketrans(
+    "", "", "\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+    "\u206a\u206b\u206c\u206d\u206e\u206f\ufeff",
+)
+_UNSAFE_DIFF_PATH = "Git range contains an unsafe repository-relative path"
+
+
+@dataclass(frozen=True)
+class GitChangeSide:
+    """One endpoint entry, with its exact Git and source-relative paths."""
+
+    path: str
+    source_path: str | None
+    mode: str
+    object_id: str
+    selection_control: bool
+
+
+@dataclass(frozen=True)
+class GitRangeChange:
+    status: str
+    before: GitChangeSide | None
+    after: GitChangeSide | None
+
+
+@dataclass(frozen=True)
+class GitRangeSelection:
+    base_sha: str
+    head_sha: str
+    source_root: str
+    changes: tuple[GitRangeChange, ...]
+
+    @property
+    def selection_boundary_changed(self) -> bool:
+        return any(
+            side.selection_control
+            for change in self.changes
+            for side in (change.before, change.after)
+            if side is not None
+        )
+
+
+def parse_diff_range(diff: str) -> tuple[str, str]:
+    """Parse BASE..HEAD with two explicit single-commit expressions."""
+    parts = diff.split("..") if isinstance(diff, str) else []
+    if len(parts) != 2:
+        raise ValueError("--diff requires an explicit BASE..HEAD Git commit range")
+    base, head = parts
+    for endpoint in (base, head):
+        match = _COMMIT_ENDPOINT.fullmatch(endpoint)
+        name = match[1] if match else ""
+        if (
+            not name
+            or name.startswith("-")
+            or name.endswith(".")
+            or "@{" in name
+            or any(
+                not part or part.startswith(".") or part.endswith(".lock")
+                for part in name.split("/")
+            )
+        ):
+            raise ValueError("--diff requires two explicit Git commit endpoints")
+    return base, head
+
+
+def _range_git(repository: str | Path, *arguments: str, error: str) -> bytes:
+    host = current_host()
+    environment = {
+        key: value for key, value in host.environ.items()
+        if not key.upper().startswith("GIT_")
+    }
+    environment.update(
+        GIT_ALLOW_PROTOCOL="",
+        GIT_ATTR_NOSYSTEM="1",
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_NO_LAZY_FETCH="1",
+        GIT_OPTIONAL_LOCKS="0",
+        GIT_TERMINAL_PROMPT="0",
+        LC_ALL="C",
+    )
+    # Apple Git otherwise probes DARWIN_USER_TEMP_DIR and can warn even on
+    # read-only commands in a stripped or sandboxed environment.
+    if sys.platform == "darwin" and not environment.get("TMPDIR") and os.path.isdir("/tmp"):
+        environment["TMPDIR"] = "/tmp"
+    try:
+        result = host.run(
+            [
+                "git", "--no-pager", "--no-replace-objects",
+                "-c", "core.fsmonitor=false",
+                "-c", f"core.hooksPath={os.devnull}",
+                "-c", "core.warnAmbiguousRefs=true",
+                *arguments,
+            ],
+            cwd=repository,
+            env=environment,
+            input=b"",
+            capture_output=True,
+            check=True,
+            timeout=30,
+        )
+    except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
+        raise ValueError(error) from exc
+    # This legacy fsync option cannot affect object writes in read-only commands.
+    diagnostics = set(result.stderr.splitlines()) - {_DEPRECATED_FSYNC_WARNING}
+    if diagnostics:
+        if (
+            arguments[0] == "rev-parse"
+            and len(diagnostics) == 1
+            and _AMBIGUOUS_REF_WARNING.fullmatch(next(iter(diagnostics)))
+        ):
+            raise ValueError(error)
+        raise ValueError("Git reported an unexpected diagnostic while reading the local --diff range")
+    return result.stdout
+
+
+def _resolve_endpoint(repository: str | Path, endpoint: str, role: str) -> str:
+    error = f"Could not resolve the {role} --diff endpoint to an unambiguous local commit"
+    raw = _range_git(
+        repository, "rev-parse", "--verify", "--end-of-options",
+        f"{endpoint}^{{commit}}", error=error,
+    )
+    oid = raw.removesuffix(b"\n").removesuffix(b"\r")
+    if not _GIT_OID.fullmatch(oid) or not oid.strip(b"0"):
+        raise ValueError(error)
+    return oid.decode("ascii")
+
+
+def _portable_diff_path(path: str) -> str:
+    try:
+        return require_portable_relative_path(path)
+    except ValueError:
+        raise ValueError(_UNSAFE_DIFF_PATH) from None
+
+
+def _safe_diff_path(path: str) -> str:
+    if not isinstance(path, str) or any(
+        part.casefold() == "git~1" or part.translate(_HFS_IGNORABLE).casefold() == ".git"
+        for part in path.split("/")
+    ):
+        raise ValueError(_UNSAFE_DIFF_PATH)
+    return _portable_diff_path(path)
+
+
+def _change_side(
+    path: str, mode: bytes, oid: bytes, source_root: str, controls: frozenset[str],
+) -> GitChangeSide:
+    if source_root == ".":
+        source_path = path
+    elif path == source_root:
+        source_path = "."
+    elif path.startswith(source_root + "/"):
+        source_path = path[len(source_root) + 1 :]
+    else:
+        source_path = None
+    return GitChangeSide(
+        path=path,
+        source_path=source_path,
+        mode=mode.decode("ascii"),
+        object_id=oid.decode("ascii"),
+        selection_control=path in controls or path.rsplit("/", 1)[-1] == ".gitignore",
+    )
+
+
+def _parse_diff_changes(
+    output: bytes, oid_length: int, source_root: str, controls: frozenset[str],
+) -> tuple[GitRangeChange, ...]:
+    if not output:
+        return ()
+    error = ValueError("Could not read complete Git endpoint changes")
+    if not output.endswith(b"\0"):
+        raise error
+    records = iter(output[:-1].split(b"\0"))
+    changes = []
+    try:
+        for header in records:
+            match = _DIFF_HEADER.fullmatch(header)
+            if not match:
+                raise error
+            old_mode, new_mode, old_oid, new_oid, raw_status = match.groups()
+            status = chr(raw_status[0])
+            added, deleted = status == "A", status == "D"
+            if (
+                len(old_oid) != oid_length
+                or len(new_oid) != oid_length
+                or (old_mode == b"000000") != added
+                or (new_mode == b"000000") != deleted
+                or (not old_oid.strip(b"0")) != added
+                or (not new_oid.strip(b"0")) != deleted
+            ):
+                raise error
+            old_path = _safe_diff_path(next(records).decode("utf-8"))
+            new_path = (
+                _safe_diff_path(next(records).decode("utf-8")) if status == "R" else old_path
+            )
+            changes.append(
+                GitRangeChange(
+                    status,
+                    None if added else _change_side(
+                        old_path, old_mode, old_oid, source_root, controls,
+                    ),
+                    None if deleted else _change_side(
+                        new_path, new_mode, new_oid, source_root, controls,
+                    ),
+                )
+            )
+    except StopIteration:
+        raise error from None
+    except UnicodeDecodeError:
+        raise ValueError("Git range contains a path that is not valid UTF-8") from None
+    return tuple(sorted(changes, key=lambda change: (
+        change.before.path if change.before else "",
+        change.after.path if change.after else "",
+        change.status,
+    )))
+
+
+def select_diff_range(
+    repository: str | Path,
+    diff: str,
+    *,
+    source_root: str = ".",
+    selection_controls: Iterable[str] = (),
+) -> GitRangeSelection:
+    """Compare two pinned trees and retain repository paths outside the source root.
+
+    Source scope is a repository-relative path and may be absent from either
+    commit. A change to an entry at that exact path uses "." as its source path.
+    Explicit selection controls are repository-relative paths.
+    """
+    base, head = parse_diff_range(diff)
+    if source_root != ".":
+        source_root = _safe_diff_path(source_root)
+    controls = {_safe_diff_path(path) for path in selection_controls}
+    controls.add(SOURCE_SELECTION_PATH)
+    if source_root != ".":
+        controls.add(f"{source_root}/{SOURCE_SELECTION_PATH}")
+    base_sha = _resolve_endpoint(repository, base, "base")
+    head_sha = _resolve_endpoint(repository, head, "head")
+    if len(base_sha) != len(head_sha):
+        raise ValueError("--diff endpoints use different Git object formats")
+
+    # Exact content matches identify renames without Git's attribute-dependent
+    # similarity heuristics. Edited moves are still visible as deletes and adds.
+    raw = _range_git(
+        repository, "diff-tree", "-r", "--raw", "-z", "--no-commit-id", "--no-abbrev",
+        "--no-relative", "--no-ext-diff", "--no-textconv", "--find-renames=100%",
+        "--ignore-submodules=none", "--no-color", f"-O{os.devnull}", base_sha, head_sha, "--",
+        error="Could not compare the two local Git endpoint trees",
+    )
+    return GitRangeSelection(
+        base_sha, head_sha, source_root,
+        _parse_diff_changes(raw, len(base_sha), source_root, frozenset(controls)),
+    )
 
 
 def changes_from_args(args) -> dict | None:

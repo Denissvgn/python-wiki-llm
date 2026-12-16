@@ -1,6 +1,6 @@
 # SyncAborted
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:271`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:272`
 **Kind:** Class
 **Bases:** `SystemExit`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -29,16 +29,15 @@ did when the command exited; :func:`execute_sync` turns it into
 flowchart LR
     n0["SyncAborted (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1["SystemExit"]
-    n2["SyncRequestAborted (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n3["_exit_if_large_unforced_diff (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["_exit_if_large_unforced_surface_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_extract_current_inventory (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["_load_or_seed_manifest (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_run_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_run_sync_options (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_simulate_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_verify_written_wiki (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n2["_GuardRefusal (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n3["SyncRequestAborted (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n4["_extract_current_inventory (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["_load_or_seed_manifest (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n6["_run_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_run_sync_options (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_simulate_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_verify_written_wiki (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -49,7 +48,6 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
-    n11 --> n0
     click n0 "../modules/sync_runtime.md"
     click n2 "../modules/sync_runtime.md"
     click n3 "../modules/sync_runtime.md"
@@ -60,7 +58,6 @@ flowchart LR
     click n8 "../modules/sync_runtime.md"
     click n9 "../modules/sync_runtime.md"
     click n10 "../modules/sync_runtime.md"
-    click n11 "../modules/sync_runtime.md"
 ```
 
 ### Summary
@@ -74,14 +71,13 @@ flowchart LR
 | Kind | Entity | Module |
 |---|---|---|
 | Base | `SystemExit` | — |
+| Subclass | `_GuardRefusal` | [sync_runtime](../modules/sync_runtime.md) |
 | Subclass | `SyncRequestAborted` | [sync_runtime](../modules/sync_runtime.md) |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_exit_if_large_unforced_diff` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
-| `_exit_if_large_unforced_surface_plan` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_extract_current_inventory` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_load_or_seed_manifest` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_run_prepared_sync` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |

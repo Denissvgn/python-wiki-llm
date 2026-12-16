@@ -1,6 +1,6 @@
 # SyncRequest
 
-**Location:** `src/llm_wiki_cli/services/sync_service.py:23`
+**Location:** `src/llm_wiki_cli/services/sync_service.py:24`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_service](../modules/sync_service.md)

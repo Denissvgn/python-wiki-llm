@@ -1,6 +1,6 @@
 # SyncError
 
-**Location:** `src/llm_wiki_cli/services/sync_service.py:86`
+**Location:** `src/llm_wiki_cli/services/sync_service.py:89`
 **Kind:** Class
 **Bases:** `Exception`
 **Module:** [sync_service](../modules/sync_service.md)
@@ -17,7 +17,7 @@ Sync stopped; ``exit_code`` is the status the CLI would exit with.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(message: str, *, exit_code: int) -> None` | — | — |
+| `__init__` | `(message: str, *, exit_code: int, guard_plan: SyncGuardPlan \| None = None) -> None` | — | — |
 
 ## Relationships
 

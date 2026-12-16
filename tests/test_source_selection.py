@@ -1388,6 +1388,7 @@ def test_committed_profile_freezes_intended_product_census():
         "integrations/wiki-candidate/prepare.py",
         "integrations/wiki-candidate/provider.py",
         "integrations/wiki-candidate/run.py",
+        "integrations/wiki-integrity/drift/bind.py",
     }
     assert set(snapshot.language_paths("python")) == expected_python
     assert {
@@ -1446,6 +1447,7 @@ def test_committed_profile_freezes_intended_product_census():
         "integrations/wiki-candidate/delivery/action.yml",
         "integrations/wiki-impact/action.yml",
         "integrations/wiki-integrity/action.yml",
+        "integrations/wiki-integrity/drift/action.yml",
     ]
     assert all(not path.startswith("tests/") for path in snapshot.all_source_paths)
     assert all(not path.startswith("release/") for path in snapshot.all_source_paths)

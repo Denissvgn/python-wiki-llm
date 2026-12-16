@@ -1,6 +1,6 @@
 # SyncStatus
 
-**Location:** `src/llm_wiki_cli/services/sync_service.py:19`
+**Location:** `src/llm_wiki_cli/services/sync_service.py:20`
 **Kind:** Type alias
 **Bases:** —
 **Module:** [sync_service](../modules/sync_service.md)

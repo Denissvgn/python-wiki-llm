@@ -95,4 +95,4 @@ flowchart LR
 | `storage_usage` | call | [storage_usage](../modules/storage_usage.md) | 4 |
 | `sync_analysis_cache` | import | [sync_analysis_cache](../modules/sync_analysis_cache.md) | — |
 
-> References: showing 12 of 107 logical references; 95 omitted by the 12-row generated summary limit.
+> References: showing 12 of 108 logical references; 96 omitted by the 12-row generated summary limit.

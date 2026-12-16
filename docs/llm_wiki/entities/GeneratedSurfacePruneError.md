@@ -1,6 +1,6 @@
 # GeneratedSurfacePruneError
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:345`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:351`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -24,23 +24,20 @@ A stale generated page cannot be removed without explicit authority.
 flowchart LR
     n0["GeneratedSurfacePruneError (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1["ValueError"]
-    n2["_enforce_sync_write_safety (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n3["_generated_surface_pages_without_index (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["_planned_generated_surface_prune (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_regenerate_flow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["_regenerate_workflow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n2["_generated_surface_pages_without_index (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n3["_planned_generated_surface_prune (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n4["_regenerate_flow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["_regenerate_workflow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
-    n6 --> n0
     click n0 "../modules/sync_runtime.md"
     click n2 "../modules/sync_runtime.md"
     click n3 "../modules/sync_runtime.md"
     click n4 "../modules/sync_runtime.md"
     click n5 "../modules/sync_runtime.md"
-    click n6 "../modules/sync_runtime.md"
 ```
 
 ### Summary
@@ -59,7 +56,6 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_enforce_sync_write_safety` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_generated_surface_pages_without_index` | call | [sync_runtime](../modules/sync_runtime.md) | 3 |
 | `_planned_generated_surface_prune` | call | [sync_runtime](../modules/sync_runtime.md) | 10 |
 | `_regenerate_flow_pages` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |

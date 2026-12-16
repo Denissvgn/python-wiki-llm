@@ -1,8 +1,8 @@
 # _PreparedSyncRun
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1886`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1921`
 **Kind:** Class
-**Bases:** —
+**Bases:** `_GuardInputs`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
 
 **Decorators:** `@dataclass(frozen=True)`
@@ -37,33 +37,22 @@ validated against the complete prior snapshot before publication.
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
-| `manifest` | `'SyncManifest'` | *required* | — |
-| `seed_manifest` | `bool` | *required* | — |
-| `repair_only` | `bool` | *required* | — |
 | `inventory_result` | `InventoryResult` | *required* | — |
-| `source_snapshot` | `SourceSnapshot` | *required* | — |
 | `inventory` | `dict` | *required* | — |
 | `page_maps` | `_SyncPageMaps` | *required* | — |
 | `diff` | `'SyncDiff'` | *required* | — |
-| `application_diff` | `'SyncDiff'` | *required* | — |
-| `surface_plan` | `_SurfaceInitializationPlan` | *required* | — |
 | `repository_evidence` | `RepositoryEvidence` | *required* | — |
 | `graph_observations` | `_RuntimeGraphObservations` | *required* | — |
-| `infrastructure_plan` | `InfrastructureSyncPlan` | *required* | — |
-| `source_selection_prune` | `SourceSelectionPruneResult` | *required* | — |
 | `runtime_provenance_changed` | `bool` | *required* | — |
-| `generator_refresh_required` | `bool` | *required* | — |
-| `runtime_basis_refresh` | `bool` | *required* | — |
 | `log_missing` | `bool` | *required* | — |
+| `guard_plan` | `SyncGuardPlan \| None` | `None` | — |
 | `prior_generator_version` | `str \| None` | `None` | — |
 | `evidence_refresh_sources` | `tuple[str, ...]` | `()` | — |
-| `committed_state` | `CommittedKnowledgeState \| None` | `None` | — |
 | `reuse_observations_hash` | `str \| None` | `None` | — |
 | `entrypoint_analysis` | `_SyncEntryPointAnalysis \| None` | `None` | — |
 | `contracts` | `dict \| None` | `None` | — |
 | `analysis_reused` | `bool` | `False` | — |
 | `analysis_input_key` | `dict \| None` | `None` | — |
-| `page_transitions` | `PageTransitionPlan \| None` | `None` | — |
 | `transition_execution` | `PageTransitionExecution \| None` | `None` | — |
 | `repair_boundary` | `ScopedRepairBoundary \| None` | `None` | — |
 | `planned_record_ids` | `dict[str, str]` | `field(default_factory=dict, compare=False, repr=False)` | — |
@@ -78,18 +67,19 @@ validated against the complete prior snapshot before publication.
 ```mermaid
 flowchart LR
     n0["_PreparedSyncRun (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n1["_applied_sync_has_changes (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n2["_apply_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n3["_enforce_sync_write_safety (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["_finalize_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_preflight_on_staged_copy (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["_prepare_sync_run (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_print_selection_prune_summary (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_run_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_run_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_selection_pruning_has_changes (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_simulate_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n1 --> n0
+    n1["_GuardInputs (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n2["_applied_sync_has_changes (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n3["_apply_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n4["_enforce_sync_write_safety (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["_finalize_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n6["_preflight_on_staged_copy (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_prepare_sync_run (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_print_dry_run_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_print_selection_prune_summary (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_run_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_run_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n12["_selection_pruning_has_changes (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n0 --> n1
     n2 --> n0
     n3 --> n0
     n4 --> n0
@@ -100,6 +90,7 @@ flowchart LR
     n9 --> n0
     n10 --> n0
     n11 --> n0
+    n12 --> n0
     click n0 "../modules/sync_runtime.md"
     click n1 "../modules/sync_runtime.md"
     click n2 "../modules/sync_runtime.md"
@@ -112,13 +103,20 @@ flowchart LR
     click n9 "../modules/sync_runtime.md"
     click n10 "../modules/sync_runtime.md"
     click n11 "../modules/sync_runtime.md"
+    click n12 "../modules/sync_runtime.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `analysis_input_key`, `analysis_reused`, `application_diff`, `committed_state`, `contracts`, `diff`, `entrypoint_analysis`, `evidence_refresh_sources`, `generator_refresh_required`, `graph_observations`, `infrastructure_plan`, `inventory` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `analysis_input_key`, `analysis_reused`, `contracts`, `diff`, `entrypoint_analysis`, `evidence_refresh_sources`, `graph_observations`, `guard_plan`, `inventory`, `inventory_result`, `log_missing`, `page_maps` |
+
+### Structure
+
+| Kind | Entity | Module |
+|---|---|---|
+| Base | `_GuardInputs` | [sync_runtime](../modules/sync_runtime.md) |
 
 ### References
 
@@ -131,8 +129,10 @@ flowchart LR
 | `_preflight_on_staged_copy` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_prepare_sync_run` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_print_dry_run_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_print_selection_prune_summary` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_run_prepared_sync` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_run_sync_dry_run` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_selection_pruning_has_changes` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_simulate_sync_dry_run` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+
+> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.

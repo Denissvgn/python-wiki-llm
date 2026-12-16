@@ -28,44 +28,48 @@ flowchart LR
     n0["src/llm_wiki_cli/services/bootstrap_runtime.py"]
     n1["src/llm_wiki_cli/services/data_flow.py"]
     n2["src/llm_wiki_cli/services/documentation_native.py"]
-    n3["src/llm_wiki_cli/services/extraction_service.py"]
-    n4["src/llm_wiki_cli/services/flow_followup.py"]
-    n5["src/llm_wiki_cli/services/lint_service.py"]
-    n6["src/llm_wiki_cli/services/python_observations.py"]
-    n7["src/llm_wiki_cli/services/sync_runtime.py"]
-    n8["src/llm_wiki_engine/validation.py"]
+    n3["src/llm_wiki_cli/services/drift_evidence.py"]
+    n4["src/llm_wiki_cli/services/extraction_service.py"]
+    n5["src/llm_wiki_cli/services/flow_followup.py"]
+    n6["src/llm_wiki_cli/services/lint_service.py"]
+    n7["src/llm_wiki_cli/services/python_observations.py"]
+    n8["src/llm_wiki_cli/services/sync_runtime.py"]
+    n9["src/llm_wiki_engine/validation.py"]
     n0 --> n1
-    n0 --> n3
-    n0 --> n8
-    n1 --> n8
+    n0 --> n4
+    n0 --> n9
+    n1 --> n9
     n2 --> n0
     n2 --> n1
-    n2 --> n3
-    n2 --> n8
+    n2 --> n4
+    n2 --> n9
     n3 --> n1
-    n3 --> n6
+    n3 --> n7
     n4 --> n1
-    n4 --> n8
-    n5 --> n0
+    n4 --> n7
     n5 --> n1
-    n5 --> n3
-    n5 --> n4
-    n5 --> n8
+    n5 --> n9
+    n6 --> n0
     n6 --> n1
-    n7 --> n0
+    n6 --> n4
+    n6 --> n5
+    n6 --> n9
     n7 --> n1
-    n7 --> n3
-    n7 --> n5
-    n7 --> n8
+    n8 --> n0
+    n8 --> n1
+    n8 --> n4
+    n8 --> n6
+    n8 --> n9
     click n0 "../modules/bootstrap_runtime.md"
     click n1 "../modules/data_flow.md"
     click n2 "../modules/documentation_native.md"
-    click n3 "../modules/extraction_service.md"
-    click n4 "../modules/flow_followup.md"
-    click n5 "../modules/lint_service.md"
-    click n6 "../modules/python_observations.md"
-    click n7 "../modules/sync_runtime.md"
-    click n8 "../modules/validation.md"
+    click n3 "../modules/drift_evidence.md"
+    click n4 "../modules/extraction_service.md"
+    click n5 "../modules/flow_followup.md"
+    click n6 "../modules/lint_service.md"
+    click n7 "../modules/python_observations.md"
+    click n8 "../modules/sync_runtime.md"
+    click n9 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -74,6 +78,7 @@ flowchart LR
 |---|---|
 | Inbound | [bootstrap_runtime](../modules/bootstrap_runtime.md) |
 | Inbound | [documentation_native](../modules/documentation_native.md) |
+| Inbound | [drift_evidence](../modules/drift_evidence.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Inbound | [flow_followup](../modules/flow_followup.md) |
 | Inbound | [lint_service](../modules/lint_service.md) |
@@ -85,7 +90,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [DataFlowAnalysisContext](../entities/DataFlowAnalysisContext.md) | 165 | — | Precomputed indexes shared by all data-flow analyses in one run. |
+| [DataFlowAnalysisContext](../entities/DataFlowAnalysisContext.md) | 169 | — | Precomputed indexes shared by all data-flow analyses in one run. |
 
 ## Functions
 
@@ -96,6 +101,7 @@ flowchart LR
 | `_callable_index` | `(inventory: dict) -> dict[tuple[str \| None, str \| None], dict]` | — | — |
 | `_incoming_edge_queues` | `(edges: list[dict]) -> dict[tuple, tuple[dict, ...]]` | — | — |
 | `_coverage_count` | `(value: object, field_name: str) -> int` | — | — |
+| `_effect_counts` | `(raw_record: object, kind_field: str) -> dict` | — | — |
 | `_data_effect_coverage_index` | `(observations: Mapping \| None) -> dict[tuple[str, str], dict[str, dict]] \| None` | — | — |
 | `build_data_flow_context` | `(inventory: dict, edges: list[dict], *, data_effect_observations: Mapping \| None = None, include_detailed: bool = False) -> DataFlowAnalysisContext` | — | Build reusable indexes for analyzing one or more user flows. |
 | `_effect_list` | `(effects: dict, key: str) -> list[dict]` | — | — |

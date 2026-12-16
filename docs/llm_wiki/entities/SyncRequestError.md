@@ -1,6 +1,6 @@
 # SyncRequestError
 
-**Location:** `src/llm_wiki_cli/services/sync_service.py:94`
+**Location:** `src/llm_wiki_cli/services/sync_service.py:98`
 **Kind:** Class
 **Bases:** `SyncError`
 **Module:** [sync_service](../modules/sync_service.md)
