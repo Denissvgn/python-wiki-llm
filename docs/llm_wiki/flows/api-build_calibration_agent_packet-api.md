@@ -63,9 +63,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_calibration_agent_packet | _call_calibration_controller | 4354 | `_call_calibration_controller('build_calibration_agent_packet', root, role=role)` |
-| _call_calibration_controller | <dynamic> | 4300 | `<dynamic>(..., **=kwargs)` |
-| _call_calibration_controller | getattr | 4300 | `getattr(controller, name)` |
+| build_calibration_agent_packet | _call_calibration_controller | 4184 | `_call_calibration_controller('build_calibration_agent_packet', root, role=role)` |
+| _call_calibration_controller | <dynamic> | 4130 | `<dynamic>(..., **=kwargs)` |
+| _call_calibration_controller | getattr | 4130 | `getattr(controller, name)` |
 
 ### Boundary effects
 
@@ -75,8 +75,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_call_calibration_controller` | `<dynamic>` | 4300 |
-| external_call | `_call_calibration_controller` | `getattr` | 4300 |
+| unresolved_call | `_call_calibration_controller` | `<dynamic>` | 4130 |
+| external_call | `_call_calibration_controller` | `getattr` | 4130 |
 
 ## Behavior
 

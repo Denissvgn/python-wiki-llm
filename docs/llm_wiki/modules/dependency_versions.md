@@ -34,21 +34,25 @@ observation, retaining repository scope and ecosystem semantics.
 flowchart LR
     n0["src/llm_wiki_cli/services/dependencies.py"]
     n1["src/llm_wiki_cli/services/dependency_versions.py"]
-    n2["src/llm_wiki_cli/services/source_snapshot.py"]
-    n3["src/llm_wiki_engine/contracts.py"]
-    n4["src/llm_wiki_engine/path_policy.py"]
+    n2["src/llm_wiki_cli/services/drift_dependencies.py"]
+    n3["src/llm_wiki_cli/services/source_snapshot.py"]
+    n4["src/llm_wiki_engine/contracts.py"]
+    n5["src/llm_wiki_engine/path_policy.py"]
     n0 --> n1
-    n0 --> n2
-    n0 --> n4
-    n1 --> n2
+    n0 --> n3
+    n0 --> n5
     n1 --> n3
     n1 --> n4
-    n2 --> n4
+    n1 --> n5
+    n2 --> n0
+    n2 --> n1
+    n3 --> n5
     click n0 "../modules/services_dependencies.md"
     click n1 "../modules/dependency_versions.md"
-    click n2 "../modules/source_snapshot.md"
-    click n3 "../modules/llm_wiki_engine_contracts.md"
-    click n4 "../modules/path_policy.md"
+    click n2 "../modules/drift_dependencies.md"
+    click n3 "../modules/source_snapshot.md"
+    click n4 "../modules/llm_wiki_engine_contracts.md"
+    click n5 "../modules/path_policy.md"
 ```
 
 ### Internal neighbors
@@ -56,6 +60,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [services_dependencies](../modules/services_dependencies.md) |
+| Inbound | [drift_dependencies](../modules/drift_dependencies.md) |
 | Outbound | [source_snapshot](../modules/source_snapshot.md) |
 | Outbound | [llm_wiki_engine_contracts](../modules/llm_wiki_engine_contracts.md) |
 | Outbound | [path_policy](../modules/path_policy.md) |

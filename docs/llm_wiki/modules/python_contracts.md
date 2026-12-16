@@ -28,17 +28,21 @@ Cross-module model inference and TypedDict presence use imports that match captu
 flowchart LR
     n0["src/llm_wiki_cli/extractors/python_contracts.py"]
     n1["src/llm_wiki_cli/extractors/python_extractor.py"]
-    n2["src/llm_wiki_cli/services/extraction_service.py"]
-    n3["src/llm_wiki_cli/services/python_imports.py"]
-    n0 --> n3
+    n2["src/llm_wiki_cli/services/drift_python.py"]
+    n3["src/llm_wiki_cli/services/extraction_service.py"]
+    n4["src/llm_wiki_cli/services/python_imports.py"]
+    n0 --> n4
     n1 --> n0
     n2 --> n0
     n2 --> n1
-    n2 --> n3
+    n3 --> n0
+    n3 --> n1
+    n3 --> n4
     click n0 "../modules/python_contracts.md"
     click n1 "../modules/python_extractor.md"
-    click n2 "../modules/extraction_service.md"
-    click n3 "../modules/python_imports.md"
+    click n2 "../modules/drift_python.md"
+    click n3 "../modules/extraction_service.md"
+    click n4 "../modules/python_imports.md"
 ```
 
 ### Internal neighbors
@@ -46,6 +50,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [python_extractor](../modules/python_extractor.md) |
+| Inbound | [drift_python](../modules/drift_python.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Outbound | [python_imports](../modules/python_imports.md) |
 

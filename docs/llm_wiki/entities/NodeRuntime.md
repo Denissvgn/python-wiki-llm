@@ -1,6 +1,6 @@
 # _NodeRuntime
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:392`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:413`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -32,15 +32,12 @@ _Auto-generated from `_NodeRuntime` in `src/llm_wiki_cli/services/drift_snapshot
 flowchart LR
     n0["_NodeRuntime (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n2["_ExtractorHost.__init__ (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n3["_NodeRuntime.capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n2["_NodeRuntime.capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1 --> n0
     n2 --> n0
-    n3 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_snapshots.md"
     click n2 "../modules/drift_snapshots.md"
-    click n3 "../modules/drift_snapshots.md"
 ```
 
 ### Summary
@@ -54,6 +51,5 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_capture` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
-| `_ExtractorHost.__init__` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `_NodeRuntime.capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_NodeRuntime.capture` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |

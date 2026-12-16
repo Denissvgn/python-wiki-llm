@@ -6,9 +6,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 818 | [Open section](#entities) |
-| Modules | 333 | [Open section](#modules) |
-| Workflows | 337 | [Open section](#workflows) |
+| Entities | 845 | [Open section](#entities) |
+| Modules | 340 | [Open section](#modules) |
+| Workflows | 344 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 517 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -20,6 +20,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 - [Actor](entities/Actor.md)
 - [ActorKind](entities/ActorKind.md)
+- [Admission](entities/Admission.md)
 - [AgentConfigInspection](entities/AgentConfigInspection.md)
 - [AgentConfigState](entities/AgentConfigState.md)
 - [AliasType](entities/AliasType.md)
@@ -58,11 +59,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ByteResultBounds](entities/ByteResultBounds.md)
 - [ByteSpool](entities/ByteSpool.md)
 - [CLIReferenceError](entities/CLIReferenceError.md)
+- [CallSite](entities/CallSite.md)
 - [CalleesResult](entities/CalleesResult.md)
 - [CallersResult](entities/CallersResult.md)
 - [Candidate](entities/Candidate.md)
 - [CanonicalArray](entities/CanonicalArray.md)
 - [CanonicalReceipt](entities/CanonicalReceipt.md)
+- [Capture](entities/Capture.md)
+- [CaptureBudget](entities/CaptureBudget.md)
 - [CapturedAnalysis](entities/CapturedAnalysis.md)
 - [CapturedContextRead](entities/CapturedContextRead.md)
 - [CapturedHealthDetails](entities/CapturedHealthDetails.md)
@@ -193,12 +197,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DocumentationWorklist](entities/DocumentationWorklist.md)
 - [DocumentationWorklistError](entities/DocumentationWorklistError.md)
 - [DriftEndpoint](entities/DriftEndpoint.md)
+- [DriftLookups](entities/DriftLookups.md)
 - [DriftRenderings](entities/DriftRenderings.md)
 - [DriftSnapshotError](entities/DriftSnapshotError.md)
 - [DriftSnapshots](entities/DriftSnapshots.md)
 - [DriftSource](entities/DriftSource.md)
 - [EdgeAccumulator](entities/EdgeAccumulator.md)
 - [Encoder](entities/Encoder.md)
+- [EndpointImpact](entities/EndpointImpact.md)
 - [EngineEvent](entities/EngineEvent.md)
 - [EntityModuleResult](entities/EntityModuleResult.md)
 - [EntityPageRequest](entities/EntityPageRequest.md)
@@ -232,18 +238,20 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ExtractionJobRequest](entities/ExtractionJobRequest.md)
 - [ExtractionJobsAction](entities/ExtractionJobsAction.md)
 - [ExtractionOutcome](entities/ExtractionOutcome.md)
-- [ExtractionPlan](entities/ExtractionPlan.md)
 - [ExtractorFailureError](entities/ExtractorFailureError.md)
 - [ExtractorHost](entities/ExtractorHost.md)
 - [ExtractorProtocol](entities/ExtractorProtocol.md)
 - [ExtractorStatus](entities/ExtractorStatus.md)
+- [FactChange](entities/FactChange.md)
 - [FastAPIScanner](entities/FastAPIScanner.md)
 - [FaultInjector](entities/FaultInjector.md)
 - [FieldPolicy](entities/FieldPolicy.md)
 - [FlowAnalysisContext](entities/FlowAnalysisContext.md)
 - [FlowForEntrypointResult](entities/FlowForEntrypointResult.md)
+- [FlowImpact](entities/FlowImpact.md)
 - [FlowOverview](entities/FlowOverview.md)
 - [FlowResult](entities/FlowResult.md)
+- [FlowRoot](entities/FlowRoot.md)
 - [FlowSegmentResult](entities/FlowSegmentResult.md)
 - [FrontMatterParseResult](entities/FrontMatterParseResult.md)
 - [FrozenDict](entities/FrozenDict.md)
@@ -273,6 +281,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [GovernanceWriteResult](entities/GovernanceWriteResult.md)
 - [GovernanceWriteStage](entities/GovernanceWriteStage.md)
 - [GraphConcept](entities/GraphConcept.md)
+- [GraphLimits](entities/GraphLimits.md)
 - [GuardCategory](entities/GuardCategory.md)
 - [GuardInputs](entities/GuardInputs.md)
 - [GuardRefusal](entities/GuardRefusal.md)
@@ -314,6 +323,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [IdentityCollision](entities/IdentityCollision.md)
 - [IdentityCollisionError](entities/IdentityCollisionError.md)
 - [IdentityUpdate](entities/IdentityUpdate.md)
+- [ImpactLookup](entities/ImpactLookup.md)
 - [ImplementationComparison](entities/ImplementationComparison.md)
 - [ImplementationReport](entities/ImplementationReport.md)
 - [InboundRouteKind](entities/InboundRouteKind.md)
@@ -416,6 +426,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [LocalEgressCanary](entities/LocalEgressCanary.md)
 - [LocalTokenizerCounter](entities/LocalTokenizerCounter.md)
 - [LockAcquisitionError](entities/LockAcquisitionError.md)
+- [LookupLimits](entities/LookupLimits.md)
+- [LookupPage](entities/LookupPage.md)
+- [LookupSnapshot](entities/LookupSnapshot.md)
 - [MCPDependencyError](entities/MCPDependencyError.md)
 - [MachineVerificationAvailability](entities/MachineVerificationAvailability.md)
 - [MachineVerificationReadView](entities/MachineVerificationReadView.md)
@@ -440,7 +453,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ManagedSchemaBlockError](entities/ManagedSchemaBlockError.md)
 - [ManagedSchemaBlockState](entities/ManagedSchemaBlockState.md)
 - [ManagedSchemaPathError](entities/ManagedSchemaPathError.md)
-- [Manifest](entities/Manifest.md)
 - [ManifestArtifactHashes](entities/ManifestArtifactHashes.md)
 - [ManifestEvidenceBaseline](entities/ManifestEvidenceBaseline.md)
 - [ManifestPageSource](entities/ManifestPageSource.md)
@@ -474,10 +486,12 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [MigrationPlan](entities/MigrationPlan.md)
 - [MixedTableProjection](entities/MixedTableProjection.md)
 - [ModelValidator](entities/ModelValidator.md)
+- [Module](entities/Module.md)
 - [ModuleDependencyDiagram](entities/ModuleDependencyDiagram.md)
 - [ModulePageRequest](entities/ModulePageRequest.md)
 - [ModulePathResolver](entities/ModulePathResolver.md)
 - [ModuleRetirementPlan](entities/ModuleRetirementPlan.md)
+- [Namespace](entities/Namespace.md)
 - [NativeEvidenceTransaction](entities/NativeEvidenceTransaction.md)
 - [NativeInspectionMaintenance](entities/NativeInspectionMaintenance.md)
 - [NativeInspectionResult](entities/NativeInspectionResult.md)
@@ -509,6 +523,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [OciResourceLimits](entities/OciResourceLimits.md)
 - [OciRuntimeConfig](entities/OciRuntimeConfig.md)
 - [OciStreamEvidence](entities/OciStreamEvidence.md)
+- [Operation](entities/Operation.md)
 - [OperationIdentity](entities/OperationIdentity.md)
 - [Origin](entities/Origin.md)
 - [OriginValidationMiddleware](entities/OriginValidationMiddleware.md)
@@ -541,6 +556,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PageTransitionPlan](entities/PageTransitionPlan.md)
 - [PageWriteObserver](entities/PageWriteObserver.md)
 - [PagesForSymbolResult](entities/PagesForSymbolResult.md)
+- [PathOutcome](entities/PathOutcome.md)
 - [PathValidationError](entities/PathValidationError.md)
 - [Phase](entities/Phase.md)
 - [PlannedArtifactWrite](entities/PlannedArtifactWrite.md)
@@ -572,6 +588,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PythonCallContext](entities/PythonCallContext.md)
 - [PythonCallDecision](entities/PythonCallDecision.md)
 - [PythonCallResolver](entities/PythonCallResolver.md)
+- [PythonExport](entities/PythonExport.md)
 - [PythonExtractor](entities/PythonExtractor.md)
 - [PythonImportScope](entities/PythonImportScope.md)
 - [PythonModuleIndex](entities/PythonModuleIndex.md)
@@ -627,6 +644,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ReviewLoopResult](entities/ReviewLoopResult.md)
 - [ReviewValidity](entities/ReviewValidity.md)
 - [RootDependencyDiagram](entities/RootDependencyDiagram.md)
+- [RuleFacts](entities/RuleFacts.md)
 - [RunnableMcpServer](entities/RunnableMcpServer.md)
 - [RuntimeArtifactInspection](entities/RuntimeArtifactInspection.md)
 - [RuntimeDestination](entities/RuntimeDestination.md)
@@ -673,6 +691,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SortedRuns](entities/SortedRuns.md)
 - [SourceClassifier](entities/SourceClassifier.md)
 - [SourceCleanupOutcome](entities/SourceCleanupOutcome.md)
+- [SourceFact](entities/SourceFact.md)
 - [SourceFile](entities/SourceFile.md)
 - [SourceFileIntegrity](entities/SourceFileIntegrity.md)
 - [SourceMetadataError](entities/SourceMetadataError.md)
@@ -686,6 +705,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SourceSnapshot](entities/SourceSnapshot.md)
 - [SourceSnapshotError](entities/SourceSnapshotError.md)
 - [SourceSnapshotMutationError](entities/SourceSnapshotMutationError.md)
+- [Spec](entities/Spec.md)
 - [SpooledArtifactWrite](entities/SpooledArtifactWrite.md)
 - [StagedPageMove](entities/StagedPageMove.md)
 - [StaticCallQueryOptions](entities/StaticCallQueryOptions.md)
@@ -798,6 +818,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [WindowsObjectIdentity](entities/WindowsObjectIdentity.md)
 - [WindowsPathHandleMetadata](entities/WindowsPathHandleMetadata.md)
 - [WindowsSecurityGuardError](entities/WindowsSecurityGuardError.md)
+- [WireParameters](entities/WireParameters.md)
 - [WorkflowPolicy](entities/WorkflowPolicy.md)
 - [WorkflowProfile](entities/WorkflowProfile.md)
 - [WorkflowRequestError](entities/WorkflowRequestError.md)
@@ -813,10 +834,15 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [domain_pack_BuiltInPageRenderer](entities/domain_pack_BuiltInPageRenderer.md)
 - [domain_pack_DomainPack](entities/domain_pack_DomainPack.md)
 - [domain_pack_StemPageNamer](entities/domain_pack_StemPageNamer.md)
+- [drift_admission_ExtractionPlan](entities/drift_admission_ExtractionPlan.md)
+- [drift_dependencies_Graph](entities/drift_dependencies_Graph.md)
+- [drift_dependencies_Manifest](entities/drift_dependencies_Manifest.md)
+- [drift_reachability_Graph](entities/drift_reachability_Graph.md)
 - [engine_Engine](entities/engine_Engine.md)
 - [engine_Operation](entities/engine_Operation.md)
 - [engine_init_Engine](entities/engine_init_Engine.md)
 - [engine_init_Operation](entities/engine_init_Operation.md)
+- [extraction_service_ExtractionPlan](entities/extraction_service_ExtractionPlan.md)
 - [health_policy_MaintenanceError](entities/health_policy_MaintenanceError.md)
 - [lint_request_LintRequest](entities/lint_request_LintRequest.md)
 - [lint_service_LintIssue](entities/lint_service_LintIssue.md)
@@ -827,6 +853,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [pack_interfaces_BuiltInPageRenderer](entities/pack_interfaces_BuiltInPageRenderer.md)
 - [pack_interfaces_DomainPack](entities/pack_interfaces_DomainPack.md)
 - [pack_interfaces_StemPageNamer](entities/pack_interfaces_StemPageNamer.md)
+- [services_dependencies_Manifest](entities/services_dependencies_Manifest.md)
 - [sync_runtime_SyncResult](entities/sync_runtime_SyncResult.md)
 - [sync_service_SyncRequest](entities/sync_service_SyncRequest.md)
 - [wiki_operations_BootstrapRequest](entities/wiki_operations_BootstrapRequest.md)
@@ -907,7 +934,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_wiki_input](modules/documentation_wiki_input.md) - Read-only adoption of an existing canonical LLM Wiki.
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
+- [drift_admission](modules/drift_admission.md) - Reconcile a cold drift capture against the selected paths and helper batches.
+- [drift_dependencies](modules/drift_dependencies.md) - Compare verified Python boundary edges and explicitly selected dependency files.
 - [drift_evidence](modules/drift_evidence.md) - Translate static observations into per-rule drift evidence.
+- [drift_facts](modules/drift_facts.md) - Source changes awaiting comparison with their owned wiki sections.
+- [drift_lookups](modules/drift_lookups.md) - Bound documentation impact lookups to one committed wiki generation.
+- [drift_openapi](modules/drift_openapi.md) - Compare the rendered HTTP surface of policy-owned OpenAPI exports.
+- [drift_python](modules/drift_python.md) - Compare accepted Python modules and explicitly selected static API declarations.
+- [drift_reachability](modules/drift_reachability.md) - Find candidate flow projections in two captured static call graphs.
 - [drift_render](modules/drift_render.md) - Render a validated read-only drift report for machines, people and CI.
 - [drift_report](modules/drift_report.md) - Build and verify deterministic read-only drift reports from supplied evidence.
 - [drift_snapshots](modules/drift_snapshots.md) - Private, cold source inventories for pinned Git endpoints.
@@ -1175,6 +1209,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 ## Workflows
 
+- [Capture_full](workflows/Capture_full.md) - entry: `drift_lookups._Capture.full`
 - [ContextSession___init__](workflows/ContextSession___init__.md) - entry: `context_session.ContextSession.__init__`
 - [ContextSession__canonical_receipt](workflows/ContextSession__canonical_receipt.md) - entry: `context_session.ContextSession._canonical_receipt`
 - [ContextSession__read](workflows/ContextSession__read.md) - entry: `context_session.ContextSession._read`
@@ -1249,12 +1284,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [build_sync_prompt](workflows/build_sync_prompt.md) - entry: `trigger_cmd._build_sync_prompt`
 - [build_task_read](workflows/build_task_read.md) - entry: `task_context.build_task_read`
 - [canonical_generated_pages](workflows/canonical_generated_pages.md) - entry: `canonical_pages.canonical_generated_pages`
+- [capture](workflows/capture.md) - entry: `drift_reachability._capture`
 - [capture_analysis](workflows/capture_analysis.md) - entry: `analysis_capture.capture_analysis`
 - [capture_budget_read](workflows/capture_budget_read.md) - entry: `context_budget.capture_budget_read`
 - [capture_committed_knowledge](workflows/capture_committed_knowledge.md) - entry: `knowledge_orchestration.capture_committed_knowledge`
 - [capture_context_read](workflows/capture_context_read.md) - entry: `context_packet_builder.capture_context_read`
 - [capture_discovery](workflows/capture_discovery.md) - entry: `search_discovery_capture.capture_discovery`
 - [capture_health_details](workflows/capture_health_details.md) - entry: `health_details.capture_health_details`
+- [capture_impact_lookup](workflows/capture_impact_lookup.md) - entry: `drift_lookups.capture_impact_lookup`
 - [capture_maintenance_observations](workflows/capture_maintenance_observations.md) - entry: `maintenance_service.capture_maintenance_observations`
 - [capture_new_sync_pages](workflows/capture_new_sync_pages.md) - entry: `sync_recovery.capture_new_sync_pages`
 - [capture_protocol_enrichment_session](workflows/capture_protocol_enrichment_session.md) - entry: `context_service._capture_protocol_enrichment_session`
@@ -1284,6 +1321,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [committed_artifact_snapshot](workflows/committed_artifact_snapshot.md) - entry: `knowledge_cmd._committed_artifact_snapshot`
 - [committed_inputs](workflows/committed_inputs.md) - entry: `knowledge_storage_lifecycle._committed_inputs`
 - [compact_packet_basis](workflows/compact_packet_basis.md) - entry: `context_budget.compact_packet_basis`
+- [compare_openapi](workflows/compare_openapi.md) - entry: `drift_openapi.compare_openapi`
+- [compare_python](workflows/compare_python.md) - entry: `drift_python.compare_python`
 - [confirmed_missing_source_paths](workflows/confirmed_missing_source_paths.md) - entry: `source_snapshot.confirmed_missing_source_paths`
 - [context_budget_flow](workflows/context_budget_flow.md) - entry: `context_budget.run`
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
@@ -1314,6 +1353,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [first_use_guidance](workflows/first_use_guidance.md) - entry: `bootstrap_runtime._first_use_guidance`
 - [fit_payload](workflows/fit_payload.md) - entry: `context_budget.fit_payload`
 - [fresh_inventory_source_files](workflows/fresh_inventory_source_files.md) - entry: `extraction_service._fresh_inventory_source_files`
+- [full_records](workflows/full_records.md) - entry: `drift_lookups._full_records`
 - [generate_bootstrap_content](workflows/generate_bootstrap_content.md) - entry: `bootstrap_runtime._generate_bootstrap_content`
 - [generate_prompt_cmd_flow](workflows/generate_prompt_cmd_flow.md) - entry: `generate_prompt_cmd.run`
 - [generated_sections_match](workflows/generated_sections_match.md) - entry: `sync_analysis_cache.generated_sections_match`
@@ -1440,6 +1480,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [resolve_call](workflows/resolve_call.md) - entry: `extraction_service._resolve_call`
 - [resolve_call_observation](workflows/resolve_call_observation.md) - entry: `extraction_service._resolve_call_observation`
 - [resolve_conflicts](workflows/resolve_conflicts.md) - entry: `team.resolve_conflicts`
+- [resolve_graph](workflows/resolve_graph.md) - entry: `drift_dependencies._resolve_graph`
 - [restore_old_schema](workflows/restore_old_schema.md) - entry: `upgrade_runtime._restore_old_schema`
 - [restore_pruned_storage](workflows/restore_pruned_storage.md) - entry: `knowledge_storage_lifecycle.restore_pruned_storage`
 - [retain_recovery_catalogs](workflows/retain_recovery_catalogs.md) - entry: `maintenance_recovery._retain_recovery_catalogs`
@@ -1468,7 +1509,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [scan_python_files](workflows/scan_python_files.md) - entry: `python_extractor._scan_python_files`
 - [search_prevalidated_roots](workflows/search_prevalidated_roots.md) - entry: `search_service.search_prevalidated_roots`
 - [section_locator](workflows/section_locator.md) - entry: `knowledge_governance._section_locator`
-- [selected_surface_pages](workflows/selected_surface_pages.md) - entry: `api._selected_surface_pages`
 - [snapshot](workflows/snapshot.md) - entry: `publication_contracts._snapshot`
 - [source_capture](workflows/source_capture.md) - entry: `task_context_v2._source_capture`
 - [source_path_diagnostics](workflows/source_path_diagnostics.md) - entry: `source_path_diagnostics.source_path_diagnostics`
@@ -1505,6 +1545,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [validated_prompt_snapshot](workflows/validated_prompt_snapshot.md) - entry: `generate_prompt_cmd._validated_prompt_snapshot`
 - [validated_reserved_extensions](workflows/validated_reserved_extensions.md) - entry: `knowledge_model._validated_reserved_extensions`
 - [validated_source](workflows/validated_source.md) - entry: `knowledge_projection._validated_source`
+- [verify_markdown](workflows/verify_markdown.md) - entry: `drift_lookups._verify_markdown`
 - [verify_target_blobs](workflows/verify_target_blobs.md) - entry: `checkout._verify_target_blobs`
 - [verify_written_wiki](workflows/verify_written_wiki.md) - entry: `sync_runtime._verify_written_wiki`
 - [wiki_anchor](workflows/wiki_anchor.md) - entry: `context_packet_builder._wiki_anchor`

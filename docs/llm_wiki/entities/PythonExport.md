@@ -1,0 +1,59 @@
+# PythonExport
+
+**Location:** `src/llm_wiki_cli/services/drift_python.py:43`
+**Kind:** Class
+**Bases:** —
+**Module:** [drift_python](../modules/drift_python.md)
+
+**Decorators:** `@dataclass(frozen=True)`
+
+## Description
+
+One trusted public identity and the places to look for its declaration.
+
+``name`` is a top-level class or function, or a directly declared
+``Class.member``. Paths are relative to the selected source root. An empty
+path tuple searches all accepted Python files. Alternative paths let a
+declaration retain its policy identity across a move.
+
+## Attributes
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `identity` | `str` | *required* | — |
+| `name` | `str` | *required* | — |
+| `paths` | `tuple[str, ...]` | `()` | — |
+
+## Methods
+
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `__post_init__` | `() -> None` | — | — |
+
+## Relationships
+
+<!-- Auto-generated relationship summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["PythonExport (src/llm_wiki_cli/services/drift_python.py)"]
+    n1["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
+    n2["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
+    n1 --> n0
+    n2 --> n0
+    click n0 "../modules/drift_python.md"
+    click n1 "../modules/drift_python.md"
+    click n2 "../modules/drift_python.md"
+```
+
+### Summary
+
+| Module | Methods | Attributes |
+|---|---:|---|
+| [drift_python](../modules/drift_python.md) | 1 | `identity`, `name`, `paths` |
+
+### References
+
+| Reference | Kind | Source | Call sites |
+|---|---|---|---:|
+| `_extract_symbol` | type_reference | [drift_python](../modules/drift_python.md) | — |
+| `compare_python` | type_reference | [drift_python](../modules/drift_python.md) | — |

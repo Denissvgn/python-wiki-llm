@@ -141,7 +141,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1342; effect analysis evaluated: 760, partial: 41, unavailable: 541. Counts include steps omitted from the displayed trace.
 
-Collector observations for 801 source steps with known totals: observed: 4062, emitted: 3875, omitted: 187. Unavailable totals are excluded.
+Collector observations for 801 source steps with known totals: observed: 4066, emitted: 3876, omitted: 190. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -149,7 +149,7 @@ Collector observations for 801 source steps with known totals: observed: 4062, e
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `validate_knowledge_artifacts` | `available` | `partial` | `available` | `26` | `17` | `9` |
+| `validate_knowledge_artifacts` | `available` | `partial` | `available` | `30` | `18` | `12` |
 | `_validator_identity` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `maintenance_state.maintenance_core` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `current_validators().identity` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -198,7 +198,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `validate_knowledge_artifacts` | `surface_index_bytes: bytes`, `knowledge_index_bytes: bytes`, `manifest: SyncManifest`, `object_reader: Callable[[str, int], bytes] \| None`, `wiki_dir: str \| Path \| None`, `_validation_receipt: object \| None`, `_receipt_wiki_root: Path \| None`, `_storage_validation_receipt: object \| None` | `STORE_SCHEMA`, `PACKED_SCHEMAS`, `STORE_SCHEMA`, `PACKED_SCHEMAS`, `KNOWLEDGE_INDEX_FILENAME`, `SURFACE_INDEX_FILENAME`, `MANIFEST_FILENAME`, `MAX_EXPANDED_BYTES` | - | `_validate_artifact_parity(...)` |
+| `validate_knowledge_artifacts` | `surface_index_bytes: bytes`, `knowledge_index_bytes: bytes`, `manifest: SyncManifest`, `object_reader: Callable[[str, int], bytes] \| None`, `wiki_dir: str \| Path \| None`, `max_storage_bytes: int`, `max_storage_expanded_bytes: int`, `_validation_receipt: object \| None` | `STORE_SCHEMA`, `PACKED_SCHEMAS`, `STORE_SCHEMA`, `PACKED_SCHEMAS`, `KNOWLEDGE_INDEX_FILENAME`, `SURFACE_INDEX_FILENAME`, `MANIFEST_FILENAME`, `MAX_EXPANDED_BYTES` | `statistics[...]` | `_validate_artifact_parity(...)` |
 | `_validator_identity` | - | `KNOWLEDGE_SCHEMA_VERSION` | - | `(...)` |
 | `maintenance_state.maintenance_core` | - | - | - | - |
 | `current_validators().identity` | - | - | - | - |
@@ -215,7 +215,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| validate_knowledge_artifacts | _validator_identity | 321 | `_validator_identity(data not statically known)` |
+| validate_knowledge_artifacts | _validator_identity | 323 | `_validator_identity(data not statically known)` |
 | _validator_identity | maintenance_state.maintenance_core | 382 | `maintenance_state.maintenance_core(data not statically known)` |
 | _validator_identity | current_validators().identity | 385 | `current_validators().identity(data not statically known)` |
 | _validator_identity | current_validators | 385 | `current_validators(data not statically known)` |

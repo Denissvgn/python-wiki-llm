@@ -173,7 +173,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 931; effect analysis evaluated: 646, partial: 49, unavailable: 236. Counts include steps omitted from the displayed trace.
 
-Collector observations for 695 source steps with known totals: observed: 4383, emitted: 4148, omitted: 235. Unavailable totals are excluded.
+Collector observations for 695 source steps with known totals: observed: 4387, emitted: 4149, omitted: 238. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -248,11 +248,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| inspect_concept | _normalize_query_input | 1161 | `_normalize_query_input(...)` |
-| _normalize_query_input | callback | 2322 | `callback(data not statically known)` |
-| _normalize_query_input | InvalidRequestError | 2324 | `InvalidRequestError(str(...), code='invalid-request', details={...})` |
-| _normalize_query_input | str (src/llm_wiki_cli/api.py:_normalize_query_input) | 2325 | `str(exc)` |
-| inspect_concept | normalize_concept_coordinate | 1162 | `normalize_concept_coordinate(locator_or_exact_route)` |
+| inspect_concept | _normalize_query_input | 1159 | `_normalize_query_input(...)` |
+| _normalize_query_input | callback | 2320 | `callback(data not statically known)` |
+| _normalize_query_input | InvalidRequestError | 2322 | `InvalidRequestError(str(...), code='invalid-request', details={...})` |
+| _normalize_query_input | str (src/llm_wiki_cli/api.py:_normalize_query_input) | 2323 | `str(exc)` |
+| inspect_concept | normalize_concept_coordinate | 1160 | `normalize_concept_coordinate(locator_or_exact_route)` |
 | normalize_concept_coordinate | normalize_documentation_query_text | 62 | `normalize_documentation_query_text(value, field='locator_or_exact_route')` |
 | normalize_documentation_query_text | isinstance (src/llm_wiki_engine/query…_documentation_query_text) | 49 | `isinstance(value, str)` |
 | normalize_documentation_query_text | value.strip | 49 | `value.strip(data not statically known)` |
@@ -268,7 +268,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_normalize_query_input` | `callback` | 2322 |
+| unresolved_call | `_normalize_query_input` | `callback` | 2320 |
 | external_call | `normalize_documentation_query_text` | `isinstance` | 49 |
 | unresolved_call | `normalize_documentation_query_text` | `value.strip` | 49 |
 | unresolved_call | `normalize_documentation_query_text` | `value.strip` | 51 |

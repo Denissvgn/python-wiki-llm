@@ -241,7 +241,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| export_context_metadata (src/llm_wiki_cli/api.py) | export_context_metadata (src/llm_wiki_cli/services…ontext_metadata_export.py) | 1680 | `export(input_path, output_path, src_dir=src_dir, wiki_dir=wiki_dir, allow_external_src=allow_external_src, source_selection=source_selection)` |
+| export_context_metadata (src/llm_wiki_cli/api.py) | export_context_metadata (src/llm_wiki_cli/services…ontext_metadata_export.py) | 1678 | `export(input_path, output_path, src_dir=src_dir, wiki_dir=wiki_dir, allow_external_src=allow_external_src, source_selection=source_selection)` |
 | export_context_metadata (src/llm_wiki_cli/services…ontext_metadata_export.py) | _read_envelope | 92 | `_read_envelope(...)` |
 | _read_envelope | getattr (src/llm_wiki_cli/services…_export.py:_read_envelope) | 43 | `getattr(os, 'O_NONBLOCK', 0)` |
 | _read_envelope | getattr (src/llm_wiki_cli/services…_export.py:_read_envelope) | 43 | `getattr(os, 'O_BINARY', 0)` |

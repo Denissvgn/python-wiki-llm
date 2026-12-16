@@ -34,11 +34,15 @@ flowchart LR
     n0["src/llm_wiki_cli/commands/api_diff_cmd.py"]
     n1["src/llm_wiki_cli/services/api_contracts.py"]
     n2["src/llm_wiki_cli/services/api_diff.py"]
+    n3["src/llm_wiki_cli/services/drift_openapi.py"]
     n0 --> n2
     n2 --> n1
+    n3 --> n1
+    n3 --> n2
     click n0 "../modules/api_diff_cmd.md"
     click n1 "../modules/api_contracts.md"
     click n2 "../modules/api_diff.md"
+    click n3 "../modules/drift_openapi.md"
 ```
 
 ### Internal neighbors
@@ -46,6 +50,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [api_diff_cmd](../modules/api_diff_cmd.md) |
+| Inbound | [drift_openapi](../modules/drift_openapi.md) |
 | Outbound | [api_contracts](../modules/api_contracts.md) |
 
 ## Functions

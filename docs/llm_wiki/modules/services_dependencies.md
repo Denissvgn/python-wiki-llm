@@ -76,7 +76,7 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (13) |
+| Inbound | `src` (14) |
 | Outbound | `src` (8) |
 
 ### External packages
@@ -85,14 +85,14 @@ flowchart LR
 |---|---:|---:|
 | python | 1 | 0 |
 
-> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [_ManifestScope](../entities/ManifestScope.md) | 793 | — | A scoped dependency manifest rooted at a project-relative directory. |
-| [_Manifest](../entities/Manifest.md) | 807 | — | A language's declared dependencies, parsed from its manifest. |
+| [_Manifest](../entities/services_dependencies_Manifest.md) | 807 | — | A language's declared dependencies, parsed from its manifest. |
 | [_LanguagePlugin](../entities/LanguagePlugin.md) | 829 | — | A manifest parser + import classifier for one language family. |
 
 ## Functions

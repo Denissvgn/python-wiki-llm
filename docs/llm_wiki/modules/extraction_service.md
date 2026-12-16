@@ -110,10 +110,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (23) |
+| Inbound | `src` (25) |
 | Outbound | `src` (38) |
 
-> All 61 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 63 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -124,7 +124,7 @@ flowchart LR
 | [InventoryResult](../entities/InventoryResult.md) | 191 | — | — |
 | [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 233 | — | — |
 | [ExtractorFailureError](../entities/ExtractorFailureError.md) | 253 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
-| [_ExtractionPlan](../entities/ExtractionPlan.md) | 280 | — | — |
+| [_ExtractionPlan](../entities/extraction_service_ExtractionPlan.md) | 280 | — | — |
 | [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 293 | — | — |
 | [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 306 | — | — |
 | [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 332 | — | — |

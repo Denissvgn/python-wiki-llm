@@ -212,15 +212,15 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| flow_segment | _normalize_query_input | 2443 | `_normalize_query_input(...)` |
-| _normalize_query_input | callback (src/llm_wiki_cli/api.py:_normalize_query_input) | 2322 | `callback(data not statically known)` |
-| _normalize_query_input | InvalidRequestError | 2324 | `InvalidRequestError(str(...), code='invalid-request', details={...})` |
-| _normalize_query_input | str (src/llm_wiki_cli/api.py:_normalize_query_input) | 2325 | `str(exc)` |
-| flow_segment | validate_request | 2443 | `validate_request(value, basis, offset)` |
-| flow_segment | _effective_query_limit | 2444 | `_effective_query_limit(service, limit)` |
-| _effective_query_limit | _normalize_query_limit | 2424 | `_normalize_query_limit(value)` |
-| _normalize_query_limit | _normalize_query_input | 2412 | `_normalize_query_input(..., field='limit')` |
-| _normalize_query_limit | normalize_documentation_query_limit | 2413 | `normalize_documentation_query_limit(value)` |
+| flow_segment | _normalize_query_input | 2441 | `_normalize_query_input(...)` |
+| _normalize_query_input | callback (src/llm_wiki_cli/api.py:_normalize_query_input) | 2320 | `callback(data not statically known)` |
+| _normalize_query_input | InvalidRequestError | 2322 | `InvalidRequestError(str(...), code='invalid-request', details={...})` |
+| _normalize_query_input | str (src/llm_wiki_cli/api.py:_normalize_query_input) | 2323 | `str(exc)` |
+| flow_segment | validate_request | 2441 | `validate_request(value, basis, offset)` |
+| flow_segment | _effective_query_limit | 2442 | `_effective_query_limit(service, limit)` |
+| _effective_query_limit | _normalize_query_limit | 2422 | `_normalize_query_limit(value)` |
+| _normalize_query_limit | _normalize_query_input | 2410 | `_normalize_query_input(..., field='limit')` |
+| _normalize_query_limit | normalize_documentation_query_limit | 2411 | `normalize_documentation_query_limit(value)` |
 | normalize_documentation_query_limit | isinstance (src/llm_wiki_engine/query…documentation_query_limit) | 41 | `isinstance(value, bool)` |
 | normalize_documentation_query_limit | isinstance (src/llm_wiki_engine/query…documentation_query_limit) | 41 | `isinstance(value, int)` |
 
@@ -232,8 +232,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_normalize_query_input` | `callback` | 2322 |
-| unresolved_call | `flow_segment` | `validate_request` | 2443 |
+| unresolved_call | `_normalize_query_input` | `callback` | 2320 |
+| unresolved_call | `flow_segment` | `validate_request` | 2441 |
 | external_call | `normalize_documentation_query_limit` | `isinstance` | 41 |
 | step_limit | `flow_segment` | `first 12 steps` | 0 |
 | truncated_flow | `flow_segment` | `depth limit` | 0 |

@@ -28,6 +28,7 @@ flowchart LR
     n2["src/llm_wiki_cli/extractors/haskell_extractor.py"]
     n3["src/llm_wiki_cli/extractors/native_diagnostics.py"]
     n4["src/llm_wiki_cli/extractors/rust_extractor.py"]
+    n5["src/llm_wiki_cli/services/drift_admission.py"]
     n1 --> n0
     n1 --> n3
     n2 --> n0
@@ -35,11 +36,14 @@ flowchart LR
     n3 --> n0
     n4 --> n0
     n4 --> n3
+    n5 --> n0
+    n5 --> n3
     click n0 "../modules/common.md"
     click n1 "../modules/go_extractor.md"
     click n2 "../modules/haskell_extractor.md"
     click n3 "../modules/native_diagnostics.md"
     click n4 "../modules/rust_extractor.md"
+    click n5 "../modules/drift_admission.md"
 ```
 
 ### Internal neighbors
@@ -49,6 +53,7 @@ flowchart LR
 | Inbound | [go_extractor](../modules/go_extractor.md) |
 | Inbound | [haskell_extractor](../modules/haskell_extractor.md) |
 | Inbound | [rust_extractor](../modules/rust_extractor.md) |
+| Inbound | [drift_admission](../modules/drift_admission.md) |
 | Outbound | [common](../modules/common.md) |
 
 ## Functions

@@ -26,18 +26,17 @@ A field-specific storage failure with a stable code for malformed data, incompat
 flowchart LR
     n0["KnowledgeStorageError (src/llm_wiki_engine/knowledge_storage.py)"]
     n1["ValueError"]
-    n2["_selected_knowledge_records (src/llm_wiki_cli/api.py)"]
-    n3["_selected_surface_pages (src/llm_wiki_cli/api.py)"]
-    n4["src/llm_wiki_cli/commands/publication_candidate_cmd.py"]
-    n5["src/llm_wiki_cli/commands/publication_cmd.py"]
-    n6["src/llm_wiki_cli/commands/task_cmd.py"]
-    n7["maintenance_reuse_check (src/llm_wiki_cli/services/knowledge_reuse.py)"]
-    n8["src/llm_wiki_cli/services/module_coverage.py"]
-    n9["_build_snapshot (src/llm_wiki_cli/services/publication_snapshot.py)"]
-    n10["_measure (src/llm_wiki_cli/services/storage_usage.py)"]
-    n11["_remove (src/llm_wiki_cli/services/storage_usage.py)"]
-    n12["storage_usage (src/llm_wiki_cli/services/storage_usage.py)"]
-    n13["src/llm_wiki_cli/services/sync_analysis_cache.py"]
+    n2["src/llm_wiki_cli/api.py"]
+    n3["src/llm_wiki_cli/commands/publication_candidate_cmd.py"]
+    n4["src/llm_wiki_cli/commands/publication_cmd.py"]
+    n5["src/llm_wiki_cli/commands/task_cmd.py"]
+    n6["src/llm_wiki_cli/services/drift_dependencies.py"]
+    n7["_budget (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n8["_Capture.batch (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n9["_Capture.finish (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n10["_Capture.full (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n11["_Capture.lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n12["_full_records (src/llm_wiki_cli/services/drift_lookups.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -50,20 +49,18 @@ flowchart LR
     n10 --> n0
     n11 --> n0
     n12 --> n0
-    n13 --> n0
     click n0 "../modules/knowledge_storage.md"
     click n2 "../modules/api.md"
-    click n3 "../modules/api.md"
-    click n4 "../modules/publication_candidate_cmd.md"
-    click n5 "../modules/publication_cmd.md"
-    click n6 "../modules/task_cmd.md"
-    click n7 "../modules/knowledge_reuse.md"
-    click n8 "../modules/module_coverage.md"
-    click n9 "../modules/publication_snapshot.md"
-    click n10 "../modules/storage_usage.md"
-    click n11 "../modules/storage_usage.md"
-    click n12 "../modules/storage_usage.md"
-    click n13 "../modules/sync_analysis_cache.md"
+    click n3 "../modules/publication_candidate_cmd.md"
+    click n4 "../modules/publication_cmd.md"
+    click n5 "../modules/task_cmd.md"
+    click n6 "../modules/drift_dependencies.md"
+    click n7 "../modules/drift_lookups.md"
+    click n8 "../modules/drift_lookups.md"
+    click n9 "../modules/drift_lookups.md"
+    click n10 "../modules/drift_lookups.md"
+    click n11 "../modules/drift_lookups.md"
+    click n12 "../modules/drift_lookups.md"
 ```
 
 ### Summary
@@ -82,17 +79,17 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_selected_knowledge_records` | call | [api](../modules/api.md) | 1 |
-| `_selected_surface_pages` | call | [api](../modules/api.md) | 1 |
+| `api` | import | [api](../modules/api.md) | — |
 | `publication_candidate_cmd` | import | [publication_candidate_cmd](../modules/publication_candidate_cmd.md) | — |
 | `publication_cmd` | import | [publication_cmd](../modules/publication_cmd.md) | — |
 | `task_cmd` | import | [task_cmd](../modules/task_cmd.md) | — |
-| `maintenance_reuse_check` | call | [knowledge_reuse](../modules/knowledge_reuse.md) | 2 |
-| `module_coverage` | import | [module_coverage](../modules/module_coverage.md) | — |
-| `_build_snapshot` | call | [publication_snapshot](../modules/publication_snapshot.md) | 5 |
-| `_measure` | call | [storage_usage](../modules/storage_usage.md) | 1 |
-| `_remove` | call | [storage_usage](../modules/storage_usage.md) | 1 |
-| `storage_usage` | call | [storage_usage](../modules/storage_usage.md) | 4 |
-| `sync_analysis_cache` | import | [sync_analysis_cache](../modules/sync_analysis_cache.md) | — |
+| `drift_dependencies` | import | [drift_dependencies](../modules/drift_dependencies.md) | — |
+| `_budget` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_budget` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
+| `_Capture.batch` | call | [drift_lookups](../modules/drift_lookups.md) | 2 |
+| `_Capture.finish` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
+| `_Capture.full` | call | [drift_lookups](../modules/drift_lookups.md) | 4 |
+| `_Capture.lookup` | call | [drift_lookups](../modules/drift_lookups.md) | 3 |
+| `_full_records` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 
-> References: showing 12 of 108 logical references; 96 omitted by the 12-row generated summary limit.
+> References: showing 12 of 121 logical references; 109 omitted by the 12-row generated summary limit.

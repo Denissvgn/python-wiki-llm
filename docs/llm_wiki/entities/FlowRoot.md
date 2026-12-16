@@ -1,0 +1,48 @@
+# FlowRoot
+
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:55`
+**Kind:** Class
+**Bases:** —
+**Module:** [drift_reachability](../modules/drift_reachability.md)
+
+**Decorators:** `@dataclass(frozen=True)`
+
+## Description
+
+_Auto-generated from `FlowRoot` in `src/llm_wiki_cli/services/drift_reachability.py`._
+
+## Attributes
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `owner` | `Owner \| None` | *required* | — |
+| `category` | `str` | *required* | — |
+| `entry_id` | `str` | *required* | — |
+
+## Methods
+
+*No declared methods.*
+
+## Relationships
+
+<!-- Auto-generated relationship summary. Do not edit by hand. -->
+```mermaid
+flowchart LR
+    n0["FlowRoot (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n1["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n1 --> n0
+    click n0 "../modules/drift_reachability.md"
+    click n1 "../modules/drift_reachability.md"
+```
+
+### Summary
+
+| Module | Methods | Attributes |
+|---|---:|---|
+| [drift_reachability](../modules/drift_reachability.md) | 0 | `category`, `entry_id`, `owner` |
+
+### References
+
+| Reference | Kind | Source | Call sites |
+|---|---|---|---:|
+| `_capture` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |

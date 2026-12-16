@@ -177,11 +177,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| helper_preparation | isinstance (src/llm_wiki_cli/api.py:helper_preparation) | 813 | `isinstance(cache_dir, (...))` |
-| helper_preparation | InvalidRequestError | 814 | `InvalidRequestError('cache_dir must be a path', code='invalid-request', details={...})` |
-| helper_preparation | callable (src/llm_wiki_cli/api.py:helper_preparation) | 818 | `callable(progress)` |
-| helper_preparation | InvalidRequestError | 819 | `InvalidRequestError('progress must be a callback', code='invalid-request', details={...})` |
-| helper_preparation | helper_policy | 823 | `helper_policy(policy, cache_dir=..., progress=progress)` |
+| helper_preparation | isinstance (src/llm_wiki_cli/api.py:helper_preparation) | 811 | `isinstance(cache_dir, (...))` |
+| helper_preparation | InvalidRequestError | 812 | `InvalidRequestError('cache_dir must be a path', code='invalid-request', details={...})` |
+| helper_preparation | callable (src/llm_wiki_cli/api.py:helper_preparation) | 816 | `callable(progress)` |
+| helper_preparation | InvalidRequestError | 817 | `InvalidRequestError('progress must be a callback', code='invalid-request', details={...})` |
+| helper_preparation | helper_policy | 821 | `helper_policy(policy, cache_dir=..., progress=progress)` |
 | helper_policy | _check_progress | 178 | `_check_progress(progress)` |
 | _check_progress | callable (src/llm_wiki_cli/services…untime.py:_check_progress) | 166 | `callable(progress)` |
 | _check_progress | ValueError (src/llm_wiki_cli/services…untime.py:_check_progress) | 167 | `ValueError('helper progress must be callable')` |
@@ -197,8 +197,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `helper_preparation` | `isinstance` | 813 |
-| external_call | `helper_preparation` | `callable` | 818 |
+| external_call | `helper_preparation` | `isinstance` | 811 |
+| external_call | `helper_preparation` | `callable` | 816 |
 | external_call | `_check_progress` | `callable` | 166 |
 | external_call | `_check_progress` | `ValueError` | 167 |
 | external_call | `resolve_helper_policy` | `type` | 40 |

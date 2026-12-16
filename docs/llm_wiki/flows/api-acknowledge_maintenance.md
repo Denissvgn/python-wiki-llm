@@ -181,7 +181,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1338; effect analysis evaluated: 940, partial: 53, unavailable: 345. Counts include steps omitted from the displayed trace.
 
-Collector observations for 993 source steps with known totals: observed: 5875, emitted: 5611, omitted: 264. Unavailable totals are excluded.
+Collector observations for 993 source steps with known totals: observed: 5879, emitted: 5612, omitted: 267. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -257,16 +257,16 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| acknowledge_maintenance | type (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1945 | `type(allow_external_src)` |
-| acknowledge_maintenance | ValueError (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1946 | `ValueError('allow_external_src must be a boolean')` |
-| acknowledge_maintenance | _detached | 1947 | `_detached(expected_basis)` |
+| acknowledge_maintenance | type (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1943 | `type(allow_external_src)` |
+| acknowledge_maintenance | ValueError (src/llm_wiki_cli/api.py:acknowledge_maintenance) | 1944 | `ValueError('allow_external_src must be a boolean')` |
+| acknowledge_maintenance | _detached | 1945 | `_detached(expected_basis)` |
 | _detached | deepcopy (src/llm_wiki_engine/maintenance_state.py:_detached) | 993 | `deepcopy(value)` |
 | _detached | MaintenanceError | 995 | `MaintenanceError('schema-invalid', 'maintenance owner must contain strict JSON')` |
 | _detached | require | 998 | `require(..., 'schema-invalid', 'maintenance owner must be an object')` |
 | require | MaintenanceError | 27 | `MaintenanceError(code, message)` |
 | _detached | type (src/llm_wiki_engine/maintenance_state.py:_detached) | 999 | `type(result)` |
 | _detached | isinstance (src/llm_wiki_engine/maintenance_state.py:_detached) | 1001 | `isinstance(result, dict)` |
-| acknowledge_maintenance | maintenance_core | 1948 | `maintenance_core(data not statically known)` |
+| acknowledge_maintenance | maintenance_core | 1946 | `maintenance_core(data not statically known)` |
 | maintenance_core | attributes | 985 | `attributes('implementation_evidence', 'validate_implementation_evidence')` |
 
 ### Boundary effects
@@ -277,8 +277,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `acknowledge_maintenance` | `type` | 1945 |
-| external_call | `acknowledge_maintenance` | `ValueError` | 1946 |
+| external_call | `acknowledge_maintenance` | `type` | 1943 |
+| external_call | `acknowledge_maintenance` | `ValueError` | 1944 |
 | external_call | `_detached` | `deepcopy` | 993 |
 | external_call | `_detached` | `type` | 999 |
 | external_call | `_detached` | `isinstance` | 1001 |

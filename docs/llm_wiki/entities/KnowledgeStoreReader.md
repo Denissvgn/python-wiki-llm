@@ -17,8 +17,10 @@ Traverses hash-bound catalogs and expands only the records needed by a selected 
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(root_bytes: bytes, read_object: Callable[[str, int], bytes], *, max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS, max_expanded_bytes: int = MAX_EXPANDED_BYTES)` | — | — |
+| `__init__` | `(root_bytes: bytes, read_object: Callable[[str, int], bytes], *, max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS, max_expanded_bytes: int = MAX_EXPANDED_BYTES, max_selected_records: int \| None = None)` | — | — |
 | `_check_budget` | `() -> None` | — | — |
+| `selected_record_count` | `() -> int` | `@property` | Include records validated as dependencies of the selected output. |
+| `_admit_selected_record` | `(collection: str, owner: str, record_id: str) -> None` | — | — |
 | `statistics` | `() -> dict[str, Any]` | — | Statistics from the captured wire nodes; no second parse or audit. |
 | `release_capture` | `() -> None` | — | Release decoder intermediates after their owner has retained physical bytes. |
 | `_node` | `(desc: dict[str, Any], collection: str, prefix: str) -> dict[str, Any]` | — | — |
@@ -41,28 +43,31 @@ Traverses hash-bound catalogs and expands only the records needed by a selected 
 flowchart LR
     n0["KnowledgeStoreReader (src/llm_wiki_engine/knowledge_storage.py)"]
     n1["PackedKnowledgeStoreReader (src/llm_wiki_engine/knowledge_packs.py)"]
-    n2["open_knowledge_store (src/llm_wiki_engine/knowledge_packs.py)"]
-    n3["physical_objects (src/llm_wiki_engine/knowledge_packs.py)"]
-    n4["src/llm_wiki_engine/knowledge_storage_access.py"]
-    n5["_prune_storage (src/llm_wiki_engine/knowledge_storage_lifecycle.py)"]
+    n2["src/llm_wiki_cli/services/drift_lookups.py"]
+    n3["open_knowledge_store (src/llm_wiki_engine/knowledge_packs.py)"]
+    n4["physical_objects (src/llm_wiki_engine/knowledge_packs.py)"]
+    n5["src/llm_wiki_engine/knowledge_storage_access.py"]
+    n6["_prune_storage (src/llm_wiki_engine/knowledge_storage_lifecycle.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
+    n6 --> n0
     click n0 "../modules/knowledge_storage.md"
     click n1 "../modules/knowledge_packs.md"
-    click n2 "../modules/knowledge_packs.md"
+    click n2 "../modules/drift_lookups.md"
     click n3 "../modules/knowledge_packs.md"
-    click n4 "../modules/knowledge_storage_access.md"
-    click n5 "../modules/knowledge_storage_lifecycle.md"
+    click n4 "../modules/knowledge_packs.md"
+    click n5 "../modules/knowledge_storage_access.md"
+    click n6 "../modules/knowledge_storage_lifecycle.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [knowledge_storage](../modules/knowledge_storage.md) | 16 | — |
+| [knowledge_storage](../modules/knowledge_storage.md) | 18 | — |
 
 ### Structure
 
@@ -74,6 +79,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `drift_lookups` | import | [drift_lookups](../modules/drift_lookups.md) | — |
 | `open_knowledge_store` | call | [knowledge_packs](../modules/knowledge_packs.md) | 1 |
 | `open_knowledge_store` | type_reference | [knowledge_packs](../modules/knowledge_packs.md) | — |
 | `physical_objects` | type_reference | [knowledge_packs](../modules/knowledge_packs.md) | — |

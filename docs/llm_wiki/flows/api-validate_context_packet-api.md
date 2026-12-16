@@ -162,33 +162,33 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| validate_context_packet | context_packet_service.validate_context_packet | 2069 | `context_packet_service.validate_context_packet(packet_bytes)` |
-| validate_context_packet | _raise_context_packet_api_error | 2071 | `_raise_context_packet_api_error(exc)` |
-| _raise_context_packet_api_error | _raise_required_knowledge_api_error | 482 | `_raise_required_knowledge_api_error(exc)` |
-| _raise_required_knowledge_api_error | _required_knowledge_failure | 462 | `_required_knowledge_failure(exc)` |
-| _required_knowledge_failure | set (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 431 | `set(data not statically known)` |
-| _required_knowledge_failure | id (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 432 | `id(current)` |
-| _required_knowledge_failure | seen.add (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 433 | `seen.add(id(...))` |
-| _required_knowledge_failure | id (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 433 | `id(current)` |
-| _required_knowledge_failure | getattr (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 434 | `getattr(current, 'code', None)` |
-| _required_knowledge_failure | type | 435 | `type(current)` |
-| _required_knowledge_failure | getattr (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 438 | `getattr(current, 'details', None)` |
+| validate_context_packet | context_packet_service.validate_context_packet | 2067 | `context_packet_service.validate_context_packet(packet_bytes)` |
+| validate_context_packet | _raise_context_packet_api_error | 2069 | `_raise_context_packet_api_error(exc)` |
+| _raise_context_packet_api_error | _raise_required_knowledge_api_error | 480 | `_raise_required_knowledge_api_error(exc)` |
+| _raise_required_knowledge_api_error | _required_knowledge_failure | 460 | `_required_knowledge_failure(exc)` |
+| _required_knowledge_failure | set (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 429 | `set(data not statically known)` |
+| _required_knowledge_failure | id (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 430 | `id(current)` |
+| _required_knowledge_failure | seen.add (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 431 | `seen.add(id(...))` |
+| _required_knowledge_failure | id (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 431 | `id(current)` |
+| _required_knowledge_failure | getattr (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 432 | `getattr(current, 'code', None)` |
+| _required_knowledge_failure | type | 433 | `type(current)` |
+| _required_knowledge_failure | getattr (src/llm_wiki_cli/api.py:_required_knowledge_failure) | 436 | `getattr(current, 'details', None)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `seen.add` | `_required_knowledge_failure` | 433 |
+| mutation | `seen.add` | `_required_knowledge_failure` | 431 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `validate_context_packet` | `context_packet_service.validate_context_packet` | 2069 |
-| external_call | `_required_knowledge_failure` | `id` | 432 |
-| external_call | `_required_knowledge_failure` | `getattr` | 434 |
-| external_call | `_required_knowledge_failure` | `type` | 435 |
-| external_call | `_required_knowledge_failure` | `getattr` | 438 |
+| unresolved_call | `validate_context_packet` | `context_packet_service.validate_context_packet` | 2067 |
+| external_call | `_required_knowledge_failure` | `id` | 430 |
+| external_call | `_required_knowledge_failure` | `getattr` | 432 |
+| external_call | `_required_knowledge_failure` | `type` | 433 |
+| external_call | `_required_knowledge_failure` | `getattr` | 436 |
 | step_limit | `validate_context_packet` | `first 12 steps` | 0 |
 
 ## Behavior
