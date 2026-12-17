@@ -31,6 +31,7 @@ from ..extractors.python_bindings import _scope_names
 from ..extractors.python_extractor import _is_main_guard
 from . import entrypoints
 from .drift_lookups import LookupLimits
+from .drift_report import _require
 from .drift_sections import RecordedOwnership, _identity, _wiki_root
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
 from .extraction_service import _allocated_workflows, _caller_components
@@ -46,11 +47,6 @@ class HistoricalProof:
     moves: Mapping[str, str]
     bindings: Mapping[str, _Binding]
     limitations: tuple[str, ...]
-
-
-def _require(condition, reason: str) -> None:
-    if not condition:
-        raise ValueError(reason)
 
 
 class _History:
