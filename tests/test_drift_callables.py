@@ -652,3 +652,143 @@ def test_unchecked_consumer_cannot_hide_cross_module_replacement(tmp_path, gap):
     if gap == "no_record":
         inventory.pop("consumer.py")
     assert ("a.py", "C") not in build_callable_owners(endpoint, inventory)
+
+
+@pytest.mark.parametrize("mutation", [
+    "from builtins import setattr as assign\nassign(C, '__init__', replacement)",
+    "import builtins as b\nb.setattr(C, '__init__', replacement)",
+    "from builtins import delattr as remove\nremove(C, '__init__')",
+    "import builtins\npatch = builtins.setattr\npatch(C, '__init__', replacement)",
+    "remove = delattr\nremove(C, '__init__')",
+    "def install(cls): cls.__init__ = replacement\ninstall(C)",
+    "def install(cls): cls.__init__ = replacement\nAlias = C\ninstall(cls=Alias)",
+    "from helper import install\ninstall(C)",
+    "from helper import install\ninstall(*(C,))",
+    "from helper import install\ninstall(**{'cls': C})",
+    "from unavailable import patch\npatch(C)",
+    "from unavailable import patch\npatch(C if flag else int)",
+    "isinstance = setattr\nisinstance(C, '__init__', replacement)",
+    "def install(cls=C): cls.__init__ = replacement\ninstall()",
+])
+@pytest.mark.parametrize("imported", [False, True])
+def test_unproven_call_with_class_argument_invalidates_dispatch(tmp_path, mutation, imported):
+    model = "class C:\n def __init__(self): pass\nclass Child(C): pass\nclass Other: pass\n"
+    extras = {"helper.py": "def install(cls): cls.__init__ = replacement"}
+    if imported:
+        extras["model.py"] = model
+    prefix = "from model import C\n" if imported else model
+    source = prefix + "def replacement(self): print('replacement')\n" + mutation
+    owners = _owners(tmp_path, source, extras)
+    path = "model.py" if imported else "a.py"
+    assert (path, "C") not in owners
+    assert (path, "Child") not in owners
+    assert (path, "Other") in owners
+
+
+@pytest.mark.parametrize("field", [
+    "x: (CV[int] if True else int) = 2",
+    "x: (CV if flag else list)[int] = 2",
+    "x: (CV[int] or int) = 2",
+    "x: (CV[int],)[0] = 2",
+    "x: (Alias := CV[int]) = 2",
+    "x: ((CV if flag else list)[int] | None) = 2",
+    "Alias: CV = CV\n x: Alias[int] = 4",
+    "Alias: CV = CV\n x: Alias[int] | None = 4",
+    "Alias: CV = CV\n x: 'Alias[int]' = 4",
+])
+def test_dataclass_ambiguous_annotation_or_class_binding(tmp_path, field):
+    source = "from dataclasses import dataclass\nfrom typing import ClassVar as CV\n@dataclass\nclass C:\n " + field
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+def test_nonmutating_checks_and_static_generic_fields_preserve_owners(tmp_path):
+    source = """
+        from dataclasses import dataclass, field
+        from typing import Literal
+        class C: pass
+        def accepts(value): return isinstance(value, C) or issubclass(value, (C, int))
+        @dataclass
+        class Record:
+            x: dict[str, list[int]] | None
+            y: int | Literal['unavailable']
+            factory: C = field(default_factory=C)
+    """
+    owners = _owners(tmp_path, source)
+    assert ("a.py", "C") in owners
+    proof = owners["a.py", "Record"]
+    assert [row["name"] for row in proof.effects["writes"]] == ["self.x", "self.y", "self.factory"]
+    assert proof.delegates == (("a.py", "C"),)
+
+
+@pytest.mark.parametrize("snippet", [
+    "from functools import partial\npatch = partial(setattr, C, '__init__')\npatch(replacement)",
+    "from typing import cast\nAlias = cast(type, C)\nAlias.__init__ = replacement",
+    "def install(cls): cls.__init__ = replacement\ninstall((C,)[0])",
+    "def install(cls): cls.__init__ = replacement\ninstall = install\ninstall(C)",
+    "def install(cls): cls.__init__ = replacement\ninstall(*(C,))",
+    "def install(cls): cls.__init__ = replacement\ninstall([C][0])",
+    "def install(cls): cls.__init__ = replacement\ninstall(cls=C)",
+    "def patch(isinstance): isinstance(C, '__init__', replacement)\npatch(setattr)",
+    "def check(obj, tp): return isinstance(obj, tp)\ncheck = setattr\ncheck(C, '__init__', replacement)",
+    "def check(obj, tp): tp.__init__ = replacement\ncheck(0, C)",
+    "def check(obj, tp): return isinstance(obj, tp)\nisinstance = patch\ncheck(0, C)",
+    "globals()['isinstance'] = setattr\nisinstance(C, '__init__', replacement)",
+])
+def test_escaped_class_binding_cannot_be_proven_by_call_spelling(tmp_path, snippet):
+    source = "from model import C\ndef replacement(self): print('replacement')\n" + snippet
+    assert ("model.py", "C") not in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+def test_local_type_check_does_not_escape_its_class_argument(tmp_path):
+    source = """
+        class C: pass
+        def check(value, expected):
+            if not isinstance(value, expected):
+                raise TypeError(expected.__name__)
+        def run(): check(C(), C)
+    """
+    assert ("a.py", "C") in _owners(tmp_path, source)
+
+
+def test_read_only_parameter_needs_unchanged_function_binding(tmp_path):
+    source = """
+        class C: pass
+        def check(value, expected): return isinstance(value, expected)
+        def run(): check(42, C)
+    """
+    extras = {"patch.py": "import a\ndef replace(value, cls): cls.__init__ = changed\na.check = replace"}
+    assert ("a.py", "C") not in _owners(tmp_path, source, extras)
+
+
+def test_late_declared_local_type_check_preserves_class(tmp_path):
+    source = """
+        class C: pass
+        def run(): check(42, C)
+        def check(value, expected): return isinstance(value, expected)
+    """
+    assert ("a.py", "C") in _owners(tmp_path, source)
+
+
+@pytest.mark.parametrize("snippet", [
+    "assign = setattr\nassign(model, 'C', replacement)",
+    "def install(module): module.C.__init__ = replacement\ninstall(model)",
+])
+def test_mutator_receiving_imported_module_cannot_hide_class_replacement(tmp_path, snippet):
+    source = "import model\ndef replacement(self): print('replacement')\n" + snippet
+    assert ("model.py", "C") not in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+def test_selected_subscription_provider_cannot_hide_classvar(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        from provider import Alias
+        @dataclass
+        class C:
+            x: Alias[int] = 4
+    """
+    extras = {"provider.py": """
+        from typing import ClassVar
+        class Alias:
+            def __class_getitem__(cls, item): return ClassVar[item]
+    """}
+    assert ("a.py", "C") not in _owners(tmp_path, source, extras)

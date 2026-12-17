@@ -57,7 +57,7 @@ _EXCEPTIONS = {f"builtins.{name}" for name, value in vars(builtins).items()
                if isinstance(value, type) and issubclass(value, BaseException)}
 _FACTORIES = {f"builtins.{name}" for name in
               ("tuple", "dict", "list", "set", "frozenset", "int", "float", "bool", "str", "bytes", "object")}
-_STANDARD = {"enum", "dataclasses", "builtins", "typing", "collections", "collections.abc",
+_STANDARD = {"enum", "dataclasses", "builtins", "typing", "collections", "collections.abc", "functools",
              "types", "ast", "pathlib", "threading"}
 _DISPATCH = {"__new__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__",
              "__init_subclass__", "__class__", "__bases__", "__annotations__", "__classcell__"}
@@ -71,66 +71,185 @@ def _reference(expr):
     return (expr.id, *reversed(parts)) if isinstance(expr, ast.Name) else ()
 
 
+def _arguments(expr):
+    """Possible values passed directly, by unpacking or in a container."""
+    if isinstance(expr, (ast.Name, ast.Attribute)):
+        ref = _reference(expr)
+        if ref:
+            yield ref
+    elif isinstance(expr, (ast.NamedExpr, ast.Starred, ast.Subscript)):
+        yield from _arguments(expr.value)
+    elif isinstance(expr, ast.IfExp):
+        yield from _arguments(expr.body)
+        yield from _arguments(expr.orelse)
+    elif isinstance(expr, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.BoolOp)):
+        for value in ast.iter_child_nodes(expr):
+            yield from _arguments(value)
+
+
 def _aliases(tree):
     """Possible aliases only. Never use these flow-insensitive edges as proof of identity."""
     aliases = defaultdict(set)
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
-            ref = _reference(node.value)
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             for target in targets:
-                if ref and isinstance(target, ast.Name):
-                    aliases[target.id].add(ref)
+                if isinstance(target, ast.Name):
+                    aliases[target.id].update(_arguments(node.value))
     return aliases
 
 
-def _mutation_paths(tree):
+def _read_only_parameters(module, tree, shadow):
+    """Prove direct uses of a type argument without allowing aliases or handoff."""
+    safe = set()
+    if not module:
+        return safe
+    for fn in tree.body:
+        if not isinstance(fn, ast.FunctionDef) or fn.decorator_list or not module.local(fn):
+            continue
+        args = fn.args.posonlyargs + fn.args.args
+        names = {arg.arg for arg in args}
+        for parent in ast.walk(fn):
+            if not names:
+                break
+            if isinstance(parent, ast.Name) and parent.id in {"locals", "vars", "eval", "exec"}:
+                names.clear()
+                break
+            for node in ast.iter_child_nodes(parent):
+                if not isinstance(node, ast.Name) or node.id not in names:
+                    continue
+                if isinstance(parent, ast.Attribute) and parent.attr == "__name__" and isinstance(parent.ctx, ast.Load):
+                    continue
+                if isinstance(parent, ast.Call) and len(parent.args) == 2 and parent.args[1] is node:
+                    try:
+                        if module.resolve(parent.func, shadow) in {"builtins.isinstance", "builtins.issubclass"}:
+                            continue
+                    except _Unknown:
+                        pass
+                names.discard(node.id)
+        safe.update(((module.path, fn.name), i) for i, arg in enumerate(args) if arg.arg in names)
+    return safe
+
+
+@dataclass
+class _MutationPaths:
+    imports: dict
+    aliases: dict
+    writes: list
+    escapes: set
+    classes: set
+    conditional: dict
+
+
+def _mutation_paths(tree, module):
     """Keep possible bindings, including alternatives that cannot prove identity."""
     imports = defaultdict(set)
     pending = []
+    escapes = set()
+    shadow = set()
+    calls = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             for name, binding in import_bindings(node).items():
                 imports[name].add((binding["module"], binding["name"]))
+                if node not in tree.body:
+                    shadow.add(name)
+        elif isinstance(node, ast.arg):
+            shadow.add(node.arg)
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            shadow.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            shadow.add(node.rest)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            shadow.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node not in tree.body:
+            shadow.add(node.name)
+        elif isinstance(node, ast.arguments):
+            for default in (*node.defaults, *node.kw_defaults):
+                escapes.update(_arguments(default))
         elif isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):
             pending.append(_reference(node))
-        elif (isinstance(node, ast.Call) and node.args
-              and (isinstance(node.func, ast.Name) and node.func.id in {"setattr", "delattr"}
-                   or isinstance(node.func, ast.Attribute) and node.func.attr in {"__setattr__", "__delattr__"})):
+        elif isinstance(node, ast.Call):
+            calls.append(node)
+    safe = _read_only_parameters(module, tree, shadow)
+    conditional = defaultdict(set)
+    for node in calls:
+        target = None
+        if module:
+            try:
+                target = module.resolve(node.func, shadow)
+            except _Unknown:
+                # The sole module declaration can follow a deferred caller.
+                if isinstance(node.func, ast.Name) and node.func.id not in shadow:
+                    target = (module.path, node.func.id)
+        if target in {"builtins.isinstance", "builtins.issubclass", "builtins.getattr",
+                      "builtins.tuple", "builtins.vars", "dataclasses.field"}:
+            continue
+        if node.args and (target in {"builtins.setattr", "builtins.delattr"}
+                          or isinstance(node.func, ast.Attribute)
+                          and node.func.attr in {"setattr", "delattr", "__setattr__", "__delattr__"}):
             ref = _reference(node.args[0])
             if ref:
                 member = node.args[1] if len(node.args) > 1 else None
                 attr = member.value if isinstance(member, ast.Constant) and isinstance(member.value, str) else "*"
                 pending.append((*ref, attr))
-    return imports, _aliases(tree), pending
+        # A class given to an unverified callee may be modified through a
+        # parameter, regardless of the callee's spelling or import alias.
+        for i, arg in enumerate(node.args):
+            if i == 0 and target in {"typing.cast", "functools.partial"}:
+                continue
+            if (target, i) in safe and not any(isinstance(a, ast.Starred) for a in node.args):
+                conditional[target].update(_arguments(arg))
+                continue
+            escapes.update(_arguments(arg))
+        for keyword in node.keywords:
+            escapes.update(_arguments(keyword.value))
+    aliases = _aliases(tree)
+    classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+    roots = classes | imports.keys() | aliases.keys()
+    return _MutationPaths(imports, aliases, pending, {r for r in escapes if r[0] in roots or "*" in imports},
+                          classes, conditional)
 
 
 def _modified_imports(paths, modules):
     """Follow writes across modules, including chained re-exports and aliases."""
-    pending = [(path, ref, False, frozenset()) for path, (_, _, refs) in paths.items() for ref in refs if ref]
+    pending = [(path, ref, "write", frozenset()) for path, facts in paths.items() for ref in facts.writes if ref]
+    pending.extend((path, ref, "escape", frozenset()) for path, facts in paths.items() for ref in facts.escapes)
     seen = set()
     while pending:
-        path, ref, exported, via = pending.pop()
-        if (path, ref, exported) in seen:
+        path, ref, mode, via = pending.pop()
+        if (path, ref, mode) in seen:
             continue
         _require(len(ref) <= 64 and len(via) <= 64 and len(seen) < 100_000)
-        seen.add((path, ref, exported))
+        seen.add((path, ref, mode))
         root, *rest = ref
-        if exported:
-            yield path, root
         if path not in paths:
             continue
-        imports, aliases, _ = paths[path]
+        facts = paths[path]
+        if mode != "escape":
+            # A local read-only type check is no longer evidence once the
+            # checker itself is replaced, even from a different module.
+            if mode == "imported-write":
+                yield path, root
+            for arg in facts.conditional.get((path, root), ()):
+                pending.append((path, arg, "escape", frozenset()))
+        if mode == "escape" and not rest and root in facts.classes:
+            yield path, root
         # Stop expanding assignment cycles, but still inspect the original
         # import in a binding such as "import model as T; T = T.C".
         if (path, root) not in via:
-            for alias in aliases.get(root, ()):
-                pending.append((path, (*alias, *rest), exported, via | {(path, root)}))
-        for module, symbol in (*imports.get(root, ()), *imports.get("*", ())):
+            for alias in facts.aliases.get(root, ()):
+                pending.append((path, (*alias, *rest), mode, via | {(path, root)}))
+        for module, symbol in (*facts.imports.get(root, ()), *facts.imports.get("*", ())):
             parts = ref if symbol == "*" else (symbol, *rest) if symbol else tuple(rest)
+            if mode == "escape" and not parts:
+                # An imported module passed as a value exposes all its classes.
+                for provider in modules.candidates(module, path):
+                    yield provider, "*"
             for index, part in enumerate(parts):
                 for provider in modules.candidates(module, path):
-                    pending.append((provider, parts[index:], True, via))
+                    next_mode = "escape" if mode == "escape" else "imported-write"
+                    pending.append((provider, parts[index:], next_mode, via))
                 module += ("" if module.endswith(".") else ".") + part
 
 
@@ -380,14 +499,28 @@ def _ordinary_alias(module, expr):
             and (target.startswith(("typing.", "collections.abc.")) or target in _FACTORIES))
 
 
-def _field_control(module, head, shadow, providers, modified, quoted):
-    """Distinguish field-control annotations from ordinary selected types."""
+def _field_control(module, annotation, shadow, providers, modified, quoted):
+    """Only proven type names, subscriptions and ordinary unions can be fields."""
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        for side in (annotation.left, annotation.right):
+            control = _field_control(module, side, shadow, providers, modified, quoted)
+            _require(control not in {"typing.ClassVar", "dataclasses.InitVar", "dataclasses.KW_ONLY"})
+        return None
+    if isinstance(annotation, ast.Constant) and annotation.value is None:
+        return None
+    subscribed = isinstance(annotation, ast.Subscript)
+    head = annotation.value if subscribed else annotation
     root = _reference(head)
-    if not root:
+    if not root or root[0] in shadow:
         raise _Unknown()
     name = root[0]
     binding = module.imports.get(name)
     if not binding:
+        # A selected __class_getitem__ can return a field-control type.
+        # Static aliases and known standard generics have separate proofs.
+        if subscribed and name not in module.defaults:
+            _require(not module.counts[name] and len(root) == 1
+                     and name in {"list", "dict", "tuple", "set", "frozenset", "type"})
         if name in module.defaults:
             _require(module.counts[name] == 1 and _ordinary_alias(module, module.defaults[name]))
         elif module.counts[name]:
@@ -411,6 +544,7 @@ def _field_control(module, head, shadow, providers, modified, quoted):
             _require(_ordinary_alias(provider, provider.defaults[symbol]))
             return None
         if provider.bindings.get(symbol) == {"kind": "local", "symbol": symbol}:
+            _require(not subscribed)
             return None
         target = provider.import_target(symbol)
     if seen and isinstance(head, ast.Attribute) and (module.postponed or quoted):
@@ -437,14 +571,7 @@ def _fields(module, node, options, shadow, providers, modified):
             quoted = True
             annotation = ast.parse(annotation.value, mode="eval").body
             ast.increment_lineno(annotation, stmt.lineno - 1)
-        head = annotation.value if isinstance(annotation, ast.Subscript) else annotation
-        _require(not isinstance(head, ast.Call))
-        special = None
-        if isinstance(head, (ast.Name, ast.Attribute)):
-            root = head.id if isinstance(head, ast.Name) else getattr(head.value, "id", None)
-            special = _field_control(module, head, shadow, providers, modified, quoted)
-            _require(root not in shadow or not any(
-                isinstance(s, ast.Assign) and root in _scope_names([s]).bound for s in node.body))
+        special = _field_control(module, annotation, shadow, providers, modified, quoted)
         if special == "typing.ClassVar":
             continue
         if special == "dataclasses.KW_ONLY":
@@ -791,16 +918,21 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
             except UnicodeDecodeError:
                 source = content.decode("cp1252")
             tree = ast.parse(source)
-            mutations[path] = _mutation_paths(tree)
+            data = inventory.get(path)
+            module = None
+            if (data and data.get("language") == "python" and valid_python_constructor_facts(data)
+                    and data == accepted.inventory.inventory.get(path)
+                    and path in accepted.admission.paths and accepted.admission.paths[path].complete):
+                try:
+                    module = _CallableModule(path, tree, data, modules)
+                except _Unknown:
+                    pass
+            mutations[path] = _mutation_paths(tree, module)
         except (OSError, ValueError, SyntaxError, RecursionError):
             return {}
-        data = inventory.get(path)
-        if (not data or data.get("language") != "python" or not valid_python_constructor_facts(data)
-                or data != accepted.inventory.inventory.get(path)
-                or path not in accepted.admission.paths or not accepted.admission.paths[path].complete):
+        if not module or not data:
             continue
         try:
-            module = _CallableModule(path, tree, data, modules)
             providers[path] = module
             if module.namespace:
                 namespace_calls[path] = module.namespace
