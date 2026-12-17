@@ -394,7 +394,7 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
         assert result.pages[path] == effects_only.pages[path]
         from llm_wiki_cli.services import drift_view_projection
 
-        def unavailable(*_args):
+        def unavailable(*_args, **_kwargs):
             raise drift_view_projection.TraversalBudgetError("Call graph bytes exhausted")
 
         with monkeypatch.context() as broken:
@@ -412,6 +412,32 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
         assert incomplete.pages.keys() == {"index.md", "dependencies.md", "load-order.md"}
         assert any(row["origin"] == "flow-effects" and row["source"] == path and row["observed"] is None
                    for row in incomplete.evidence.coverage)
+
+
+@pytest.mark.parametrize("removed", [True, False])
+def test_missing_selected_provider_is_not_a_proven_external_leaf(repo, removed):
+    _write(repo, "src/app.py", "from service import parse\n__all__=['start']\ndef start(): return parse('a')\n")
+    _write(repo, "src/service.py", "from original import consume\ndef parse(x): return consume(x)\n")
+    provider = "def consume(x): return x\n"
+    if removed:
+        _write(repo, "src/original.py", provider)
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "base")
+    if removed:
+        (repo / "src/original.py").unlink()
+    else:
+        _write(repo, "src/original.py", provider)
+    _commit(repo, "change selected providers")
+    selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
+    with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
+        result = verify_generated_content(pair, wiki_dir="wiki")
+    path = "flows/api-start.md"
+    present, missing = result.base_flows[path], result.head_flows[path]
+    if not removed:
+        present, missing = missing, present
+    assert not present.traversal.reason and not present.reachable.reason
+    assert missing.traversal.reason and missing.reachable.reason
+    assert missing.reachable.observed is None
 
 
 def test_unbound_initializer_does_not_hide_known_effects_or_structural_drift(repo):

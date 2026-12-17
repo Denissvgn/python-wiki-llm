@@ -27,7 +27,7 @@ from .drift_lookups import LookupLimits
 from .drift_openapi import compare_openapi
 from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
 from .drift_python import PythonExport, compare_python
-from .drift_reachability import GraphLimits
+from .drift_reachability import GraphLimits, Owner
 from .drift_sections import (
     ObservedSection, OwnerFailure, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
 )
@@ -72,6 +72,7 @@ class EndpointMapping:
     lookup: SectionDiscovery
     views: ViewDiscovery
     manifest: SyncManifest | None
+    uncertain_providers: frozenset[Owner]
 
 
 @dataclass(frozen=True)
@@ -308,7 +309,7 @@ def map_affected_sections(
         )
         manifest = recorded.manifest if recorded else None
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
-                               lookup, views, manifest)
+                               lookup, views, manifest, affected.uncertain_providers)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
     head = capture("head", snapshots.head, dependents.head, owners.head, new_views)

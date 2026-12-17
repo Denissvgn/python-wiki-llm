@@ -32,7 +32,7 @@ from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
 from .drift_mapping import EndpointMapping
 from .drift_owners import _generator_inventory
-from .drift_reachability import _declarations, _scripts
+from .drift_reachability import Owner, _declarations, _scripts
 from .drift_sections import _wiki_root
 from .drift_snapshots import DriftEndpoint
 from .drift_traversal import FlowVerification, TraversalBudgetError, build_flow_verifier
@@ -224,6 +224,7 @@ def _view_architecture(
 def _view_flow_pages(
     endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict],
     selected: Mapping[str, ViewPage], contracts: dict | None, data_flow: bool,
+    uncertain_providers: frozenset[Owner],
 ):
     """Share one graph across the affected entries without limiting the input roster."""
     edges = generator.resolve_call_edges(inventory)
@@ -237,7 +238,9 @@ def _view_flow_pages(
     # failed evidence capture must never discard an independently rendered page.
     failure = "Flow evidence unavailable"
     try:
-        verifier = build_flow_verifier(endpoint, inventory, edges)
+        verifier = build_flow_verifier(
+            endpoint, inventory, edges, uncertain_providers=uncertain_providers,
+        )
     except TraversalBudgetError as exc:
         verifier = None
         failure = str(exc)
@@ -570,6 +573,7 @@ def project_views(
             try:
                 for path, text, proof, failure in _view_flow_pages(
                     endpoint, inventory, modules, flows, selected_pages, contracts if api else None, data_flow,
+                    mapping.uncertain_providers,
                 ):
                     if not isinstance(text, str) or not text.strip():
                         gaps.add(f"Unverified flow owner or rendering at {path}")
