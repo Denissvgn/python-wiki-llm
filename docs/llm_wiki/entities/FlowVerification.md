@@ -35,7 +35,7 @@ flowchart LR
     n2["FlowVerifier._advance (src/llm_wiki_cli/services/drift_traversal.py)"]
     n3["FlowVerifier.inspect (src/llm_wiki_cli/services/drift_traversal.py)"]
     n4["FlowVerifier.page (src/llm_wiki_cli/services/drift_traversal.py)"]
-    n5["_flow_coverage (src/llm_wiki_cli/services/drift_view_projection.py)"]
+    n5["_flow_analysis (src/llm_wiki_cli/services/drift_view_projection.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -64,4 +64,4 @@ flowchart LR
 | `FlowVerifier._advance` | type_reference | [drift_traversal](../modules/drift_traversal.md) | — |
 | `FlowVerifier.inspect` | type_reference | [drift_traversal](../modules/drift_traversal.md) | — |
 | `FlowVerifier.page` | type_reference | [drift_traversal](../modules/drift_traversal.md) | — |
-| `_flow_coverage` | type_reference | [drift_view_projection](../modules/drift_view_projection.md) | — |
+| `_flow_analysis` | type_reference | [drift_view_projection](../modules/drift_view_projection.md) | — |

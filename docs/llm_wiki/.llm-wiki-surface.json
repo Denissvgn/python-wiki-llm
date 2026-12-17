@@ -54741,10 +54741,7 @@
         "modules/drift_dependents.md",
         "modules/drift_facts.md",
         "modules/drift_mapping.md",
-        "modules/drift_openapi.md",
-        "modules/drift_owners.md",
-        "modules/drift_projection.md",
-        "modules/drift_python.md"
+        "modules/drift_openapi.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_facts.py",
@@ -64852,7 +64849,6 @@
         "modules/drift_dispatch.md",
         "modules/drift_evidence.md",
         "modules/drift_reachability.md",
-        "modules/entrypoints.md",
         "modules/extraction_service.md"
       ],
       "role": "mixed",
@@ -82653,5 +82649,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:b26d33d8feb99b5161f966f2390edfa7cc48e712c7f2535620550ef5dfb6bcd2"
+  "source_hash": "sha256:20178080ac6a25ac83943e6f89ee20112e5b3ff0ad9973a4a796cf4c850995d4"
 }

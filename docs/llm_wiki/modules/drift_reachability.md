@@ -71,6 +71,7 @@ flowchart LR
 | `_delegates` | `(synthetic: dict[Owner, CallableProof], dispatch: Dispatch)` | — | Keep implicit dispatch separate from the extractor's explicit call census. |
 | `_qualified` | `(inventory: dict, dispatch: Dispatch)` | — | — |
 | `_scripts` | `(source: DriftSource, request: Collector, rule: str) -> tuple[list[dict], dict]` | — | Read only the selected root marker. The legacy script reader is best effort. |
+| `_entry_roster` | `(source: DriftSource, scope: str, rule: str) -> tuple[tuple[FlowRoot, ...], tuple[tuple[Collector, dict], ...]]` | — | Enumerate entries from declarations alone, whatever the call graph costs. |
 | `_selected_entry_owners` | `(source: DriftSource) -> set[Owner] \| None` | — | Include manifest-only and detector-only roots in mutation fallback. |
 | `_capture` | `(endpoint: DriftEndpoint, scope: str, rule: str, limits: GraphLimits, collectors: list[Collector], coverage: list[dict]) -> _Graph` | — | — |
 | `_lost_python_imports` | `(graph: _Graph, peer: _Graph, sites: set[CallSite])` | — | Resolve the current occurrence's captured import against the opposite inventory. |

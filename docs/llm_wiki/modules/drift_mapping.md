@@ -67,15 +67,16 @@ flowchart LR
 |-------|------|-------|-------------|
 | [PageTarget](../entities/PageTarget.md) | 42 | — | A missing projection or observation is meaningful only with its coverage. |
 | [EndpointMapping](../entities/EndpointMapping.md) | 68 | — | — |
-| [FactImpact](../entities/FactImpact.md) | 79 | — | Direct destinations. The endpoint also carries the shared indirect work. |
-| [SectionImpact](../entities/SectionImpact.md) | 89 | — | — |
+| [FactImpact](../entities/FactImpact.md) | 87 | — | Direct destinations. The endpoint also carries the shared indirect work. |
+| [SectionImpact](../entities/SectionImpact.md) | 97 | — | Destinations to inspect, under `rules`, and what is known about each. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_paths` | `(change: FactChange, fact: SourceFact) -> tuple[str, ...]` | — | — |
-| `_join` | `(owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str]) -> tuple[PageTarget, ...]` | — | — |
+| `_join` | `(owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery) -> tuple[PageTarget, ...]` | — | — |
+| `_bindings` | `(base: EndpointMapping, head: EndpointMapping) -> RuleFacts` | — | Count the projected pages that committed metadata assigns to the same owner. |
 | `_identities` | `(base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str]) -> tuple[tuple[PageTarget, PageTarget], ...]` | — | Pair governed observations only if provenance corroborates continuity. |
 | `_destinations` | `(endpoint: EndpointMapping)` | — | — |
 | `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits(), changed_pages: frozenset[str] = frozenset()) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |

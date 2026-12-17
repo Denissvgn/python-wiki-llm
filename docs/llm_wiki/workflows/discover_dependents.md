@@ -8,6 +8,7 @@
 Use the call collector's complete pre-display roster once per endpoint.
 Import/receiver bindings and declared bases each have a separate work
 allowance of limits.edges per endpoint, counting misses as well.
+Exclude a source or an entry only if the graphs leave no unexplained gap.
 
 ## Sequence
 

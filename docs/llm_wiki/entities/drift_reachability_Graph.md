@@ -22,6 +22,7 @@ _Auto-generated from `_Graph` in `src/llm_wiki_cli/services/drift_reachability.p
 | `uncertain_providers` | `set[Owner]` | `field(default_factory=set)` | — |
 | `raw` | `dict[Owner, Owner]` | `field(default_factory=dict)` | — |
 | `entries` | `tuple[FlowRoot, ...]` | `()` | — |
+| `roster` | `tuple[tuple[Collector, dict], ...]` | `()` | — |
 | `calls` | `tuple[CallSite, ...]` | `()` | — |
 | `admitted` | `bool` | `False` | — |
 
@@ -57,13 +58,13 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_reachability](../modules/drift_reachability.md) | 0 | `admitted`, `ambiguous`, `calls`, `entries`, `raw`, `records`, `source`, `uncertain_dispatch`, `uncertain_providers` |
+| [drift_reachability](../modules/drift_reachability.md) | 0 | `admitted`, `ambiguous`, `calls`, `entries`, `raw`, `records`, `roster`, `source`, `uncertain_dispatch`, `uncertain_providers` |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_capture` | call | [drift_reachability](../modules/drift_reachability.md) | 2 |
+| `_capture` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |
 | `_capture` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_check_providers` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_impact` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |

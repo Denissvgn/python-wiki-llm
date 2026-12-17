@@ -54,8 +54,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [EndpointDependents](../entities/EndpointDependents.md) | 30 | — | — |
-| [Dependents](../entities/Dependents.md) | 38 | — | — |
+| [EndpointDependents](../entities/EndpointDependents.md) | 31 | — | — |
+| [Dependents](../entities/Dependents.md) | 39 | — | Keep what will be inspected apart from the graphs that can narrow it. |
 
 ## Functions
 
@@ -67,4 +67,5 @@ flowchart LR
 | `_closure` | `(reverse: dict[str, set[str]], seeds: set[str]) -> frozenset[str]` | — | — |
 | `_inheritance` | `(inventory: dict, request: Collector, rule: str, limit: int) -> tuple[set[_Inheritance], dict]` | — | Resolve the generator's structure rows before its per-entity display limit. |
 | `_endpoint` | `(graph: reach._Graph, impact: reach.EndpointImpact, edges: set[_Edge], seeds: set[str], extra: set[str], inbound: set[str], full: bool) -> EndpointDependents` | — | — |
+| `_scope_evidence` | `(sides: Iterable[tuple[str, reach._Graph, EndpointDependents]], limitations: Iterable[str]) -> RuleFacts` | — | Commit to the enumerated entries and the sources selected from each endpoint. |
 | `discover_dependents` | `(snapshots: DriftSnapshots, *, seeds: Iterable[str] = (), rule: str = 'section-dependents', limits: GraphLimits = GraphLimits()) -> Dependents` | — | Map source-relative owner paths plus content changes inside open_drift_snapshots. |

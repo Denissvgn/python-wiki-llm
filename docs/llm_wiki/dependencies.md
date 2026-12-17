@@ -64,9 +64,9 @@ flowchart TD
 | [progress](modules/progress.md) | 20 | 1 |
 | [wiki_media](modules/wiki_media.md) | 20 | 0 |
 | [integrations](modules/integrations.md) | 19 | 0 |
+| [source_retirement](modules/source_retirement.md) | 19 | 6 |
 | [helper_runtime](modules/helper_runtime.md) | 18 | 4 |
 | [immutable](modules/immutable.md) | 18 | 0 |
-| [source_retirement](modules/source_retirement.md) | 18 | 6 |
 | [llm_wiki_cli___init__](modules/llm_wiki_cli___init__.md) | 17 | 1 |
 | [drift_snapshots](modules/drift_snapshots.md) | 17 | 16 |
 | [plugins](modules/plugins.md) | 17 | 3 |
@@ -385,7 +385,7 @@ flowchart TD
 | [styles](modules/styles.md) | 0 | 0 |
 | [extractors___init__](modules/extractors___init__.md) | 0 | 0 |
 | [ts_extractor](modules/ts_extractor.md) | 0 | 4 |
-| [drift_content](modules/drift_content.md) | 0 | 24 |
+| [drift_content](modules/drift_content.md) | 0 | 25 |
 | [drift_render](modules/drift_render.md) | 0 | 5 |
 | [instruction_ownership](modules/instruction_ownership.md) | 0 | 2 |
 | [knowledge_maintenance](modules/knowledge_maintenance.md) | 0 | 23 |

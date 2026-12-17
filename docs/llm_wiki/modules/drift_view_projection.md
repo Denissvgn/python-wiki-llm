@@ -31,7 +31,7 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.sync_analysis` | `compute_sync_diff` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
-| `collections.abc` | `Mapping` |
+| `collections.abc` | `Collection`, `Mapping` |
 | `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine.io` | `decode_markdown_bytes` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_OBJECT_BYTES` |
@@ -74,7 +74,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewProjection](../entities/ViewProjection.md) | 49 | — | — |
+| [ViewProjection](../entities/ViewProjection.md) | 55 | — | — |
 
 ## Functions
 
@@ -86,8 +86,7 @@ flowchart LR
 | `_view_workflows` | `(inventory: dict, *, uncertain: set[str] \| None = None) -> tuple[dict[str, dict], set[str]]` | — | — |
 | `_view_architecture` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path \| None, enabled: frozenset[PageKind], detail: str) -> dict[PageKind, str]` | — | — |
 | `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool, uncertain_providers: frozenset[Owner])` | — | Share one graph across the affected entries without limiting the input roster. |
-| `_flow_requests` | `(paths, data_flow: bool) -> dict[str, tuple[Collector, ...]]` | — | — |
-| `_flow_coverage` | `(rule: str, requests: tuple[Collector, ...], proof: FlowVerification \| None, failure: str)` | — | — |
+| `_flow_analysis` | `(scope: str, roster: Collection[str], proofs: Mapping[str, FlowVerification], failure: str, data_flow: bool) -> RuleFacts` | — | Count the flows that static analysis could follow to the end. |
 | `_view_guide_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]` | — | Only authored guide titles and names feed sync's generated guide list. |
 | `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str]) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
 | `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, log_present: bool) -> str` | — | — |

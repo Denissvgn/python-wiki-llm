@@ -1,6 +1,6 @@
 # SectionImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_mapping.py:89`
+**Location:** `src/llm_wiki_cli/services/drift_mapping.py:97`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_mapping](../modules/drift_mapping.md)
@@ -9,7 +9,10 @@
 
 ## Description
 
-_Auto-generated from `SectionImpact` in `src/llm_wiki_cli/services/drift_mapping.py`._
+Destinations to inspect, under `rules`, and what is known about each.
+
+A missing binding is a gap in the mapping. Only a comparison can tell an
+outdated page from a current one whose metadata was left behind.
 
 ## Attributes
 
@@ -20,7 +23,9 @@ _Auto-generated from `SectionImpact` in `src/llm_wiki_cli/services/drift_mapping
 | `changes` | `tuple[FactImpact, ...]` | *required* | — |
 | `identities` | `tuple[tuple[PageTarget, PageTarget], ...]` | *required* | — |
 | `rules` | `tuple[RuleFacts, ...]` | *required* | — |
+| `binding` | `RuleFacts` | *required* | — |
 | `history` | `HistoricalProof` | *required* | — |
+| `analysis` | `tuple[RuleFacts, ...]` | *required* | — |
 
 ## Methods
 
@@ -47,7 +52,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_mapping](../modules/drift_mapping.md) | 1 | `base`, `changes`, `head`, `history`, `identities`, `rules` |
+| [drift_mapping](../modules/drift_mapping.md) | 1 | `analysis`, `base`, `binding`, `changes`, `head`, `history`, `identities`, `rules` |
 
 ### References
 

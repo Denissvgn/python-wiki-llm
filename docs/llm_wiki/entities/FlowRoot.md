@@ -30,7 +30,7 @@ _Auto-generated from `FlowRoot` in `src/llm_wiki_cli/services/drift_reachability
 flowchart LR
     n0["FlowRoot (src/llm_wiki_cli/services/drift_reachability.py)"]
     n1["src/llm_wiki_cli/services/drift_dependents.py"]
-    n2["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n2["_entry_roster (src/llm_wiki_cli/services/drift_reachability.py)"]
     n1 --> n0
     n2 --> n0
     click n0 "../modules/drift_reachability.md"
@@ -49,4 +49,5 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `drift_dependents` | import | [drift_dependents](../modules/drift_dependents.md) | — |
-| `_capture` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |
+| `_entry_roster` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |
+| `_entry_roster` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |

@@ -37,6 +37,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `llm_wiki_engine.knowledge_storage` | `MAX_OBJECT_BYTES`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `collect_wiki_pages` |
@@ -59,19 +60,19 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Outbound | `src` (24) |
+| Outbound | `src` (25) |
 
-> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ContentMismatch](../entities/ContentMismatch.md) | 46 | — | An owned obligation. Human prose is absent from both comparison hashes. |
-| [ContentVerification](../entities/ContentVerification.md) | 59 | — | Carry identical mismatches or proven subsets for the same owner. |
-| [_Wiki](../entities/Wiki.md) | 79 | — | — |
-| [_Expected](../entities/Expected.md) | 134 | — | — |
-| [_Inspection](../entities/Inspection.md) | 224 | — | — |
+| [ContentMismatch](../entities/ContentMismatch.md) | 47 | — | An owned obligation. Human prose is absent from both comparison hashes. |
+| [ContentVerification](../entities/ContentVerification.md) | 60 | — | Carry identical mismatches or proven subsets for the same owner. |
+| [_Wiki](../entities/Wiki.md) | 95 | — | — |
+| [_Expected](../entities/Expected.md) | 150 | — | — |
+| [_Inspection](../entities/Inspection.md) | 244 | — | — |
 
 ## Functions
 
@@ -85,5 +86,5 @@ flowchart LR
 | `_difference` | `(owner: OwnedPage \| ViewPage, difference: SectionDifference) -> ContentMismatch` | — | — |
 | `_row_mismatches` | `(item: ContentMismatch) -> tuple[ContentMismatch, ...]` | — | Keep row identities qualified by the same page, owner and locator. |
 | `_partial_repair` | `(item: ContentMismatch, prior: ContentMismatch \| None) -> bool` | — | The owner and expected content must be unchanged for a live section. |
-| `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], previous: Mapping[str, str] \| None = None, previous_actual: Mapping[str, str] \| None = None, split: frozenset[str] = frozenset()) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
+| `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], unbound: Set[str] = frozenset(), previous: Mapping[str, str] \| None = None, previous_actual: Mapping[str, str] \| None = None, split: frozenset[str] = frozenset()) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
 | `verify_generated_content` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits()) -> ContentVerification` | — | Compare actual bytes on both sides, using the accepted base rendering policy. |

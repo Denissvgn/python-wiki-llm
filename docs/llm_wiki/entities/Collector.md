@@ -44,8 +44,8 @@ flowchart LR
     n6["_resolve_graph (src/llm_wiki_cli/services/drift_dependencies.py)"]
     n7["_inheritance (src/llm_wiki_cli/services/drift_dependents.py)"]
     n8["_links (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n9["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n10["call_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n9["_scope_evidence (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n10["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -65,7 +65,7 @@ flowchart LR
     click n6 "../modules/drift_dependencies.md"
     click n7 "../modules/drift_dependents.md"
     click n8 "../modules/drift_dependents.md"
-    click n9 "../modules/drift_evidence.md"
+    click n9 "../modules/drift_dependents.md"
     click n10 "../modules/drift_evidence.md"
 ```
 
@@ -88,8 +88,8 @@ flowchart LR
 | `_resolve_graph` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `_inheritance` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
 | `_links` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
+| `_scope_evidence` | call | [drift_dependents](../modules/drift_dependents.md) | 1 |
 | `call_collector` | call | [drift_evidence](../modules/drift_evidence.md) | 1 |
 | `call_collector` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
-| `call_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 
-> References: showing 12 of 40 logical references; 28 omitted by the 12-row generated summary limit.
+> References: showing 12 of 41 logical references; 29 omitted by the 12-row generated summary limit.

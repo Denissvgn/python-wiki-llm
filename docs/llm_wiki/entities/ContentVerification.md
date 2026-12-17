@@ -1,6 +1,6 @@
 # ContentVerification
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:59`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:60`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)
@@ -10,6 +10,12 @@
 ## Description
 
 Carry identical mismatches or proven subsets for the same owner.
+
+The verdict rests on `rules`: every page in scope was rendered from
+committed source and compared. `analysis` holds what committed ownership
+metadata and static analysis could not establish about that source. No
+generated page claims it, so a gap there cannot hide a mismatch or make
+the comparison incomplete.
 
 ## Attributes
 
@@ -21,6 +27,7 @@ Carry identical mismatches or proven subsets for the same owner.
 | `unclassified` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `resolved` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `rules` | `tuple[RuleFacts, ...]` | *required* | — |
+| `analysis` | `tuple[RuleFacts, ...]` | *required* | — |
 | `base_flows` | `Mapping[str, FlowVerification]` | *required* | — |
 | `head_flows` | `Mapping[str, FlowVerification]` | *required* | — |
 
@@ -29,6 +36,7 @@ Carry identical mismatches or proven subsets for the same owner.
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `complete` | `() -> bool` | `@property` | — |
+| `definitions` | `() -> dict[str, dict]` | — | Plan a report. Accepted policy may also require analysis, never waive a rule. |
 
 ## Relationships
 
@@ -46,7 +54,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_content](../modules/drift_content.md) | 1 | `base_debt`, `base_flows`, `head_flows`, `introduced`, `mapping`, `resolved`, `rules`, `unclassified` |
+| [drift_content](../modules/drift_content.md) | 2 | `analysis`, `base_debt`, `base_flows`, `head_flows`, `introduced`, `mapping`, `resolved`, `rules`, `unclassified` |
 
 ### References
 

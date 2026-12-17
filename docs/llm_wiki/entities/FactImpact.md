@@ -1,6 +1,6 @@
 # FactImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_mapping.py:79`
+**Location:** `src/llm_wiki_cli/services/drift_mapping.py:87`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_mapping](../modules/drift_mapping.md)
