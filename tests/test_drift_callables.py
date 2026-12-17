@@ -1465,3 +1465,88 @@ def test_assigned_member_and_indirect_read_of_ordinary_data(tmp_path):
         sink(relay(Provider()))
     """
     assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+@pytest.mark.parametrize(("reader", "call"), [
+    ("def read(obj, /): return obj.selected", "read(Provider())"),
+    ("def read(obj): return obj.selected", "read(obj=Provider())"),
+    ("def read(*, obj): return obj.selected", "read(obj=Provider())"),
+    ("def read(*objs): return objs[0].selected", "read(Provider())"),
+    ("def read(**objs): return objs['item'].selected", "read(item=Provider())"),
+    ("def read(first, /, *args): return args[0].selected", "read(0, Provider())"),
+    ("def read(first=0, *args, flag=False): return args[0].selected", "read(0, Provider(), flag=True)"),
+    ("def read(first, /, **objs): return objs['first'].selected", "read(0, first=Provider())"),
+    ("def read(*, flag=False, **objs): return objs['item'].selected", "read(flag=True, item=Provider())"),
+    ("def read(*args, flag=False, **kw): return kw['obj'].selected", "read(1, flag=True, obj=Provider())"),
+    ("def read(*args, flag=False, **kw): return args[1].selected", "read(1, Provider(), flag=True, obj=0)"),
+    ("def read(*values):\n alias = values\n return alias[-1].selected", "read(1, Provider())"),
+    ("def read(**values):\n alias = values['obj']\n return alias.selected", "read(obj=Provider())"),
+    ("def read(**values): return values.get('obj').selected", "read(obj=Provider())"),
+    ("def read(**values):\n alias = values\n return alias.pop('obj').selected", "read(obj=Provider())"),
+    ("def read(*args): return next(iter(args)).selected", "read(Provider())"),
+    ("def read(*values): return values[0].selected", "read(*(Provider(),))"),
+    ("def read(**values): return values['obj'].selected", "read(**{'obj': Provider()})"),
+    ("def read(*values): return values[-1].selected", "read(*others, Provider())"),
+    ("def read(*values): return values[-1].selected", "read(*others, *items)"),
+    ("def read(*, flag=False, **values): return values['item'].selected", "read(flag=False, **mapping)"),
+    ("def read(first, /, *rest): return rest[-1].selected", "read(*others, *items)"),
+    ("def read(first, second, /): return second.selected", "read(*others, Provider())"),
+    ("def read(*, item): return item.selected", "read(**mapping)"),
+    ("def read(item=Provider(), /): return item.selected", "read()"),
+    ("def read(*, item=Provider()): return item.selected", "read()"),
+    ("from receiver import pick\ndef read(*args): return pick(*args)", "read(Provider())"),
+    ("from receiver import pick\ndef read(**kw): return pick(**kw)", "read(item=Provider())"),
+    ("from receiver import pick\ndef read(*args, **kw): return pick(*args, **kw)", "read(**mapping)"),
+    ("from receiver import pick\ndef read(fn, *args, **kw): return fn(*args, **kw)", "read(pick, Provider())"),
+    ("from receiver import pick\ndef read(fn, *args, **kw): return fn(*args, **kw)", "read(pick, **mapping)"),
+    ("from receiver import pick\ndef read(fn, obj): return fn(obj)", "read(pick, Provider())"),
+    ("from unknown import lookup\ndef read(*objs): return lookup(*objs)", "read(Provider())"),
+    ("from unknown import lookup\ndef read(**objs): return lookup(**objs)", "read(**mapping)"),
+])
+@pytest.mark.parametrize("mutating", [True, False])
+def test_argument_kinds_retain_selected_receiver(tmp_path, reader, call, mutating):
+    source = """
+        from model import C
+        from bridge import Writer
+        class Provider: selected = C
+        def replacement(self): self.touched = 42
+        member = '__init__'
+        others = (None,)
+        items = (Provider(),)
+        mapping = {'item': Provider()}
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "bridge.py": "class Writer:\n def apply(self,target,member,val): setattr(target,member,val)",
+        "receiver.py": "def pick(item): return item.selected",
+    }
+    use = f"Writer().apply({call}, member, replacement)" if mutating else f"isinstance(0, {call})"
+    owners = _owners(tmp_path, dedent(source) + reader + "\n" + use, extras)
+    assert (("model.py", "C") in owners) is not mutating
+    assert ("model.py", "Other") in owners
+
+
+@pytest.mark.parametrize(("reader", "call"), [
+    ("def read(item, /, **kw): return kw['item'].selected", "read(Second(), item=First())"),
+    ("def read(item, *args): return args[0].selected", "read(Second(), First())"),
+    ("def read(*args, item): return item.selected", "read(Second(), item=First())"),
+    ("def read(*args, item): return args[0].selected", "read(First(), item=Second())"),
+    ("def read(*args, **kw): return kw['item'].selected", "read(Second(), item=First())"),
+    ("def read(*args, **kw): return args[0].selected", "read(First(), item=Second())"),
+    ("def read(*args, **kw): return kw['item'].selected", "read(*other, **mapping)"),
+    ("def read(*args, **kw): return args[0].selected", "read(*items, **other_mapping)"),
+])
+def test_unrelated_argument_channels_stay_separate(tmp_path, reader, call):
+    source = """
+        from model import C, Other
+        from external import sink
+        class First: selected = C
+        class Second: selected = Other
+        items = (First(),)
+        other = (Second(),)
+        mapping = {'item': First()}
+        other_mapping = {'item': Second()}
+    """
+    owners = _owners(tmp_path, dedent(source) + reader + f"\nsink({call})", {"model.py": "class C: pass\nclass Other: pass"})
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Other") in owners

@@ -100,6 +100,40 @@ def _arguments(expr):
             yield from _arguments(value)
 
 
+_VARARGS = "*args"
+_VARKW = "**kwargs"
+_KEYWORDS = "**"
+
+
+def _parameter_slots(args):
+    """Yield each formal once, its accepted call slots and its possible default."""
+    positional = args.posonlyargs + args.args
+    defaults = [None] * (len(positional) - len(args.defaults)) + args.defaults
+    for i, (arg, default) in enumerate(zip(positional, defaults)):
+        slots = (i,) if i < len(args.posonlyargs) else (i, arg.arg, _KEYWORDS)
+        yield arg, slots, default
+    if args.vararg:
+        yield args.vararg, (_VARARGS,), None
+    for arg, default in zip(args.kwonlyargs, args.kw_defaults):
+        yield arg, (arg.arg, _KEYWORDS), default
+    if args.kwarg:
+        yield args.kwarg, (_VARKW, _KEYWORDS), None
+
+
+def _candidate_slots(bindings, fn, slot):
+    """An unpacked positional argument can fill any remaining positional slot."""
+    if isinstance(slot, tuple):
+        first, = slot
+        while (fn, first) in bindings:
+            yield first
+            first += 1
+        yield _VARARGS
+    elif (fn, slot) in bindings:
+        yield slot
+    else:
+        yield _VARARGS if isinstance(slot, int) else _VARKW
+
+
 class _ValueScope(set[str]):
     """Potentially shadowed names, with separate identities for comprehension targets."""
 
@@ -108,6 +142,7 @@ class _ValueScope(set[str]):
         self.locals = {}
         self.deferred = defaultdict(set)
         self.parameters = defaultdict(set)
+        self.packed = set()
         self.defaults = {}
         # A formal is a node in the value graph, not a string shared with
         # unrelated functions. Return paths and relay arguments can therefore
@@ -129,18 +164,18 @@ class _ValueScope(set[str]):
         for fn in ast.walk(tree):
             if isinstance(fn, _PRODUCERS) and fn not in methods:
                 args = fn.args
-                positional = args.posonlyargs + args.args
-                defaults = [None] * (len(positional) - len(args.defaults)) + args.defaults + args.kw_defaults
                 scope = _scope_names(fn.body)
                 bound = {name: f"<local {fn.lineno}>{name}"
                          for name in scope.bound - named - scope.globals - scope.nonlocals}
-                for index, arg in enumerate(positional + args.kwonlyargs):
+                for arg, slots, default in _parameter_slots(args):
                     key = f"<arg {arg.lineno},{arg.col_offset}>{arg.arg}"
                     bound[arg.arg] = key
-                    for slot in (index, arg.arg, None):
+                    for slot in slots:
                         self.parameters[fn.name, slot].add((key,))
-                    if defaults[index] is not None:
-                        self.defaults[key] = defaults[index]
+                    if arg is args.vararg or arg is args.kwarg:
+                        self.packed.add(key)
+                    if default is not None:
+                        self.defaults[key] = default
                 for statement in fn.body:
                     self._bind(statement, bound)
         # Outer expressions are visited before inner ones. Nested bindings
@@ -173,11 +208,12 @@ class _ValueScope(set[str]):
                             for value in ast.walk(node.value):
                                 if isinstance(value, ast.Name) and isinstance(value.ctx, ast.Load):
                                     dependents[self.locals.get(value, value.id)].add(self.locals.get(part, part.id))
-        pending = list(self.providers)
-        while pending:
-            new = dependents[pending.pop()] - self.providers
-            self.providers.update(new)
-            pending.extend(new)
+        for names in (self.packed, self.providers):
+            pending = list(names)
+            while pending:
+                new = dependents[pending.pop()] - names
+                names.update(new)
+                pending.extend(new)
 
     def _bind(self, value, bound):
         if bound:
@@ -269,10 +305,17 @@ def _values(expr, module, shadow):
         if target in {"builtins.classmethod", "builtins.staticmethod"} and expr.args:
             yield from _values(expr.args[0], module, shadow)
         if target is None:
+            # Unknown selection through a callback can expose the same
+            # members as a direct read of a supplied receiver.
             for arg in (*expr.args, *(kw.value for kw in expr.keywords)):
                 for ref in _values(arg, module, shadow):
-                    if ref[0] in shadow.providers and _MEMBERS not in ref:
+                    formal = isinstance(expr.func, ast.Name) and ref[0].startswith("<arg ")
+                    if _MEMBERS not in ref and (formal or ref[0] in shadow.providers or ref[0] in shadow.packed):
                         yield (*ref, _MEMBERS)
+            if isinstance(expr.func, ast.Attribute):
+                for ref in _values(expr.func.value, module, shadow):
+                    if ref[0] in shadow.packed:
+                        yield ref
         if not isinstance(expr.func, (ast.Name, ast.Attribute, ast.Lambda)):
             # An opaque selection may return a member of its input, even
             # when no visible attribute syntax names it at the call site.
@@ -778,23 +821,26 @@ def _mutation_paths(tree, module):
                 pending.append((*ref, attr))
         # A class given to an unverified callee may be modified through a
         # parameter, regardless of the callee's spelling or import alias.
+        minimum = 0
+        spread = False
         for i, arg in enumerate(node.args):
+            spread |= isinstance(arg, ast.Starred)
+            slot = (minimum,) if spread else minimum
+            minimum += not isinstance(arg, ast.Starred)
             if i == 0 and target in {"typing.cast", "functools.partial"}:
                 continue
-            if isinstance(target, tuple) and not any(isinstance(a, ast.Starred) for a in node.args):
-                values = set(_values(arg, module, shadow))
-                conditional[target, i].update(values)
-                inputs[target, i].update(values)
-                continue
             values = set(_values(arg, module, shadow))
-            escapes.update(values)
             if isinstance(target, tuple):
-                inputs[target, None].update(values)
+                inputs[target, slot].update(values)
+                if not spread:
+                    conditional[target, i].update(values)
+                    continue
+            escapes.update(values)
         for keyword in node.keywords:
             values = set(_values(keyword.value, module, shadow))
             escapes.update(values)
             if isinstance(target, tuple):
-                inputs[target, keyword.arg].update(values)
+                inputs[target, keyword.arg or _KEYWORDS].update(values)
     aliases = _aliases(tree)
     results = defaultdict(set)
     bases = defaultdict(set)
@@ -806,8 +852,8 @@ def _mutation_paths(tree, module):
         if isinstance(node, _PRODUCERS) and node not in methods:
             values = set(_produced_values(node, module, shadow))
             results[node.name, _RESULT].update(values)
-            for index, parameter in enumerate(node.args.posonlyargs + node.args.args + node.args.kwonlyargs):
-                for slot in (index, parameter.arg, None):
+            for _, slots, _ in _parameter_slots(node.args):
+                for slot in slots:
                     forwarded[node.name, slot].add(())
         elif isinstance(node, ast.Lambda):
             results[_lambda_name(node), _RESULT].update(_produced_values(node, module, shadow))
@@ -1029,14 +1075,15 @@ def _forwarded_inputs(paths):
         for ((provider, fn), slot), args in facts.calls.items():
             if provider not in paths:
                 continue
-            for suffix in paths[provider].forwarded.get((fn, slot), ()):
-                for key in paths[provider].bindings.get((fn, slot), ((fn, _RESULT),)):
-                    remaining -= len(args)
-                    _require(remaining >= 0)
-                    if suffix:
-                        projected.add((provider, key))
-                    for arg in args:
-                        origins[provider, key].add((caller, (*arg, *suffix)))
+            for candidate in _candidate_slots(paths[provider].forwarded, fn, slot):
+                for suffix in paths[provider].forwarded.get((fn, candidate), ()):
+                    for key in paths[provider].bindings.get((fn, candidate), ((fn, _RESULT),)):
+                        remaining -= len(args)
+                        _require(remaining >= 0)
+                        if suffix:
+                            projected.add((provider, key))
+                        for arg in args:
+                            origins[provider, key].add((caller, (*arg, *suffix)))
         for key, values in facts.results.items():
             if len(key) == 1 or key[-1] == _RESULT:
                 for value in values:
