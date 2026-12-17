@@ -179,7 +179,7 @@ def _generate_process_pages(repo, package="pkg"):
 
 @pytest.mark.parametrize("problem", [
     None, "script", "layout", "guard", "rebind", "missing", "duplicate", "canonical", "wrong-symbol", "link",
-    "lost-canonical-reference",
+    "lost-canonical-reference", "delegated-backend", "dynamic-backend", "excluded-package",
 ])
 def test_script_consolidation_requires_proven_base_declaration_and_both_behavior_bodies(
     repo, process_pages, problem,
@@ -193,6 +193,15 @@ def test_script_consolidation_requires_proven_base_declaration_and_both_behavior
         _write(repo, "project/pyproject.toml", _SCRIPT.replace("pkg.cli", "missing.cli"))
     if problem == "layout":
         _write(repo, "project/pyproject.toml", _SCRIPT.replace('"src"', '"elsewhere"'))
+    if problem == "excluded-package":
+        _write(repo, "project/pyproject.toml", _SCRIPT + 'exclude = ["pkg*"]\n')
+    if problem in {"delegated-backend", "dynamic-backend"}:
+        _write(repo, "project/pyproject.toml", _SCRIPT +
+               '[build-system]\nrequires=["setuptools"]\nbuild-backend="wrapper"\nbackend-path=["."]\n')
+        wrapper = "from setuptools import build_meta as backend\nbuild_wheel = backend.build_wheel\n"
+        if problem == "dynamic-backend":
+            wrapper += "from pathlib import Path\nPath('executed').touch()\nbuild_wheel = None\n"
+        _write(repo, "project/wrapper.py", wrapper)
     if problem == "guard":
         _write(repo, "project/" + source, _MAIN.replace("    main()", "    pass"))
     if problem == "rebind":
@@ -218,7 +227,8 @@ def test_script_consolidation_requires_proven_base_declaration_and_both_behavior
     canonical.write_text(canonical.read_text().partition("## Behavior")[0] + "## Behavior\n\n" + body + "\n")
     _commit(repo, "consolidated")
     proof = _proof(repo)
-    if problem is None:
+    assert not (repo / "executed").exists()
+    if problem in {None, "delegated-backend"}:
         assert not proof.limitations and proof.moves == {_PROCESS: _CANONICAL}
         assert proof.bindings == {_CANONICAL: (source, "main", "process")}
     else:
@@ -327,6 +337,139 @@ def test_bind_rendered_reference_to_its_document_and_use(repo, workflow_pages, p
     _commit(repo, "transferred workflow")
     proof = _proof(repo)
     if problem in {"renamed", "definition-preserved"}:
+        assert proof.moves == {_OLD: new} and not proof.limitations
+    else:
+        assert not proof.moves and proof.limitations
+
+
+@pytest.mark.parametrize("endpoint,missing,namespaces,expected", [
+    ("base", "pkg", "false", False),
+    ("head", "pkg", "false", False),
+    ("base", "pkg/sub", "false", False),
+    ("head", "pkg/sub", "false", False),
+    ("base", "pkg", "true", True),
+    ("head", "pkg/sub", "true", True),
+    ("base", "pkg", None, True),
+    ("base", None, "false", True),
+    ("head", None, '"false"', False),
+    ("base", "shadow", "true", False),
+])
+def test_package_discovery_checks_every_parent_in_each_git_tree(
+    repo, nested_process_pages, endpoint, missing, namespaces, expected,
+):
+    for side, version in (("base", "previous"), ("head", "wiki")):
+        shutil.copytree(nested_process_pages / "project", repo / "project")
+        shutil.copytree(nested_process_pages / version, repo / "wiki")
+        if side == endpoint:
+            if missing == "shadow":
+                (repo / "project/src/pkg/sub/__init__.py").unlink()
+                _write(repo, "project/src/pkg/sub.py", "raise RuntimeError('shadow')\n")
+            elif missing:
+                (repo / f"project/src/{missing}/__init__.py").unlink()
+            if namespaces:
+                script = _SCRIPT.replace("pkg.cli", "pkg.sub.cli") + f"namespaces = {namespaces}\n"
+                _write(repo, "project/pyproject.toml", script)
+        if side == "head":
+            page = repo / "wiki" / _CANONICAL
+            page.write_text(page.read_text().partition("## Behavior")[0]
+                            + f"## Behavior\n\n{_ORIGINAL}\n\n{_TRANSFERRED}\n")
+        _commit(repo, side)
+        if side == "base":
+            for folder in ("project", "wiki"):
+                (repo / folder).rename(repo.parent / ("previous-" + folder))
+    proof = _proof(repo)
+    if expected:
+        assert proof.moves == {_PROCESS: _CANONICAL} and not proof.limitations
+    else:
+        assert not proof.moves and not proof.bindings and proof.limitations
+
+
+_INLINE = 'Follow <A title="release" HREF = \'{}\'><em>release</em></A> now.'
+_BLOCK = '<div>\n<a\n href={}>release</a> or <a href="https://example.test/">test</a>\n</div>'
+_EXAMPLES = '\\<a href="{0}">sample</a>\n\n`<a href="{0}">code</a>`\n\n' \
+            '    <a href="{0}">indented</a>\n\n```html\n<a href="{0}">fenced</a>\n```\n\n' \
+            '<!-- <a href="{0}">comment</a> -->'
+
+
+@pytest.mark.parametrize("form", [_INLINE, _BLOCK])
+@pytest.mark.parametrize("change", ["repair", "remove", "label", "fragment", "stale"])
+def test_historical_html_reference_custody(repo, workflow_pages, form, change):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    shutil.copytree(versions / "project", repo / "project")
+    for version, target in (("previous", _OLD), ("wiki", new)):
+        shutil.copytree(versions / version, repo / "wiki")
+        anchor = form.format("../" + target + "?lang=en&amp;n=1#behavior")
+        if version == "wiki":
+            if change == "remove":
+                anchor = "release"
+            elif change == "label":
+                anchor = anchor.replace(">release<", ">test<")
+            elif change == "fragment":
+                anchor = anchor.replace("#behavior", "#sequence")
+            elif change == "stale":
+                anchor = anchor.replace(new, "workflows/l&#97;unch.md")
+        _write(repo, "wiki/guides/start.md", "# Guide\n\n" + anchor + "\n")
+        _commit(repo, version)
+        if version == "previous":
+            (repo / "wiki").rename(repo.parent / "previous")
+    proof = _proof(repo)
+    if change == "repair":
+        assert proof.moves == {_OLD: new} and not proof.limitations
+    else:
+        assert not proof.moves and proof.limitations
+
+
+@pytest.mark.parametrize("form", [_INLINE, _BLOCK, _EXAMPLES])
+def test_sync_never_strands_an_authored_anchor_or_edits_code(repo, workflow_pages, form):
+    versions, name, _ = workflow_pages
+    shutil.copytree(versions / "project", repo / "project")
+    shutil.copytree(versions / "previous", repo / "wiki")
+    guide = repo / "wiki/guides/start.md"
+    original = "# Guide\n\n" + form.format("../workflows/l&#97;unch.md#behavior") + "\n"
+    guide.write_text(original)
+    _commit(repo, "operator guide")
+    api.sync_wiki("project", "wiki")
+    assert not (repo / "wiki" / _OLD).exists()
+    expected = original if form == _EXAMPLES else original.replace("l&#97;unch.md", name + ".md")
+    assert guide.read_text() == expected
+
+
+def test_ambiguous_html_offsets_stop_sync_before_retirement(repo, workflow_pages):
+    versions, _, _ = workflow_pages
+    shutil.copytree(versions / "project", repo / "project")
+    shutil.copytree(versions / "previous", repo / "wiki")
+    guide = repo / "wiki/guides/start.md"
+    anchor = _INLINE.format("../" + _OLD + "#behavior")
+    original = f"# Guide\n\n{anchor}\n\n`{anchor}`\n"
+    guide.write_text(original)
+    _commit(repo, "ambiguous rendered and example tag")
+    with pytest.raises(api.WorkspaceStateError, match="unresolved workflow reference"):
+        api.sync_wiki("project", "wiki")
+    assert (repo / "wiki" / _OLD).is_file()
+    assert guide.read_text() == original
+
+
+@pytest.mark.parametrize("form", [
+    '## <a href="{}">release</a>',
+    '<div>\n<a href="{}">\n\nrelease\n\n</a>\n</div>',
+    'Read <a href="{}">\n\nrelease\n\n</a>',
+])
+def test_link_heading_repair_and_unbounded_html_label(repo, workflow_pages, form):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    shutil.copytree(versions / "project", repo / "project")
+    for version, target in (("previous", _OLD), ("wiki", new)):
+        shutil.copytree(versions / version, repo / "wiki")
+        body = form.format("../" + target)
+        if version == "wiki" and not form.startswith("##"):
+            body = body.replace("release", "unrelated")
+        _write(repo, "wiki/guides/start.md", "# Guide\n\n" + body + "\n")
+        _commit(repo, version)
+        if version == "previous":
+            (repo / "wiki").rename(repo.parent / "previous")
+    proof = _proof(repo)
+    if form.startswith("##"):
         assert proof.moves == {_OLD: new} and not proof.limitations
     else:
         assert not proof.moves and proof.limitations

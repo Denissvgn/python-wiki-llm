@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import quote, unquote, urlsplit
 
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from llm_wiki_engine.markdown_sections import section_body
+from llm_wiki_engine.sync_retained_links import _rewrite_region
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path
 
@@ -70,6 +76,61 @@ class RenderedReference:
     context: str
     section: str = ""
     line: str = ""
+    raw_tag: str = ""
+
+
+class _Anchors(HTMLParser):
+    """Parse only raw HTML emitted by CommonMark, never the source document."""
+
+    def __init__(self, source: str):
+        super().__init__()
+        self.source = source
+        self.starts = [0, *(m.end() for m in re.finditer("\n", source))]
+        self.cursor = 0
+        self.open_anchors = 0
+        self.context: list[object] = []
+        self.targets: list[tuple[str, str]] = []
+        try:
+            self.feed(source)
+            self.close()
+        except AssertionError as exc:
+            raise ValueError("Malformed HTML") from exc
+        self.context.append(source[self.cursor:])
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in {"a", "area"}:
+            return
+        self.open_anchors += int(tag == "a")
+        hrefs = [value for name, value in attrs if name == "href"]
+        if not hrefs:
+            return
+        if len(hrefs) != 1:
+            raise ValueError("Ambiguous HTML anchor destination")
+        # HTMLParser decodes character references in attribute values. Browsers
+        # strip leading/trailing C0 spaces and embedded ASCII tabs/newlines.
+        href = (hrefs[0] or "").strip("".join(map(chr, range(33))))
+        raw = self.get_starttag_text() or ""
+        self.targets.append((re.sub(r"[\t\r\n]", "", href), raw))
+        line, column = self.getpos()
+        offset = self.starts[line - 1] + column
+        self.context.extend((self.source[self.cursor:offset], [tag, [
+            [key, value] for key, value in attrs if key != "href"
+        ]]))
+        self.cursor = offset + len(raw)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self.open_anchors:
+            self.open_anchors -= 1
+
+
+def _inline_anchors(children):
+    return {i: _Anchors(item.content) for i, item in enumerate(children)
+            if item.type == "html_inline" and "href" in item.content.casefold()}
+
+
+def _inline_context(children, html):
+    return [[item.type, html[k].context if k in html else item.content,
+             item.meta.get("label"), item.attrGet("title")] for k, item in enumerate(children)]
 
 
 def rendered_workflow_references(text: str, *, locate: bool = True) -> Iterator[RenderedReference]:
@@ -93,32 +154,57 @@ def rendered_workflow_references(text: str, *, locate: bool = True) -> Iterator[
             section_token = i
             begin = token.map[0]
             raw = tokens[i + 1].content
-            heading_counts[raw] += 1
-            heading = sha256_digest(compact_bytes([token.tag, raw, heading_counts[raw]]))
-            section = raw if token.tag == "h2" and heading_counts[raw] == 1 else ""
+            title = tokens[i + 1].children or ()
+            title_links = _inline_anchors(title)
+            identity = sha256_digest(compact_bytes(_inline_context(title, title_links))) if title_links else raw
+            heading_counts[identity] += 1
+            heading = sha256_digest(compact_bytes([token.tag, identity, heading_counts[identity]]))
+            section = raw if token.tag == "h2" and heading_counts[identity] == 1 else ""
         # Multiple cells in one table row can share (or omit) line maps.
         position = i - section_token, token.map[0] - begin if token.map else None
+        if token.type == "html_block" and "href" in token.content.casefold():
+            anchors = _Anchors(token.content)
+            block = sha256_digest(compact_bytes([heading, position, anchors.context])) if locate else ""
+            for index, (target, tag) in enumerate(anchors.targets):
+                context = "" if anchors.open_anchors else f"{block}/{index}"
+                yield RenderedReference("html_block", target, context, raw_tag=tag)
         if token.type == "fence" and token.info.strip().casefold() == "mermaid":
             diagram = f"{token.markup}mermaid\n{token.content}{token.markup}\n"
             for index, click in enumerate(iter_mermaid_click_targets(diagram)):
                 context = sha256_digest(compact_bytes([heading, position, index, click.label])) if locate else ""
                 yield RenderedReference("mermaid", click.target, context)
         children = token.children or ()
+        html = _inline_anchors(children)
+        # A blank line can split an anchor and its label across parser
+        # blocks. Keep the destination for planning, but never attest a label
+        # outside the block whose contents are committed to the context.
+        unclosed = []
+        if locate and html:
+            for index, child in enumerate(children):
+                if index in html and html[index].open_anchors:
+                    unclosed.append(index)
+                elif unclosed and child.type == "html_inline" and re.fullmatch(r"</a\s*>", child.content, re.I):
+                    unclosed.pop()
+        unknown = set(unclosed)
         block = ""
         for index, child in enumerate(children):
-            if child.type not in {"link_open", "image"}:
+            if index in html:
+                targets = html[index].targets
+            elif child.type in {"link_open", "image"}:
+                target = child.attrGet("href" if child.type == "link_open" else "src")
+                if not isinstance(target, str):
+                    raise ValueError("Invalid rendered destination")
+                targets = [(target, "")]
+            else:
                 continue
-            target = child.attrGet("href" if child.type == "link_open" else "src")
-            if not isinstance(target, str):
-                raise ValueError("Invalid rendered destination")
             if locate and not block:
                 # The destination may change. The visible label, reference ID,
                 # text around the link and order of all inline uses must agree.
-                block = sha256_digest(compact_bytes([heading, position, [
-                    [item.type, item.content, item.meta.get("label"), item.attrGet("title")] for item in children
-                ]]))
+                block = sha256_digest(compact_bytes([heading, position, _inline_context(children, html)]))
             line = lines[token.map[0]] if locate and token.map and token.map[1] == token.map[0] + 1 else ""
-            yield RenderedReference(child.type, target, f"{block}/{index}", section, line)
+            for target, tag in targets:
+                context = "" if index in unknown else f"{block}/{index}"
+                yield RenderedReference(child.type, target, context, section, line, tag)
     for label, record in environment.get("references", {}).items():
         yield RenderedReference("definition", record["href"], label)
 
@@ -126,3 +212,51 @@ def rendered_workflow_references(text: str, *, locate: bool = True) -> Iterator[
 def rendered_workflow_targets(text: str) -> Iterator[str]:
     for reference in rendered_workflow_references(text, locate=False):
         yield reference.target
+
+
+_HREF = re.compile(r"""\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", re.I)
+_SUFFIX = re.compile(r"&#(?:x[\da-f]+|\d+);?|([?#])", re.I)
+
+
+def rewrite_workflow_links(text: str, relative: str, moves: Mapping[str, str]) -> str:
+    """Repair only unambiguous rendered tags. The planner checks leftovers."""
+    text = _rewrite_region(text, relative, moves, mermaid=True)
+    if "href" not in text.casefold():
+        return text
+    uses = Counter((ref.raw_tag, ref.target) for ref in rendered_workflow_references(text, locate=False)
+                   if ref.raw_tag)
+    edits = []
+    directory = posixpath.dirname(relative)
+    for (tag, target), count in uses.items():
+        try:
+            url = urlsplit(target)
+        except ValueError:
+            continue
+        if url.scheme or url.netloc or not url.path or url.path.startswith("/") or "\\" in url.path:
+            continue
+        old = posixpath.normpath(posixpath.join(directory, unquote(url.path)))
+        new = moves.get(portable_path_key(old))
+        if not new:
+            continue
+        # A duplicate in a code sample, comment or another attribute is
+        # ambiguous. Do not edit any occurrence when offsets cannot be proven.
+        matches = list(_HREF.finditer(tag))
+        if len(matches) != 1 or text.count(tag) != count:
+            continue
+        match = matches[0]
+        group = match.lastindex
+        if not group or unescape(match[group]) != target:
+            continue
+        raw = match[group]
+        # Keep the query and fragment byte-for-byte, including HTML entities.
+        suffix = target[len(url.path):]
+        end = next((m.start() for m in _SUFFIX.finditer(raw) if m[1]), len(raw))
+        if unescape(raw[:end]) != url.path or unescape(raw[end:]) != suffix:
+            continue
+        destination = quote(posixpath.relpath(new, directory or "."), safe="/._-~")
+        for occurrence in re.finditer(re.escape(tag), text):
+            start = occurrence.start() + match.start(group)
+            edits.append((start, start + end, destination))
+    for start, end, destination in sorted(edits, reverse=True):
+        text = text[:start] + destination + text[end:]
+    return text

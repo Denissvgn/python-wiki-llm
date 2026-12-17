@@ -7,6 +7,7 @@ Never read approvals or migration assertions from the proposed tree.
 from __future__ import annotations
 
 import ast
+import sys
 import time
 import tomllib
 from collections import Counter, defaultdict
@@ -24,7 +25,6 @@ from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.markdown_sections import GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING
-from llm_wiki_engine.sync_retained_links import _rewrite_region
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
 
@@ -37,7 +37,12 @@ from .drift_sections import RecordedOwnership, _identity, _wiki_root
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
 from .extraction_service import _allocated_workflows, _caller_components
 from .python_imports import PythonModuleIndex
-from .workflow_migration import WorkflowDestination, has_generated_surface_shape, rendered_workflow_references
+from .workflow_migration import (
+    WorkflowDestination,
+    has_generated_surface_shape,
+    rendered_workflow_references,
+    rewrite_workflow_links,
+)
 
 _Binding = tuple[str, str, str]
 _ERRORS = (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError, RecursionError, SyntaxError, OverflowError)
@@ -182,11 +187,65 @@ def _workflow_move(old, base, head, before, after):
     return new
 
 
-def _guarded_script(side: _History, source: str, symbol: str) -> str:
-    """Reconstruct the narrow, unambiguous src-layout console-script case."""
-    marker = side.source("pyproject.toml").decode()
-    project = tomllib.loads(marker)
-    scripts = project["project"]["scripts"]
+def _setuptools_backend(side: _History, project: dict) -> None:
+    """Support declarative discovery or a direct wheel-hook re-export only."""
+    root = side.endpoint.proposed.snapshot.root
+    _require(not any((root / p).exists() for p in ("setup.py", "setup.cfg")), "mixed setup configuration")
+    build = project.get("build-system", {})
+    backend = build.get("build-backend", "setuptools.build_meta")
+    if backend == "setuptools.build_meta":
+        _require("backend-path" not in build, "unverified backend search path")
+        return
+    # A wrapper need not be selected for analysis. Use only its immutable
+    # endpoint tree, rechecked by open_drift_snapshots, never an import.
+    _require(build.get("backend-path") == ["."] and backend.isidentifier()
+             and not (root / backend).exists(), "unknown build backend")
+    with (root / (backend + ".py")).open("rb") as stream:
+        raw = stream.read(min(side.remaining, 4 << 20) + 1)
+    side.remaining -= len(raw)
+    _require(side.remaining >= 0 and len(raw) <= 4 << 20, "oversized build backend")
+    provider = None
+    delegated = False
+    postponed = False
+    for node in ast.parse(raw).body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue
+        if isinstance(node, ast.ImportFrom) and node.module == "setuptools" and not node.level:
+            item, = node.names
+            _require(not provider and item.name == "build_meta"
+                     and not any((root / p).exists() for p in ("setuptools.py", "setuptools")),
+                     "ambiguous backend import")
+            provider = item.asname or item.name
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                postponed |= any(item.name == "annotations" for item in node.names)
+            modules = ([item.name for item in node.names] if isinstance(node, ast.Import)
+                       else [node.module] if not node.level else [])
+            _require(modules and all(name and name in sys.stdlib_module_names
+                                     and not (root / name).exists() and not (root / (name + ".py")).exists()
+                                     for name in modules)
+                     and all(item.name != "*" and (item.asname or item.name) not in {provider, "build_wheel"}
+                             for item in node.names), "unverified backend imports")
+        elif isinstance(node, ast.FunctionDef):
+            defaults = [*node.args.defaults, *node.args.kw_defaults]
+            _require(postponed and node.name not in {provider, "build_wheel"} and not node.decorator_list
+                     and all(item is None or isinstance(item, ast.Constant) for item in defaults),
+                     "dynamic backend definition")
+        elif isinstance(node, ast.Assign):
+            target, = node.targets
+            _require(isinstance(target, ast.Name) and target.id != provider
+                     and isinstance(node.value, ast.Attribute) and isinstance(node.value.value, ast.Name)
+                     and node.value.value.id == provider and node.value.attr == target.id, "dynamic wheel hook")
+            if isinstance(target, ast.Name) and target.id == "build_wheel":
+                delegated = True
+        else:
+            raise ValueError("dynamic build backend")
+    _require(delegated, "unverified wheel hook")
+
+
+def _package_module(side: _History, project: dict, source: str) -> str:
+    """Prove setuptools would discover this module in the accepted src tree."""
+    _setuptools_backend(side, project)
     setuptools = project["tool"]["setuptools"]
     find = setuptools["packages"]["find"]
     # Discovery roots say where packages are found. Setuptools can still
@@ -198,16 +257,47 @@ def _guarded_script(side: _History, source: str, symbol: str) -> str:
         and location == ("src/" + key.replace(".", "/") if key else "src")
         for key, location in mappings.items()
     ), "unsupported package-directory override")
-    _require(find["where"] == ["src"] and "scripts" not in project["project"].get("dynamic", []),
+    namespaces = find.get("namespaces", True)
+    include = find.get("include", ["*"])
+    exclude = find.get("exclude", [])
+    _require(find["where"] == ["src"] and isinstance(namespaces, bool)
+             and find.keys() <= {"where", "include", "exclude", "namespaces"}
+             and all(isinstance(group, list) and all(isinstance(p, str) for p in group)
+                     for group in (include, exclude))
+             and not {"cmdclass", "ext-modules", "ext_modules"}.intersection(setuptools)
+             and "scripts" not in project["project"].get("dynamic", []),
              "unknown package layout")
     module = source.removeprefix("src/").removesuffix(".py").replace("/", ".")
     package = module.rpartition(".")[0]
+    index = PythonModuleIndex.build(side.inventory)
+    root = side.endpoint.proposed.snapshot.root
     _require(source == "src/" + module.replace(".", "/") + ".py" and package
              and all(part.isidentifier() for part in module.split("."))
-             and any(fnmatchcase(package, pattern) for pattern in find.get("include", ["*"]))
-             and not any(fnmatchcase(package, pattern) for pattern in find.get("exclude", []))
-             and PythonModuleIndex.build(side.inventory).candidates(module, "") == {source},
+             and any(fnmatchcase(package, pattern) for pattern in include)
+             and not any(fnmatchcase(package, pattern) for pattern in ("ez_setup", "*__pycache__", *exclude))
+             and index.candidates(module, "") == {source}
+             and not (root / source.removesuffix(".py") / "__init__.py").exists(),
              "unverified package owner")
+    # PackageFinder stops at the first directory without an initializer,
+    # including ancestors that were not themselves selected for distribution.
+    directory = "src"
+    for part in package.split("."):
+        directory += "/" + part
+        initializer = directory + "/__init__.py"
+        _require(not (root / (directory + ".py")).exists(), "shadowed package")
+        if not namespaces or (root / initializer).exists():
+            side.source(initializer)
+            parent = directory.removeprefix("src/").replace("/", ".")
+            _require(index.candidates(parent, "") == {initializer}, "ambiguous package")
+    return module
+
+
+def _guarded_script(side: _History, source: str, symbol: str) -> str:
+    """Reconstruct the narrow, unambiguous src-layout console-script case."""
+    marker = side.source("pyproject.toml").decode()
+    project = tomllib.loads(marker)
+    scripts = project["project"]["scripts"]
+    module = _package_module(side, project, source)
     target = f"{module}:{symbol}"
     names = [name for name, value in scripts.items() if value == target]
     _require(len(names) == 1 and symbol == "main", "ambiguous console script")
@@ -277,8 +367,7 @@ def _check_behavior(old, new, base, head, moves):
         if transferred:
             expected = expected.rstrip("\n") + "\n\n" + transferred
     else:
-        expected = _rewrite_region(expected, old, {portable_path_key(k): v for k, v in moves.items()},
-                                   mermaid=True)
+        expected = rewrite_workflow_links(expected, old, {portable_path_key(k): v for k, v in moves.items()})
     _require(_behavior(head.docs[new]) == expected, "changed Behavior")
     for paragraph in expected.rstrip("\n").split("\n\n"):
         if paragraph.strip():
@@ -321,6 +410,7 @@ def _links(side, registry, paths, retired, limits):
                 existing_assets=frozenset(), resolve_local_alias=lambda key: aliases.get(portable_path_key(key)),
             )
             if outcome.canonical_path in paths:
+                _require(not reference.raw_tag or reference.context, "unbounded HTML anchor label")
                 url = urlsplit(target)
                 context = _reference_context(side, path, outcome.canonical_path, reference)
                 refs[path, outcome.canonical_path, reference.syntax, url.query, url.fragment, context] += 1
@@ -347,7 +437,7 @@ def _retained_origins(base, head, moves, origins):
         incoming[Path(path).parent, sha256_digest(head.docs[path].encode())].append(path)
     for path in missing:
         base.check_time()
-        expected = _rewrite_region(base.docs[path], path, destinations, mermaid=True)
+        expected = rewrite_workflow_links(base.docs[path], path, destinations)
         outgoing[Path(path).parent, sha256_digest(expected.encode())].append(path)
     for key, previous in outgoing.items():
         matches = incoming.get(key, [])

@@ -18,11 +18,11 @@ from llm_wiki_engine.layout import DEFAULT_LAYOUT
 
 from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_maintenance_page
 from llm_wiki_engine.knowledge_links import iter_resolved_page_links
-from llm_wiki_engine.sync_retained_links import _rewrite_region
 from .workflow_migration import (
     WorkflowDestination,
     has_generated_surface_shape as _has_generated_surface_shape,
     rendered_workflow_targets as _rendered_workflow_targets,
+    rewrite_workflow_links,
 )
 
 from contextlib import contextmanager, nullcontext
@@ -3352,16 +3352,25 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
     for page in pages:
         relative = page.relative_path
         text = read_md(page.path)
-        rewritten = _rewrite_region(text, relative, destinations, mermaid=True)
+        try:
+            rewritten = rewrite_workflow_links(text, relative, destinations)
+        except ValueError as exc:
+            raise GeneratedSurfacePruneError(f"Review ambiguous workflow links in {relative}") from exc
         documents[relative] = rewritten
         if relative not in moves and rewritten != text:
             updates.append((page.path, rewritten))
-    # Reference definitions may span lines or occur inside containers. Parse
-    # every retained document before allowing removal of an old destination.
+
+    # Check unpositioned HTML and multiline references before removal.
+    def checked_targets(path: str, text: str):
+        try:
+            yield from _rendered_workflow_targets(text)
+        except ValueError as exc:
+            raise GeneratedSurfacePruneError(f"Review ambiguous workflow links in {path}") from exc
+
     session = StorageReadSession(wiki_dir)
     with session.phase() as reader:
         retained = module_retirement.retained_documents(documents, reader)
-        targets = ((path, _rendered_workflow_targets(text)) for path, text in retained)
+        targets = ((path, checked_targets(path, text)) for path, text in retained)
         for source, target in iter_resolved_page_links(
             pages, targets, resolve_local_alias=module_retirement.local_alias_resolver(wiki_dir, moves),
         ):
