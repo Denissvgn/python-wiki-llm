@@ -19,7 +19,9 @@ def _capture(root, text):
         root, source_snapshot=snapshot, include_plugins=False, deep=True,
         include_empty=True, capture_data_effect_observations=True,
     ))
-    source = DriftSource(snapshot, capture, Admission({"app.py": PathOutcome("python", "extracted")}))
+    source = DriftSource(snapshot, capture, Admission({
+        path: PathOutcome("python", "extracted") for path in capture.inventory
+    }))
     return DriftEndpoint("a" * 40, root, True, source, source, (), {}, "standard", {})
 
 
@@ -253,3 +255,136 @@ def test_single_adjacency_stays_bounded_at_a_page_boundary(tmp_path):
     assert result.scoped.observed == 50 and result.traversal.emitted == 2
     assert result.traversal.reason and result.traversal.continuation is None
     assert result.reachable.observed is None
+
+
+def _model(tmp_path, caller, *, paired=True):
+    model = ("from reader import read\nclass Box:\n    @property\n"
+             "    def value(self): return read()\n    def enter(self): return self.value\n")
+    if paired:
+        model += "    @value.setter\n    def value(self, x): unknown_writer(x)\n"
+    (tmp_path / "model.py").write_text(model, encoding="utf-8")
+    (tmp_path / "reader.py").write_text("def read(): print('reader')\n", encoding="utf-8")
+    (tmp_path / "empty.py").write_text("", encoding="utf-8")
+    return _capture(tmp_path, "from model import Box\n" + caller + "\ndef unrelated(): return 42\n")
+
+
+@pytest.mark.parametrize("paired", [True, False])
+def test_verified_getter_reaches_reader_with_sparse_generator_inventory(tmp_path, paired, monkeypatch):
+    from llm_wiki_cli.services.drift_owners import _generator_inventory
+
+    endpoint = _model(tmp_path, "def start(): return Box().enter()\n", paired=paired)
+    inventory = _generator_inventory(endpoint.accepted, frozenset())
+    assert "empty.py" not in inventory and "empty.py" in endpoint.accepted.inventory.inventory
+    owners = traversal.build_callable_owners
+
+    def checked(endpoint, supplied):
+        assert supplied == endpoint.accepted.inventory.inventory
+        return owners(endpoint, supplied)
+
+    monkeypatch.setattr(traversal, "build_callable_owners", checked)
+    edges = resolve_call_edges(inventory)
+    verifier = traversal.build_flow_verifier(endpoint, inventory, edges)
+    proof = verifier.inspect(build_flow({"file": "app.py", "symbol": "start"}, edges))
+    assert proof == _inspect(endpoint, root="start")
+    assert not proof.traversal.reason and proof.traversal.external == 1
+    assert proof.traversal.emitted == 6 and not proof.reachable.reason
+    assert proof.reachable.emitted > proof.scoped.emitted
+
+
+@pytest.mark.parametrize("caller", [
+    "def start(): return Box().value",
+    "from builtins import getattr as get\ndef start(): return get(Box(), 'value')",
+    "from operator import attrgetter\ndef start(): return attrgetter('value')(Box())",
+    "def start(): return vars(Box)['value'].fget(Box())",
+    "def helper(): return Box().value\ndef start(): return helper()",
+])
+def test_unproven_descriptor_keeps_observations_and_unrelated_owners(tmp_path, caller):
+    endpoint = _model(tmp_path, caller)
+    verifier, flow = _verifier(endpoint, root="start")
+    result = verifier.inspect(flow)
+    assert result.scoped.observed and not result.scoped.reason
+    assert result.traversal.unverified and result.traversal.reason
+    assert result.traversal.observed == result.traversal.emitted
+    assert result.reachable.observed is None and result.reachable.reason
+    assert result.reachable.emitted >= result.scoped.emitted
+    assert not result.reachable.clipped and not result.reachable.missing
+    other = verifier.inspect(build_flow({"file": "app.py", "symbol": "unrelated"}, []))
+    assert not other.traversal.reason and not other.reachable.reason
+
+
+@pytest.mark.parametrize("missing", ["base", "head"])
+def test_missing_provider_qualifies_only_the_affected_endpoint_and_caller(tmp_path, missing):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+    from tests.test_drift_reachability import _pair
+
+    files = {"app.py": "from service import parse\ndef start(): return parse()\ndef other(): return 42\n",
+             "service.py": "from original import consume\ndef parse(): return consume()\n"}
+    provider = "def consume(): return 1\n"
+    if missing == "head":
+        files["original.py"] = provider
+    with _pair(tmp_path / "repo", files, {"original.py": None if missing == "head" else provider}) as pair:
+        discovered = discover_dependents(pair, rule="flow")
+        for side in ("base", "head"):
+            endpoint = getattr(pair, side)
+            providers = getattr(discovered, side).uncertain_providers
+            assert bool(providers) == (side == missing)
+            result = _inspect(endpoint, root="start", uncertain_providers=providers)
+            assert result.scoped.observed and not result.scoped.reason
+            if side == missing:
+                assert result.traversal.reason and "provider" in result.traversal.reason
+                assert result.reachable.reason and result.reachable.observed is None
+                assert result.reachable.emitted == result.scoped.emitted
+                assert result.digest != _inspect(endpoint, root="start").digest
+            else:
+                assert not result.traversal.reason and not result.reachable.reason
+            other = _inspect(endpoint, root="other", uncertain_providers=providers)
+            assert not other.traversal.reason and not other.reachable.reason
+
+
+@pytest.mark.parametrize("alter", ["file", "record", "edge"])
+def test_projection_cannot_change_accepted_provider_or_dispatch(tmp_path, alter):
+    endpoint = _model(tmp_path, "def start(): return Box().enter()\n")
+    inventory = dict(endpoint.accepted.inventory.inventory)
+    if alter == "file":
+        del inventory["reader.py"]
+    elif alter == "record":
+        inventory["reader.py"] = dict(inventory["reader.py"], functions=[])
+    edges = resolve_call_edges(inventory)
+    if alter == "edge":
+        edge = next(edge for edge in edges if edge["to"]["file"] == "reader.py")
+        edge.update(kind="external", to={"file": None, "symbol": "read"})
+    with pytest.raises(ValueError):
+        traversal.build_flow_verifier(endpoint, inventory, edges)
+
+
+def test_unknown_module_descriptor_fallback_stays_local_to_the_source(tmp_path):
+    endpoint = _model(tmp_path, "v = Box().value\ndef start(): return v")
+    verifier, flow = _verifier(endpoint, root="start")
+    result = verifier.inspect(flow)
+    assert result.traversal.unverified and result.reachable.observed is None
+    independent = verifier.inspect(build_flow({"file": "reader.py", "symbol": "read"},
+                                              resolve_call_edges(endpoint.accepted.inventory.inventory)))
+    assert not independent.traversal.reason and not independent.reachable.reason
+
+
+def test_mutating_an_imported_overload_does_not_prove_its_original_target(tmp_path):
+    (tmp_path / "service.py").write_text(
+        "from typing import overload\n@overload\ndef parse(x: int) -> int: ...\n"
+        "@overload\ndef parse(x: str) -> str: ...\ndef parse(x): return x\n", encoding="utf-8",
+    )
+    endpoint = _capture(tmp_path, "import service as svc\ndef fresh(x): print(x)\nsvc.parse = fresh\n"
+                        "def run(): return svc.parse(1)\ndef unrelated(): return 42\n")
+    result = _inspect(endpoint)
+    assert result.traversal.reason and result.reachable.observed is None
+    assert not result.scoped.reason and not _inspect(endpoint, root="unrelated").reachable.reason
+
+
+def test_pair_specific_provider_gap_invalidates_active_continuation(tmp_path):
+    endpoint = _capture(tmp_path, "from original import consume\ndef run(): parse()\ndef parse(): consume()\n")
+    limits = traversal.TraversalLimits(page=1)
+    standalone, flow = _verifier(endpoint, limits=limits)
+    cursor = standalone.page(flow).traversal.continuation
+    paired, _ = _verifier(endpoint, limits=limits, uncertain_providers=frozenset({("app.py", "parse")}))
+    assert cursor and paired.page(flow).traversal.continuation != cursor
+    with pytest.raises(ValueError):
+        paired.page(flow, cursor)

@@ -17,12 +17,14 @@ from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from .drift_callables import build_callable_owners
 from .drift_dispatch import build_dispatch
 from .drift_effects import build_effect_evidence
+from .drift_owners import _generator_inventory
 from .drift_reachability import _declarations
 from .drift_snapshots import DriftEndpoint
+from .extraction_service import resolve_call_edges
 
 Owner = tuple[str, str]
 _Declaration = tuple[Owner, int]  # 0 when a unique owner needs no line disambiguation
-_SCHEMA = "drift-static-closure/v1"
+_SCHEMA = "drift-static-closure/v2"
 
 
 class TraversalBudgetError(ValueError):
@@ -121,6 +123,7 @@ class _Graph:
     sites: dict[_Declaration, list[_Site]]
     delegates: dict[_Declaration, list[_Declaration]]
     uncertain: set[_Declaration]
+    gaps: dict[Owner, tuple[str, ...]]
     binding: str
 
 
@@ -135,21 +138,52 @@ def _missing(reason: str) -> _Effect:
 _UNKNOWN = _missing("unverified callable declarations")
 
 
-def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: TraversalLimits) -> _Graph:
-    if len(edges) > limits.edges:
-        raise TraversalBudgetError("Call edge budget exhausted")
+def _accepted_graph(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: TraversalLimits):
+    """Only generator-approved empty files may be omitted from the display."""
+    source = endpoint.accepted
+    full = source.inventory.inventory
+    if (source.inventory.source_snapshot is not source.snapshot or not source.admission.complete
+            or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()
+            or full.keys() != {path for path, row in source.admission.paths.items() if row.state == "extracted"}
+            or inventory != _generator_inventory(source, frozenset(inventory))):
+        raise ValueError("Unbound or altered flow inventory")
     declarations = defaultdict(list)
-    for count, (owner, record) in enumerate(_declarations(inventory), 1):
+    calls = 0
+    for count, (owner, record) in enumerate(_declarations(full), 1):
         if count > limits.declarations:
             raise TraversalBudgetError("Call declaration budget exhausted")
+        calls += len(record.get("calls", []))
+        if calls > limits.edges:
+            raise TraversalBudgetError("Call edge budget exhausted")
         declarations[owner].append(record)
+    if calls != len(edges):
+        raise ValueError("Incomplete captured call edges")
+    # A name and source line alone cannot authenticate a target. Preserve
+    # duplicate sites and permit benign changes in enumeration order.
+    accepted = resolve_call_edges(full)
+    if accepted != edges:
+        def census(rows):
+            return Counter(hashlib.sha256(compact_bytes(row)).digest() for row in rows)
 
-    dispatch = build_dispatch(endpoint.accepted, endpoint.accepted.inventory.inventory)
+        if census(accepted) != census(edges):
+            raise ValueError("Captured call targets differ from the accepted inventory")
+    return full, declarations
+
+
+def _index(
+    endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: TraversalLimits,
+    uncertain_providers: frozenset[Owner],
+) -> _Graph:
+    if len(edges) > limits.edges:
+        raise TraversalBudgetError("Call edge budget exhausted")
+    inventory, declarations = _accepted_graph(endpoint, inventory, edges, limits)
+    dispatch = build_dispatch(endpoint.accepted, inventory)
     synthetic = build_callable_owners(endpoint, inventory)
     evidence = build_effect_evidence(endpoint, inventory)
     keys = {owner: (owner, dispatch.implementations.get(owner, 0)) for owner in declarations}
     effects = {}
     uncertain = set()
+    gaps = {}
     sites = defaultdict(list)
     delegates = defaultdict(list)
     caller_lines = {}
@@ -171,18 +205,19 @@ def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: 
             raise TraversalBudgetError("Call edge budget exhausted")
         sites[key].append(_Site(encode([key, kind, target, value]), target, kind))
 
-    expected = Counter()
-    calls = 0
     for owner, records in declarations.items():
         key = keys[owner]
-        for record in records:
-            calls += len(record.get("calls", []))
-            if calls > len(edges):
-                raise ValueError("Incomplete captured call edges")
-            for call in record.get("calls", []):
-                site = owner, call.get("line", 0), call.get("attr") or call["name"]
-                expected[site] += 1
-                if owner in dispatch.properties:
+        causes = []
+        if owner in dispatch.uncertain_owners or owner[0] in dispatch.uncertain_paths:
+            causes.append("unverified descriptor or dispatch source")
+        if owner in uncertain_providers:
+            causes.append("lost selected provider")
+        if causes:
+            gaps[owner] = tuple(causes)
+        if owner in dispatch.properties:
+            for record in records:
+                for call in record.get("calls", []):
+                    site = owner, call.get("line", 0), call.get("attr") or call["name"]
                     source = (owner, record["line"])
                     if caller_lines.setdefault(site, source) != source:
                         raise ValueError("Ambiguous property caller")
@@ -219,7 +254,6 @@ def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: 
     for edge in edges:
         caller = _owner(edge["from"])
         site = caller, edge["line"], edge["name"]
-        expected[site] -= 1
         key = caller_lines.get(site, keys[caller])
         resolved = dispatch.resolve(edge)
         kind = edge["kind"]
@@ -229,8 +263,6 @@ def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: 
             target = _owner(edge["to"])
             resolved = keys.get(target, (target, 0))
         add(key, kind, resolved, edge)
-    if any(expected.values()):
-        raise ValueError("Incomplete or unexpected captured call edges")
     for key, targets in delegates.items():
         # A guard's calls already appear in the captured graph. Keep their
         # occurrences, without charging an extra synthetic site for each one.
@@ -245,7 +277,9 @@ def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: 
                 add(key, "delegate", target, None)
     for outgoing in sites.values():
         outgoing.sort(key=lambda site: site.digest)
-    identity = hashlib.sha256(compact_bytes([_SCHEMA, evidence.binding, asdict(limits), sorted(inventory)]))
+    identity = hashlib.sha256(compact_bytes([
+        _SCHEMA, evidence.binding, asdict(limits), sorted(inventory), sorted(gaps.items()),
+    ]))
     for key in sorted(effects):
         identity.update(compact_bytes(key))
         identity.update(effects[key].digest)
@@ -253,7 +287,7 @@ def _index(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: 
         for site in sites[key]:
             identity.update(site.digest)
     binding = identity.hexdigest()
-    return _Graph(keys, effects, dict(sites), dict(delegates), uncertain, binding)
+    return _Graph(keys, effects, dict(sites), dict(delegates), uncertain, gaps, binding)
 
 
 @dataclass
@@ -269,6 +303,7 @@ class _Walk:
     external: int = 0
     unresolved: int = 0
     unverified: int = 0
+    gaps: Counter[str] = field(default_factory=Counter)
     cursor: str | None = None
 
 
@@ -341,7 +376,11 @@ class FlowVerifier:
                     walk.unresolved += 1
             elif key not in walk.seen:
                 walk.seen.add(key)
-                if key not in self._graph.effects or key in self._graph.uncertain:
+                causes = self._graph.gaps.get(key[0])
+                if causes:
+                    walk.gaps.update(causes)
+                    walk.digest.update(compact_bytes([key, causes]))
+                if causes or key not in self._graph.effects or key in self._graph.uncertain:
                     walk.unverified += 1
                 effect = self._graph.effects.get(key, _UNKNOWN)
                 walk.totals.add(effect)
@@ -361,14 +400,18 @@ class FlowVerifier:
                 partial = "Traversal work budget exhausted"
             walk.cursor = None
             self._walk = None
+        # A missing implicit edge is not a trace or collector omission. Count
+        # the captured rows exactly while leaving the effect tail unknown.
         reasons = [partial] if partial else []
+        reasons.extend(f"{count} {reason}" for reason, count in sorted(walk.gaps.items()))
+        reachable = walk.totals.result(", ".join(reasons))
         if walk.unresolved:
             reasons.append(f"{walk.unresolved} unresolved call sites")
         if walk.unverified:
             reasons.append(f"{walk.unverified} unverified dispatch owners")
         coverage = TraversalCoverage(None if partial else walk.emitted, walk.emitted, ", ".join(reasons) or None,
                                      walk.external, walk.unresolved, walk.unverified, walk.cursor)
-        return FlowVerification(walk.scoped, coverage, walk.totals.result(partial),
+        return FlowVerification(walk.scoped, coverage, reachable,
                                 "sha256:" + walk.digest.hexdigest(), depth_truncated)
 
     def page(self, flow: dict, continuation: str | None = None) -> FlowVerification:
@@ -398,6 +441,7 @@ class FlowVerifier:
 
 def build_flow_verifier(
     endpoint: DriftEndpoint, inventory: dict, edges: list[dict], *, limits: TraversalLimits = TraversalLimits(),
+    uncertain_providers: frozenset[Owner] = frozenset(),
 ) -> FlowVerifier:
     """Capture once per bound snapshot. Never consult a generated display or a disk cache."""
-    return FlowVerifier(_index(endpoint, inventory, edges, limits), limits)
+    return FlowVerifier(_index(endpoint, inventory, edges, limits, uncertain_providers), limits)
