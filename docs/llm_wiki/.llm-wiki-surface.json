@@ -18,7 +18,7 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 917,
+      "entities": 918,
       "flows": 516,
       "guides": 11,
       "index": 1,
@@ -29,7 +29,7 @@
       "workflows": 393
     },
     "dependency_architecture": 2,
-    "total": 2203
+    "total": 2204
   },
   "dependency_pages": {
     "count": 2,
@@ -43368,6 +43368,7 @@
         "entities/ContextSource.md",
         "entities/ContractFileProvider.md",
         "entities/CorrectnessClauseCoverage.md",
+        "entities/CustomBlock.md",
         "entities/DataEffectVisitor.md",
         "entities/DataFlowAnalysisContext.md",
         "entities/DataFlowForEntrypointResult.md",
@@ -47139,6 +47140,18 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/instruction_ownership.py",
       "title": "CorrectnessClauseCoverage"
+    },
+    {
+      "canonical_path": "entities/CustomBlock.md",
+      "id": "CustomBlock",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/CustomBlock",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_CustomBlock"
     },
     {
       "canonical_path": "entities/DataEffectVisitor.md",
@@ -58927,6 +58940,7 @@
       "outgoing_internal_links": [
         "entities/ComparedPage.md",
         "entities/ComparedSection.md",
+        "entities/CustomBlock.md",
         "entities/PageComparison.md",
         "entities/RetiredEntry.md",
         "entities/RowDelta.md",
@@ -82639,5 +82653,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:39c70f2a73f9e8b8f860d3df2ba79c4f67742dca506c4a054fcf63e1ba5163ab"
+  "source_hash": "sha256:b26d33d8feb99b5161f966f2390edfa7cc48e712c7f2535620550ef5dfb6bcd2"
 }

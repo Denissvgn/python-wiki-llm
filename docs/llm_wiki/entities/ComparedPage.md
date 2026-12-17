@@ -1,6 +1,6 @@
 # _ComparedPage
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:79`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:86`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -17,7 +17,7 @@ _Auto-generated from `_ComparedPage` in `src/llm_wiki_cli/services/drift_compari
 |------|------|---------|-------------|
 | `header` | `str` | *required* | — |
 | `sections` | `dict[str, list[_ComparedSection]]` | *required* | — |
-| `custom` | `tuple[_ComparedSection, ...]` | *required* | — |
+| `custom` | `tuple[_CustomBlock, ...]` | *required* | — |
 
 ## Methods
 

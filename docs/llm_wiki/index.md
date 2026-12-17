@@ -6,7 +6,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 917 | [Open section](#entities) |
+| Entities | 918 | [Open section](#entities) |
 | Modules | 356 | [Open section](#modules) |
 | Workflows | 393 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
@@ -140,6 +140,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ContextSource](entities/ContextSource.md)
 - [ContractFileProvider](entities/ContractFileProvider.md)
 - [CorrectnessClauseCoverage](entities/CorrectnessClauseCoverage.md)
+- [CustomBlock](entities/CustomBlock.md)
 - [DataEffectVisitor](entities/DataEffectVisitor.md)
 - [DataFlowAnalysisContext](entities/DataFlowAnalysisContext.md)
 - [DataFlowForEntrypointResult](entities/DataFlowForEntrypointResult.md)

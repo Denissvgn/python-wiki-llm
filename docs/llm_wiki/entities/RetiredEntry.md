@@ -1,6 +1,6 @@
 # _RetiredEntry
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:261`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:273`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)

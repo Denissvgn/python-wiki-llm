@@ -8,8 +8,8 @@
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `section_ownership.classify_section_ownership`
-2. `knowledge_evidence.hash_json`
+1. `knowledge_evidence.hash_json`
+2. `section_ownership.classify_section_ownership`
 3. `markdown_sections.is_placeholder_description`
 4. `knowledge_evidence.hash_json`
 5. `knowledge_evidence.hash_json`

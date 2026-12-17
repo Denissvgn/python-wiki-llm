@@ -100,8 +100,9 @@ flowchart LR
 | [SectionDifference](../entities/SectionDifference.md) | 51 | — | — |
 | [PageComparison](../entities/PageComparison.md) | 65 | — | — |
 | [_ComparedSection](../entities/ComparedSection.md) | 71 | — | — |
-| [_ComparedPage](../entities/ComparedPage.md) | 79 | — | — |
-| [_RetiredEntry](../entities/RetiredEntry.md) | 261 | — | — |
+| [_CustomBlock](../entities/CustomBlock.md) | 79 | — | — |
+| [_ComparedPage](../entities/ComparedPage.md) | 86 | — | — |
+| [_RetiredEntry](../entities/RetiredEntry.md) | 273 | — | — |
 
 ## Functions
 
@@ -113,9 +114,9 @@ flowchart LR
 | `_comparison_attribution` | `(reference: _ComparedSection \| None, present: _ComparedSection, gaps: set[str]) -> None` | — | — |
 | `infrastructure_adapter_headings` | `(rendered: str) -> frozenset[str]` | — | Only an independently rendered source can establish adapter ownership. |
 | `_comparison_page` | `(markdown: str, kind: PageKind, locator: str, excluded: frozenset[str], gaps: set[str], adapter: frozenset[str] = frozenset()) -> _ComparedPage` | — | — |
-| `_comparison_links` | `(document: MarkdownSectionDocument) -> dict[str, list[_RetiredEntry]]` | — | Resolve references in document scope, then bind each list item to its section. |
+| `_comparison_links` | `(document: MarkdownSectionDocument) -> dict[int, list[_RetiredEntry]]` | — | Resolve references globally and group by body offset, zero for the intro. |
 | `_comparison_tables` | `(markdown: str) -> dict[int, list[tuple[int, list[str]]]]` | — | Read GFM table rows and their source positions without rendering inline markup. |
-| `_comparison_entries` | `(kind: PageKind, compared: _ComparedSection, schemas: dict[str, tuple[str, bool] \| None], *, custom_gaps: set[str] \| None = None) -> list[_RetiredEntry]` | — | Bind each row to its column names and the source heading's cell policy. |
+| `_comparison_entries` | `(kind: PageKind, compared: _ComparedSection \| _CustomBlock, schemas: dict[str, tuple[str, bool] \| None], *, custom_gaps: set[str] \| None = None) -> list[_RetiredEntry]` | — | Bind each row to its column names and the source heading's cell policy. |
 | `_row_delta` | `(kind: PageKind, expected: _ComparedSection, actual: _ComparedSection \| None) -> _RowDelta \| None` | — | Prove that only the rows differ, retaining the table and list positions. |
 | `_comparison_retired` | `(kind: PageKind, prior: _ComparedPage, baseline: _ComparedPage \| None, target: _ComparedPage, observed: _ComparedPage, gaps: set[str]) -> list[SectionDifference]` | — | Match retired entries, including debt from the verified base wiki. |
 | `_index_row_differences` | `(reference: _ComparedSection \| None, present: _ComparedSection \| None, omitted: frozenset[str], gaps: set[str]) -> list[SectionDifference]` | — | Compare the known portion of one index section on a stable row identity. |
