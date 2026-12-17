@@ -269,6 +269,7 @@ def _collect(dispatch, tree, path, data, modules, seen, module, unrelated):
 
 _BUILTIN_ACCESS = {"getattr", "setattr", "delattr", "hasattr", "vars", "attrgetter"}
 _OPAQUE = "?"  # Cannot be confused with a Python identifier.
+_ARGUMENT = "<argument>"
 
 
 def _dotted(expr):
@@ -280,6 +281,22 @@ def _dotted(expr):
         parts.append(expr.id)
         return ".".join(reversed(parts))
     return ""
+
+
+def _value_references(value):
+    """Possible values, retaining the difference between a function and its result."""
+    if isinstance(value, (ast.NamedExpr, ast.Starred, ast.Subscript, ast.Await)):
+        yield from _value_references(value.value)
+    elif isinstance(value, ast.IfExp):
+        yield from _value_references(value.body)
+        yield from _value_references(value.orelse)
+    elif isinstance(value, (ast.Tuple, ast.List, ast.BoolOp, ast.Dict, ast.Set)):
+        for item in ast.iter_child_nodes(value):
+            yield from _value_references(item)
+    elif isinstance(value, ast.Call) and (callee := _dotted(value.func)):
+        yield callee + "()"
+    elif isinstance(value, ast.expr):
+        yield _dotted(value) or _OPAQUE
 
 
 def _assignment_references(target, value):
@@ -296,20 +313,9 @@ def _assignment_references(target, value):
     elif isinstance(target, ast.Starred):
         yield from _assignment_references(target.value, value)
     elif isinstance(target, ast.Name):
-        if isinstance(value, (ast.NamedExpr, ast.Starred, ast.Subscript)):
-            yield from _assignment_references(target, value.value)
-        elif isinstance(value, ast.IfExp):
-            yield from _assignment_references(target, value.body)
-            yield from _assignment_references(target, value.orelse)
-        elif isinstance(value, (*sequence, ast.BoolOp, ast.Dict, ast.Set)):
-            for item in ast.iter_child_nodes(value):
-                yield from _assignment_references(target, item)
-        elif reference := _dotted(value):
-            yield target.id, reference
-        elif isinstance(value, ast.expr):
-            # Retain this branch even if another assignment to the same
-            # name has a simple, selected import as its source.
-            yield target.id, _OPAQUE
+        for reference in _value_references(value):
+            # Keep computed results opaque to ordinary call resolution.
+            yield target.id, _OPAQUE + "." + reference if reference.endswith("()") else reference
 
 
 def _reference_aliases(tree, path, modules, origins):
@@ -390,7 +396,23 @@ class _AliasWalk:
     remaining: int = 100_000
     consumers: dict[Owner, set[Owner]] = field(default_factory=lambda: defaultdict(set))
     indirect: dict[str, set[Owner]] = field(default_factory=lambda: defaultdict(set))
-    exposed: dict[str, set[str]] = field(default_factory=dict)
+    arguments: dict[Owner, set[Owner]] = field(default_factory=lambda: defaultdict(set))
+    returns: dict[Owner, set[str]] = field(default_factory=lambda: defaultdict(set))
+    direct: dict = field(init=False)
+
+    def __post_init__(self):
+        # Computed values are not callable aliases. Index traversable edges
+        # once, but retain every opaque alternative for the receiver check.
+        self.direct = {}
+        for path, aliases in self.origins.items():
+            resolved = {}
+            for name, edges in aliases.items():
+                possible = {(p, s) for p, s in edges if s.partition(".")[0] != _OPAQUE}
+                if possible:
+                    resolved[name] = possible
+                    # A namespace package may have no selected __init__.
+                    resolved.setdefault(name.partition(".")[0], set())
+            self.direct[path] = resolved
 
     def charge(self, cost):
         self.remaining -= cost
@@ -410,7 +432,7 @@ class _AliasWalk:
             if len(via) > 64 or depth > 64:
                 raise ValueError("Alias depth exhausted")
             yield provider, symbol
-            aliases = self.origins.get(provider, {})
+            aliases = self.direct.get(provider, {})
             # Every dotted module import also has a binding for its head.
             # Avoid generating and searching every prefix of an ordinary
             # field chain when no head or wildcard could match.
@@ -418,8 +440,6 @@ class _AliasWalk:
                 continue
             self.charge(depth)
             for name, target, member in _aliases_for_reference(aliases, symbol):
-                if member.partition(".")[0] == _OPAQUE:
-                    continue
                 self.charge(1)
                 # Expand local assignment aliases once per route, but keep
                 # their imports, e.g. import svc as X followed by X = X.Box.
@@ -450,11 +470,11 @@ class _AliasWalk:
                 return False
         return True
 
-    def forwarding_paths(self, writers, imports):
-        """Walk reverse call occurrences once, independent of display depth."""
+    def forwarded_values(self, writers, imports):
+        """Join only values on the reverse call occurrences of a possible writer."""
         visited = set(writers)
         pending = list(visited)
-        paths = set()
+        values = set()
         # A computed invocation can supply a writer from this module or
         # one of its imports without spelling the selected callable.
         indirect = defaultdict(set)
@@ -464,17 +484,87 @@ class _AliasWalk:
         expanded = set()
         while pending:
             owner = pending.pop()
+            values.update(self.arguments.get(owner, ()))
             callers = set(self.consumers.get(owner, ()))
             for path in {owner[0], *indirect[owner], *indirect[owner[0], "*"]} - expanded:
                 expanded.add(path)
                 callers.update(self.indirect.get(path, ()))
+                values.update(self.arguments.get((path, _OPAQUE), ()))
             self.charge(1 + len(callers))
             for caller in callers:
-                paths.add(caller[0])
                 if caller[1] and caller not in visited:
                     visited.add(caller)
                     pending.append(caller)
-        return paths
+        return values
+
+    def supplied_targets(self, values, imports, qualified):
+        """Follow values through re-exports and returns, never executing a getter."""
+        pending = [(path, value, frozenset()) for path, value in sorted(values)]
+        seen = set()
+        opaque = set()
+        targets = set()
+        while pending:
+            path, value, via = pending.pop()
+            if (path, value) in via:
+                opaque.add(path)
+                continue
+            if (path, value) in seen:
+                continue
+            seen.add((path, value))
+            self.charge(1)
+            if value == "*":
+                # The supplied object is the module itself. Its ordinary
+                # imports are not automatically additional receivers.
+                targets.add((path, "*"))
+                continue
+            result = value.endswith("()")
+            symbol = value.removesuffix("()")
+            if symbol.count(".") > 64 or len(via) > 64 or "()" in symbol:
+                opaque.add(path)
+                continue
+            found = False
+            if result and (path, symbol) in self.returns:
+                outcomes = self.returns[path, symbol]
+                self.charge(len(outcomes))
+                route = via | {(path, value)}
+                pending.extend((path, outcome, route) for outcome in sorted(outcomes) if outcome != _ARGUMENT)
+                if _ARGUMENT in outcomes:
+                    supplied = self.arguments.get((path, symbol), ())
+                    self.charge(len(supplied))
+                    pending.extend((source, argument, route) for source, argument in sorted(supplied))
+                    if not supplied:
+                        opaque.add(path)
+                found = True
+            elif not result and (path, symbol) in qualified:
+                targets.add((path, symbol))
+                found = True
+            aliases = self.origins.get(path, {})
+            for name, provider, member in sorted(_aliases_for_reference(aliases, symbol)):
+                self.charge(1)
+                found = True
+                if (path, name) in via:
+                    opaque.add(path)
+                    continue
+                if member.startswith(_OPAQUE + "."):
+                    member = member[2:]
+                if result and member != "*":
+                    member += "()"
+                pending.append((provider, member, via | {(path, name)}))
+            if not found:
+                opaque.add(path)
+        # A computed lookup can select a namespace through a re-export.
+        # Expand each visible module once, including cycles. Keep this
+        # fallback separate from proven module arguments and their decoys.
+        expanded = set()
+        while opaque:
+            path = opaque.pop()
+            expanded.add(path)
+            self.charge(len(imports[path]))
+            for provider, member in imports[path]:
+                targets.add((provider, member))
+                if provider not in expanded and (member == "*" or member in self.origins.get(provider, {})):
+                    opaque.add(provider)
+        return targets
 
 
 def _replacements(walk, mutations, candidates, dispatch):
@@ -482,15 +572,11 @@ def _replacements(walk, mutations, candidates, dispatch):
     by_member = defaultdict(set)
     qualified = defaultdict(set)
     imports = defaultdict(set)
-    supplied = defaultdict(set)
     for path, aliases in walk.origins.items():
-        exposed = walk.exposed.get(path, {"*"})
-        for alias, bindings in aliases.items():
+        for bindings in aliases.values():
             for provider, imported in bindings:
                 if provider != path:
                     imports[path].add((provider, imported or "*"))
-                    if "*" in exposed or alias in exposed:
-                        supplied[path].add((provider, imported or "*"))
     for path, symbols in candidates.items():
         for symbol in symbols:
             target = path, symbol
@@ -500,6 +586,7 @@ def _replacements(walk, mutations, candidates, dispatch):
             qualified[path, "*"].add(target)
     replaced = set()
     writers = set()
+    local_values = set()
     for path, reference, owner in mutations:
         targets = set()
         for provider, symbol in walk.references(path, reference):
@@ -517,6 +604,9 @@ def _replacements(walk, mutations, candidates, dispatch):
                 # An opaque namespace can belong to a selected import even
                 # when the writer itself declares no callable candidates.
                 possible = {(path, "*"), *imports[path]}
+                # Defaults and computed receivers need no caller to pass
+                # them explicitly. They can still denote re-exported values.
+                local_values.add((path, receiver or _OPAQUE))
                 if owner:
                     writers.add(owner)
                 for key in possible:
@@ -530,11 +620,9 @@ def _replacements(walk, mutations, candidates, dispatch):
                 dispatch.uncertain_owners.add(owner)
     # Do not stop at an intermediate caller that merely forwards a parameter.
     # Share the reverse walk and charge each importing scope only once.
-    imported = set()
-    for path in walk.forwarding_paths(writers, imports):
-        walk.charge(len(supplied[path]))
-        imported.update(supplied[path])
-    for key in imported:
+    values = walk.forwarded_values(writers, imports)
+    values.update(local_values)
+    for key in walk.supplied_targets(values, imports, qualified):
         options = qualified.get(key, ())
         walk.charge(len(options))
         replaced.update(options)
@@ -598,6 +686,7 @@ class _PossibleAccess:
     member: str | None
     attrgetter: bool
     subscript: tuple[str | None, bool] | None
+    arguments: tuple[str, ...]
 
 
 def _literal_name(expr):
@@ -614,18 +703,32 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations, candidate
     # itself is an alias. Skip only names that can reach neither a selected
     # callable nor an accessor, even through a chain of renamed imports.
     endpoints = set(_BUILTIN_ACCESS)
+    # An unaliased call can only forward a namespace if its definition
+    # contains another call or the write itself. Index possible callers
+    # before walking their incoming edges, including nested definitions.
+    forwarding = {owner for _, _, owner in mutations if owner}
+    forwarding.update(site.owner for sites in calls.values() for site in sites if site.owner)
+    forwarding.update(owner for owner, outcomes in walk.returns.items() if _ARGUMENT in outcomes)
+    endpoints.update(symbol.rsplit(".", 1)[-1] for _, symbol in forwarding)
     for symbols in (*walk.origins.values(), *candidates.values()):
         endpoints.update(name.rsplit(".", 1)[-1] for name in symbols)
     for (path, reference), sites in calls.items():
         callers = {site.owner or (path, "") for site in sites}
+        arguments = {(path, value) for site in sites for value in site.arguments}
         if reference == _OPAQUE:
             walk.indirect[path].update(callers)
+            walk.arguments[path, reference].update(arguments)
             continue
         if reference.rsplit(".", 1)[-1] not in endpoints:
+            continue
+        aliases = walk.direct.get(path, {})
+        if (reference.partition(".")[0] not in aliases and "*" not in aliases
+                and (path, reference) not in forwarding and reference.rsplit(".", 1)[-1] not in _BUILTIN_ACCESS):
             continue
         operations = set()
         for provider, symbol in walk.references(path, reference):
             walk.consumers[provider, symbol].update(callers)
+            walk.arguments[provider, symbol].update(arguments)
             name = symbol.rsplit(".", 1)[-1]
             if name in _BUILTIN_ACCESS:
                 operations.add(name)
@@ -653,7 +756,7 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations, candidate
 
 
 def _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls,
-                     exposed):
+                     returns):
     """Locate a missing edge at its lexical owner, including indirect accessors."""
     _reference_aliases(tree, path, modules, origins[path])
     imported = _import_receivers(tree.body, path, modules)
@@ -697,19 +800,15 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         (tree, None, _module_names(module, path, data, modules), None, set()),
     ]
     namespace_uses = {}
-    qualifiers = set()
+    defaults = defaultdict(set)
     while pending:
         expr, owner, names, instance, parameters = pending.pop()
-        # A caller can forward an imported value through containers, aliases
-        # and defaults. Qualifying another name alone does not pass a module.
-        if isinstance(expr, ast.Attribute):
-            qualifiers.add(expr.value)
-        if isinstance(expr, (ast.Name, ast.Attribute)) and expr not in qualifiers and isinstance(expr.ctx, ast.Load):
-            reference = _dotted(expr)
-            if reference in {"globals", "locals", "eval", "exec", "vars", "sys.modules"}:
-                exposed.add("*")
-            elif reference in origins[path]:
-                exposed.add(reference)
+        if isinstance(expr, (ast.Return, ast.Yield, ast.YieldFrom)) and owner:
+            for value in _value_references(expr.value):
+                returns[owner].add(value)
+                if value.partition(".")[0] in parameters:
+                    returns[owner].add(_ARGUMENT)
+                    returns[owner].update(defaults[owner])
         if parameters and isinstance(expr, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
             # The file-wide may-alias index can see an unrelated import with
             # this name. A lexical parameter is an additional opaque source,
@@ -736,6 +835,8 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
                 )):
                     unknown(owner)
                 body_owner = lines.get(expr.lineno, owner)
+                for default in (*expr.args.defaults, *expr.args.kw_defaults):
+                    defaults[body_owner].update(_value_references(default))
                 scope = _scope_names(expr.body)
                 nested.update((scope.bound & module.keys()) - scope.globals)
                 local = names - nested - scope.bound
@@ -765,6 +866,8 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         if isinstance(expr, ast.Subscript):
             namespace_uses[expr.value] = _literal_name(expr.slice), isinstance(expr.ctx, (ast.Store, ast.Del))
         if isinstance(expr, ast.Call) and (expr.args or expr.keywords):
+            arguments = tuple(value for arg in (*expr.args, *(k.value for k in expr.keywords))
+                              for value in _value_references(arg))
             if expr.args and isinstance(expr.func, ast.Attribute) and expr.func.attr == "setdefault":
                 # This operation cannot replace an existing declaration.
                 namespace_uses[expr.func.value] = _literal_name(expr.args[0]), False
@@ -772,18 +875,19 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
             if not reference and isinstance(expr.func, ast.Attribute):
                 reference = expr.func.attr
             if not reference or reference in parameters:
-                calls[path, _OPAQUE].add(_PossibleAccess(owner, "", False, None, False, None))
+                calls[path, _OPAQUE].add(_PossibleAccess(owner, "", False, None, False, None, arguments))
             if reference:
                 if not expr.args:
                     # Preserve keyword-only uses when joining callers to
                     # possible writer imports. No positional accessor here.
-                    calls[path, reference].add(_PossibleAccess(owner, "", False, None, False, None))
+                    calls[path, reference].add(_PossibleAccess(owner, "", False, None, False, None, arguments))
                     continue
                 receiver = receiver_name(expr.args[0])
                 calls[path, reference].add(_PossibleAccess(
                     owner, receiver, receiver in names or expr.args[0] in imported,
                     _literal_name(expr.args[1]) if len(expr.args) > 1 else None,
                     any(_descriptor(properties, _literal_name(arg)) for arg in expr.args), namespace_uses.get(expr),
+                    arguments,
                 ))
 
 
@@ -848,7 +952,7 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     origins = defaultdict(lambda: defaultdict(set))
     mutations = set()
     calls = defaultdict(set)
-    exposed = defaultdict(set)
+    returns = defaultdict(set)
     ordinary = set()
     for path in paths:
         data = inventory.get(path, {})
@@ -895,7 +999,7 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
             elif candidates[path] or properties and data.get("classes"):
                 _collect(dispatch, tree, path, data, modules, seen, module, properties - inherited)
             _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls,
-                             exposed[path])
+                             returns)
             scanned.add(path)
         except (KnowledgeStorageError, OSError, ValueError, RecursionError, SyntaxError) as exc:
             if isinstance(exc, KnowledgeStorageError) and exc.code == "storage-limit":
@@ -903,7 +1007,7 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
                 dispatch.limits.add(f"Dispatch source read limit ({cap})")
             dispatch.uncertain_paths.add(path)
     try:
-        walk = _AliasWalk(origins, exposed=exposed)
+        walk = _AliasWalk(origins, returns=returns)
         _reflective_accesses(walk, calls, properties, dispatch, mutations, candidates)
         replaced = _replacements(walk, mutations, candidates, dispatch)
     except ValueError as exc:

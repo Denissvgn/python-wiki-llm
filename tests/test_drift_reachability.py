@@ -1087,3 +1087,76 @@ def test_supplied_nonexported_root_remains_unverified_after_losing_writer(tmp_pa
     assert _inspect(endpoint, root="task").reachable.observed is None
     patch.unlink()
     assert _inspect(endpoint, root="task").reachable.observed is None
+
+
+@pytest.mark.parametrize(("setup", "argument", "affected"), [
+    ("import bridge", "bridge.published", True),
+    ("from bridge import published", "published", True),
+    ("from registry import configured", "configured", True),
+    ("import bridge", "bridge.chosen()", True),
+    ("import bridge\ndef local(): return bridge.published", "local()", True),
+    ("import bridge\ndef local(): return bridge.chosen()", "local()", True),
+    ("import bridge\nselected = bridge.chosen()", "selected", True),
+    ("import bridge", "bridge.other if flag else bridge.published", True),
+    ("import bridge", "bridge.ambiguous()", True),
+    ("import bridge", "bridge.recursive()", True),
+    ("import bridge", "bridge.unknown()", True),
+    ("import bridge", "bridge.identity(service)", True),
+    ("import bridge", "bridge.select(service)", True),
+    ("import bridge", "bridge.default()", True),
+    ("import bridge", "bridge.cycle()", True),
+    ("import bridge", "bridge.loop", True),
+    ("from bridge import other", "other", False),
+    ("import bridge", "bridge.other", False),
+    ("import bridge", "bridge.decoy_only()", False),
+])
+def test_forwarded_module_value_follows_selected_exports_and_returns(tmp_path, setup, argument, affected):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = {
+        "service.py": _namespace_fixture("")["service.py"],
+        "writer.py": "def apply(target): target.__dict__.update(parse=print)\n",
+        "bridge.py": ("import service as published\nimport decoy as other\n"
+                      "def chosen(): return published\ndef decoy_only(): return other\n"
+                      "def ambiguous(): return other if flag else chosen()\n"
+                      "def recursive(): return recursive() if flag else published\n"
+                      "def unknown(): return lookup()\n"
+                      "def identity(value): return value\ndef select(other): return other\n"
+                      "def default(other=published): return other\ndef cycle(): return cycle()\n"
+                      "loop = alternate\nalternate = loop\n"),
+        "registry.py": "from bridge import published as configured\n",
+        "decoy.py": "def parse(x): return x\n",
+    }
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    app = (f"import service\nimport writer\n{setup}\nwriter.apply({argument})\n"
+           "def start(): return service.parse(1)\ndef unrelated(): return 42\n")
+    endpoint = _capture(tmp_path, app)
+    source = endpoint.accepted
+    dispatch = build_dispatch(source, source.inventory.inventory)
+    assert (("service.py", "parse") in dispatch.implementations) != affected
+    result = _inspect(endpoint, root="start")
+    assert bool(result.traversal.reason) == affected
+    assert (result.reachable.observed is None) == affected
+    assert result.scoped.observed == 1
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("writer", [
+    "def apply(target=bridge.published): target.__dict__.update(parse=print)\napply()",
+    "target = bridge.chosen()\ntarget.__dict__.update(parse=print)",
+    "bridge.chosen().__dict__.update(parse=print)",
+])
+def test_writer_own_computed_namespace_follows_selected_exports(tmp_path, writer):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    (tmp_path / "bridge.py").write_text("import service as published\ndef chosen(): return published\n",
+                                       encoding="utf-8")
+    (tmp_path / "writer.py").write_text(f"import bridge\n{writer}\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, "import writer\nimport service\ndef run(): return service.parse(1)\n"
+                        "def unrelated(): return 42\n")
+    result = _inspect(endpoint)
+    assert result.traversal.reason and result.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
