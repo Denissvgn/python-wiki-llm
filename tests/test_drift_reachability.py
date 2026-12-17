@@ -576,3 +576,153 @@ def test_known_class_field_and_module_member_do_not_borrow_a_property(tmp_path):
         changed = pair.head.accepted
         dispatch = build_dispatch(changed, changed.inventory.inventory)
     assert dispatch.uncertain_owners == {("app.py", "alias")}
+
+
+_DOOR = """class Door:
+    @property
+    def value(self): print("getter")
+    def open(self):
+        {body}
+        return 0
+"""
+
+
+@pytest.mark.parametrize("body", [
+    "def nested(value=self.value): pass",
+    "async def nested(*, self=self.value): pass",
+    "@self.value\n        def nested(self): pass",
+    "nested = lambda self=self.value: None",
+])
+def test_nested_definitions_evaluate_defaults_and_decorators_on_outer_receiver(tmp_path, body):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    def inspect(code):
+        return _inspect(_capture(tmp_path, _DOOR.format(body=code)), root="Door.open")
+
+    dormant = inspect("def nested(): return self.value")
+    eager = inspect(body)
+    assert dormant.traversal.external == 0
+    assert eager.traversal.external == 1
+    assert dormant.digest != eager.digest
+    if body.startswith("@"):
+        assert eager.traversal.reason  # Invoking the getter result has no captured target.
+    else:
+        assert not eager.traversal.reason
+
+
+def test_nested_default_call_still_needs_a_target_after_getter_proof(tmp_path):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    endpoint = _capture(tmp_path, _DOOR.format(body="def nested(x=self.value()): pass"))
+    result = _inspect(endpoint, root="Door.open")
+    assert result.traversal.external == 1
+    assert result.traversal.reason and result.reachable.observed is None
+
+
+def test_nested_default_invocation_is_not_a_captured_body_call(tmp_path):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    source = "def side_effect(): print(1)\ndef run():\n    def nested(x=side_effect()): pass\n"
+    result = _inspect(_capture(tmp_path, source))
+    assert result.traversal.reason and result.reachable.observed is None
+
+
+@pytest.mark.parametrize("body", [
+    "def nested(): return self.value\n        nested()",
+    "def nested(): self.value = 42\n        consume(nested)",
+    "async def nested(): return self.value\n        schedule(nested())",
+    "def nested(): return self.value\n        def deeper(x=nested()): pass",
+])
+def test_unrecorded_nested_receiver_access_keeps_invocation_unverified(tmp_path, body):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    endpoint = _capture(tmp_path, _DOOR.format(body=body))
+    for root in ("Door.open", "nested"):
+        result = _inspect(endpoint, root=root)
+        assert not result.traversal.external
+        assert result.traversal.reason and result.reachable.observed is None
+
+
+def test_nested_entry_and_factory_keep_separate_descriptor_gaps(tmp_path):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    model = _DOOR.format(body="pass")
+    nested = ("def factory(box):\n    @route\n    def nested(x=box.value): return x\n    return nested\n")
+    endpoint = _capture(tmp_path, model + nested)
+    source = endpoint.accepted
+    assert ("app.py", "factory") in build_dispatch(source, source.inventory.inventory).uncertain_owners
+    assert _inspect(endpoint, root="factory").reachable.observed is None
+    assert not _inspect(endpoint, root="nested").traversal.reason
+    endpoint = _capture(tmp_path, model + nested.replace("x=box.value): return x", "): return box.value"))
+    assert _inspect(endpoint, root="nested").reachable.observed is None
+
+
+@pytest.mark.parametrize(("bridge", "name", "mutation", "invocation"), [
+    ("from service import parse as load", "load", "import facade as svc\nsvc.load = fresh", "facade.load(1)"),
+    ("import service as backend", "backend", "from facade import backend as svc\nsvc.parse = fresh",
+     "facade.backend.parse(1)"),
+    ("import service as backend", "backend", "import facade\nsvc = facade.backend\nsvc.parse = fresh",
+     "facade.backend.parse(1)"),
+    ("from service import Box as Door", "Door", "from facade import Door\nDoor.value = fresh", "facade.Door().enter()"),
+    ("import service as Backend", "Backend", "from facade import Backend\nBackend = Backend.Box\nBackend.value = fresh",
+     "facade.Backend.Box().enter()"),
+])
+def test_mutated_reexport_cannot_certify_the_original_dispatch(tmp_path, bridge, name, mutation, invocation):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _inspect
+
+    module = ("from typing import overload\n" + _overloads() + "def consume(x): return x\n"
+              "class Box:\n    @property\n    def value(self): return 1\n    def enter(self): return self.value\n")
+    before = {
+        "service.py": module, "other.py": module,
+        "facade.py": f"from bridge import {name}\n",
+        "bridge.py": bridge + "\n",
+        "replacement.py": "def fresh(x): return x\n",
+        "patch.py": "from replacement import fresh\n" + mutation + "\n",
+        "app.py": ("import other\nimport patch\nimport facade\n"
+                   "__all__ = ['start', 'unused']\ndef start(): return " + invocation +
+                   "\ndef unused(): return other.parse(1)\n"),
+    }
+    with _pair(tmp_path / "repo", before, {"replacement.py": "def fresh(x): return 42\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+        for endpoint in (pair.base, pair.head):
+            source = endpoint.accepted
+            target = "Box.value" if "enter" in invocation else "parse"
+            assert ("service.py", target) in build_dispatch(source, source.inventory.inventory).uncertain_owners
+            start = _inspect(endpoint, root="start")
+            assert start.traversal.reason and start.reachable.observed is None
+            assert not _inspect(endpoint, root="unused").traversal.reason
+    assert _report(result)["exit_code"] == 2
+
+
+@pytest.mark.parametrize("state", ["changed", "missing", "no-record", "intact", "safe"])
+def test_selected_consumer_is_required_for_negative_mutation_evidence(tmp_path, state):
+    from dataclasses import replace
+
+    from llm_wiki_cli.services.drift_admission import Admission, PathOutcome
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text("from typing import overload\n" + _overloads()
+                                         + "def consume(x): return x\n", encoding="utf-8")
+    patch = tmp_path / "patch.py"
+    patch.write_text("import service\n" + ("service.parse = print\n" if state != "safe" else ""), encoding="utf-8")
+    endpoint = _capture(tmp_path, "import patch\nimport service\ndef run(): service.parse(1)\ndef unrelated(): pass\n")
+    source = endpoint.accepted
+    if state == "changed":
+        patch.write_text("import service\n", encoding="utf-8")
+    elif state == "missing":
+        patch.unlink()
+    elif state == "no-record":
+        outcome = PathOutcome("python", "no-documentable-content")
+        data = {k: v for k, v in source.inventory.inventory.items() if k != "patch.py"}
+        source = replace(source, inventory=replace(source.inventory, inventory=data),
+                         admission=Admission({**source.admission.paths, "patch.py": outcome}))
+        endpoint = replace(endpoint, accepted=source)
+
+    proof = build_dispatch(source, source.inventory.inventory)
+    assert (("service.py", "parse") in proof.implementations) == (state == "safe")
+    assert (("app.py", "run") in proof.uncertain_owners) == (state != "safe")
+    assert bool(_inspect(endpoint).traversal.reason) == (state != "safe")
+    assert not _inspect(endpoint, root="unrelated").traversal.reason

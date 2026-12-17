@@ -15,7 +15,7 @@ from llm_wiki_engine.knowledge_storage import KnowledgeStorageError, digest
 from llm_wiki_engine.knowledge_storage_io import read_guarded
 
 from ..extractors.python_bindings import (
-    _parameters, _scope_names, import_bindings, valid_python_constructor_facts,
+    _definition_expressions, _parameters, _scope_names, import_bindings, valid_python_constructor_facts,
 )
 from .drift_snapshots import DriftSource
 from .python_imports import PythonModuleIndex
@@ -118,6 +118,22 @@ def _property(nodes, module, shadow):
             and isinstance(second.value, ast.Name) and second.value.id == getter.name)
 
 
+def _direct_attributes(method):
+    """Stay in the receiver's scope, including definition-time expressions."""
+    pending = [(method, stmt) for stmt in reversed(method.body)]
+    while pending:
+        parent, node = pending.pop()
+        if isinstance(node, ast.Attribute):
+            yield node, parent
+        if isinstance(node, (*_FUNCTION, ast.Lambda)):
+            children = _definition_expressions(node, annotations_eager=False)
+        elif isinstance(node, (ast.ClassDef, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            continue
+        else:
+            children = list(ast.iter_child_nodes(node))
+        pending.extend((node, child) for child in reversed(children))
+
+
 def _accesses(cls, path, properties, ordinary):
     """Only direct, unshadowed instance accesses. Augmented assignment uses both."""
     result = {}
@@ -130,29 +146,13 @@ def _accesses(cls, path, properties, ordinary):
             continue
         receiver = args[0].arg
         rebound = receiver in _scope_names(method.body).bound
-        parents = {child: node for stmt in method.body for node in ast.walk(stmt)
-                   for child in ast.iter_child_nodes(node)}
         accesses = []
-        for attr, parent in parents.items():
-            if (not isinstance(attr, ast.Attribute) or not isinstance(attr.value, ast.Name)
+        for attr, parent in _direct_attributes(method):
+            if (not isinstance(attr.value, ast.Name)
                     or attr.value.id != receiver or attr.attr not in properties and attr.attr not in ordinary):
                 continue
             if (isinstance(attr.ctx, ast.Del) or rebound
                     or (method.decorator_list and method.name not in properties)):
-                continue
-            node = parent
-            while node:
-                if isinstance(node, _FUNCTION):
-                    scope = _scope_names(node.body)
-                    if receiver in _parameters(node.args) | scope.bound | scope.globals | scope.nonlocals:
-                        break
-                elif isinstance(node, (ast.ClassDef, ast.Lambda, ast.ListComp, ast.SetComp,
-                                       ast.DictComp, ast.GeneratorExp)):
-                    break
-                node = parents.get(node)
-            if node is not None:
-                # Only this access lost its receiver proof. Other methods or
-                # accessors in this class may still have precise dependencies.
                 continue
             if attr.attr in ordinary:
                 # A plain receiver cannot acquire a descriptor from a
@@ -279,10 +279,9 @@ def _dotted(expr):
     return ""
 
 
-def _reference_aliases(tree, path, modules):
+def _reference_aliases(tree, path, modules, origins):
     """Possible aliases are only negative evidence, never authority for a call."""
     aliases = defaultdict(set)
-    origins = defaultdict(set)
     assignments = defaultdict(set)
     for name in _BUILTIN_ACCESS:
         aliases[name].add(name)
@@ -290,37 +289,97 @@ def _reference_aliases(tree, path, modules):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    origins[alias.asname or alias.name].update(modules.candidates(alias.name, path))
+                    origins[alias.asname or alias.name].update((p, "") for p in modules.candidates(alias.name, path))
             for name, binding in import_bindings(node).items():
                 module, member = binding["module"], binding["name"]
                 if member in _BUILTIN_ACCESS:
                     aliases[name].add(member)
-                origins[name].update(modules.candidates(module, path))
+                origins[name].update((p, member) for p in modules.candidates(module, path))
                 if member:
                     child = module + ("" if module.endswith(".") else ".") + member
-                    origins[name].update(modules.candidates(child, path))
+                    origins[name].update((p, "") for p in modules.candidates(child, path))
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             for target in targets:
                 if isinstance(target, ast.Name):
                     if reference := _dotted(node.value):
                         assignments[reference].add(target.id)
+                        origins[target.id].add((path, reference))
                     if isinstance(node.value, ast.Attribute) and node.value.attr in _BUILTIN_ACCESS:
                         aliases[target.id].add(node.value.attr)
     # Bound propagation even for cycles and adversarial alias fan-out.
-    for index in (aliases, origins):
-        pending = list(index)
-        budget = 100_000
+    pending = list(aliases)
+    budget = 100_000
+    while pending:
+        name = pending.pop()
+        for target in sorted(assignments.get(name, ())):
+            budget -= len(aliases[name])
+            if budget < 0:
+                raise ValueError("Alias budget exhausted")
+            if not aliases[name] <= aliases[target]:
+                aliases[target].update(aliases[name])
+                pending.append(target)
+    return aliases
+
+
+def _aliases_for_write(aliases, symbol):
+    """Keep the unwritten suffix when following a receiver or module alias."""
+    for target, _ in aliases.get("*", ()):
+        yield "*", target, symbol
+    if symbol == "*":
+        for key, bindings in aliases.items():
+            for target, member in bindings:
+                yield key, target, member or "*"
+        return
+    name = symbol.removesuffix(".*")
+    while name:
+        suffix = symbol[len(name):].lstrip(".")
+        for target, member in aliases.get(name, ()):
+            yield name, target, ".".join(filter(None, (member, suffix))) or "*"
+        name = name.rpartition(".")[0]
+
+
+def _replacements(origins, mutations, candidates, dispatch):
+    """Follow possible aliases across selected files, including renamed re-exports.
+
+    Only invalidate proofs. Neither aliasing nor a syntactic write proves
+    which object would be called. Bound expansion even for alias cycles.
+    """
+    replaced = set()
+    budget = 100_000
+
+    def exhausted():
+        dispatch.uncertain_paths.update(origins)
+        return {(p, s) for p, values in candidates.items() for s in values}
+
+    for path, reference, owner in mutations:
+        pending = [(path, reference, frozenset())]
+        seen = set()
         while pending:
-            name = pending.pop()
-            for target in sorted(assignments.get(name, ())):
-                budget -= len(index[name])
+            provider, symbol, via = pending.pop()
+            if (provider, symbol, via) in seen:
+                continue
+            seen.add((provider, symbol, via))
+            budget -= 1 + len(candidates.get(provider, ())) + symbol.count(".")
+            if budget < 0 or len(via) > 64 or symbol.count(".") > 64:
+                return exhausted()
+            prefix = "" if symbol == "*" else symbol.removesuffix(".*")
+            for candidate in candidates.get(provider, ()):
+                if not prefix or candidate == prefix or candidate.startswith(prefix + "."):
+                    replaced.add((provider, candidate))
+                    if owner:
+                        dispatch.uncertain_owners.add(owner)
+            for name, target, member in _aliases_for_write(origins.get(provider, {}), symbol):
+                budget -= 1
                 if budget < 0:
-                    raise ValueError("Alias budget exhausted")
-                if not index[name] <= index[target]:
-                    index[target].update(index[name])
-                    pending.append(target)
-    return aliases, origins
+                    return exhausted()
+                # Expand local assignment aliases once per route, but keep
+                # their imports, e.g. import svc as X followed by X = X.Box.
+                if target != provider:
+                    pending.append((target, member, via))
+                elif (provider, name) not in via:
+                    pending.append((target, member, via | {(provider, name)}))
+    return replaced
 
 
 def _module_names(module, path, data, modules):
@@ -341,9 +400,9 @@ def _module_names(module, path, data, modules):
     return names
 
 
-def _scan_references(tree, path, data, modules, properties, seen, dispatch, candidates, replaced, module):
+def _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module):
     """Locate a missing edge at its lexical owner, including indirect accessors."""
-    aliases, origins = _reference_aliases(tree, path, modules)
+    aliases = _reference_aliases(tree, path, modules, origins[path])
     lines = {fn["line"]: (path, fn["name"]) for key in ("functions", "nested_functions")
              for fn in data.get(key, ())}
     lines.update({fn["line"]: (path, f"{cls['name']}.{fn['name']}")
@@ -357,14 +416,8 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, cand
 
     def mutation(receiver, member, owner):
         reference = _dotted(receiver)
-        while reference and reference not in origins:
-            reference = reference.rpartition(".")[0]
-        for provider in origins.get(reference, ()):
-            for symbol in candidates.get(provider, ()):
-                if member is None or symbol.rsplit(".", 1)[-1] == member:
-                    replaced.add((provider, symbol))
-                    if owner:
-                        unknown(owner)
+        if reference:
+            mutations.add((path, reference + "." + (member if isinstance(member, str) else "*"), owner))
 
     def operations(expr):
         if isinstance(expr.func, ast.Name):
@@ -379,12 +432,28 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, cand
     namespace_reads = set()
     while pending:
         expr, owner, names = pending.pop()
-        if isinstance(expr, _FUNCTION):
-            owner = lines.get(expr.lineno, owner)
-            names = names - _parameters(expr.args) - _scope_names(expr.body).bound
+        if isinstance(expr, (*_FUNCTION, ast.Lambda)):
+            # Defaults and decorators run before binding the new parameters.
+            # A captured nested body has its own owner. If the extractor
+            # omitted it, an unproved access still qualifies the parent.
+            expressions = _definition_expressions(expr)
+            pending.extend((child, owner, names) for child in expressions)
+            if isinstance(expr, ast.Lambda):
+                pending.append((expr.body, owner, set()))
+            else:
+                # The public call census skips nested definitions entirely,
+                # including decorator invocation and calls in defaults.
+                if owner and (expr.decorator_list or any(
+                    isinstance(node, ast.Call) for value in expressions for node in ast.walk(value)
+                )):
+                    unknown(owner)
+                body_owner = lines.get(expr.lineno, owner)
+                local = names - _parameters(expr.args) - _scope_names(expr.body).bound
+                pending.extend((child, body_owner, local) for child in expr.body)
+            continue
         elif isinstance(expr, ast.ClassDef):
             names = names - _scope_names(expr.body).bound
-        elif isinstance(expr, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+        elif isinstance(expr, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             names = set()
         pending.extend((child, owner, names) for child in ast.iter_child_nodes(expr))
         if isinstance(expr, ast.Attribute):
@@ -445,14 +514,16 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     """Narrow duplicate groups only against verified selected Python bytes."""
     dispatch = Dispatch()
     snapshot = source.snapshot
-    if source.inventory.source_snapshot is not snapshot or inventory != source.inventory.inventory:
-        return dispatch
     paths = snapshot.language_paths("python")
+    if source.inventory.source_snapshot is not snapshot or inventory != source.inventory.inventory:
+        dispatch.uncertain_paths.update(paths)
+        return dispatch
     modules = PythonModuleIndex.build({path: inventory.get(path, {}) for path in paths})
     properties = set()
     inherited = set()
     candidates = defaultdict(set)
-    replaced = set()
+    origins = defaultdict(lambda: defaultdict(set))
+    mutations = set()
     for path in paths:
         data = inventory.get(path, {})
         names = Counter(fn["name"] for key in ("functions", "nested_functions") for fn in data.get(key, ()))
@@ -471,30 +542,41 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
                         inherited.add(fn["name"])
                 if descriptor or names[fn["name"]] > 1:
                     candidates[path].add(f"{cls['name']}.{fn['name']}")
-    if not any(candidates.values()):
-        return dispatch
     remaining = 128 << 20
+    scanned = set()
     for path in sorted(paths):
-        data = inventory.get(path)
-        if not data or data.get("language") != "python":
-            continue
-        if (path not in source.admission.paths or not source.admission.paths[path].complete
-                or not valid_python_constructor_facts(data)):
-            dispatch.uncertain_paths.add(path)
-            continue
+        # A selected file with no declarations can still replace a provider.
+        # Verify and scan its bytes independently of record eligibility.
         try:
             content = read_guarded(snapshot.root / path, min(remaining, 4 << 20)).content
             remaining -= len(content)
             if digest(content) != snapshot.captured_content_hashes.get(path):
-                dispatch.uncertain_paths.add(path)
-                continue
-            tree = ast.parse(content.decode("utf-8"))
+                raise ValueError("Selected Python source changed")
+            try:
+                text = content.decode("utf-8")
+            except UnicodeDecodeError:
+                text = content.decode("cp1252")
+            tree = ast.parse(text)
             module = _scope(tree.body)
             seen = set()
-            if candidates[path] or properties and data.get("classes"):
+            data = inventory.get(path)
+            if not data:
+                data = {"python_bindings": {}}
+            elif (data.get("language") != "python" or path not in source.admission.paths
+                  or not source.admission.paths[path].complete or not valid_python_constructor_facts(data)):
+                dispatch.uncertain_paths.add(path)
+                data = {"python_bindings": {}}
+            elif candidates[path] or properties and data.get("classes"):
                 _collect(dispatch, tree, path, data, modules, seen, module, properties - inherited)
-            _scan_references(tree, path, data, modules, properties, seen, dispatch, candidates, replaced, module)
-        except (KnowledgeStorageError, ValueError, RecursionError, SyntaxError):
+            _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module)
+            scanned.add(path)
+        except (KnowledgeStorageError, OSError, ValueError, RecursionError, SyntaxError):
             dispatch.uncertain_paths.add(path)
+    if scanned == set(paths):
+        replaced = _replacements(origins, mutations, candidates, dispatch)
+    else:
+        # Missing mutation evidence defeats negative proofs for all candidate
+        # providers. Ordinary calls outside those groups remain independent.
+        replaced = {(p, s) for p, values in candidates.items() for s in values}
     _invalidate(dispatch, inventory, replaced)
     return dispatch
