@@ -1010,3 +1010,102 @@ def test_dynamic_setter_confined_to_identified_class(tmp_path, operation):
     owners = _owners(tmp_path, source, extras)
     assert ("model.py", "C") not in owners
     assert owners["model.py", "Other"].kind == "object"
+
+
+@pytest.mark.parametrize("operation", [
+    "def patch(target, name, value): pass\nbridge.patch(choose(), member, replacement)",
+    "bridge.Writer().apply(choose(), member, replacement)",
+    "import builtins\npatch = vars(builtins)['setattr']\npatch(choose(), member, replacement)",
+    "from functools import partial\npatch = partial(setattr)\npatch(choose(), member, replacement)",
+    "choose().dispatch = replacement",
+    "alias = choose()\nalias.dispatch = replacement",
+    "def relay(): return choose()\nrelay().dispatch = replacement",
+    "choice = choose\nselected = choice()\nselected.dispatch = replacement",
+    "bridge.Writer().apply(target=choose(), member=member, value=replacement)",
+    "choice = choose\nbridge.Writer().apply(*(choice(), member, replacement))",
+    "from unavailable import patch\npatch(choose())",
+    "from unavailable import patch\npatch({'target': choose()})",
+    "from unavailable import patch\npatch(choose() if flag else int)",
+])
+def test_class_valued_return_reaches_opaque_operation_or_write(tmp_path, operation):
+    source = """
+        import bridge
+        from model import C
+        def choose(): return C
+        def replacement(self): self.touched = True
+        member = "__init__"
+    """
+    extras = {
+        "model.py": "class C:\n def __init__(self): self.dispatch()\n def dispatch(self): pass\nclass Other: pass",
+        "bridge.py": """
+            def patch(target, name, value): setattr(target, name, value)
+            class Writer:
+                def apply(self, target, member, value): setattr(target, member, value)
+        """,
+    }
+    owners = _owners(tmp_path, dedent(source) + operation, extras)
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Other") in owners
+
+
+@pytest.mark.parametrize("choice", [
+    "import selector\nchosen = selector.choose()",
+    "from selector import choose as pick\nchosen = pick()",
+    "from selector import choose\npick = choose\nchosen = pick()",
+    "from selector import wrapped\nchosen = wrapped()",
+    "from selector import branch\nchosen = branch(True)",
+])
+def test_class_value_from_selected_imported_function(tmp_path, choice):
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "selector.py": """
+            from model import C as Item
+            def choose():
+                alias = Item
+                return alias
+            def wrapped(): return choose()
+            def branch(flag): return Item if flag else int
+        """,
+    }
+    source = choice + "\nfrom external import update\nupdate(chosen)"
+    owners = _owners(tmp_path, source, extras)
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Other") in owners
+
+
+@pytest.mark.parametrize("call", ["patch(choose())", "observer.patch(choose())", "isinstance(0, choose())"])
+def test_read_only_returned_class_use_requires_exact_callee(tmp_path, call):
+    source = """
+        import bridge
+        import observer
+        from model import C
+        def choose(): return C
+        def patch(target): pass
+    """
+    extras = {
+        "model.py": "class C: pass",
+        "bridge.py": "def patch(target): target.__init__ = replacement",
+        "observer.py": "def patch(target): return target.__name__",
+    }
+    assert ("model.py", "C") in _owners(tmp_path, dedent(source) + call, extras)
+
+
+def test_passing_constructed_instance_is_not_class_escape(tmp_path):
+    source = """
+        from model import C
+        from unavailable import patch
+        def make(): return C()
+        patch(make())
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+@pytest.mark.parametrize("lookup", [
+    "import builtins\npatch = vars(builtins)['setattr']",
+    "from functools import partial\npatch = partial(setattr)",
+    "from foreign import arbitrary as patch",
+])
+def test_opaque_callee_can_mutate_selected_class_result(tmp_path, lookup):
+    source = "from model import C\ndef choose(): return C\ndef replacement(self): self.touched = True\n"
+    source += lookup + "\nmember = '__init__'\npatch(choose(), member, replacement)"
+    assert ("model.py", "C") not in _owners(tmp_path, source, {"model.py": "class C: pass"})

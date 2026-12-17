@@ -75,20 +75,47 @@ def _reference(expr):
     return (expr.id, *reversed(parts)) if isinstance(expr, ast.Name) else ()
 
 
-def _arguments(expr):
+_RESULT = "()"  # Not a legal Python identifier.
+
+
+def _value_reference(expr):
+    """Keep calls distinct from their result and from the class of an instance."""
+    parts = []
+    while isinstance(expr, (ast.Attribute, ast.Call)):
+        if isinstance(expr, ast.Call):
+            parts.append(_RESULT)
+            expr = expr.func
+        else:
+            parts.append(expr.attr)
+            expr = expr.value
+    return (expr.id, *reversed(parts)) if isinstance(expr, ast.Name) else ()
+
+
+def _arguments(expr, *, results=False):
     """Possible values passed directly, by unpacking or in a container."""
-    if isinstance(expr, (ast.Name, ast.Attribute)):
-        ref = _reference(expr)
+    if isinstance(expr, (ast.Name, ast.Attribute, ast.Call)):
+        ref = _value_reference(expr) if results else _reference(expr)
         if ref:
             yield ref
     elif isinstance(expr, (ast.NamedExpr, ast.Starred, ast.Subscript)):
-        yield from _arguments(expr.value)
+        yield from _arguments(expr.value, results=results)
     elif isinstance(expr, ast.IfExp):
-        yield from _arguments(expr.body)
-        yield from _arguments(expr.orelse)
+        yield from _arguments(expr.body, results=results)
+        yield from _arguments(expr.orelse, results=results)
     elif isinstance(expr, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.BoolOp)):
         for value in ast.iter_child_nodes(expr):
-            yield from _arguments(value)
+            yield from _arguments(value, results=results)
+
+
+def _returned_values(fn):
+    """Possible result identities only. Do not mix in returns of nested functions."""
+    pending = list(fn.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Return):
+            yield from _arguments(node.value, results=True)
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(node))
 
 
 def _aliases(tree):
@@ -151,6 +178,9 @@ class _MutationPaths:
     queries: set
     mutators: set
     local_functions: set
+    results: dict
+    read_only: set
+    member_writes: set
 
 
 def _receiver_arguments(expr):
@@ -281,6 +311,7 @@ def _mutation_paths(tree, module):
     imports = defaultdict(set)
     pending = []
     escapes = set()
+    member_writes = set()
     shadow = set()
     calls = []
     receivers = set()
@@ -330,9 +361,12 @@ def _mutation_paths(tree, module):
             shadow.add(node.name)
         elif isinstance(node, ast.arguments):
             for default in (*node.defaults, *node.kw_defaults):
-                escapes.update(_arguments(default))
+                escapes.update(_arguments(default, results=True))
         elif isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):
             pending.append(_reference(node))
+            # Replacing an ordinary method may change an initializer's
+            # delegated behavior just as replacing __init__ itself would.
+            member_writes.update(_arguments(node.value, results=True))
             receiver = _dispatch_receiver(node)
             if receiver is not None:
                 receivers.add(receiver)
@@ -348,20 +382,6 @@ def _mutation_paths(tree, module):
     callback_scope = False
     for node in calls:
         name = _reference(node.func)
-        if name:
-            # Keep argument positions. A member name and replacement value
-            # are not additional mutation receivers.
-            unpacked = False
-            for i, value in enumerate(node.args):
-                unpacked |= isinstance(value, ast.Starred)
-                key = (name[-1], None if unpacked else i)
-                ref = _receiver_ref(value, module, functions, shadow, queries)
-                if ref:
-                    arguments[key].add(ref)
-                else:
-                    arguments[key].update(_receiver_arguments(value))
-            for kw in node.keywords:
-                arguments[name[-1], kw.arg].update(_receiver_arguments(kw.value))
         target = None
         if module:
             try:
@@ -369,7 +389,31 @@ def _mutation_paths(tree, module):
             except _Unknown:
                 # The sole module declaration can follow a deferred caller.
                 if isinstance(node.func, ast.Name) and node.func.id not in shadow:
-                    target = (module.path, node.func.id)
+                    fn = functions.get(node.func.id)
+                    if fn and module.local(fn):
+                        target = (module.path, node.func.id)
+        if name:
+            if isinstance(target, tuple):
+                identity = target
+            elif name[0] in imports or len(name) > 1:
+                # An opaque qualified call still exposes its arguments, but
+                # it is not evidence of a direct call to a same-named local.
+                identity = (None, ".".join(name) if len(name) > 1 else f"<import>.{name[0]}")
+            else:
+                identity = (None, name[0])
+            # Keep argument positions. A member name and replacement value
+            # are not additional mutation receivers.
+            unpacked = False
+            for i, value in enumerate(node.args):
+                unpacked |= isinstance(value, ast.Starred)
+                key = (identity, None if unpacked else i)
+                ref = _receiver_ref(value, module, functions, shadow, queries)
+                if ref:
+                    arguments[key].add(ref)
+                else:
+                    arguments[key].update(_receiver_arguments(value))
+            for kw in node.keywords:
+                arguments[identity, kw.arg].update(_receiver_arguments(kw.value))
         if target in {"builtins.isinstance", "builtins.issubclass", "builtins.getattr",
                       "builtins.tuple", "builtins.vars", "dataclasses.field"}:
             continue
@@ -409,15 +453,26 @@ def _mutation_paths(tree, module):
         for i, arg in enumerate(node.args):
             if i == 0 and target in {"typing.cast", "functools.partial"}:
                 continue
-            if (target, i) in safe and not any(isinstance(a, ast.Starred) for a in node.args):
-                conditional[target].update(_arguments(arg))
+            if isinstance(target, tuple) and not any(isinstance(a, ast.Starred) for a in node.args):
+                conditional[target, i].update(_arguments(arg, results=True))
                 continue
-            escapes.update(_arguments(arg))
+            escapes.update(_arguments(arg, results=True))
         for keyword in node.keywords:
-            escapes.update(_arguments(keyword.value))
+            escapes.update(_arguments(keyword.value, results=True))
     aliases = _aliases(tree)
+    results = defaultdict(set)
+    for fn in functions.values():
+        results[fn.name, _RESULT].update(_returned_values(fn))
+    for cls in tree.body:
+        if isinstance(cls, ast.ClassDef):
+            for method in cls.body:
+                if isinstance(method, ast.FunctionDef):
+                    values = set(_returned_values(method))
+                    results[cls.name, method.name, _RESULT].update(values)
+                    results[cls.name, _RESULT, method.name, _RESULT].update(values)
     for binding, value in assignments:
         if isinstance(binding, ast.Name):
+            results[binding.id,].update(ref for ref in _arguments(value, results=True) if _RESULT in ref)
             ref = _reference(value) or _literal_member(value, module, shadow)
             if ref:
                 aliases[binding.id].add(ref)
@@ -432,15 +487,19 @@ def _mutation_paths(tree, module):
                 defaults = [None] * (len(positional) - len(fn.args.defaults)) + list(fn.args.defaults)
                 for i, default in enumerate([*defaults, *fn.args.kw_defaults]):
                     if default:
-                        arguments[fn.name, i].update(_receiver_arguments(default))
+                        arguments[(None, fn.name), i].update(_receiver_arguments(default))
     classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
     if callback_scope:
         escapes.update((name,) for name in classes | imports.keys())
-    roots = classes | imports.keys() | aliases.keys()
-    return _MutationPaths(imports, aliases, pending, {r for r in escapes if r[0] in roots or "*" in imports},
+    roots = classes | imports.keys() | aliases.keys() | functions.keys()
+    exposed = {r for r in escapes if r[0] in roots or "*" in imports}
+    for slot in conditional:
+        conditional[slot] = {r for r in conditional[slot] if r[0] in roots or "*" in imports}
+    return _MutationPaths(imports, aliases, pending, exposed,
                           classes, conditional, receivers, opaque, parameters, arguments, indirect, queries,
                           mutators - _SETTERS,
-                          {fn for fn, node in functions.items() if module and module.local(node) and fn not in shadow})
+                          {fn for fn, node in functions.items() if module and module.local(node) and fn not in shadow},
+                          results, safe, member_writes)
 
 
 def _modified_imports(paths, modules):
@@ -448,6 +507,14 @@ def _modified_imports(paths, modules):
     pending = [(path, ref, "write", frozenset()) for path, facts in paths.items() for ref in facts.writes if ref]
     pending.extend((path, ref, "escape", frozenset()) for path, facts in paths.items() for ref in facts.escapes)
     pending.extend((path, ref, "receiver", frozenset()) for path, facts in paths.items() for ref in facts.receivers)
+    pending.extend((path, ref, "member", frozenset()) for path, facts in paths.items() for ref in facts.member_writes)
+    retained = defaultdict(set)
+    for path, facts in paths.items():
+        for (owner, position), refs in facts.conditional.items():
+            if owner[0] in paths and (owner, position) in paths[owner[0]].read_only:
+                retained[owner].update((path, ref) for ref in refs)
+            else:
+                pending.extend((path, ref, "escape", frozenset()) for ref in refs)
     # Track possible re-exports before resolving consumers. These names can
     # disqualify an owner, never establish one.
     setters = set().union(*(facts.mutators for facts in paths.values()))
@@ -467,7 +534,9 @@ def _modified_imports(paths, modules):
             setters.update(new)
             names.extend(new)
         for path, facts in paths.items():
-            for (name, index), args in facts.arguments.items():
+            for ((provider, name), index), args in facts.arguments.items():
+                if provider in paths and name in paths[provider].local_functions:
+                    continue
                 if index == 0 and name in setters:
                     pending.extend((path, arg, "receiver", frozenset()) for arg in args)
     seen = set()
@@ -492,27 +561,29 @@ def _modified_imports(paths, modules):
             elif root in facts.parameters:
                 for function, index in facts.parameters[root]:
                     for caller, other in paths.items():
-                        if caller != path and function in other.local_functions:
-                            continue
                         # A passed-around mutator no longer has a closed set
                         # of direct calls whose arguments can be inspected.
                         _require(function not in other.indirect)
-                        for key in (index, root, None):
-                            for value in other.arguments.get((function, key), ()):
-                                _require(value)
-                                pending.append((caller, (*value, *rest), mode, via))
+                        for owner in ((path, function), (None, function)):
+                            for key in (index, root, None):
+                                for value in other.arguments.get((owner, key), ()):
+                                    _require(value)
+                                    pending.append((caller, (*value, *rest), mode, via))
             else:
                 _require(root in facts.aliases or root in facts.imports or "*" in facts.imports)
-        elif mode != "escape":
+        elif mode not in {"escape", "member"}:
             _require(root not in facts.queries)
             # A local read-only type check is no longer evidence once the
             # checker itself is replaced, even from a different module.
             if mode == "imported-write":
                 yield path, root
-            for arg in facts.conditional.get((path, root), ()):
-                pending.append((path, arg, "escape", frozenset()))
-        if mode == "escape" and not rest and root in facts.classes:
-            yield path, root
+            for caller, arg in retained.get((path, root), ()):
+                pending.append((caller, arg, "escape", frozenset()))
+        if mode in {"escape", "member"}:
+            if not rest and root in facts.classes:
+                yield path, root
+            for value in facts.results.get(ref, ()):
+                pending.append((path, value, mode, via))
         # Stop expanding assignment cycles, but still inspect the original
         # import in a binding such as "import model as T; T = T.C".
         if (path, root) not in via:
@@ -529,7 +600,7 @@ def _modified_imports(paths, modules):
             for index, part in enumerate(parts):
                 for provider in modules.candidates(module, path):
                     followed = True
-                    next_mode = mode if mode in {"escape", "receiver"} else "imported-write"
+                    next_mode = mode if mode in {"escape", "receiver", "member"} else "imported-write"
                     pending.append((provider, parts[index:], next_mode, via))
                 module += ("" if module.endswith(".") else ".") + part
             if mode == "receiver":
