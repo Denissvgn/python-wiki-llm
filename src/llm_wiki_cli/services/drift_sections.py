@@ -6,7 +6,9 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 
+from llm_wiki_engine import knowledge_storage_access
 from llm_wiki_engine.canonical_json import compact_bytes
 from llm_wiki_engine.immutable import freeze
 from llm_wiki_engine.io import decode_markdown_bytes
@@ -25,6 +27,7 @@ from llm_wiki_engine.knowledge_storage import (
 )
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
+from llm_wiki_engine.manifest_storage import ManifestStoreReader
 from llm_wiki_engine.section_ownership import observe_page_sections
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest, SyncManifestError
@@ -102,34 +105,97 @@ def _check_budget(work: dict[str, int], field: str, count: int, maximum: int) ->
     work[field] += count
 
 
+_JSON_TOKENS = re.compile(rb'"(?:[^"\\]++|\\.)*+"|[{}\[\]:,]')
+_MAPPINGS = {"sources", "page_source_mappings", "evidence_baselines", "tombstones"}
+
+
+def _owner_count(raw: bytes, fields: set[str] | None = None) -> int:
+    """Preflight canonical owner maps and arrays without constructing their values.
+
+    A catalog field is a single object. Inline fields are immediate children
+    of the root. The strict decoder and final cardinality check remain required.
+    """
+    selected = {b'"' + name.encode() + b'"' for name in fields or ()}
+    depth = count = 0
+    active = array = False
+    for token in _JSON_TOKENS.finditer(raw):
+        symbol = raw[token.start()]
+        if symbol == ord('"'):
+            if depth == 1 and fields:
+                active = token.group() in selected
+        elif symbol in b"[{":
+            if depth == 2 and active and symbol == ord("{") and array:
+                count += 1
+            if depth == 1:
+                array = symbol == ord("[")
+            depth += 1
+        elif symbol in b"]}":
+            depth -= 1
+        elif symbol == ord(":") and ((depth == 1 and fields is None)
+                                    or (depth == 2 and active and not array)):
+            count += 1
+    return count
+
+
 def _owners(
-    session: StorageReadSession, limits: LookupLimits, work: dict[str, int],
-) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row]]:
+    session: StorageReadSession, limits: LookupLimits, work: dict[str, int], decoded: int,
+) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row], str]:
     """Bind the independent owner roster to the generation paged by the lookup."""
+    def before_decode(name: str, content: bytes) -> None:
+        _check_budget(work, "decoded_bytes", len(content), min(decoded, limits.bytes))
+        if name in _MAPPINGS:
+            _check_budget(work, "records_read", _owner_count(content), limits.records)
+
+    def reserve_expansion(size: int) -> None:
+        _check_budget(work, "expanded_bytes", size, limits.expanded_bytes)
+
     raw = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
     manifest_hash = digest(raw)
+    before_decode("manifest", raw)
+    _check_budget(work, "records_read", _owner_count(raw, _MAPPINGS), limits.records)
     payload = _decode_json_object(raw, "manifest")
-    expansion = sum(row["expanded_bytes"] for row in payload.get("catalogs", {}).values())
-    _check_budget(work, "expanded_bytes", expansion, limits.expanded_bytes)
-    manifest = SyncManifest.from_payload(payload, object_reader=session.read)
+    if payload.get("version") in {6, 8}:
+        reader = ManifestStoreReader(payload, session.read, before_decode=before_decode,
+                                     charge_expansion=reserve_expansion)
+        manifest = SyncManifest.from_payload(reader.materialize())
+        manifest.storage_version = payload["version"]
+        manifest.storage_objects = reader.objects
+    else:
+        manifest = SyncManifest.from_payload(payload)
     marker = manifest.artifact_hashes
     if marker is None:
         raise KnowledgeStorageError("manifest", "unbound lookup", code="storage-mixed-generation")
     snapshot = LookupSnapshot(marker.knowledge_index_hash, manifest_hash, marker.surface_index_hash)
-    _bound(session, ROOT_FILENAME, marker.knowledge_index_hash)
-    surface = validate_surface_index_bytes(_bound(session, SURFACE_INDEX_FILENAME, marker.surface_index_hash))
+    adoption = knowledge_storage_access._captured_adoption_marker(session, before_decode=before_decode)
+    state = manifest.maintenance_state
+    if ((adoption is None) != (state is None)
+            or (adoption is not None and state is not None
+                and (adoption["adoption_id"] != state["adoption_id"]
+                     or digest(session.observations[ADOPTION_FILENAME].content) != marker.maintenance_adoption_hash))):
+        raise KnowledgeStorageError("maintenance", "unbound adoption", code="storage-mixed-generation")
+    root = _bound(session, ROOT_FILENAME, marker.knowledge_index_hash)
+    before_decode("root", root)
+    schema = _decode_json_object(root, "root")["schema_version"]
+    surface_bytes = _bound(session, SURFACE_INDEX_FILENAME, marker.surface_index_hash)
+    before_decode("surface", surface_bytes)
+    _check_budget(work, "records_read", _owner_count(surface_bytes, {"pages", "flows"}), limits.records)
+    surface = validate_surface_index_bytes(surface_bytes)
     pages = surface_page_records(surface)
-    _check_budget(work, "records_read", len(pages) + len(surface["flows"]) + len(manifest.page_source_mappings)
-                  + len(manifest.sources) + len(manifest.evidence_baselines)
-                  + len(manifest.tombstones), limits.records)
+    expected = (len(pages) + len(surface["flows"]) + len(manifest.page_source_mappings)
+                + len(manifest.sources) + len(manifest.evidence_baselines) + len(manifest.tombstones))
     uids = {}
     if marker.governance_hash is not None:
         ledger = _bound(session, GOVERNANCE_FILENAME, marker.governance_hash)
+        before_decode("governance", ledger)
+        _check_budget(work, "records_read", _owner_count(ledger, {"concepts"}), limits.records)
         allocations = parse_governance_ledger(_decode_json_object(ledger, "governance")).concepts
-        _check_budget(work, "records_read", len(allocations), limits.records)
+        expected += len(allocations)
         uids = {allocation.locator: uid for uid, allocation in allocations.items()}
         if len(uids) != len(allocations):
             raise ValueError("Ambiguous governance identity")
+    if work["records_read"] != expected:
+        raise ValueError("Owner cardinality differs from its preflight")
+    drift_lookups.check_absent_authorities(session)
     by_path = {page["canonical_path"]: page for page in pages}
     if len({portable_path_key(path) for path in by_path}) != len(pages):
         raise ValueError("Ambiguous canonical page")
@@ -140,7 +206,7 @@ def _owners(
     flows = {flow["id"]: flow for flow in surface["flows"]}
     if len(flows) != len(surface["flows"]):
         raise ValueError("Ambiguous recorded flow entry point")
-    return manifest, by_path, uids, snapshot, flows
+    return manifest, by_path, uids, snapshot, flows, schema
 
 
 def _identity(endpoint: DriftEndpoint) -> str:
@@ -162,15 +228,16 @@ class _Owners:
     flows: Mapping[str, Row]
     entities: _RecordedEntityPages
     budget: SectionBudget
+    schema: str
 
 
 def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
     session = budget.session
-    limits, _ = budget.begin()
-    part = {"records_read": 0, "expanded_bytes": 0}
+    limits, decoded = budget.begin()
+    part = {"records_read": 0, "expanded_bytes": 0, "decoded_bytes": 0}
     try:
         with session.phase():
-            manifest, pages, uids, snapshot, flows = _owners(session, limits, part)
+            manifest, pages, uids, snapshot, flows, schema = _owners(session, limits, part, decoded)
     except KnowledgeStorageError as exc:
         if exc.code != "storage-budget-exhausted":
             raise
@@ -178,12 +245,15 @@ def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
         skipped = "skipped-expanded-limit" if exc.field == "expanded_bytes" else None
         raise LookupBudgetError(budget.dimension(exc.field, limits), fallback=skipped) from exc
     finally:
+        part["metadata_decoded_bytes"] = part["decoded_bytes"]
+        part["metadata_expanded_bytes"] = part["expanded_bytes"]
         budget.account(part)
     budget.work["owner_records"] = part["records_read"]
     budget.work["owner_expanded_bytes"] = part["expanded_bytes"]
     budget.recheck(owner=True)
+    drift_lookups.check_absent_authorities(session)
     return _Owners(_identity(endpoint), snapshot, manifest, freeze(pages), freeze(uids),
-                   freeze(flows), _recorded_entity_pages(manifest), budget)
+                   freeze(flows), _recorded_entity_pages(manifest), budget, schema)
 
 
 @dataclass(frozen=True)
@@ -420,10 +490,10 @@ class _SectionRun:
         self.budget = budget
         self.paths = paths
         self.binding = self.chain = binding
-        root = budget.session.observations[ROOT_FILENAME].content
-        self.flat = _decode_json_object(root, "root").get("schema_version") == LOGICAL_SCHEMA
+        self.flat = owners.schema == LOGICAL_SCHEMA
         self.ends = _partition_ends(paths, owners, self.flat)
         self.offset = 0
+        self.accepted = 0
         self.found: list[ObservedSection] = []
         self.issues: list[str] = []
         self.fallback: str | None = None
@@ -439,8 +509,10 @@ class _SectionRun:
         key = digest(compact_bytes([self.chain, number, self.offset, end, selectors]))
         limits, decoded = budget.begin(flat=self.flat)
         partition = LookupPartition(key, budget.session, self.owners.snapshot,
-                                    tuple(self.owners.pages.values()), decoded)
+                                    tuple(self.owners.pages.values()), decoded,
+                                    self.owners.schema, self.owners.manifest)
         part: dict[str, int] = {}
+        budget.work["attempts"] += 1
         try:
             result = drift_lookups.collect_drift_lookups(
                 budget.session.root, selectors, rule=rule, request=request, scope=request.source,
@@ -466,6 +538,7 @@ class _SectionRun:
             if len(joined) > budget.window:
                 raise LookupBudgetError("memory_bytes")
             self.chain = digest(compact_bytes([key, count, digest(joined), sorted(mapped)]))
+            self.accepted += count
             self.found.extend(found)
             self.issues.extend(issues)
             budget.work["joined_bytes"] += len(joined)
@@ -475,7 +548,16 @@ class _SectionRun:
             if not part:
                 part = dict(exc.work)
                 self.fallback = exc.fallback
-            raise LookupBudgetError(budget.dimension(exc.field, limits)) from exc
+            dimension = budget.dimension(exc.field, limits)
+            if (not self.flat and dimension in {"records", "result_records"}
+                    and end - self.offset > 1):
+                # Retry only smaller, disjoint source windows. The failed
+                # attempt is still charged by finally, including any result
+                # pages read before the join exceeded its allowance.
+                middle = (self.offset + end) // 2
+                self.ends = (*self.ends[:number], middle, *self.ends[number:])
+                return
+            raise LookupBudgetError(dimension) from exc
         finally:
             budget.account(part)
 
@@ -486,12 +568,10 @@ class _SectionRun:
             raise ValueError("Incomplete or overlapping section partitions")
         self.budget.recheck()
         session = self.budget.session
-        marker = session.root / ADOPTION_FILENAME
-        if ADOPTION_FILENAME not in session.observations and (marker.exists() or marker.is_symlink()):
-            raise KnowledgeStorageError("maintenance", "marker appeared during lookup", code="storage-mutation")
+        drift_lookups.check_absent_authorities(session)
         mapped = {item.source for item in self.found}
         missing = () if self.issues else tuple(path for path in self.paths if path not in mapped)
-        count = work["result_records"]
+        count = self.accepted
         row = request.row(
             rule, observed=None, emitted=len(self.found), reason=self.issues[0],
             recovery="Verify source ownership and regenerate the section index",
@@ -528,17 +608,37 @@ def discover_sections(
             if index * 2 > limits.selectors:
                 raise LookupBudgetError("selectors")
             selected.add(_safe_diff_path(path))
-        if not selected and continuation is None:
-            request = Collector("lookup", scope, applicable=False)
-            row = request.row(rule, observed=0, emitted=0, reason="No affected source paths")
-            return SectionDiscovery((), (), RuleFacts(rule, "v1", (request,), (row,)), None, None, {})
         ordered = tuple(sorted(selected))
-        if isinstance(recorded, OwnerFailure):
+        if isinstance(recorded, OwnerFailure) and (ordered or recorded.field != "wiki"):
             work = dict(recorded.work)
             if recorded.code == "storage-budget-exhausted":
                 raise LookupBudgetError(recorded.field, work, recorded.fallback)
             raise KnowledgeStorageError(recorded.field, "ownership read failed", code=recorded.code)
-        wiki = _wiki_root(endpoint, wiki_dir)
+        try:
+            wiki = _wiki_root(endpoint, wiki_dir)
+        except KnowledgeStorageError as exc:
+            if ordered or continuation or exc.code != "storage-missing":
+                raise
+            wiki = None
+        if not ordered and continuation is None:
+            # There are no selectors, but a present wiki can still supply an
+            # ownership roster to history, retention or view consumers.
+            if wiki is not None:
+                if isinstance(recorded, RecordedOwnership) and recorded._verified:
+                    _binding(endpoint, (), wiki, scope, rule, limits, recorded._verified)
+                    budget = recorded._verified.budget.fork()
+                    work = budget.work
+                    budget.recheck()
+                    drift_lookups.check_absent_authorities(budget.session)
+                else:
+                    budget = SectionBudget(wiki, limits)
+                    work = budget.work
+                    _load_owners(endpoint, budget)
+            request = Collector("lookup", scope, applicable=False)
+            row = request.row(rule, observed=0, emitted=0, reason="No affected source paths")
+            return SectionDiscovery((), (), RuleFacts(rule, "v1", (request,), (row,)), None, None, freeze(work))
+        if wiki is None or isinstance(recorded, OwnerFailure):
+            raise ValueError("Missing wiki basis")
         if continuation is not None:
             pending = continuation._run
             if (continuation is not pending.pending or recorded is not None

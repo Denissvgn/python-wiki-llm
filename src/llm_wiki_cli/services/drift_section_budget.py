@@ -31,7 +31,9 @@ class SectionBudget:
             records_read=0, bytes_read=0, read_operations=0, decoded_bytes=0, expanded_bytes=0,
             selectors=0, selector_batches=0, recheck_bytes=0, recheck_operations=0,
             recheck_bytes_required=0, fallback_records_required=0,
-            partitions=0, owner_records=0, owner_expanded_bytes=0, records_denied=0,
+            partitions=0, attempts=0, owner_records=0, owner_expanded_bytes=0, records_denied=0,
+            metadata_decoded_bytes=0, metadata_expanded_bytes=0,
+            decoded_bytes_denied=0, expanded_bytes_denied=0,
             result_records=0, result_pages=0, result_bytes=0, join_records=0,
             joined_bytes=0, peak_bytes=0, largest_capture=0,
         )
@@ -60,7 +62,7 @@ class SectionBudget:
 
     def begin(self, *, flat: bool = False) -> tuple[LookupLimits, int]:
         self.check_time()
-        self._remaining("partitions", "partitions")
+        self._remaining("partitions", "attempts")
         limits = self.limits
         self.retained = (self.work["recheck_bytes_required"] + self.work["owner_expanded_bytes"]
                          + self.work["joined_bytes"])
@@ -94,7 +96,9 @@ class SectionBudget:
             size = allowance.expanded_bytes if name == "expanded_bytes" else allowance.bytes
             if name == "decoded_bytes" and self.limits.total_decoded_bytes - self.work["decoded_bytes"] <= size:
                 return "total_decoded_bytes"
-            if size == self.window:
+            if size == self.window and size < getattr(
+                self.limits, "expanded_bytes" if name == "expanded_bytes" else "bytes"
+            ):
                 return "memory_bytes"
             if size < getattr(self.limits, "expanded_bytes" if name == "expanded_bytes" else "bytes"):
                 return "total_expanded_bytes" if name == "expanded_bytes" else "total_bytes"
@@ -106,6 +110,7 @@ class SectionBudget:
 
     def account(self, part: Mapping[str, int]) -> None:
         for key in ("records_read", "records_denied", "selectors", "selector_batches", "expanded_bytes",
+                    "metadata_decoded_bytes", "metadata_expanded_bytes", "expanded_bytes_denied", "decoded_bytes_denied",
                     "decoded_bytes", "result_records", "result_pages", "result_bytes",
                     "fallback_records_required", "join_records"):
             self.work[key] += part.get(key, 0)

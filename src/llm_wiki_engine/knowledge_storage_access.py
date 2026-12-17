@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from llm_wiki_engine.integrations import attributes
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -62,6 +62,7 @@ def capture_knowledge_slice(
     max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES,
     previous: ScopedKnowledgeRead | None = None,
     selector_collections: Mapping[str, str] | None = None,
+    charge_metadata: Callable[[str, int], None] | None = None,
 ) -> ScopedKnowledgeRead:
     """Capture selected stored observations without enumerating the wiki tree.
 
@@ -72,6 +73,8 @@ def capture_knowledge_slice(
     reads, even if a capture raises before returning a slice.
     A continuation consumes its previous reader in the same session. Its
     allowances are residual, and only the final recheck accepts those reads.
+    A metered caller can also reserve metadata decoding and catalog expansion
+    outside the knowledge reader, including repeated work on later slices.
     """
     if type(include_graph) is not bool or isinstance(selectors, (str, bytes)):
         raise KnowledgeStorageError("selectors", "must be a collection of selectors")
@@ -89,15 +92,40 @@ def capture_knowledge_slice(
     with session.phase():
         return _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
                               observe_reader, max_selected_records, max_slice_expanded_bytes, previous,
-                              selector_collections)
+                              selector_collections, charge_metadata)
 
 
 def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections,
-                   observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections):
-    adoption = _captured_adoption_marker(session)
+                   observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections,
+                   charge_metadata):
+    reader = None
+
+    def reserve(dimension, amount):
+        nonlocal max_bytes, max_expanded_bytes
+        if charge_metadata is None:
+            return
+        charge_metadata(dimension, amount)
+        if dimension == "decoded_bytes":
+            max_bytes -= amount
+            if reader is not None:
+                reader.max_bytes -= amount
+        else:
+            max_expanded_bytes -= amount
+            if reader is not None:
+                reader.max_expanded_bytes -= amount
+
+    def decoding(name, content):
+        reserve("decoded_bytes", len(content))
+
+    def expansion(size):
+        reserve("expanded_bytes", size)
+
+    adoption = _captured_adoption_marker(session, before_decode=decoding)
     raw = session.read(ROOT_FILENAME, MAX_ROOT_BYTES)
+    decoding("root", raw)
     try:
-        schema = json.loads(raw).get("schema_version")
+        root = json.loads(raw)
+        schema = root.get("schema_version")
     except (ValueError, AttributeError, UnicodeError) as exc:
         raise KnowledgeStorageError("root", "invalid knowledge root") from exc
     if schema not in (STORE_SCHEMA, *PACKED_SCHEMAS):
@@ -118,10 +146,21 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         raise KnowledgeStorageError("schema_version", "selected native reads require explicit sharded or packed storage adoption",
                                     code=code)
     if previous is None:
+        # open_knowledge_store dispatches by decoding the root before the
+        # concrete reader charges the root itself.
+        decoding("root", raw)
+        if charge_metadata and schema in PACKED_SCHEMAS and "store" in root:
+            # The packed wrapper validates the nested store once, then the
+            # logical store reader parses that same canonical store root.
+            reserve("decoded_bytes", 2 * len(canonical_bytes(root["store"])))
+        if charge_metadata and len(raw) > max_bytes:
+            raise KnowledgeStorageError("decoded_bytes", "root exceeds allowance", code="storage-budget-exhausted")
         reader = open_knowledge_store(raw, session.read, read_range=session.read_range, max_bytes=max_bytes,
                                       max_expanded_bytes=max_expanded_bytes, max_selected_records=max_selected_records,
                                       max_slice_expanded_bytes=max_slice_expanded_bytes)
     else:
+        if charge_metadata and max_bytes <= 0:
+            raise KnowledgeStorageError("decoded_bytes", "no remaining allowance", code="storage-budget-exhausted")
         reader = previous.reader
         if reader.root_bytes != raw or previous.maintenance_marker_present != (adoption is not None):
             raise KnowledgeStorageError("root", "continuation changed generation", code="storage-mutation")
@@ -132,7 +171,9 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
     manifest_bytes = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
     from .knowledge_artifacts import _decode_json_object
     try:
-        manifest = read_manifest_header(manifest_bytes, session.read)
+        decoding("manifest", manifest_bytes)
+        manifest = read_manifest_header(manifest_bytes, session.read, before_decode=decoding,
+                                        charge_expansion=expansion)
         bundle = _parse_bundle(reader.root["bundle"], "bundle")
     except KnowledgeStorageError:
         raise
@@ -205,10 +246,12 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         # v6 currently catalogs whole fields. These reads stay within the
         # request session budget and never claim whole-store validation.
         if inputs is None:
+            decoding("manifest", manifest_bytes)
             manifest_payload = _decode_json_object(manifest_bytes, "manifest")
             if manifest.storage_version in {6, 8}:
                 from .manifest_storage import ManifestStoreReader
-                catalogs = ManifestStoreReader(manifest_payload, session.read)
+                catalogs = ManifestStoreReader(manifest_payload, session.read, before_decode=decoding,
+                                               charge_expansion=expansion)
                 sources = catalogs.field("sources")
                 mappings = catalogs.field("page_source_mappings")
             else:
@@ -251,8 +294,10 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         raise KnowledgeStorageError("maintenance", "selected maintenance projection requires an adopted owner and marker")
     if maintenance_binding is not None:
         from .maintenance_projection import BINDING_KEY, RECORD_KEY, validate_maintenance_projection
-        manifest_payload = _decode_json_object(manifest_bytes, "manifest")
-        state = manifest_payload.get("maintenance_state") if manifest.storage_version == 7 else None
+        state = None
+        if manifest.storage_version == 7:
+            decoding("manifest", manifest_bytes)
+            state = _decode_json_object(manifest_bytes, "manifest").get("maintenance_state")
         for concept in reader.consumed_concepts.values():
             if RECORD_KEY not in concept.get("extensions", {}):
                 raise KnowledgeStorageError("maintenance", "selected adopted concept lacks its record projection")
@@ -277,6 +322,7 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
         ledger_bytes = session.read(GOVERNANCE_FILENAME, MAX_OBJECT_BYTES)
         if digest(ledger_bytes) != marker.governance_hash:
             raise KnowledgeStorageError("governance", "authoritative ledger differs from its commitment")
+        decoding("governance", ledger_bytes)
         try:
             ledger = parse_governance_ledger(_decode_json_object(ledger_bytes, "governance"))
             states = lifecycle_state_by_uid(ledger)
@@ -314,7 +360,7 @@ def _capture_slice(session, keys, max_bytes, max_records, max_expanded_bytes, in
                                adoption is not None, inputs)
 
 
-def _captured_adoption_marker(session) -> dict[str, Any] | None:
+def _captured_adoption_marker(session, *, before_decode=None) -> dict[str, Any] | None:
     from .knowledge_artifacts import _decode_json_object
     from .maintenance_state import validate_maintenance_adoption
     try:
@@ -323,6 +369,8 @@ def _captured_adoption_marker(session) -> dict[str, Any] | None:
         if exc.code == "storage-missing":
             return None
         raise
+    if before_decode:
+        before_decode("adoption", raw)
     try:
         marker = validate_maintenance_adoption(_decode_json_object(raw, ADOPTION_FILENAME))
         if canonical_bytes(marker) != raw:

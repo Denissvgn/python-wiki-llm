@@ -40,6 +40,7 @@ OBJECT_NAME = re.compile(r"\.llm-wiki-manifest/objects/([0-9a-f]{2})/\1[0-9a-f]{
 CATALOG_SCHEMA = "llm-wiki-manifest-catalog/v1"
 FIELDS = ("sources", "surfaces", "generation_inputs", "page_source_mappings", "evidence_baselines", "tombstones")
 Reader = Callable[[str, int], bytes]
+DecodeObserver = Callable[[str, bytes], None]
 SEGMENT_LIMIT = 32_768
 SEGMENT_FLOOR = 4_096
 _SEGMENT_WINDOW = 24
@@ -190,7 +191,9 @@ def build_manifest_store(payload: Mapping[str, Any]) -> ManifestStore:
 
 
 class ManifestStoreReader:
-    def __init__(self, root: Mapping[str, Any], read: Reader):
+    def __init__(self, root: Mapping[str, Any], read: Reader, *,
+                 before_decode: DecodeObserver | None = None,
+                 charge_expansion: Callable[[int], None] | None = None):
         required = {"version", "logical_version", "logical_hash", "header", "catalogs"}
         if (not required <= set(root) <= required | {"artifact_hashes"}
                 or type(root.get("version")) is not int or type(root.get("logical_version")) is not int
@@ -230,6 +233,8 @@ class ManifestStoreReader:
         if sum(d["expanded_bytes"] for d in catalogs.values()) > MAX_EXPANDED_BYTES:
             raise KnowledgeStorageError("manifest", "expanded catalogs exceed aggregate limit", code="storage-limit")
         self.root, self.read = root, read
+        self.before_decode = before_decode
+        self.charge_expansion = charge_expansion
         self.objects: dict[str, bytes] = {}
         self.nodes = 0
 
@@ -246,6 +251,8 @@ class ManifestStoreReader:
             self.objects[path] = raw
         if len(raw) != desc["bytes"]:
             raise KnowledgeStorageError(path, "inconsistent catalog size commitment")
+        if self.before_decode:
+            self.before_decode("catalog", raw)
         node = validate_catalog(raw)
         if node["kind"] == "data":
             value = base64.b64decode(node["data"], validate=True)
@@ -261,7 +268,11 @@ class ManifestStoreReader:
     def field(self, name: str) -> dict[str, Any]:
         if name in self.root["header"]:
             return self.root["header"][name]
+        if self.charge_expansion:
+            self.charge_expansion(self.root["catalogs"][name]["expanded_bytes"])
         raw = b"".join(self._chunks(self.root["catalogs"][name]))
+        if self.before_decode:
+            self.before_decode(name, raw)
         value = decode_bytes(raw, limit=MAX_EXPANDED_BYTES, field=f"manifest.{name}")
         if logical_digest(value) != digest(raw):
             raise KnowledgeStorageError(name, "noncanonical logical catalog")
@@ -295,7 +306,9 @@ class ValidatedManifestHeader:
     whole_maintenance_state_validated: bool = False
 
 
-def read_manifest_header(raw: bytes, read: Reader) -> ValidatedManifestHeader:
+def read_manifest_header(raw: bytes, read: Reader, *,
+                         before_decode: DecodeObserver | None = None,
+                         charge_expansion: Callable[[int], None] | None = None) -> ValidatedManifestHeader:
     from .knowledge_artifacts import _decode_json_object
     from .sync_manifest import SyncManifest, validate_manifest_policy
     root = _decode_json_object(raw, "manifest")
@@ -310,7 +323,7 @@ def read_manifest_header(raw: bytes, read: Reader) -> ValidatedManifestHeader:
             manifest.maintenance_state is not None)
     if len(raw) > ROOT_LIMIT or canonical_bytes(root) != raw:
         raise KnowledgeStorageError("manifest", "invalid v6 root encoding")
-    store = ManifestStoreReader(root, read)
+    store = ManifestStoreReader(root, read, before_decode=before_decode, charge_expansion=charge_expansion)
     policy = store.field("generation_inputs")
     validate_manifest_policy(policy)
     marker = ManifestArtifactHashes.from_payload(root["artifact_hashes"]) if "artifact_hashes" in root else None

@@ -427,3 +427,151 @@ def test_failed_owner_attempt_is_not_repeated_with_a_fresh_allowance(repo, monke
         lookup = _discover(pair.head, recorded=failed[0], limits=limits)
         assert not lookup.evidence.complete and lookup.exhausted == "records"
         assert lookup.work["records_denied"] > 1 and lookup.work["bytes_read"] > 0
+
+
+def test_uncommitted_authority_never_yields_an_owner_or_proven_absence(repo, monkeypatch):
+    import shutil
+    from llm_wiki_cli.services import drift_sections
+    from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
+    from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
+
+    _commit(repo, "sources")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "adopted generation")
+    wiki = repo / _WIKI
+    spare = repo / "governed"
+    shutil.copytree(wiki, spare)
+    _run(["init", "--wiki-dir", str(spare), "--bundle-id", "kb_section_fixture"])
+    monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 1)
+    paths = [_TARGET, "zzz_absent.py"]
+    with _pair(repo) as pair:
+        endpoint = replace(pair.head, root=repo)
+        for file in (GOVERNANCE_FILENAME, ADOPTION_FILENAME):
+            owner = read_recorded_ownership(endpoint, _WIKI)
+            assert owner
+            paused = _discover(endpoint, paths, recorded=owner, pause_after=1)
+            assert paused.continuation
+            path = wiki / file
+            if file == GOVERNANCE_FILENAME:
+                shutil.copyfile(spare / file, path)
+            else:
+                path.rename(repo / file)
+            assert read_recorded_ownership(endpoint, _WIKI) is None
+            for failed in (_discover(endpoint, []), _discover(endpoint, [], recorded=owner),
+                           _discover(endpoint, paths), _discover(endpoint, paths, recorded=owner),
+                           _discover(endpoint, paths, continuation=paused.continuation)):
+                assert not failed.evidence.complete and not failed.completion and not failed.missing
+            if file == GOVERNANCE_FILENAME:
+                path.unlink()
+            else:
+                (repo / file).rename(path)
+
+
+def test_owner_reserves_each_catalog_and_authority_before_decoding(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+    from llm_wiki_engine import manifest_storage
+
+    _commit(repo, "sources")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        owner = read_recorded_ownership(pair.head, _WIKI)
+        assert owner and owner._verified
+        work = owner._verified.budget.work
+        assert work["decoded_bytes"] >= work["bytes_read"] - work["recheck_bytes"] + work["expanded_bytes"]
+        for field in ("decoded_bytes", "expanded_bytes"):
+            exact = LookupLimits(**{"total_" + field: work[field]})
+            assert read_recorded_ownership(pair.head, _WIKI, limits=exact)
+            errors = []
+            short = replace(exact, **{"total_" + field: work[field] - 1})
+            assert not read_recorded_ownership(pair.head, _WIKI, limits=short, on_failure=errors.append)
+            assert errors[0].field == "total_" + field and errors[0].work[field] < work[field]
+        with monkeypatch.context() as m:
+            m.setattr(drift_sections, "_decode_json_object", lambda *_: pytest.fail("overspent decoded bytes"))
+            result = _discover(pair.head, limits=LookupLimits(total_decoded_bytes=1))
+            assert result.exhausted == "total_decoded_bytes" and result.work["decoded_bytes"] == 0
+            assert result.work["decoded_bytes_denied"] > 1
+        decode = manifest_storage.decode_bytes
+
+        def guarded(raw, *, limit, field):
+            assert field != "manifest.page_source_mappings", "materialized denied owner rows"
+            return decode(raw, limit=limit, field=field)
+
+        monkeypatch.setattr(manifest_storage, "decode_bytes", guarded)
+        refused = _discover(pair.head, limits=LookupLimits(records=1))
+        assert refused.exhausted == "records" and refused.work["records_denied"] >= 2
+
+
+def test_splittable_record_exhaustion_preserves_all_charges(repo, monkeypatch):
+    from llm_wiki_engine.manifest_storage import ManifestStoreReader
+
+    paths = ["first.py", "middle.py", "last.py"]
+    for i, path in enumerate(paths):
+        _write(repo, f"{_SOURCE}/{path}", f"class User{i}:\n    def fetch(self): pass\n\ndef worker{i}(): pass\n")
+    _commit(repo, "sources")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        normal = _discover(pair.head, paths)
+        cap = max(_discover(pair.head, [p]).work["largest_capture"] for p in paths)
+        limited = LookupLimits(records=cap)
+        assert normal.work["largest_capture"] > cap
+        read_field = ManifestStoreReader.field
+        expanded = []
+
+        def observe(reader, name):
+            if name in reader.root["catalogs"]:
+                expanded.append(reader.root["catalogs"][name]["expanded_bytes"])
+            return read_field(reader, name)
+
+        with monkeypatch.context() as m:
+            m.setattr(ManifestStoreReader, "field", observe)
+            result = _discover(pair.head, paths, limits=limited)
+        assert result.evidence.complete and set(result.sections) == set(normal.sections)
+        assert result.work["largest_capture"] <= cap
+        assert result.work["partitions"] == len(paths)
+        assert result.work["attempts"] > result.work["partitions"]
+        assert result.work["metadata_expanded_bytes"] == sum(expanded)
+        assert result.work["records_read"] > normal.work["records_read"]
+        assert result.evidence.coverage[0]["observed"] == normal.evidence.coverage[0]["observed"]
+        paused = _discover(pair.head, paths, limits=limited, pause_after=1)
+        assert paused.continuation and not paused.missing
+        resumed = _discover(pair.head, paths, limits=limited, continuation=paused.continuation)
+        assert resumed.completion == result.completion and resumed.work == result.work
+        fewer = replace(limited, partitions=result.work["attempts"] - 1)
+        refused = _discover(pair.head, paths, limits=fewer)
+        assert refused.exhausted == "partitions" and refused.work["attempts"] == fewer.partitions
+        assert not refused.missing and not refused.completion
+        for field, measured in (("total_records", "records_read"), ("total_expanded_bytes", "expanded_bytes"),
+                                ("total_decoded_bytes", "decoded_bytes"), ("total_bytes", "bytes_read")):
+            at = replace(limited, **{field: result.work[measured]})
+            assert _discover(pair.head, paths, limits=at).evidence.complete
+            short = replace(at, **{field: result.work[measured] - 1})
+            failed = _discover(pair.head, paths, limits=short)
+            assert not failed.evidence.complete and not failed.missing and not failed.completion
+            assert failed.exhausted == field and failed.work[measured] < result.work[measured]
+
+
+def test_unexpected_adoption_after_a_verified_legacy_partition(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+    from llm_wiki_engine.knowledge_storage_lifecycle import migrate_knowledge_storage
+    from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
+
+    _commit(repo, "sources")
+    api.bootstrap_wiki(_SOURCE, _WIKI, knowledge_format="v1")
+    migrate_knowledge_storage(repo / _WIKI, to="sharded-v2", recovery_dir=repo / "recovery")
+    _commit(repo, "legacy generation")
+    api.bootstrap_wiki(_SOURCE, "adopted")
+    monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 1)
+    paths = [_TARGET, "zzz_absent.py"]
+    with _pair(repo) as pair:
+        endpoint = replace(pair.head, root=repo)
+        owner = read_recorded_ownership(endpoint, _WIKI)
+        assert owner
+        paused = _discover(endpoint, paths, recorded=owner, pause_after=1)
+        assert paused.continuation
+        (repo / _WIKI / ADOPTION_FILENAME).write_bytes((repo / "adopted" / ADOPTION_FILENAME).read_bytes())
+        assert not read_recorded_ownership(endpoint, _WIKI)
+        for failed in (_discover(endpoint, paths), _discover(endpoint, paths, recorded=owner),
+                       _discover(endpoint, paths, continuation=paused.continuation)):
+            assert not failed.evidence.complete and not failed.completion and not failed.missing
