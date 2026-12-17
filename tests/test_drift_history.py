@@ -523,3 +523,32 @@ def test_literal_behavior_custody_is_independent_of_the_writer(repo, workflow_pa
         assert proof.moves == {_OLD: new} and not proof.limitations
     else:
         assert not proof.moves and proof.limitations
+
+
+@pytest.mark.parametrize("change", ["repair", "relabel", "title", "fragment", "swap"])
+def test_markdown_heading_link_keeps_its_label_and_occurrence(repo, workflow_pages, change):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    shutil.copytree(versions / "project", repo / "project")
+    shutil.copytree(versions / "previous", repo / "wiki")
+    guide = repo / "wiki/guides/start.md"
+    section = '## [Release procedure]({0}#behavior "Instructions")\n\nRead [details]({0}).\n'
+    external = "https://example.test/other"
+    guide.write_text("# Guide\n\n" + section.format("../" + _OLD) + "\n" + section.format(external))
+    _commit(repo, "two identically labeled headings")
+    api.sync_wiki("project", "wiki")
+    repaired = section.format("../" + new)
+    expected = "# Guide\n\n" + repaired + "\n" + section.format(external)
+    assert guide.read_text() == expected
+    if change == "swap":
+        guide.write_text("# Guide\n\n" + section.format(external) + "\n" + repaired)
+    elif change != "repair":
+        before, after = {"relabel": ("Release procedure", "Other"), "title": ("Instructions", "Tutorial"),
+                         "fragment": ("#behavior", "#sequence")}[change]
+        guide.write_text(expected.replace(before, after, 1))
+    _commit(repo, "migrated references")
+    proof = _proof(repo)
+    if change == "repair":
+        assert proof.moves == {_OLD: new} and not proof.limitations
+    else:
+        assert not proof.moves and proof.limitations

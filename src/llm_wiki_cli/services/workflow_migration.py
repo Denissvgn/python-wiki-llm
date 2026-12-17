@@ -157,7 +157,11 @@ def rendered_workflow_references(text: str, *, locate: bool = True) -> Iterator[
             raw = tokens[i + 1].content
             title = tokens[i + 1].children or ()
             title_links = _inline_anchors(title)
-            identity = sha256_digest(compact_bytes(_inline_context(title, title_links))) if title_links else raw
+            # A repaired URL must not change the heading or the context of
+            # every link below it. Compare each destination separately.
+            identity = raw
+            if title_links or any(item.type == "link_open" for item in title):
+                identity = sha256_digest(compact_bytes(_inline_context(title, title_links)))
             heading_counts[identity] += 1
             heading = sha256_digest(compact_bytes([token.tag, identity, heading_counts[identity]]))
             section = raw if token.tag == "h2" and heading_counts[identity] == 1 else ""
