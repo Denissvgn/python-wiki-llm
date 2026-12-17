@@ -312,13 +312,19 @@ def _capture(
     uncertain = sum(site.uncertain for site in graph.calls)
     if uncertain:
         gaps.append(f"Unresolved or ambiguous call owners ({uncertain} occurrences)")
-    if dispatch.uncertain:
-        gaps.append(f"Unverified descriptor access or source ({len(dispatch.uncertain)} paths)")
+    # A replaced ordinary function may have no selected caller or entry.
+    # Keep its own uncertainty without widening independent flow discovery.
+    active = {site.target for site in graph.calls}
+    active.update(entry.owner for entry in graph.entries)
+    inactive = dispatch.replaced_functions - active
+    dispatch_gaps = dispatch.uncertain_paths | {p for p, _ in dispatch.uncertain_owners - inactive}
+    if dispatch_gaps:
+        gaps.append(f"Unverified descriptor access or source ({len(dispatch_gaps)} paths)")
     coverage.append(calls.row(
         rule, observed=total, emitted=len(graph.calls), reason=", ".join(gaps) or None,
         recovery="Resolve owners and repeat call collection" if gaps else None,
     ))
-    graph.admitted = (source.admission.complete and not dispatch.uncertain and len(rows) == expected
+    graph.admitted = (source.admission.complete and not dispatch_gaps and len(rows) == expected
                       and row["status"] == script_row["status"] == "complete")
     return graph
 

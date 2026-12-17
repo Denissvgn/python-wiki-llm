@@ -935,3 +935,67 @@ def test_unknown_receiver_and_namespace_member_cover_selected_imports(tmp_path, 
     affected = _inspect(endpoint, root="start")
     assert affected.traversal.reason and affected.reachable.observed is None
     assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("binding", [
+    "target = decoy\ntarget = selected()",
+    "target = decoy if flag else selected()",
+    "target = selected() if flag else decoy",
+    "temporary = selected()\ntarget = decoy if flag else temporary",
+    "target = decoy\nif flag: target = selected()",
+    "target = decoy or selected()",
+    "target, _ = (decoy if flag else selected(), fresh)",
+    "target = decoy\nif flag: import unavailable as target",
+    "target = decoy",
+])
+def test_known_receiver_cannot_hide_an_unknown_alternative(tmp_path, binding):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = _namespace_fixture("import decoy\ndef selected(): return service\n" + binding + "\ntarget.parse = fresh")
+    files["decoy.py"] = "def parse(x): return x\n"
+    app = "import patch\nimport service\ndef start(): return service.parse(1)\ndef unrelated(): return 42\n"
+    files.pop("app.py")
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    endpoint = _capture(tmp_path, app)
+    source = endpoint.accepted
+    safe = binding == "target = decoy"
+    assert (("service.py", "parse") in build_dispatch(source, source.inventory.inventory).implementations) == safe
+    result = _inspect(endpoint, root="start")
+    assert (result.reachable.observed is not None) == safe
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("extra", ["", "class Settings:\n    def nothing(self): pass\n"])
+@pytest.mark.parametrize("argument", ["service", "target=service"])
+def test_writer_candidates_do_not_mask_consumer_imports(tmp_path, extra, argument):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    (tmp_path / "patch.py").write_text("def apply(target): target.__dict__.update(parse=print)\n"
+                                      + extra, encoding="utf-8")
+    endpoint = _capture(tmp_path, f"import service\nimport patch\npatch.apply({argument})\n"
+                        "def start(): return service.parse(1)\ndef unrelated(): return 42\n")
+    result = _inspect(endpoint, root="start")
+    assert result.traversal.reason and result.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("key", ["parse", "extra"])
+def test_selected_ordinary_function_replacement_tracks_its_own_callers(tmp_path, key):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+    from tests.test_drift_traversal import _inspect
+
+    files = _namespace_fixture(f"service.{key} = fresh")
+    files["service.py"] = "def parse(x): return x\n"
+    with _pair(tmp_path / "repo", files, {"replacement.py": "def fresh(x): return 42\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+        for endpoint, side in ((pair.base, result.base), (pair.head, result.head)):
+            flow = _inspect(endpoint, root="start")
+            gap = key == "parse"
+            assert bool(flow.traversal.reason) == gap
+            assert (flow.reachable.observed is None) == gap
+            assert ("api-start" in {r.entry_id for r in side.flows}) == gap
+            assert not _inspect(endpoint, root="unrelated").traversal.reason
+    assert _report(result)["exit_code"] == (2 if key == "parse" else 0)

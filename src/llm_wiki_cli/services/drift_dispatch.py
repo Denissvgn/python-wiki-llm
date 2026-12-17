@@ -36,6 +36,7 @@ class Dispatch:
     callers: dict[Declaration, Owner] = field(default_factory=dict)
     uncertain_owners: set[Owner] = field(default_factory=set)
     uncertain_paths: set[str] = field(default_factory=set)
+    replaced_functions: set[Owner] = field(default_factory=set)
 
     @property
     def uncertain(self) -> set[str]:
@@ -266,6 +267,7 @@ def _collect(dispatch, tree, path, data, modules, seen, module, unrelated):
 
 
 _BUILTIN_ACCESS = {"getattr", "setattr", "delattr", "hasattr", "vars", "attrgetter"}
+_OPAQUE = "?"  # Cannot be confused with a Python identifier.
 
 
 def _dotted(expr):
@@ -303,11 +305,25 @@ def _assignment_references(target, value):
                 yield from _assignment_references(target, item)
         elif reference := _dotted(value):
             yield target.id, reference
+        elif isinstance(value, ast.expr):
+            # Retain this branch even if another assignment to the same
+            # name has a simple, selected import as its source.
+            yield target.id, _OPAQUE
 
 
 def _reference_aliases(tree, path, modules, origins):
     """Possible aliases are only negative evidence, never authority for a call."""
     budget = 100_000
+    defined = _scope_names(tree.body).bound
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg):
+            defined.add(node.arg)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            defined.add(node.id)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            defined.update(import_bindings(node))
+        elif isinstance(node, ast.Name) and node.id in {"exec", "globals", "locals"}:
+            defined.add("*")
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             if isinstance(node, ast.Import):
@@ -317,10 +333,15 @@ def _reference_aliases(tree, path, modules, origins):
                 module, member = binding["module"], binding["name"]
                 if member in _BUILTIN_ACCESS:
                     origins[name].add((path, member))
-                origins[name].update((p, member) for p in modules.candidates(module, path))
+                providers = modules.candidates(module, path)
+                origins[name].update((p, member) for p in providers)
                 if member:
                     child = module + ("" if module.endswith(".") else ".") + member
-                    origins[name].update((p, "") for p in modules.candidates(child, path))
+                    children = modules.candidates(child, path)
+                    origins[name].update((p, "") for p in children)
+                    providers.update(children)
+                if not providers and not any(modules.candidates(m, path) for m in binding.get("modules", ())):
+                    origins[name].add((path, _OPAQUE))
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             for target in targets:
@@ -328,7 +349,19 @@ def _reference_aliases(tree, path, modules, origins):
                     budget -= 1
                     if budget < 0:
                         raise ValueError("Alias budget exhausted")
+                    # A bare unbound name raises before assignment. Keep all
+                    # other alternatives, including unavailable imports and
+                    # expressions without a statically identifiable value.
+                    if (reference.isidentifier() and reference not in defined and "*" not in defined
+                            and reference not in _BUILTIN_ACCESS):
+                        continue
                     origins[name].add((path, reference))
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension, ast.withitem)):
+            binding = node.optional_vars if isinstance(node, ast.withitem) else node.target
+            if binding:
+                for item in ast.walk(binding):
+                    if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store):
+                        origins[item.id].add((path, _OPAQUE))
 
 
 def _aliases_for_reference(aliases, symbol):
@@ -354,6 +387,7 @@ class _AliasWalk:
 
     origins: dict
     remaining: int = 100_000
+    consumers: dict[Owner, set[str]] = field(default_factory=lambda: defaultdict(set))
 
     def charge(self, cost):
         self.remaining -= cost
@@ -373,6 +407,8 @@ class _AliasWalk:
                 raise ValueError("Alias depth exhausted")
             yield provider, symbol
             for name, target, member in _aliases_for_reference(self.origins.get(provider, {}), symbol):
+                if member.partition(".")[0] == _OPAQUE:
+                    continue
                 self.charge(1)
                 # Expand local assignment aliases once per route, but keep
                 # their imports, e.g. import svc as X followed by X = X.Box.
@@ -381,19 +417,39 @@ class _AliasWalk:
                 elif (provider, name) not in via:
                     pending.append((target, member, via | {(provider, name)}))
 
+    def receiver_complete(self, path, receiver, qualified):
+        """Every alternative must end at a selected module or class."""
+        pending = [(path, receiver, frozenset())]
+        while pending:
+            provider, symbol, via = pending.pop()
+            self.charge(1 + symbol.count("."))
+            if not symbol or symbol.partition(".")[0] == _OPAQUE or len(via) > 64:
+                return False
+            found = (provider, symbol) in qualified
+            for name, target, member in _aliases_for_reference(self.origins.get(provider, {}), symbol):
+                self.charge(1)
+                if (provider, name) in via:
+                    return False
+                found = True
+                # With no remaining suffix a module alias denotes its own
+                # namespace. Do not descend into all of its exports.
+                if member != "*":
+                    pending.append((target, member, via | {(provider, name)}))
+            if not found:
+                return False
+        return True
+
 
 def _replacements(walk, mutations, candidates, dispatch):
     """A possible replacement invalidates proof without inventing a target."""
     by_member = defaultdict(set)
     qualified = defaultdict(set)
     imports = defaultdict(set)
-    consumers = defaultdict(set)
     for path, aliases in walk.origins.items():
         for bindings in aliases.values():
             for provider, imported in bindings:
                 if provider != path:
                     imports[path].add((provider, imported or "*"))
-                    consumers[provider].add(path)
     for path, symbols in candidates.items():
         for symbol in symbols:
             target = path, symbol
@@ -404,27 +460,24 @@ def _replacements(walk, mutations, candidates, dispatch):
     replaced = set()
     for path, reference, owner in mutations:
         targets = set()
-        bound = False
         for provider, symbol in walk.references(path, reference):
             options = qualified.get((provider, symbol.removesuffix(".*")), ())
             walk.charge(len(options))
             targets.update(options)
-            bound |= provider != path or (provider, symbol.partition(".")[0]) in qualified
-        if not bound and not targets:
+        receiver, _, member = reference.rpartition(".")
+        if not walk.receiver_complete(path, receiver, qualified):
             # A parameter, container lookup or computed receiver can hide an
             # otherwise selected target. A matching member is sufficient to
             # lose certainty, never to prove a new call edge.
-            member = reference.rsplit(".", 1)[-1]
             if member != "*":
                 targets.update(by_member.get(member, ()))
             else:
                 # An opaque namespace can belong to a selected import even
                 # when the writer itself declares no callable candidates.
                 possible = {(path, "*"), *imports[path]}
-                if not any(key in qualified for key in possible):
-                    for consumer in consumers[path]:
+                if owner:
+                    for consumer in walk.consumers.get(owner, ()):
                         walk.charge(1 + len(imports[consumer]))
-                        possible.add((consumer, "*"))
                         possible.update(imports[consumer])
                 for key in possible:
                     targets.update(qualified.get(key, ()))
@@ -510,6 +563,8 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations):
     for (path, reference), sites in calls.items():
         operations = set()
         for provider, symbol in walk.references(path, reference):
+            if provider != path:
+                walk.consumers[provider, symbol].add(path)
             name = symbol.rsplit(".", 1)[-1]
             if name in _BUILTIN_ACCESS:
                 operations.add(name)
@@ -625,14 +680,19 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
                     unknown(owner)
         if isinstance(expr, ast.Subscript):
             namespace_uses[expr.value] = _literal_name(expr.slice), isinstance(expr.ctx, (ast.Store, ast.Del))
-        if isinstance(expr, ast.Call) and expr.args:
-            if isinstance(expr.func, ast.Attribute) and expr.func.attr == "setdefault":
+        if isinstance(expr, ast.Call) and (expr.args or expr.keywords):
+            if expr.args and isinstance(expr.func, ast.Attribute) and expr.func.attr == "setdefault":
                 # This operation cannot replace an existing declaration.
                 namespace_uses[expr.func.value] = _literal_name(expr.args[0]), False
             reference = _dotted(expr.func)
             if not reference and isinstance(expr.func, ast.Attribute):
                 reference = expr.func.attr
             if reference:
+                if not expr.args:
+                    # Preserve keyword-only uses when joining callers to
+                    # possible writer imports. No positional accessor here.
+                    calls.setdefault((path, reference), set())
+                    continue
                 receiver = receiver_name(expr.args[0])
                 calls[path, reference].add(_PossibleAccess(
                     owner, receiver, receiver in names or expr.args[0] in imported,
@@ -654,7 +714,9 @@ def _invalidate(dispatch, inventory, replaced):
     for edge in resolve_call_edges(inventory):
         if any((row["file"], row["symbol"]) in replaced
                for row in (edge["to"], *edge.get("candidates", ()))):
-            dispatch.uncertain_owners.add((edge["from"]["file"], edge["from"]["symbol"]))
+            caller = edge["from"]["file"], edge["from"]["symbol"]
+            dispatch.uncertain_owners.add(caller)
+            dispatch.replaced_functions.discard(caller)
 
 
 def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
@@ -672,10 +734,13 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     origins = defaultdict(lambda: defaultdict(set))
     mutations = set()
     calls = defaultdict(set)
+    ordinary = set()
     for path in paths:
         data = inventory.get(path, {})
         names = Counter(fn["name"] for key in ("functions", "nested_functions") for fn in data.get(key, ()))
         candidates[path].update(name for name, count in names.items() if count > 1)
+        candidates[path].update(fn["name"] for fn in data.get("functions", ()))
+        ordinary.update((path, fn["name"]) for fn in data.get("functions", ()) if names[fn["name"]] == 1)
         bindings = data.get("python_bindings", {})
         for cls in data.get("classes", ()):
             methods = cls.get("methods", ())
@@ -725,9 +790,16 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     except ValueError:
         dispatch.uncertain_paths.update(paths)
         scanned.clear()
+        replaced = set()
     if scanned != set(paths):
         # Missing mutation evidence defeats negative proofs for all candidate
         # providers. Ordinary calls outside those groups remain independent.
-        replaced = {(p, s) for p, values in candidates.items() for s in values}
+        from .extraction_service import resolve_call_edges
+        referenced = {(row["file"], row["symbol"]) for edge in resolve_call_edges(inventory)
+                      for row in (edge["to"], *edge.get("candidates", ()))}
+        replaced.update((p, s) for p, values in candidates.items() for s in values
+                        if (p, s) not in ordinary or (p, s) in referenced
+                        or s in inventory[p].get("all_exports", ()))
+    dispatch.replaced_functions = (replaced & ordinary) - dispatch.uncertain_owners
     _invalidate(dispatch, inventory, replaced)
     return dispatch
