@@ -1,6 +1,6 @@
 # _Graph
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:120`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:119`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)
@@ -15,11 +15,8 @@ _Auto-generated from `_Graph` in `src/llm_wiki_cli/services/drift_traversal.py`.
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
-| `keys` | `dict[Owner, _Declaration]` | *required* | — |
-| `effects` | `dict[_Declaration, _Effect]` | *required* | — |
-| `sites` | `dict[_Declaration, list[_Site]]` | *required* | — |
-| `delegates` | `dict[_Declaration, list[_Declaration]]` | *required* | — |
-| `uncertain` | `set[_Declaration]` | *required* | — |
+| `effects` | `dict[Owner, _Effect]` | *required* | — |
+| `sites` | `dict[Owner, list[_Site]]` | *required* | — |
 | `gaps` | `dict[Owner, tuple[str, ...]]` | *required* | — |
 | `binding` | `str` | *required* | — |
 
@@ -49,7 +46,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_traversal](../modules/drift_traversal.md) | 0 | `binding`, `delegates`, `effects`, `gaps`, `keys`, `sites`, `uncertain` |
+| [drift_traversal](../modules/drift_traversal.md) | 0 | `binding`, `effects`, `gaps`, `sites` |
 
 ### References
 

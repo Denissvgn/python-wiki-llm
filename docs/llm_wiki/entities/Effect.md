@@ -1,6 +1,6 @@
 # _Effect
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:82`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:81`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)

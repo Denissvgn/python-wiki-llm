@@ -32,25 +32,19 @@ _Auto-generated from `PythonModuleIndex` in `src/llm_wiki_cli/services/python_im
 ```mermaid
 flowchart LR
     n0["PythonModuleIndex (src/llm_wiki_cli/services/python_imports.py)"]
-    n1["src/llm_wiki_cli/services/drift_callables.py"]
-    n2["src/llm_wiki_cli/services/drift_dispatch.py"]
-    n3["_PackageSearch.__init__ (src/llm_wiki_cli/services/drift_history.py)"]
-    n4["src/llm_wiki_cli/services/imports.py"]
-    n5["src/llm_wiki_cli/services/module_coverage.py"]
-    n6["PythonModuleIndex.build (src/llm_wiki_cli/services/python_imports.py)"]
+    n1["_PackageSearch.__init__ (src/llm_wiki_cli/services/drift_history.py)"]
+    n2["src/llm_wiki_cli/services/imports.py"]
+    n3["src/llm_wiki_cli/services/module_coverage.py"]
+    n4["PythonModuleIndex.build (src/llm_wiki_cli/services/python_imports.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
-    n5 --> n0
-    n6 --> n0
     click n0 "../modules/python_imports.md"
-    click n1 "../modules/drift_callables.md"
-    click n2 "../modules/drift_dispatch.md"
-    click n3 "../modules/drift_history.md"
-    click n4 "../modules/imports.md"
-    click n5 "../modules/module_coverage.md"
-    click n6 "../modules/python_imports.md"
+    click n1 "../modules/drift_history.md"
+    click n2 "../modules/imports.md"
+    click n3 "../modules/module_coverage.md"
+    click n4 "../modules/python_imports.md"
 ```
 
 ### Summary
@@ -63,8 +57,6 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `drift_callables` | import | [drift_callables](../modules/drift_callables.md) | — |
-| `drift_dispatch` | import | [drift_dispatch](../modules/drift_dispatch.md) | — |
 | `_PackageSearch.__init__` | type_reference | [drift_history](../modules/drift_history.md) | — |
 | `imports` | import | [imports](../modules/imports.md) | — |
 | `module_coverage` | import | [module_coverage](../modules/module_coverage.md) | — |

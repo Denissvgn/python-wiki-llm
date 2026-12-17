@@ -1,6 +1,6 @@
 # _Walk
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:326`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:251`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)
@@ -16,10 +16,10 @@ _Auto-generated from `_Walk` in `src/llm_wiki_cli/services/drift_traversal.py`._
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `trace` | `str` | *required* | — |
-| `root` | `_Declaration` | *required* | — |
+| `root` | `Owner` | *required* | — |
 | `scoped` | `EffectCoverage` | *required* | — |
 | `pending` | `deque[tuple[list[_Site], int]]` | *required* | — |
-| `seen` | `set[_Declaration]` | `field(default_factory=set)` | — |
+| `seen` | `set[Owner]` | `field(default_factory=set)` | — |
 | `totals` | `_Totals` | `field(default_factory=_Totals)` | — |
 | `digest` | `hashlib._Hash` | `field(default_factory=hashlib.sha256)` | — |
 | `emitted` | `int` | `0` | — |

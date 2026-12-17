@@ -1,6 +1,6 @@
 # TraversalBudgetError
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:30`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:29`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [drift_traversal](../modules/drift_traversal.md)

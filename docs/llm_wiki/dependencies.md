@@ -22,7 +22,6 @@ flowchart TD
 - [knowledge_cmd](modules/knowledge_cmd.md) ⇄ [knowledge_storage_cmd](modules/knowledge_storage_cmd.md)
 - [calibration___init__](modules/calibration___init__.md) ⇄ [broker](modules/broker.md) ⇄ [calibration_contracts](modules/calibration_contracts.md) ⇄ [controller](modules/controller.md) ⇄ [host_broker](modules/host_broker.md) ⇄ [documentation_run___init__](modules/documentation_run___init__.md) ⇄ [documentation_run_contracts](modules/documentation_run_contracts.md) ⇄ [documentation_run_dependencies](modules/documentation_run_dependencies.md) ⇄ [export](modules/export.md) ⇄ [integrity](modules/integrity.md) ⇄ [packet](modules/packet.md) ⇄ [documentation_run_prepare](modules/documentation_run_prepare.md) ⇄ [publication](modules/publication.md) ⇄ [record](modules/record.md) ⇄ [refresh](modules/refresh.md) ⇄ [documentation_run_schema](modules/documentation_run_schema.md) ⇄ [verify](modules/verify.md) ⇄ [workspace](modules/workspace.md)
 - [ci_report](modules/ci_report.md) ⇄ [doctor_service](modules/doctor_service.md) ⇄ [health_policy](modules/health_policy.md)
-- [drift_dispatch](modules/drift_dispatch.md) ⇄ [drift_reachability](modules/drift_reachability.md)
 - [publication_candidate](modules/publication_candidate.md) ⇄ [publication_delivery](modules/publication_delivery.md)
 - [publication_config](modules/publication_config.md) ⇄ [publication_targets](modules/publication_targets.md)
 - [historical_sources](modules/historical_sources.md) ⇄ [knowledge_artifacts](modules/knowledge_artifacts.md) ⇄ [knowledge_audit](modules/knowledge_audit.md) ⇄ [knowledge_envelope](modules/knowledge_envelope.md) ⇄ [knowledge_governance](modules/knowledge_governance.md) ⇄ [knowledge_index](modules/knowledge_index.md) ⇄ [knowledge_kinds](modules/knowledge_kinds.md) ⇄ [knowledge_links](modules/knowledge_links.md) ⇄ [knowledge_model](modules/knowledge_model.md) ⇄ [knowledge_packs](modules/knowledge_packs.md) ⇄ [knowledge_reuse_format](modules/knowledge_reuse_format.md) ⇄ [knowledge_storage](modules/knowledge_storage.md) ⇄ [knowledge_storage_io](modules/knowledge_storage_io.md) ⇄ [knowledge_validators](modules/knowledge_validators.md) ⇄ [maintenance_evidence](modules/maintenance_evidence.md) ⇄ [maintenance_projection](modules/maintenance_projection.md) ⇄ [maintenance_protocol](modules/maintenance_protocol.md) ⇄ [maintenance_recovery](modules/maintenance_recovery.md) ⇄ [maintenance_shapes](modules/maintenance_shapes.md) ⇄ [maintenance_state](modules/maintenance_state.md) ⇄ [manifest_storage](modules/manifest_storage.md) ⇄ [source_retirement](modules/source_retirement.md) ⇄ [storage_sort](modules/storage_sort.md) ⇄ [storage_spool](modules/storage_spool.md) ⇄ [sync_manifest](modules/sync_manifest.md)
@@ -38,9 +37,9 @@ flowchart TD
 | [knowledge_storage_io](modules/knowledge_storage_io.md) | 64 | 4 |
 | [llm_wiki_engine_contracts](modules/llm_wiki_engine_contracts.md) | 62 | 0 |
 | [io](modules/io.md) | 62 | 3 |
-| [knowledge_storage](modules/knowledge_storage.md) | 62 | 10 |
+| [knowledge_storage](modules/knowledge_storage.md) | 61 | 10 |
 | [wiki_surface](modules/wiki_surface.md) | 59 | 1 |
-| [source_snapshot](modules/source_snapshot.md) | 58 | 10 |
+| [source_snapshot](modules/source_snapshot.md) | 57 | 10 |
 | [sync_manifest](modules/sync_manifest.md) | 55 | 14 |
 | [layout](modules/layout.md) | 47 | 0 |
 | [knowledge_model](modules/knowledge_model.md) | 45 | 13 |
@@ -51,7 +50,7 @@ flowchart TD
 | [knowledge_artifacts](modules/knowledge_artifacts.md) | 38 | 32 |
 | [canonical_json](modules/canonical_json.md) | 36 | 0 |
 | [knowledge_governance](modules/knowledge_governance.md) | 33 | 13 |
-| [extraction_service](modules/extraction_service.md) | 32 | 41 |
+| [extraction_service](modules/extraction_service.md) | 31 | 41 |
 | [knowledge_envelope](modules/knowledge_envelope.md) | 31 | 6 |
 | [path_policy](modules/path_policy.md) | 29 | 4 |
 | [wiki_surface_index](modules/wiki_surface_index.md) | 28 | 6 |
@@ -68,7 +67,6 @@ flowchart TD
 | [helper_runtime](modules/helper_runtime.md) | 18 | 4 |
 | [immutable](modules/immutable.md) | 18 | 0 |
 | [llm_wiki_cli___init__](modules/llm_wiki_cli___init__.md) | 17 | 1 |
-| [drift_snapshots](modules/drift_snapshots.md) | 17 | 16 |
 | [plugins](modules/plugins.md) | 17 | 3 |
 | [knowledge_packs](modules/knowledge_packs.md) | 17 | 4 |
 | [maintenance_state](modules/maintenance_state.md) | 17 | 4 |
@@ -79,6 +77,7 @@ flowchart TD
 | [knowledge_graph](modules/knowledge_graph.md) | 16 | 6 |
 | [domain_pack](modules/domain_pack.md) | 15 | 6 |
 | [drift_evidence](modules/drift_evidence.md) | 15 | 5 |
+| [drift_snapshots](modules/drift_snapshots.md) | 15 | 16 |
 | [knowledge_observability](modules/knowledge_observability.md) | 15 | 11 |
 | [services_dependencies](modules/services_dependencies.md) | 14 | 8 |
 | [extractor_helpers](modules/extractor_helpers.md) | 14 | 7 |
@@ -88,7 +87,6 @@ flowchart TD
 | [documentation_queries](modules/documentation_queries.md) | 13 | 19 |
 | [entrypoints](modules/entrypoints.md) | 13 | 5 |
 | [knowledge_orchestration](modules/knowledge_orchestration.md) | 13 | 29 |
-| [python_imports](modules/python_imports.md) | 13 | 1 |
 | [historical_sources](modules/historical_sources.md) | 13 | 10 |
 | [knowledge_loader](modules/knowledge_loader.md) | 13 | 10 |
 | [documentation_query_builder](modules/documentation_query_builder.md) | 12 | 16 |
@@ -98,6 +96,7 @@ flowchart TD
 | [extraction_jobs](modules/extraction_jobs.md) | 11 | 1 |
 | [imports](modules/imports.md) | 11 | 6 |
 | [lint_service](modules/lint_service.md) | 11 | 50 |
+| [python_imports](modules/python_imports.md) | 11 | 1 |
 | [context_packet](modules/context_packet.md) | 11 | 15 |
 | [documentation_run_schema](modules/documentation_run_schema.md) | 10 | 2 |
 | [workspace](modules/workspace.md) | 10 | 3 |
@@ -120,13 +119,13 @@ flowchart TD
 | [knowledge_freshness](modules/knowledge_freshness.md) | 9 | 12 |
 | [maintenance_projection](modules/maintenance_projection.md) | 9 | 3 |
 | [workflow_profile](modules/workflow_profile.md) | 9 | 2 |
-| [python_bindings](modules/python_bindings.md) | 8 | 0 |
 | [api_contracts](modules/api_contracts.md) | 8 | 5 |
 | [drift_lookups](modules/drift_lookups.md) | 8 | 21 |
 | [implementation_evidence](modules/implementation_evidence.md) | 8 | 4 |
 | [infrastructure_inventory](modules/infrastructure_inventory.md) | 8 | 3 |
 | [knowledge_reuse](modules/knowledge_reuse.md) | 8 | 25 |
 | [api](modules/api.md) | 7 | 71 |
+| [python_bindings](modules/python_bindings.md) | 7 | 0 |
 | [context_budget](modules/context_budget.md) | 7 | 14 |
 | [publication](modules/publication.md) | 7 | 9 |
 | [infrastructure_sync](modules/infrastructure_sync.md) | 7 | 5 |
@@ -134,20 +133,19 @@ flowchart TD
 | [knowledge_storage_lifecycle](modules/knowledge_storage_lifecycle.md) | 7 | 19 |
 | [storage_spool](modules/storage_spool.md) | 7 | 1 |
 | [task_contract](modules/task_contract.md) | 7 | 3 |
-| [python_extractor](modules/python_extractor.md) | 6 | 9 |
 | [drift_owners](modules/drift_owners.md) | 6 | 10 |
-| [drift_reachability](modules/drift_reachability.md) | 6 | 10 |
-| [python_stdlib](modules/python_stdlib.md) | 6 | 0 |
 | [reference_providers](modules/reference_providers.md) | 6 | 4 |
 | [gitignore](modules/gitignore.md) | 6 | 1 |
 | [knowledge_index](modules/knowledge_index.md) | 6 | 16 |
 | [knowledge_links](modules/knowledge_links.md) | 6 | 4 |
 | [knowledge_verification](modules/knowledge_verification.md) | 6 | 4 |
 | [maintenance_evidence](modules/maintenance_evidence.md) | 6 | 9 |
+| [python_extractor](modules/python_extractor.md) | 5 | 9 |
 | [bootstrap_service](modules/bootstrap_service.md) | 5 | 0 |
 | [current_contracts](modules/current_contracts.md) | 5 | 10 |
 | [doctor_service](modules/doctor_service.md) | 5 | 18 |
 | [refresh](modules/refresh.md) | 5 | 10 |
+| [drift_reachability](modules/drift_reachability.md) | 5 | 10 |
 | [drift_sections](modules/drift_sections.md) | 5 | 27 |
 | [health_summary](modules/health_summary.md) | 5 | 3 |
 | [knowledge_projection](modules/knowledge_projection.md) | 5 | 14 |
@@ -180,6 +178,7 @@ flowchart TD
 | [maintenance_queue](modules/maintenance_queue.md) | 4 | 8 |
 | [publication_contracts](modules/publication_contracts.md) | 4 | 8 |
 | [python_observations](modules/python_observations.md) | 4 | 2 |
+| [python_stdlib](modules/python_stdlib.md) | 4 | 0 |
 | [rendering_lifecycle](modules/rendering_lifecycle.md) | 4 | 2 |
 | [sync_service](modules/sync_service.md) | 4 | 2 |
 | [task_compact](modules/task_compact.md) | 4 | 7 |
@@ -250,14 +249,12 @@ flowchart TD
 | [packet](modules/packet.md) | 2 | 6 |
 | [verify](modules/verify.md) | 2 | 10 |
 | [drift_admission](modules/drift_admission.md) | 2 | 9 |
-| [drift_callables](modules/drift_callables.md) | 2 | 6 |
 | [drift_comparison](modules/drift_comparison.md) | 2 | 6 |
 | [drift_dependencies](modules/drift_dependencies.md) | 2 | 14 |
 | [drift_dependents](modules/drift_dependents.md) | 2 | 11 |
-| [drift_dispatch](modules/drift_dispatch.md) | 2 | 8 |
 | [drift_projection](modules/drift_projection.md) | 2 | 15 |
 | [drift_python](modules/drift_python.md) | 2 | 10 |
-| [drift_traversal](modules/drift_traversal.md) | 2 | 8 |
+| [drift_traversal](modules/drift_traversal.md) | 2 | 6 |
 | [evidence_diagnostics](modules/evidence_diagnostics.md) | 2 | 2 |
 | [flow_overview](modules/flow_overview.md) | 2 | 1 |
 | [go_calls](modules/go_calls.md) | 2 | 0 |

@@ -1,6 +1,6 @@
 # EndpointImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:67`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:71`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)

@@ -1,6 +1,6 @@
 # TraversalLimits
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:35`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:34`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)

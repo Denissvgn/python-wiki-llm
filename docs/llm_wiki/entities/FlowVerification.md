@@ -1,6 +1,6 @@
 # FlowVerification
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:73`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:72`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)

@@ -1,6 +1,6 @@
 # EffectCoverage
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:52`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:51`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)

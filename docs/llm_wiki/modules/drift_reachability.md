@@ -13,8 +13,7 @@ a claim of runtime execution or a finding about the contents of a page.
 
 | Source | Symbols |
 |--------|---------|
-| `.drift_callables` | `CallableProof`, `build_callable_owners` |
-| `.drift_dispatch` | `Dispatch`, `build_dispatch` |
+| `..extractors.python_bindings` | `_definition_expressions`, `_scope_names` |
 | `.drift_evidence` | `Collector`, `discovery_evidence` |
 | `.drift_facts` | `RuleFacts` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots`, `DriftSource` |
@@ -23,10 +22,14 @@ a claim of runtime execution or a finding about the contents of a page.
 | `.imports` | `build_module_path_resolver` |
 | `.python_calls` | `PythonCallContext`, `resolve_python_call_decision` |
 | `__future__` | `annotations` |
+| `ast` | `ast` |
 | `collections` | `Counter`, `defaultdict` |
 | `dataclasses` | `dataclass`, `field`, `replace` |
 | `llm_wiki_engine.canonical_json` | `compact_bytes`, `sha256_digest` |
+| `llm_wiki_engine.knowledge_storage_io` | `read_guarded` |
+| `pathlib` | `PurePosixPath` |
 | `tomllib` | `tomllib` |
+| `typing` | `TypeVar` |
 
 ## Local dependency map
 
@@ -46,7 +49,7 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (6) |
+| Inbound | `src` (5) |
 | Outbound | `src` (10) |
 
 > All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
@@ -55,27 +58,31 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [GraphLimits](../entities/GraphLimits.md) | 33 | — | Admission caps per endpoint, counting declarations and call occurrences. |
-| [CallSite](../entities/CallSite.md) | 46 | — | Preserve even identical observations as separate occurrences. |
-| [FlowRoot](../entities/FlowRoot.md) | 60 | — | — |
-| [EndpointImpact](../entities/EndpointImpact.md) | 67 | — | Inspect both sides of moves separately. Never join on bare names or slugs. |
-| [FlowImpact](../entities/FlowImpact.md) | 85 | — | — |
-| [_Graph](../entities/drift_reachability_Graph.md) | 92 | — | — |
+| [GraphLimits](../entities/GraphLimits.md) | 37 | — | Admission caps per endpoint, counting declarations and call occurrences. |
+| [CallSite](../entities/CallSite.md) | 50 | — | Preserve even identical observations as separate occurrences. |
+| [FlowRoot](../entities/FlowRoot.md) | 64 | — | — |
+| [EndpointImpact](../entities/EndpointImpact.md) | 71 | — | Inspect both sides of moves separately. Never join on bare names or slugs. |
+| [FlowImpact](../entities/FlowImpact.md) | 89 | — | — |
+| [_Graph](../entities/drift_reachability_Graph.md) | 96 | — | — |
+| [_Names](../entities/Names.md) | 160 | — | Spellings in Python source, by owner. An empty symbol stands for module code. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_declarations` | `(inventory: dict)` | — | — |
-| `_sites` | `(graph: _Graph, observations: list[dict], dispatch: Dispatch, unproven: set[Owner]) -> tuple[CallSite, ...]` | — | — |
-| `_delegates` | `(synthetic: dict[Owner, CallableProof], dispatch: Dispatch)` | — | Keep implicit dispatch separate from the extractor's explicit call census. |
-| `_qualified` | `(inventory: dict, dispatch: Dispatch)` | — | — |
+| `_classes` | `(inventory: dict) -> set[Owner]` | — | A call to a class does not show what its bases, decorators and metaclass run. |
+| `_sites` | `(graph: _Graph, observations: list[dict]) -> tuple[CallSite, ...]` | — | — |
+| `_spelled` | `(node: ast.AST \| None) -> str` | — | — |
+| `_collect_names` | `(tree: ast.Module, path: str, owners: dict[int, Owner], names: _Names) -> None` | — | Attribute every spelling to its recorded callable, or to the closest one around it. |
+| `_reflect` | `(names: _Names, aliases: dict[str, set[str]]) -> None` | — | Add what builtins reach by name, whatever the source calls those builtins. |
+| `_rebinding_names` | `(symbol: str) -> set[str]` | — | Names whose assignment could replace a declaration. An instance can only replace a method. |
+| `unverified_owners` | `(source: DriftSource) -> frozenset[Owner]` | — | Find Python callables whose captured calls may not show what runs. |
 | `_scripts` | `(source: DriftSource, request: Collector, rule: str) -> tuple[list[dict], dict]` | — | Read only the selected root marker. The legacy script reader is best effort. |
 | `_entry_roster` | `(source: DriftSource, scope: str, rule: str) -> tuple[tuple[FlowRoot, ...], tuple[tuple[Collector, dict], ...]]` | — | Enumerate entries from declarations alone, whatever the call graph costs. |
-| `_selected_entry_owners` | `(source: DriftSource) -> set[Owner] \| None` | — | Include manifest-only and detector-only roots in mutation fallback. |
 | `_capture` | `(endpoint: DriftEndpoint, scope: str, rule: str, limits: GraphLimits, collectors: list[Collector], coverage: list[dict]) -> _Graph` | — | — |
 | `_lost_python_imports` | `(graph: _Graph, peer: _Graph, sites: set[CallSite])` | — | Resolve the current occurrence's captured import against the opposite inventory. |
 | `_check_providers` | `(base: _Graph, head: _Graph, coverage: list[dict]) -> None` | — | A missing selected module can look like an external package to one resolver. |
-| `_walk` | `(reverse: dict[Owner, set[Owner]], seeds: set[Owner]) -> frozenset[Owner]` | — | — |
+| `_walk` | `(edges: dict[_Node, set[_Node]], seeds: set[_Node]) -> frozenset[_Node]` | — | — |
 | `_impact` | `(graph: _Graph, peer: _Graph) -> EndpointImpact` | — | — |
 | `discover_flow_impact` | `(snapshots: DriftSnapshots, *, rule: str, limits: GraphLimits = GraphLimits()) -> FlowImpact` | — | Find callers at any static distance using each accepted graph independently. |

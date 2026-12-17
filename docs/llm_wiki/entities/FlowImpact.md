@@ -1,6 +1,6 @@
 # FlowImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:85`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:89`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)

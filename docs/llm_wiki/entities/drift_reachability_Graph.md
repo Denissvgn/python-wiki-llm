@@ -1,6 +1,6 @@
 # _Graph
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:92`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:96`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)
@@ -18,9 +18,8 @@ _Auto-generated from `_Graph` in `src/llm_wiki_cli/services/drift_reachability.p
 | `source` | `DriftSource` | *required* | — |
 | `records` | `dict[Owner, str \| None]` | `field(default_factory=dict)` | — |
 | `ambiguous` | `set[Owner]` | `field(default_factory=set)` | — |
-| `uncertain_dispatch` | `set[Owner]` | `field(default_factory=set)` | — |
+| `unverified` | `frozenset[Owner]` | `frozenset()` | — |
 | `uncertain_providers` | `set[Owner]` | `field(default_factory=set)` | — |
-| `raw` | `dict[Owner, Owner]` | `field(default_factory=dict)` | — |
 | `entries` | `tuple[FlowRoot, ...]` | `()` | — |
 | `roster` | `tuple[tuple[Collector, dict], ...]` | `()` | — |
 | `calls` | `tuple[CallSite, ...]` | `()` | — |
@@ -58,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_reachability](../modules/drift_reachability.md) | 0 | `admitted`, `ambiguous`, `calls`, `entries`, `raw`, `records`, `roster`, `source`, `uncertain_dispatch`, `uncertain_providers` |
+| [drift_reachability](../modules/drift_reachability.md) | 0 | `admitted`, `ambiguous`, `calls`, `entries`, `records`, `roster`, `source`, `uncertain_providers`, `unverified` |
 
 ### References
 

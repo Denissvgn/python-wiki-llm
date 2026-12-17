@@ -1,6 +1,6 @@
 # FlowRoot
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:60`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:64`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)

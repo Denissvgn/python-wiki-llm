@@ -1,6 +1,6 @@
 # _Totals
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:91`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:90`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)

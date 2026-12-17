@@ -1,6 +1,6 @@
 # GraphLimits
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:33`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:37`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)

@@ -1,6 +1,6 @@
 # _GraphBudget
 
-**Location:** `src/llm_wiki_cli/services/drift_traversal.py:138`
+**Location:** `src/llm_wiki_cli/services/drift_traversal.py:134`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_traversal](../modules/drift_traversal.md)
