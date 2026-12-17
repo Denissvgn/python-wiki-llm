@@ -298,7 +298,7 @@ def _assignment_references(target, value):
         elif isinstance(value, ast.IfExp):
             yield from _assignment_references(target, value.body)
             yield from _assignment_references(target, value.orelse)
-        elif isinstance(value, (*sequence, ast.BoolOp)):
+        elif isinstance(value, (*sequence, ast.BoolOp, ast.Dict, ast.Set)):
             for item in ast.iter_child_nodes(value):
                 yield from _assignment_references(target, item)
         elif reference := _dotted(value):
@@ -384,16 +384,39 @@ class _AliasWalk:
 
 def _replacements(walk, mutations, candidates, dispatch):
     """A possible replacement invalidates proof without inventing a target."""
+    by_member = defaultdict(set)
+    qualified = defaultdict(set)
+    for path, symbols in candidates.items():
+        for symbol in symbols:
+            target = path, symbol
+            by_member[symbol.rsplit(".", 1)[-1]].add(target)
+            qualified[target].add(target)
+            qualified[path, symbol.partition(".")[0]].add(target)
+            qualified[path, "*"].add(target)
     replaced = set()
     for path, reference, owner in mutations:
+        targets = set()
+        bound = False
         for provider, symbol in walk.references(path, reference):
-            walk.charge(len(candidates.get(provider, ())))
-            prefix = "" if symbol == "*" else symbol.removesuffix(".*")
-            for candidate in candidates.get(provider, ()):
-                if not prefix or candidate == prefix or candidate.startswith(prefix + "."):
-                    replaced.add((provider, candidate))
-                    if owner:
-                        dispatch.uncertain_owners.add(owner)
+            options = qualified.get((provider, symbol.removesuffix(".*")), ())
+            walk.charge(len(options))
+            targets.update(options)
+            bound |= provider != path or (provider, symbol.partition(".")[0]) in qualified
+        if not bound and not targets:
+            # A parameter, container lookup or computed receiver can hide an
+            # otherwise selected target. A matching member is sufficient to
+            # lose certainty, never to prove a new call edge.
+            member = reference.rsplit(".", 1)[-1]
+            if member != "*":
+                targets.update(by_member.get(member, ()))
+            else:
+                # With no member name keep the writer and its module open.
+                targets.update(qualified.get((path, "*"), ()))
+            walk.charge(len(targets))
+        if targets:
+            replaced.update(targets)
+            if owner:
+                dispatch.uncertain_owners.add(owner)
     return replaced
 
 
@@ -483,7 +506,7 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations):
                     # A namespace handed to another expression can be updated
                     # through an alias, bound dict method or arbitrary callee.
                     member, write = site.subscript or (None, True)
-                if site.receiver and write:
+                if write:
                     mutations.add((path, site.receiver + "." + (member or "*"), site.owner))
                 descriptor = site.attrgetter if name == "attrgetter" else _descriptor(properties, member)
                 if namespace and site.module:
@@ -510,25 +533,46 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         else:
             dispatch.uncertain_owners.add(owner)
 
-    def mutation(receiver, member, owner):
-        reference = _dotted(receiver)
-        if reference:
-            mutations.add((path, reference + "." + (member if isinstance(member, str) else "*"), owner))
+    # Do not let a local parameter borrow a same-named import. Only an
+    # unshadowed instance receiver supplies its own class as a destination.
+    receivers = {}
+    method_names = {name for _, name in lines.values()}
+    for cls in tree.body:
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        for method in cls.body:
+            if isinstance(method, _FUNCTION) and not method.decorator_list:
+                args = method.args.posonlyargs + method.args.args
+                if args and args[0].arg not in _scope_names(method.body).bound:
+                    receivers[method] = args[0].arg, cls.name
 
-    pending: list[tuple[ast.AST, Owner | None, set[str]]] = [
-        (tree, None, _module_names(module, path, data, modules)),
+    def receiver_name(expr):
+        while isinstance(expr, ast.Subscript):
+            expr = expr.value
+        reference = _dotted(expr)
+        if reference.partition(".")[0] in parameters:
+            return ""
+        return reference
+
+    def mutation(receiver, member, owner):
+        reference = receiver_name(receiver)
+        mutations.add((path, reference + "." + (member if isinstance(member, str) else "*"), owner))
+
+    pending: list[tuple[ast.AST, Owner | None, set[str], tuple[str, str] | None, set[str]]] = [
+        (tree, None, _module_names(module, path, data, modules), None, set()),
     ]
     namespace_uses = {}
     while pending:
-        expr, owner, names = pending.pop()
+        expr, owner, names, instance, parameters = pending.pop()
         if isinstance(expr, (*_FUNCTION, ast.Lambda)):
             # Defaults and decorators run before binding the new parameters.
             # A captured nested body has its own owner. If the extractor
             # omitted it, an unproved access still qualifies the parent.
             expressions = _definition_expressions(expr)
-            pending.extend((child, owner, names) for child in expressions)
+            pending.extend((child, owner, names, instance, parameters) for child in expressions)
+            nested = parameters | _parameters(expr.args)
             if isinstance(expr, ast.Lambda):
-                pending.append((expr.body, owner, set()))
+                pending.append((expr.body, owner, set(), None, nested))
             else:
                 # The public call census skips nested definitions entirely,
                 # including decorator invocation and calls in defaults.
@@ -537,20 +581,24 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
                 )):
                     unknown(owner)
                 body_owner = lines.get(expr.lineno, owner)
-                local = names - _parameters(expr.args) - _scope_names(expr.body).bound
-                pending.extend((child, body_owner, local) for child in expr.body)
+                local = names - nested - _scope_names(expr.body).bound
+                pending.extend((child, body_owner, local, receivers.get(expr), nested) for child in expr.body)
             continue
         elif isinstance(expr, ast.ClassDef):
             names = names - _scope_names(expr.body).bound
         elif isinstance(expr, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             names = set()
-        pending.extend((child, owner, names) for child in ast.iter_child_nodes(expr))
+        pending.extend((child, owner, names, instance, parameters) for child in ast.iter_child_nodes(expr))
         if isinstance(expr, ast.Attribute):
             if (expr.attr in properties and expr not in seen
                     and not (isinstance(expr.value, ast.Name) and expr.value.id in names)):
                 unknown(owner)
-            if isinstance(expr.ctx, (ast.Store, ast.Del)):
-                mutation(expr.value, expr.attr, owner)
+            if isinstance(expr.ctx, (ast.Store, ast.Del)) and expr not in seen:
+                if instance and isinstance(expr.value, ast.Name) and expr.value.id == instance[0]:
+                    if f"{instance[1]}.{expr.attr}" in method_names:
+                        mutations.add((path, f"{instance[1]}.{expr.attr}", owner))
+                else:
+                    mutation(expr.value, expr.attr, owner)
             if expr.attr == "__dict__":
                 member, write = namespace_uses.get(expr, (None, True))
                 if write:
@@ -567,7 +615,7 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
             if not reference and isinstance(expr.func, ast.Attribute):
                 reference = expr.func.attr
             if reference:
-                receiver = _dotted(expr.args[0])
+                receiver = receiver_name(expr.args[0])
                 calls[path, reference].add(_PossibleAccess(
                     owner, receiver, receiver in names or expr.args[0] in imported,
                     _literal_name(expr.args[1]) if len(expr.args) > 1 else None,
@@ -613,7 +661,6 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
         bindings = data.get("python_bindings", {})
         for cls in data.get("classes", ()):
             methods = cls.get("methods", ())
-            names = Counter(fn["name"] for fn in methods)
             for fn in methods:
                 decorators = fn.get("decorators", ())
                 descriptor = any(d.rsplit(".", 1)[-1] == "property"
@@ -622,8 +669,7 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
                     properties.add(fn["name"])
                     if cls.get("bases"):
                         inherited.add(fn["name"])
-                if descriptor or names[fn["name"]] > 1:
-                    candidates[path].add(f"{cls['name']}.{fn['name']}")
+                candidates[path].add(f"{cls['name']}.{fn['name']}")
     remaining = 128 << 20
     scanned = set()
     for path in sorted(paths):

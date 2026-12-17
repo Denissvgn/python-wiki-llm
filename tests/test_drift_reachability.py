@@ -841,3 +841,78 @@ def test_escaped_module_mapping_does_not_invalidate_every_caller(tmp_path, acces
                         "def start(): service.parse(1)\ndef unrelated(): return 42\n")
     assert _inspect(endpoint, root="start").reachable.observed is None
     assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("removed", [True, False])
+@pytest.mark.parametrize(("renamed", "affected"), [
+    ("from provider import leaf as produce\ndef middle(): return produce()\n", True),
+    ("import provider as source\ndef middle(): return source.leaf()\n", True),
+    ("def middle():\n    from provider import leaf as local\n    return local()\n", True),
+    ("from separate import leaf\ndef middle(): return leaf()\n", False),
+])
+def test_paired_provider_uses_import_identity_across_renames(tmp_path, renamed, affected, removed):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+    from tests.test_drift_traversal import _inspect
+
+    app = ("from middle import middle\n__all__=['start','unrelated']\n"
+           "def start(): return middle()\ndef unrelated(): return 42\n")
+    available = {"provider.py": "def leaf(): print(1)\n",
+                 "middle.py": "from provider import leaf\ndef middle(): return leaf()\n"}
+    omitted = {"middle.py": renamed}
+    before = available if removed else omitted
+    changes = {**omitted, "provider.py": None} if removed else available
+    with _pair(tmp_path / "repo", {"app.py": app, **before}, changes) as pair:
+        result = discover_dependents(pair, rule="flow")
+        for endpoint, side, missing in ((pair.base, result.base, not removed), (pair.head, result.head, removed)):
+            providers = side.uncertain_providers
+            gap = affected and missing
+            assert providers == ({("middle.py", "middle")} if gap else set())
+            flow = _inspect(endpoint, root="start", uncertain_providers=providers)
+            assert bool(flow.traversal.reason) == gap
+            assert (flow.reachable.observed is None) == gap
+            assert not _inspect(endpoint, root="unrelated", uncertain_providers=providers).traversal.reason
+
+
+@pytest.mark.parametrize("write", [
+    "holder = [service]\nholder[0].parse = fresh",
+    "holder = {'module': service}\nholder['module'].parse = fresh",
+    "def apply(target): target.parse = fresh\napply(service)",
+    "def apply(target): setattr(target, 'parse', fresh)\napply(service)",
+    "def choose(): return service\nchoose().parse = fresh",
+    "def choose(): return service\nsetattr(choose(), 'parse', fresh)",
+    "def choose(): return service\nobj = choose()\nobj.parse = fresh",
+])
+def test_opaque_receiver_never_certifies_an_unmodified_overload(tmp_path, write):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = _namespace_fixture(write)
+    files.pop("app.py")
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    endpoint = _capture(tmp_path, "import service\nimport patch\ndef start(): return service.parse(1)\n"
+                        "def unrelated(): return 42\n")
+    source = endpoint.accepted
+    assert ("service.py", "parse") not in build_dispatch(source, source.inventory.inventory).implementations
+    result = _inspect(endpoint, root="start")
+    assert result.traversal.reason and result.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("receiver", ["choose()", "C", "holder[0]"])
+def test_constructor_cannot_verify_a_replaced_ordinary_method(tmp_path, receiver):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "model.py").write_text("class C:\n    def __init__(self): self.dispatch()\n"
+                                      "    def dispatch(self): pass\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, "from model import C\ndef choose(): return C\nholder = [C]\n"
+                        "def replacement(self): print('replacement')\n" + receiver + ".dispatch = replacement\n"
+                        "def run(): return C()\ndef unrelated(): return 42\n")
+    source = endpoint.accepted
+    proof = build_dispatch(source, source.inventory.inventory)
+    assert ("model.py", "C.dispatch") in proof.uncertain_owners
+    assert ("model.py", "C.__init__") in proof.uncertain_owners
+    result = _inspect(endpoint)
+    assert result.traversal.reason and result.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason

@@ -21,6 +21,8 @@ from .entrypoints import (
     CATEGORY_PROCESS, entry_points_from_detailed_observations, get_detailed_entry_points,
 )
 from .extraction_service import _caller_components, resolve_call_observations
+from .imports import build_module_path_resolver
+from .python_calls import PythonCallContext, resolve_python_call_decision
 
 Owner = tuple[str, str]  # source-relative path and qualified symbol
 _MAX_NODES = 100_000
@@ -321,16 +323,56 @@ def _capture(
     return graph
 
 
+def _lost_python_imports(graph: _Graph, peer: _Graph, sites: set[CallSite]):
+    """Resolve the current occurrence's captured import against the opposite inventory.
+
+    Only use that counterfactual to invalidate an external leaf. A renamed
+    local expression can still call the same provider, while an unchanged
+    spelling can refer to an entirely different package.
+    """
+    inventory = graph.source.inventory.inventory
+    resolver = build_module_path_resolver(peer.source.inventory.inventory)
+    wanted = {(graph.raw.get(s.caller, s.caller), s.line, s.expression) for s in sites}
+    bound, lost = set(), set()
+    for owner, record in _declarations(inventory):
+        data = inventory.get(owner[0], {})
+        if data.get("language") != "python":
+            continue
+        calls, bindings = record.get("calls", ()), record.get("call_bindings", ())
+        if len(calls) != len(bindings):
+            continue
+        for index, (call, binding) in enumerate(zip(calls, bindings)):
+            key = owner, call.get("line"), call.get("attr") or call["name"]
+            if key not in wanted or binding.get("kind") != "import":
+                continue
+            context = PythonCallContext(record, index, resolver)
+            decision = resolve_python_call_decision(call, owner[0], data, context)
+            if decision.kind in {"internal", "external"}:
+                bound.add(key)
+            targets = {decision.file, *(item["file"] for item in decision.candidates)}
+            if targets - {None} - graph.source.admission.paths.keys():
+                lost.add(key)
+    return bound, lost
+
+
 def _check_providers(base: _Graph, head: _Graph, coverage: list[dict]) -> None:
     """A missing selected module can look like an external package to one resolver."""
     for scope, graph, peer in (("base", base, head), ("head", head, base)):
+        if not peer.source.admission.paths.keys() - graph.source.admission.paths.keys():
+            continue
         lost = {(peer.raw.get(site.caller, site.caller), site.expression) for site in peer.calls
                 if site.kind == "internal" and site.target and site.expression
                 and site.target[0] not in graph.source.admission.paths}
-        if not lost:
+        unresolved = {site for site in graph.calls if site.kind != "internal"}
+        if not unresolved:
             continue
-        missing = {site for site in graph.calls if site.kind != "internal"
-                   and (graph.raw.get(site.caller, site.caller), site.expression) in lost}
+        bound, lost_imports = _lost_python_imports(graph, peer, unresolved)
+        missing: set[CallSite] = set()
+        for site in unresolved:
+            owner = graph.raw.get(site.caller, site.caller)
+            key = owner, site.line, site.expression
+            if key in lost_imports or key not in bound and (owner, site.expression) in lost:
+                missing.add(site)
         graph.uncertain_providers.update(graph.raw.get(site.caller, site.caller) for site in missing)
         external = {site for site in missing if site.kind == "external"}
         if not external:
