@@ -15,6 +15,7 @@ from llm_wiki_engine.io import decode_markdown_bytes
 from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
 from llm_wiki_engine.sync_manifest import SyncManifest, TOMBSTONE_SOURCE_MISSING
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
@@ -183,8 +184,12 @@ def _expected_content(
 def _retired_content(
     path: str, text: str, owner: OwnedPage | ViewPage, prior: _Wiki, wiki: _Wiki,
 ) -> bool:
-    """A marker alone cannot retire a live page or prove the old identity."""
-    if (not isinstance(owner, OwnedPage) or not text.startswith(STALE_HEADER)
+    """A marker alone cannot retire a live page or prove the old identity.
+
+    Sync marks a page for a missing file or for one removed declaration. The
+    tombstone it records has to account for either.
+    """
+    if (not isinstance(owner, OwnedPage) or not text.startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER))
             or not prior.manifest or not wiki.manifest):
         return False
     old = prior.manifest.page_source_mappings.get(path)

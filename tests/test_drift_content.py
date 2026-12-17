@@ -15,6 +15,7 @@ from llm_wiki_cli.services.drift_reachability import GraphLimits
 from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_engine.historical_sources import STALE_HEADER
+from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from tests.test_change_selection import git
 from tests.test_drift_report import _example, _inputs
@@ -343,6 +344,32 @@ def test_current_page_without_committed_metadata_is_not_clean(repo):
     assert rule == "generated-head"
     for path in ("modules/added.md", "entities/Added.md"):
         assert f"Current page without a recorded owner at {path}" in reason
+
+
+def test_removed_class_in_a_surviving_module_needs_its_recorded_retirement(repo):
+    _write(repo, f"{_SRC}/app.py", "class Gone: pass\n\nclass Kept: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "two classes")
+    _write(repo, f"{_SRC}/app.py", "class Kept: pass\n")
+    _commit(repo, "remove one class")
+    page = repo / _WIKI / "entities/Gone.md"
+
+    def obsolete():
+        check = _check(repo, base=start)
+        return check, [r.path for r in check.introduced if r.difference.reason == "obsolete-page"]
+
+    assert obsolete()[1] == ["entities/Gone.md"]
+    original = page.read_text(encoding="utf-8")
+    page.write_text(SOURCE_MEMBER_REMOVED_HEADER + original, encoding="utf-8")
+    _commit(repo, "paste the marker without a record")
+    assert obsolete()[1] == ["entities/Gone.md"]
+    page.write_text(original, encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "sync records the retirement")
+    assert page.read_text(encoding="utf-8").startswith(SOURCE_MEMBER_REMOVED_HEADER)
+    retired, paths = obsolete()
+    assert not paths and retired.complete and not retired.introduced, retired.introduced
+    assert _decide(retired) == ("clean", 0)
 
 
 @pytest.mark.parametrize("changes", [
