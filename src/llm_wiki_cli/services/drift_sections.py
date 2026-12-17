@@ -199,6 +199,11 @@ class RecordedOwnership:
         """Committed surface rows by entry ID, including unbound observations."""
         return self._verified.flows if self._verified else {}
 
+    @property
+    def manifest(self) -> SyncManifest | None:
+        """Rendering must consume the same verified metadata as section discovery."""
+        return self._verified.manifest if self._verified else None
+
     def source_at(self, path: str) -> str | None:
         return self.sources.get(portable_path_key(path))
 

@@ -28,7 +28,7 @@ from .drift_owners import OwnedPage, _generator_inventory
 from .drift_projection import accepted_source_depth, project_sources
 from .drift_python import PythonExport
 from .drift_reachability import GraphLimits
-from .drift_sections import _owners, _wiki_root
+from .drift_sections import _wiki_root
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
 from .drift_view_projection import ViewProjection, project_views
 from .drift_views import ViewPage
@@ -78,7 +78,7 @@ class _Wiki:
 
 
 def _committed_wiki(
-    endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits,
+    endpoint: DriftEndpoint, wiki_dir: str,
 ) -> _Wiki:
     try:
         root = _wiki_root(endpoint, wiki_dir)
@@ -86,16 +86,15 @@ def _committed_wiki(
     except _ERRORS:
         return _Wiki(None, {}, None, ("Missing or unsafe committed wiki",))
 
-    # Capture metadata separately. If it is unavailable we can still check
-    # source-derived candidates against the actual committed Markdown.
-    try:
-        session = StorageReadSession(root, max_bytes=limits.bytes)
-        with session.phase():
-            manifest, _, _, _, _ = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
-        session.recheck()
-    except _ERRORS:
-        return _Wiki(root, pages, None, ("Committed wiki ownership unavailable",))
-    return _Wiki(root, pages, manifest, ())
+    return _Wiki(root, pages, None, ())
+
+
+def _with_ownership(wiki: _Wiki, mapping: EndpointMapping) -> _Wiki:
+    # Render and classify with the same committed metadata used for the
+    # source-to-section join, including the same failure and work budget.
+    if wiki.root is not None and mapping.manifest is None:
+        return replace(wiki, gaps=("Committed wiki ownership unavailable",))
+    return replace(wiki, manifest=mapping.manifest)
 
 
 def _enabled_views(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]:
@@ -349,8 +348,8 @@ def verify_generated_content(
     """
     if wiki_dir != ".":
         wiki_dir = _safe_diff_path(wiki_dir)
-    prior = _committed_wiki(snapshots.base, wiki_dir, lookup_limits)
-    wiki = _committed_wiki(snapshots.head, wiki_dir, lookup_limits)
+    prior = _committed_wiki(snapshots.base, wiki_dir)
+    wiki = _committed_wiki(snapshots.head, wiki_dir)
     prefix = "" if wiki_dir == "." else wiki_dir + "/"
     # Guide titles and log presence affect the index. Log prose does not.
     # Keep infrastructure destinations themselves in the obligation set,
@@ -368,6 +367,8 @@ def verify_generated_content(
         manifests=manifests, lockfiles=lockfiles, page_size=page_size, lookup_limits=lookup_limits,
         graph_limits=graph_limits, changed_pages=changed,
     )
+    prior = _with_ownership(prior, mapping.base)
+    wiki = _with_ownership(wiki, mapping.head)
     retained = frozenset(
         owner.source_path for owner in prior.manifest.page_source_mappings.values() if owner.scope == "module"
     ) if prior.manifest else frozenset()

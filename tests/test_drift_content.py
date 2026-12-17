@@ -57,6 +57,30 @@ def _functions(rows):
     return [r for r in rows if r.path == _PATH and r.difference.heading_path[-1:] == ("Functions",)]
 
 
+def test_comparison_reuses_the_section_join_owner_capture(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_content, drift_sections
+
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "current wiki")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "source change")
+    captures = []
+    original = drift_sections._owners
+
+    def observe(session, *args, **kwargs):
+        captures.append(session.root)
+        return original(session, *args, **kwargs)
+
+    monkeypatch.setattr(drift_sections, "_owners", observe)
+    monkeypatch.setattr(drift_content, "_owners", observe, raising=False)
+    result = _check(repo)
+    assert _functions(result.introduced)
+    assert len(captures) == len(set(captures)) == 2
+    for side in result.mapping.base, result.mapping.head:
+        assert side.manifest is not None
+        assert side.lookup.work["owner_records"] > 0
+
+
 def test_stale_touched_repaired_and_existing_debt_keep_distinct_evidence(repo, monkeypatch):
     api.bootstrap_wiki(_SRC, _WIKI)
     start = _commit(repo, "current wiki")

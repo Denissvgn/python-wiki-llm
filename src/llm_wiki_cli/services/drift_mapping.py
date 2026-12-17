@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.wiki_surface import PageKind
 
 from .change_selection import _safe_diff_path
@@ -68,6 +69,7 @@ class EndpointMapping:
     targets: tuple[PageTarget, ...]
     lookup: SectionDiscovery
     views: ViewDiscovery
+    manifest: SyncManifest | None
 
 
 @dataclass(frozen=True)
@@ -253,7 +255,7 @@ def map_affected_sections(
                           != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
-    current = read_owners("head", snapshots.head) if inspect_wiki else None
+    current = read_owners("head", snapshots.head)
     rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
 
     def views_for(
@@ -280,13 +282,15 @@ def map_affected_sections(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, projected: EndpointOwnership,
         views: ViewDiscovery,
     ) -> EndpointMapping:
+        recorded = prior if scope == "base" else current
         lookup = discover_sections(
             endpoint, sorted(selectors), wiki_dir=wiki_dir, scope=scope, rule="section-" + scope,
             page_size=page_size, limits=lookup_limits,
-            recorded=(prior if scope == "base" else current) or failures.get(scope),
+            recorded=recorded or failures.get(scope),
         )
+        manifest = recorded.manifest if recorded else None
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
-                               lookup, views)
+                               lookup, views, manifest)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
     head = capture("head", snapshots.head, dependents.head, owners.head, new_views)
