@@ -171,6 +171,8 @@ def test_stored_legacy_workflow_moves_even_without_source_changes(repo, monkeypa
     "- Continue here\n\n    [run](../workflows/launch.md)\n",
     "[run][id]\n\n[id]: ../workflows/launch.md\n",
     '```mermaid\nflowchart LR\nclick Run "../workflows/launch.md"\n```\n',
+    'Read <a href="../workflows/launch.md#behavior">release instructions</a>.\n',
+    '<div>\n<A HREF=../workflows/l&#97;unch.md#behavior>release instructions</A>\n</div>\n',
 ])
 def test_workflow_migration_still_rejects_live_targets_next_to_code(repo, monkeypatch, live):
     old = "workflows/launch.md"
@@ -178,7 +180,7 @@ def test_workflow_migration_still_rejects_live_targets_next_to_code(repo, monkey
     _write(repo, "wiki/guides/start.md", "# Start\n\n`[example](../workflows/launch.md)`\n\n" + live)
     # Simulate a destination that the writer could not repair. In particular,
     # a four-space list continuation can be a rendered link, not a code block.
-    monkeypatch.setattr(sync_runtime, "_rewrite_region", lambda text, *args, **kwargs: text)
+    monkeypatch.setattr(sync_runtime, "rewrite_workflow_links", lambda text, *args, **kwargs: text)
     with pytest.raises(sync_runtime.GeneratedSurfacePruneError, match="unresolved workflow reference"):
         sync_runtime._workflow_link_updates(repo / "wiki", {old: "workflows/launch__123.md"})
 
