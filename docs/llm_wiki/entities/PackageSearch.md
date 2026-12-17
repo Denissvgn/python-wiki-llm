@@ -26,6 +26,7 @@ Check import-time code, including direct calls into captured registration module
 | `_check_export` | `(name: str) -> None` | — | — |
 | `visit_ClassDef` | `(node: ast.ClassDef) -> None` | — | — |
 | `visit_FunctionDef` | `(node: ast.FunctionDef) -> None` | — | — |
+| `_body` | `(function: ast.FunctionDef) -> None` | — | — |
 | `_call` | `(name: str) -> None` | — | — |
 | `visit_Call` | `(node: ast.Call) -> None` | — | — |
 
@@ -50,7 +51,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_history](../modules/drift_history.md) | 11 | — |
+| [drift_history](../modules/drift_history.md) | 12 | — |
 
 ### Structure
 

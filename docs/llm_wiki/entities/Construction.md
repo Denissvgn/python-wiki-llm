@@ -1,6 +1,6 @@
 # _Construction
 
-**Location:** `src/llm_wiki_cli/services/drift_callables.py:1643`
+**Location:** `src/llm_wiki_cli/services/drift_callables.py:1802`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_callables](../modules/drift_callables.md)

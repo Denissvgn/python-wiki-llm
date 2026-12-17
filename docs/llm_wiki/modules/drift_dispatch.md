@@ -94,8 +94,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [Dispatch](../entities/Dispatch.md) | 30 | — | — |
-| [_AliasWalk](../entities/AliasWalk.md) | 392 | — | One bounded search across selected imports, re-exports and local aliases. |
-| [_PossibleAccess](../entities/PossibleAccess.md) | 680 | — | Only keep the facts needed after all selected aliases have been scanned. |
+| [_AliasWalk](../entities/AliasWalk.md) | 416 | — | One bounded search across selected imports, re-exports and local aliases. |
+| [_PossibleAccess](../entities/PossibleAccess.md) | 715 | — | Only keep the facts needed after all selected aliases have been scanned. |
 
 ## Functions
 
@@ -108,8 +108,10 @@ flowchart LR
 | `_accesses` | `(cls, path, properties, ordinary)` | — | Only direct, unshadowed instance accesses. Augmented assignment uses both. |
 | `_collect` | `(dispatch, tree, path, data, modules, seen, module, unrelated)` | — | — |
 | `_dotted` | `(expr)` | — | — |
+| `_call_site` | `(call)` | — | — |
 | `_value_references` | `(value)` | — | Possible values, retaining the difference between a function and its result. |
 | `_assignment_references` | `(target, value)` | — | Keep matching unpacked positions when known, all possibilities otherwise. |
+| `_forwarded_names` | `(fn)` | — | Unchanged parameters and transparent copies in a straight-line helper. |
 | `_reference_aliases` | `(tree, path, modules, origins)` | — | Possible aliases are only negative evidence, never authority for a call. |
 | `_aliases_for_reference` | `(aliases, symbol)` | — | Keep the unwritten suffix when following a receiver or module alias. |
 | `_replacements` | `(walk, mutations, candidates, dispatch)` | — | A possible replacement invalidates proof without inventing a target. |

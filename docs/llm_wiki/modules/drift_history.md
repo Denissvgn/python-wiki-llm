@@ -14,7 +14,7 @@ Never read approvals or migration assertions from the proposed tree.
 | Source | Symbols |
 |--------|---------|
 | `.` | `entrypoints` |
-| `..extractors.python_bindings` | `_definition_expressions`, `_scope_names` |
+| `..extractors.python_bindings` | `_definition_expressions`, `_parameters`, `_scope_names` |
 | `..extractors.python_extractor` | `_is_main_guard` |
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_report` | `_require` |

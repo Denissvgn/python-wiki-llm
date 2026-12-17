@@ -1,6 +1,6 @@
 # _ValueScope
 
-**Location:** `src/llm_wiki_cli/services/drift_callables.py:102`
+**Location:** `src/llm_wiki_cli/services/drift_callables.py:103`
 **Kind:** Class
 **Bases:** `set[str]`
 **Module:** [drift_callables](../modules/drift_callables.md)
@@ -17,7 +17,7 @@ Potentially shadowed names, with separate identities for comprehension targets.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(tree)` | — | — |
+| `__init__` | `(tree, module)` | — | — |
 | `_bind` | `(value, bound)` | — | — |
 
 ## Relationships
