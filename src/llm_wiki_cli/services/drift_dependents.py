@@ -31,6 +31,7 @@ class EndpointDependents:
     paths: frozenset[str]
     flows: tuple[FlowRoot, ...]
     entries: tuple[FlowRoot, ...]  # full naming roster, including unaffected roots
+    uncertain_providers: frozenset[reach.Owner] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -218,8 +219,9 @@ def _endpoint(
     seeds: set[str], extra: set[str], inbound: set[str], full: bool,
 ) -> EndpointDependents:
     selected = graph.source.admission.paths.keys()
+    uncertain_providers = frozenset(graph.uncertain_providers)
     if full:
-        return EndpointDependents(frozenset(selected), graph.entries, graph.entries)
+        return EndpointDependents(frozenset(selected), graph.entries, graph.entries, uncertain_providers)
 
     reverse: dict[str, set[str]] = defaultdict(set)
     for provider, consumer in edges:
@@ -232,7 +234,7 @@ def _endpoint(
     flows = tuple(entry for entry in graph.entries if entry in roots or (
         entry.owner and entry.owner[0] in additional
     ))
-    return EndpointDependents(paths, flows, graph.entries)
+    return EndpointDependents(paths, flows, graph.entries, uncertain_providers)
 
 
 def discover_dependents(

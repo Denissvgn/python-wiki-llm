@@ -91,6 +91,9 @@ class _Graph:
     source: DriftSource
     records: dict[Owner, str | None] = field(default_factory=dict)
     ambiguous: set[Owner] = field(default_factory=set)
+    uncertain_dispatch: set[Owner] = field(default_factory=set)
+    uncertain_providers: set[Owner] = field(default_factory=set)
+    raw: dict[Owner, Owner] = field(default_factory=dict)
     entries: tuple[FlowRoot, ...] = ()
     calls: tuple[CallSite, ...] = ()
     admitted: bool = False
@@ -238,6 +241,12 @@ def _capture(
         if owner in graph.records:
             graph.ambiguous.add(owner)
         graph.records[owner] = None
+    graph.uncertain_dispatch.update(dispatch.uncertain_owners)
+    graph.uncertain_dispatch.update(owner for owner in graph.records if owner[0] in dispatch.uncertain_paths)
+    graph.uncertain_dispatch.update(
+        qualified for (owner, _), qualified in dispatch.qualified.items() if owner in dispatch.uncertain_owners
+    )
+    graph.raw.update((qualified, owner) for (owner, _), qualified in dispatch.qualified.items())
     coverage.append(nodes.row(
         rule, observed=count, emitted=count,
         reason="Ambiguous callable owners" if graph.ambiguous else None,
@@ -315,13 +324,15 @@ def _capture(
 def _check_providers(base: _Graph, head: _Graph, coverage: list[dict]) -> None:
     """A missing selected module can look like an external package to one resolver."""
     for scope, graph, peer in (("base", base, head), ("head", head, base)):
-        lost = {(site.caller, site.expression) for site in peer.calls
+        lost = {(peer.raw.get(site.caller, site.caller), site.expression) for site in peer.calls
                 if site.kind == "internal" and site.target and site.expression
                 and site.target[0] not in graph.source.admission.paths}
         if not lost:
             continue
-        external = {site for site in graph.calls if site.kind == "external"
-                    and (site.caller, site.expression) in lost}
+        missing = {site for site in graph.calls if site.kind != "internal"
+                   and (graph.raw.get(site.caller, site.caller), site.expression) in lost}
+        graph.uncertain_providers.update(graph.raw.get(site.caller, site.caller) for site in missing)
+        external = {site for site in missing if site.kind == "external"}
         if not external:
             continue
         graph.calls = tuple(replace(site, uncertain=True) if site in external else site
@@ -368,7 +379,7 @@ def _impact(graph: _Graph, peer: _Graph) -> EndpointImpact:
                     for side in (graph, peer))
         }
     reverse: dict[Owner, set[Owner]] = defaultdict(set)
-    uncertain = set(graph.ambiguous)
+    uncertain = graph.ambiguous | graph.uncertain_dispatch
     for site in graph.calls:
         if site.uncertain:
             uncertain.add(site.caller)

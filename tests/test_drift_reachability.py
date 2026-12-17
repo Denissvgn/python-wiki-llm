@@ -465,3 +465,114 @@ def test_disappearing_absolute_provider_cannot_become_a_proven_external_leaf(tmp
     assert result.base.roots == result.head.roots == result.head.uncertain_roots
     assert [r.owner for r in result.base.roots] == [("app.py", "f0")]
     assert not result.base.uncertain_roots
+
+
+def test_read_only_property_retains_its_dependency_and_qualified_caller(tmp_path):
+    before = {
+        "model.py": ("from reader import read\nclass Box:\n    @property\n"
+                     "    def value(self): return read()\n    def enter(self): return self.value\n"),
+        "reader.py": "def read(): pass\n",
+        "app.py": ('from model import Box\n__all__ = ["start", "unused"]\n'
+                   'def start(): return Box().enter()\ndef unused(): pass\n'),
+    }
+    with _pair(tmp_path / "repo", before, {"reader.py": "def read(): return 42\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert result.evidence.complete
+    for side in (result.base, result.head):
+        assert [r.owner for r in side.roots] == [("app.py", "start")]
+        assert ("model.py", "Box.value.fget") in side.affected
+        assert not side.uncertain_roots
+
+
+@pytest.mark.parametrize(("header", "expr"), [
+    ("", "Box().value"),
+    ("from builtins import getattr as get\n", "get(Box(), 'value')"),
+    ("import builtins as b\nget = b.getattr\n", "get(Box(), 'value')"),
+    ("from operator import attrgetter as get\n", "get('value')(Box())"),
+    ("", "vars(Box)['value'].fget(Box())"),
+])
+def test_unbound_descriptor_access_is_local_to_the_affected_callable(tmp_path, header, expr):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+
+    before = {
+        "model.py": _PROPERTY, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+        "app.py": (header + 'from model import Box\n__all__ = ["start", "unused"]\n'
+                   f'def start(): return {expr}\ndef unused(): pass\n'),
+    }
+    with _pair(tmp_path / "repo", before, {"reader.py": "def read(): return 42\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+        for source in (pair.base.accepted, pair.head.accepted):
+            proof = build_dispatch(source, source.inventory.inventory)
+            assert proof.uncertain_owners == {("app.py", "start")}
+            assert not proof.uncertain_paths
+    assert _report(result)["exit_code"] == 2
+    for side in (result.base, result.head):
+        assert [r.owner for r in side.uncertain_roots] == [("app.py", "start")]
+
+
+@pytest.mark.parametrize("mutation", [
+    "svc.parse = fresh", "alias = svc\nalias.parse = fresh",
+    "from builtins import setattr as put\nput(svc, 'parse', fresh)",
+    "vars(svc)['parse'] = fresh", "svc.__dict__['parse'] = fresh",
+])
+def test_cross_module_mutation_invalidates_overload_dispatch(tmp_path, mutation):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+
+    before = {
+        "service.py": "from typing import overload\nfrom original import consume\n" + _overloads(),
+        "original.py": "def consume(x): return x\n", "replacement.py": "def fresh(x): return x\n",
+        "app.py": ("import service as svc\nfrom replacement import fresh\n" + mutation +
+                   "\n__all__ = ['start', 'unused']\ndef start(): return svc.parse(1)\ndef unused(): pass\n"),
+    }
+    with _pair(tmp_path / "repo", before, {"replacement.py": "def fresh(x): return 42\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+        for source in (pair.base.accepted, pair.head.accepted):
+            proof = build_dispatch(source, source.inventory.inventory)
+            assert not proof.implementations
+            assert ("app.py", "start") in proof.uncertain_owners
+            assert ("app.py", "unused") not in proof.uncertain_owners
+            assert not proof.uncertain_paths
+    assert _report(result)["exit_code"] == 2
+    for side in (result.base, result.head):
+        assert [r.owner for r in side.uncertain_roots] == [("app.py", "start")]
+
+
+def test_dotted_module_mutation_does_not_invalidate_an_independent_overload(tmp_path):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+
+    module = "from typing import overload\nfrom original import consume\n" + _overloads()
+    before = {
+        "pkg/service.py": module, "other.py": module,
+        "original.py": "def consume(x): return x\n", "replacement.py": "def fresh(x): return x\n",
+        "app.py": ("import pkg.service\nimport other\nfrom replacement import fresh\n"
+                   "svc = pkg.service\nsvc.parse = fresh\n__all__ = ['start', 'unused']\n"
+                   "def start(): return pkg.service.parse(1)\ndef unused(): return other.parse(1)\n"),
+    }
+    with _pair(tmp_path / "repo", before, {"replacement.py": "def fresh(x): return 42\n"}) as pair:
+        source = pair.head.accepted
+        proof = build_dispatch(source, source.inventory.inventory)
+        assert set(proof.implementations) == {("other.py", "parse")}
+        assert ("app.py", "start") in proof.uncertain_owners
+        assert ("app.py", "unused") not in proof.uncertain_owners
+
+
+def test_known_class_field_and_module_member_do_not_borrow_a_property(tmp_path):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+
+    source = ("import helper\nfrom model import Box\n"
+              "class Plain:\n    def __init__(self): self.value = 1\n"
+              "    def show(self): return self.value\n"
+              "__all__ = ['start', 'unused']\ndef start(): return Box().enter()\n"
+              "def unused(): return Plain().show() + helper.value\n")
+    before = {
+        "model.py": _PROPERTY, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+        "helper.py": "value = 1\n", "app.py": source,
+    }
+    with _pair(tmp_path / "repo", before, {"reader.py": "def read(): return 42\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert result.evidence.complete
+    assert [r.owner for r in result.head.roots] == [("app.py", "start")]
+    with _pair(tmp_path / "shadow", before, {"app.py": source + "def alias(helper): return helper.value\n"}) as pair:
+        changed = pair.head.accepted
+        dispatch = build_dispatch(changed, changed.inventory.inventory)
+    assert dispatch.uncertain_owners == {("app.py", "alias")}

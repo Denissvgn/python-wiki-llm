@@ -259,10 +259,11 @@ def test_receiver_links_are_bidirectional_and_orphans_are_incomplete(tmp_path):
 
 
 @pytest.mark.parametrize("action", ["changed", "removed", "added"])
-def test_qualified_module_dependency_keeps_proven_importers_on_both_sides(tmp_path, action):
+@pytest.mark.parametrize("module", [".provider", "pkg.provider"])
+def test_qualified_module_dependency_keeps_proven_importers_on_both_sides(tmp_path, action, module):
     before = {
         "app.py": ('from pkg.client import execute\n__all__ = ["start"]\ndef start(): execute()\n'),
-        "pkg/client.py": "from .provider import load\ndef execute(): load()\n",
+        "pkg/client.py": f"from {module} import load\ndef execute(): load()\n",
         "pkg/provider.py": "def load(): pass\n",
         "unrelated.py": '__all__ = ["load"]\ndef load(): pass\n',
     }
@@ -276,6 +277,9 @@ def test_qualified_module_dependency_keeps_proven_importers_on_both_sides(tmp_pa
         assert [e.owner for e in side.flows] == [("app.py", "start")]
         assert "unrelated.py" not in side.paths
     assert _report(result)["exit_code"] == (0 if action == "changed" else 2)
+    caller = frozenset({("pkg/client.py", "execute")})
+    assert result.base.uncertain_providers == (caller if action == "added" else frozenset())
+    assert result.head.uncertain_providers == (caller if action == "removed" else frozenset())
 
 
 def test_constructor_delegate_shares_changed_provider_with_both_graphs(tmp_path):
