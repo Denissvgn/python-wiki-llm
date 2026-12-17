@@ -916,3 +916,22 @@ def test_constructor_cannot_verify_a_replaced_ordinary_method(tmp_path, receiver
     result = _inspect(endpoint)
     assert result.traversal.reason and result.reachable.observed is None
     assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("write", [
+    "name = 'parse'\ndef apply(target): setattr(target, name, fresh)\napply(service)",
+    "def choose(): return service\nvars(choose()).update(parse=fresh)",
+    "def apply(target): target.__dict__.update(parse=fresh)\napply(service)",
+    "def apply(target): target.__dict__.update({'parse': fresh})\napply(service)",
+])
+def test_unknown_receiver_and_namespace_member_cover_selected_imports(tmp_path, write):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = _namespace_fixture(write)
+    app = files.pop("app.py")
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    endpoint = _capture(tmp_path, app)
+    affected = _inspect(endpoint, root="start")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason

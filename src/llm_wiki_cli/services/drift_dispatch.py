@@ -386,6 +386,14 @@ def _replacements(walk, mutations, candidates, dispatch):
     """A possible replacement invalidates proof without inventing a target."""
     by_member = defaultdict(set)
     qualified = defaultdict(set)
+    imports = defaultdict(set)
+    consumers = defaultdict(set)
+    for path, aliases in walk.origins.items():
+        for bindings in aliases.values():
+            for provider, imported in bindings:
+                if provider != path:
+                    imports[path].add((provider, imported or "*"))
+                    consumers[provider].add(path)
     for path, symbols in candidates.items():
         for symbol in symbols:
             target = path, symbol
@@ -410,8 +418,18 @@ def _replacements(walk, mutations, candidates, dispatch):
             if member != "*":
                 targets.update(by_member.get(member, ()))
             else:
-                # With no member name keep the writer and its module open.
-                targets.update(qualified.get((path, "*"), ()))
+                # An opaque namespace can belong to a selected import even
+                # when the writer itself declares no callable candidates.
+                possible = {(path, "*"), *imports[path]}
+                if not any(key in qualified for key in possible):
+                    for consumer in consumers[path]:
+                        walk.charge(1 + len(imports[consumer]))
+                        possible.add((consumer, "*"))
+                        possible.update(imports[consumer])
+                for key in possible:
+                    targets.update(qualified.get(key, ()))
+                if not targets:
+                    dispatch.uncertain_paths.add(path)
             walk.charge(len(targets))
         if targets:
             replaced.update(targets)
