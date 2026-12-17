@@ -28,7 +28,7 @@ from llm_wiki_engine.markdown_sections import GENERATED_INDEX_ENTRY_POINT_FLOWS_
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
 
-from ..extractors.python_bindings import _definition_expressions, _scope_names
+from ..extractors.python_bindings import _definition_expressions, _parameters, _scope_names
 from ..extractors.python_extractor import _is_main_guard
 from . import entrypoints
 from .drift_lookups import LookupLimits
@@ -273,10 +273,12 @@ class _PackageSearch(ast.NodeVisitor):
         self.functions = {node.name: node for node in self.tree.body if isinstance(node, ast.FunctionDef)}
         self.classes = {node.name for node in self.tree.body if isinstance(node, ast.ClassDef)}
         self.bound = Counter(name for item in self.tree.body for name in _scope_names([item]).bound)
-        self.reserved = _CALLS | self.classes | self.functions.keys() | {"property", "contextmanager"}
+        protected = _CALLS | {"object", "LookupError", "property", "contextmanager"}
+        _require(protected.isdisjoint(self.classes | self.functions.keys()), "shadowed package builtin")
+        self.reserved = protected | self.classes | self.functions.keys()
         self.providers: dict[str, _PackageSearch] = {}
         self.checked: set[str] = set()
-        self.in_class = False
+        self.methods: dict[str, ast.FunctionDef] = {}
         self.visit(self.tree)
 
     def generic_visit(self, node: ast.AST) -> None:
@@ -300,7 +302,7 @@ class _PackageSearch(ast.NodeVisitor):
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
         _require(isinstance(node.ctx, ast.Load) and node.attr in _MEMBERS
-                 or self.in_class and isinstance(node.value, ast.Name) and node.value.id in {"self", "other"}
+                 or bool(self.methods) and isinstance(node.value, ast.Name) and node.value.id in {"self", "other"}
                  and node.attr.startswith("_") and not node.attr.startswith("__"), "unknown package object")
         self.visit(node.value)
 
@@ -354,13 +356,34 @@ class _PackageSearch(ast.NodeVisitor):
                  and not node.name.startswith("__") and self.bound[node.name] == 1
                  and all(isinstance(base, ast.Name) and base.id in {"object", "LookupError"} for base in node.bases),
                  "dynamic package class")
-        self.in_class = True
-        for item in node.body:
-            self.visit(item)
-        self.in_class = False
+        # A class namespace is executable. Only accept declarations, never
+        # aliases that could expose an unchecked method under an allowed name.
+        pending = list(reversed(node.body))
+        while pending:
+            item = pending.pop()
+            if isinstance(item, ast.FunctionDef):
+                _require(item.name not in self.methods and item.name not in self.reserved
+                         and item.name not in self.providers, "shadowed package class binding")
+                self.methods[item.name] = item
+            elif isinstance(item, ast.If) and isinstance(item.test, ast.Constant):
+                pending.extend(reversed(item.orelse))
+                pending.extend(reversed(item.body))
+            elif isinstance(item, ast.Assign):
+                _require(len(item.targets) == 1 and isinstance(item.targets[0], ast.Name)
+                         and item.targets[0].id == "__slots__"
+                         and isinstance(item.value, ast.Tuple)
+                         and all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in item.value.elts),
+                         "unverified package class binding")
+            else:
+                _require(isinstance(item, ast.Pass) or isinstance(item, ast.Expr)
+                         and isinstance(item.value, ast.Constant), "dynamic package class body")
+        for method in self.methods.values():
+            self.visit(method)
+        self.methods.clear()
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        _require(self.in_class or node in self.tree.body and self.bound[node.name] == 1,
+        method = self.methods.get(node.name) is node
+        _require(method or node in self.tree.body and self.bound[node.name] == 1,
                  "ambiguous package function")
         _require(not node.name.startswith("__") or node.name in {
             "__init__", "__getattr__", "__eq__", "__hash__", "__repr__",
@@ -368,12 +391,22 @@ class _PackageSearch(ast.NodeVisitor):
         _require(all(isinstance(d, ast.Name) and d.id in {"property", "contextmanager"}
                      for d in node.decorator_list), "dynamic package decorator")
         for expression in _definition_expressions(node):
+            # Defaults and annotations are evaluated in the class namespace.
+            _require(not method or not any(isinstance(n, ast.Name) and n.id in self.methods
+                                           for n in ast.walk(expression)), "package method escape")
             self.visit(expression)
         # A private read can invoke a property or expose a bound method,
         # even when the class declares the method inside a conditional.
-        if self.in_class and (node.name.startswith("_") or node.name in _MEMBERS):
-            for statement in node.body:
-                self.visit(statement)
+        if method and (node.name.startswith("_") or node.name in _MEMBERS):
+            self._body(node)
+
+    def _body(self, function: ast.FunctionDef) -> None:
+        # A parameter or a nested definition can hide an otherwise trusted
+        # builtin, registration function or provider for the entire scope.
+        local = _parameters(function.args) | _scope_names(function.body).bound
+        _require(local.isdisjoint(self.reserved | self.providers.keys()), "shadowed package call")
+        for statement in function.body:
+            self.visit(statement)
 
     def _call(self, name: str) -> None:
         self.side.check_time()
@@ -382,8 +415,7 @@ class _PackageSearch(ast.NodeVisitor):
         function = self.functions[name]
         _require(not function.decorator_list and self.bound[name] == 1, "ambiguous registration function")
         self.checked.add(name)
-        for statement in function.body:
-            self.visit(statement)
+        self._body(function)
 
     def visit_Call(self, node: ast.Call) -> None:
         target = node.func

@@ -384,7 +384,31 @@ def test_package_discovery_checks_every_parent_in_each_git_tree(
         assert not proof.moves and not proof.bindings and proof.limitations
 
 
+_ALIASED_METHOD = """class Config:
+    def configure(self):
+        __path__[:] = [__path__[0] + "/alternatives"]
+    update = configure
+Config().update()
+"""
+_LOCAL_BUILTIN = """class Config:
+    def __init__(self):
+        def list():
+            __path__[:] = [__path__[0] + "/alternatives"]
+        list()
+Config()
+"""
+
+
 @pytest.mark.parametrize("endpoint,package,initializer,expected", [
+    *[(side, "pkg/sub", code, False) for side in ("base", "head")
+      for code in (_ALIASED_METHOD, _LOCAL_BUILTIN)],
+    ("base", "pkg/sub", _ALIASED_METHOD.replace("update =", "update = other ="), False),
+    ("base", "pkg", 'class Config:\n    def update(self): self._names = list()\nConfig().update()\n', True),
+    ("head", "pkg", 'class Config:\n    def configure(self): pass\n'
+                    '    def __init__(self, callback=configure): pass\nConfig()\n', False),
+    ("head", "pkg", 'class Config:\n    def __init__(self, list=str): list()\nConfig()\n', False),
+    ("base", "pkg", 'def setup(list=str): list()\nsetup()\n', False),
+    ("head", "pkg", 'class Config:\n    def list(): return []\n    names = list()\n', False),
     ("base", "pkg", '"""Package documentation about __path__."""\n__all__ = ["sub"]\n', True),
     ("head", "pkg/sub", '__version__ = "1"\n', True),
     ("base", "pkg", 'names = sorted(["sub", "cli"], key=None)\n', True),
