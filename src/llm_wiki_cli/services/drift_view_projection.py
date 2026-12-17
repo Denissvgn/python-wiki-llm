@@ -35,6 +35,7 @@ from .drift_owners import _generator_inventory
 from .drift_reachability import _declarations, _scripts
 from .drift_sections import _wiki_root
 from .drift_snapshots import DriftEndpoint
+from .drift_traversal import FlowVerification, TraversalBudgetError, build_flow_verifier
 from .drift_views import ViewPage, _workflows
 from .entrypoints import build_flow_context
 from .extraction_service import AmbiguousWorkflowOwner, _allocated_workflows
@@ -54,6 +55,7 @@ class ViewProjection:
     enumerated: frozenset[PageKind] = frozenset()
     occupied: frozenset[str] = frozenset()
     index_omissions: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    flow_verification: Mapping[str, FlowVerification] = field(default_factory=dict)
 
     def proves_absent(self, kind: PageKind, path: str) -> bool:
         """A missing projection alone cannot prove a destination was retired."""
@@ -231,11 +233,16 @@ def _view_flow_pages(
     context = generator.build_data_flow_context(
         inventory, edges, data_effect_observations=endpoint.accepted.inventory.data_effect_observations,
     ) if data_flow else None
-    unbound = set()
-    if context is not None:
-        unbound = {(path, cls["name"]) for path, data in inventory.items() if data.get("language") == "python"
-                   for cls in data.get("classes", []) if cls.get("kind") == "class"}
-        unbound.difference_update(context.initializer_targets, context.callable_index)
+    # The renderer consumes the original inventory and display profile. A
+    # failed evidence capture must never discard an independently rendered page.
+    failure = "Flow evidence unavailable"
+    try:
+        verifier = build_flow_verifier(endpoint, inventory, edges)
+    except TraversalBudgetError as exc:
+        verifier = None
+        failure = str(exc)
+    except _INPUT_ERRORS:
+        verifier = None
     for path in sorted(selected):
         try:
             entry = flows[path]
@@ -245,33 +252,43 @@ def _view_flow_pages(
                 raise ValueError("Flow owner changed")
             flow = generator.build_flow(entry, edges, context=calls)
             summary = generator.analyze_data_flow(inventory, flow, edges, context=context) if data_flow else None
-            missing = sum((step["file"], step["symbol"]) in unbound for step in flow["steps"]
-                          if step["kind"] in ("entry", "internal"))
             text = generator._generate_flow_md(
                 flow, modules, data_flow=summary, diagram_style={},
                 api_contract_operations=generator._api_operations_for_entry_point(contracts, entry),
             )
         except _INPUT_ERRORS:
-            yield path, None, None, 0
+            yield path, None, None, failure
             continue
-        yield path, summary, text, missing
+        try:
+            proof = verifier.inspect(flow) if verifier is not None else None
+        except _INPUT_ERRORS:
+            proof = None
+        yield path, text, proof, failure
 
 
-def _view_effect_coverage(rule: str, request: Collector, summary: Mapping, unbound: int) -> dict:
-    """Count captured observations across all steps before shortening the display."""
-    analysis = summary["analysis"]
-    counts = analysis["collector_observations"]
-    reasons = generator._flow_analysis_limitations(summary)
-    missing = analysis["collector_totals"]["unavailable"]
-    if unbound:
-        reasons.append(f"{unbound} unverified initializer {'calls' if unbound != 1 else 'call'}")
-    if counts and counts["omitted"]:
-        reasons.append(f"{counts['omitted']} known omissions across trace visits")
-    return request.row(
-        rule, observed=None if missing else counts["observed"] if counts else 0,
-        emitted=counts["emitted"] if counts else 0, reason=", ".join(reasons) or None,
-        recovery="Verify source callable coverage and omitted effects" if reasons else None,
-    )
+def _flow_requests(paths, data_flow: bool) -> dict[str, tuple[Collector, ...]]:
+    stages = ("flow-traversal", "flow-effects", "flow-reachable-effects") if data_flow else ("flow-traversal",)
+    return {path: tuple(Collector(stage, path) for stage in stages) for path in sorted(paths)}
+
+
+def _flow_coverage(
+    rule: str, requests: tuple[Collector, ...], proof: FlowVerification | None, failure: str,
+):
+    for request in requests:
+        recovery = (
+            "Recheck the captured call edges and continue traversal within the accepted work budget"
+            if request.origin == "flow-traversal"
+            else "Check source declarations, delegated callables and effect capture limits"
+        )
+        if proof is None:
+            yield request.unavailable(rule, failure, recovery)
+            continue
+        stage = {"flow-traversal": proof.traversal, "flow-effects": proof.scoped,
+                 "flow-reachable-effects": proof.reachable}[request.origin]
+        yield request.row(
+            rule, observed=stage.observed, emitted=stage.emitted, reason=stage.reason,
+            recovery=recovery if stage.reason else None, continuation=stage.continuation,
+        )
 
 
 def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]:
@@ -383,7 +400,8 @@ def project_views(
     """Consume only after snapshot verification and alongside mapping coverage."""
     rule = "view-projection-" + scope
     request = Collector("projected-views", scope)
-    effects: dict[str, Collector] = {}
+    flow_requests: dict[str, tuple[Collector, ...]] = {}
+    verified_flows: dict[str, FlowVerification] = {}
     effect_rows: list[dict] = []
     effect_gaps: set[str] = set()
     targets = [p for p in mapping.views.pages if p.kind in enabled]
@@ -410,11 +428,12 @@ def project_views(
                 omissions["surface overview"] = frozenset(labels)
         return ViewProjection(
             MappingProxyType({p: normalize_markdown(text) for p, text in sorted(pages.items())}),
-            RuleFacts(rule, "1", (request, *effects.values()), (row, *effect_rows),
+            RuleFacts(rule, "2", (request, *(r for group in flow_requests.values() for r in group)),
+                      (row, *effect_rows),
                       limitations=tuple(gaps | effect_gaps)),
             frozenset(excluded), verified, infrastructure_owners, frozenset(enumerated),
             frozenset(portable_path_key(path) for path in active).union(uncertain),
-            MappingProxyType(omissions),
+            MappingProxyType(omissions), MappingProxyType(verified_flows),
         )
 
     source = endpoint.accepted
@@ -547,25 +566,21 @@ def project_views(
             verified = frozenset(active)
         selected_pages = {path: requested[path] for path in flows.keys() & requested.keys()}
         if selected_pages:
-            if data_flow:
-                effects = {path: Collector("flow-effects", path) for path in selected_pages}
+            flow_requests = _flow_requests(selected_pages, data_flow)
             try:
-                for path, summary, text, unbound in _view_flow_pages(
+                for path, text, proof, failure in _view_flow_pages(
                     endpoint, inventory, modules, flows, selected_pages, contracts if api else None, data_flow,
                 ):
                     if not isinstance(text, str) or not text.strip():
                         gaps.add(f"Unverified flow owner or rendering at {path}")
                         continue
                     pages[path] = text
-                    if summary is not None:
-                        try:
-                            evidence = _view_effect_coverage(rule, effects[path], summary, unbound)
-                        except _INPUT_ERRORS:
-                            effect_gaps.add(f"Unavailable upstream flow evidence at {path}")
-                            continue
+                    if proof is not None:
+                        verified_flows[path] = proof
+                    for evidence in _flow_coverage(rule, flow_requests[path], proof, failure):
                         effect_rows.append(evidence)
                         if evidence["reason"]:
-                            effect_gaps.add(f"Incomplete upstream flow evidence at {path} ({evidence['reason']})")
+                            effect_gaps.add(f"Incomplete {evidence['origin']} at {path} ({evidence['reason']})")
             except _INPUT_ERRORS:
                 gaps.add("Unavailable or ambiguous flow projection")
 

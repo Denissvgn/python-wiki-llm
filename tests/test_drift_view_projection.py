@@ -366,17 +366,16 @@ def test_exclude_tests_applies_to_optional_graphs_without_dropping_index_modules
         assert not invalid.evidence.complete and invalid.active is None
 
 
-def test_incomplete_collectors_and_unsupported_sections_preserve_independent_results(repo, monkeypatch):
+def test_full_collector_and_unsupported_sections_preserve_independent_results(repo, monkeypatch):
     _write(repo, "src/app.py", "__all__ = ['run']\ndef run(): return 1\n")
     api.bootstrap_wiki("src", "wiki")
     _commit(repo, "baseline")
     _write(repo, "src/app.py", "__all__ = ['run']\ndef run():\n" + "    print('data')\n" * 20)
-    _commit(repo, "more effects than can be collected")
+    _commit(repo, "more effects than fit in the rendered collector prefix")
     with _views(repo) as (project, _):
         enabled = _ALL - {PageKind.API_CONTRACTS}
         result = project(enabled=enabled | {PageKind.GUIDES, PageKind.INFRASTRUCTURE})
         assert not result.evidence.complete
-        assert any("collector-limit-reached" in reason for reason in result.evidence.limitations)
         assert result.excluded_headings == {"surface overview", "infrastructure"}
         assert result.active is not None and "flows/api-run.md" in result.active
         path = "flows/api-run.md"
@@ -385,7 +384,28 @@ def test_incomplete_collectors_and_unsupported_sections_preserve_independent_res
         rows = {(row["origin"], row["source"]): row for row in effects_only.evidence.coverage}
         assert rows["projected-views", "head"]["status"] == "complete"
         effects = rows["flow-effects", path]
-        assert effects["status"] == "partial" and effects["omitted"] > 0
+        assert effects["status"] == "complete" and effects["observed"] == effects["emitted"] == 20
+        assert rows["flow-traversal", path]["status"] == "complete"
+        assert rows["flow-reachable-effects", path]["status"] == "complete"
+        assert effects_only.evidence.complete
+        # The Markdown describes the bounded collector. Verification uses
+        # the additional source observations and must not rewrite this text.
+        assert "observed: 20, emitted: 8, omitted: 12" in result.pages[path]
+        assert result.pages[path] == effects_only.pages[path]
+        from llm_wiki_cli.services import drift_view_projection
+
+        def unavailable(*_args):
+            raise drift_view_projection.TraversalBudgetError("Call graph bytes exhausted")
+
+        with monkeypatch.context() as broken:
+            broken.setattr(drift_view_projection, "build_flow_verifier", unavailable)
+            failed = project(enabled=enabled)
+        assert failed.pages == effects_only.pages and not failed.evidence.complete
+        assert {row["origin"] for row in failed.evidence.coverage
+                if row["source"] == path and row["status"] == "unavailable"
+                and row["reason"] == "Call graph bytes exhausted"} == {
+            "flow-effects", "flow-traversal", "flow-reachable-effects",
+        }
         monkeypatch.setattr(bootstrap_runtime, "resolve_call_edges", lambda inventory: [])
         incomplete = project(enabled=enabled)
         assert not incomplete.evidence.complete
@@ -394,8 +414,9 @@ def test_incomplete_collectors_and_unsupported_sections_preserve_independent_res
                    for row in incomplete.evidence.coverage)
 
 
-def test_unbound_initializer_does_not_hide_known_effect_omissions_or_structural_drift(repo):
-    source = "__all__ = ['run']\nclass Client: pass\ndef run():\n    Client()\n" + "    print('data')\n" * 20
+def test_unbound_initializer_does_not_hide_known_effects_or_structural_drift(repo):
+    source = ("__all__ = ['run']\n@dynamic\nclass Client: pass\ndef run():\n    Client()\n"
+              + "    print('data')\n" * 20)
     _write(repo, "src/app.py", source)
     api.bootstrap_wiki("src", "wiki")
     _commit(repo, "unsupported class body with a separately limited callable")
@@ -410,7 +431,34 @@ def test_unbound_initializer_does_not_hide_known_effect_omissions_or_structural_
     rule = next(rule for rule in result.rules if rule.rule == "view-projection-head")
     row = next(row for row in rule.coverage if row["origin"] == "flow-effects" and row["source"] == path)
     assert row["status"] == "partial" and row["unknown"]
-    assert "unverified initializer" in row["reason"] and "12 known omissions" in row["reason"]
+    assert row["reason"] and row["emitted"] >= 20
+    assert "12 known omissions" not in row["reason"]
+
+
+def test_effect_capture_budget_is_distinct_from_the_presentation_limit(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_effects, drift_traversal
+
+    _write(repo, "src/app.py", "__all__ = ['run']\ndef run(): pass\n")
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repo, "baseline")
+    _write(repo, "src/app.py", "__all__ = ['run']\ndef run():\n" + "    print('data')\n" * 20)
+    _commit(repo, "add effects")
+    capture = drift_effects.build_effect_evidence
+
+    def bounded(endpoint, inventory, **kwargs):
+        return capture(endpoint, inventory, **{**kwargs, "limits": drift_effects.EffectLimits(records=9)})
+
+    with _views(repo) as (project, _):
+        original = project(enabled=_ALL - {PageKind.API_CONTRACTS})
+        monkeypatch.setattr(drift_traversal, "build_effect_evidence", bounded)
+        result = project(enabled=_ALL - {PageKind.API_CONTRACTS})
+    assert original.evidence.complete and not result.evidence.complete
+    assert result.pages == original.pages
+    rows = {r["origin"]: r for r in result.evidence.coverage if r["source"] == "flows/api-run.md"}
+    assert rows["flow-traversal"]["status"] == "complete"
+    for kind in ("flow-effects", "flow-reachable-effects"):
+        assert rows[kind]["status"] == "partial" and rows[kind]["reason"]
+        assert rows[kind]["emitted"] == 9 and rows[kind]["omitted"] == 11
 
 
 @pytest.mark.parametrize("broken", ["first", "middle", "zlast"])

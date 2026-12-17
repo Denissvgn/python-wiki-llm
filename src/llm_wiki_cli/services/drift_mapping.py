@@ -10,10 +10,11 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.sync_manifest import SyncManifest
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind
 
 from .change_selection import _safe_diff_path
@@ -21,6 +22,7 @@ from .drift_dependencies import compare_dependencies
 from .drift_dependents import EndpointDependents, discover_dependents
 from .drift_evidence import Collector
 from .drift_facts import FactChange, RuleFacts, SourceFact
+from .drift_history import HistoricalProof, prove_history
 from .drift_lookups import LookupLimits
 from .drift_openapi import compare_openapi
 from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
@@ -89,6 +91,7 @@ class SectionImpact:
     changes: tuple[FactImpact, ...]
     identities: tuple[tuple[PageTarget, PageTarget], ...]
     rules: tuple[RuleFacts, ...]
+    history: HistoricalProof
 
     @property
     def complete(self) -> bool:
@@ -258,6 +261,9 @@ def map_affected_sections(
     current = read_owners("head", snapshots.head)
     rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
 
+    history = prove_history(snapshots, wiki_dir=wiki_dir, limits=lookup_limits, prior=prior, current=current)
+    gaps.update(history.limitations)
+
     def views_for(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, recorded: RecordedOwnership | None,
     ) -> ViewDiscovery:
@@ -267,7 +273,19 @@ def map_affected_sections(
             workflows=rosters.get(scope), moved_workflows=moved_workflows,
         )
 
-    old_views = views_for("base", snapshots.base, dependents.base, prior)
+    # A formerly unbound package script can share an entry with its old
+    # script page. Keep this proof out of source selection and storage reads.
+    view_basis = prior
+    if prior and history.bindings:
+        sources, entries = dict(prior.sources), dict(prior.flow_entries)
+        for path, entry in history.bindings.items():
+            if path not in history.moves.values() or prior.source_at(path) or path in entries:
+                gaps.add(f"Conflicting historical entry at {path}")
+                continue
+            sources[portable_path_key(path)] = entry[0]
+            entries[path] = entry
+        view_basis = replace(prior, sources=sources, flow_entries=entries)
+    old_views = views_for("base", snapshots.base, dependents.base, view_basis)
     new_views = views_for("head", snapshots.head, dependents.head, current)
     # A previous occupant may have disappeared before this range even began.
     # Head metadata may add lookups, never change the projection or remove work.
@@ -317,4 +335,4 @@ def map_affected_sections(
     return SectionImpact(base, head, changes, identities, (
         *facts, owners.evidence, dependents.evidence, base.lookup.evidence, head.lookup.evidence,
         base.views.evidence, head.views.evidence, joined,
-    ))
+    ), history)

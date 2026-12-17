@@ -30,6 +30,7 @@ from .drift_python import PythonExport
 from .drift_reachability import GraphLimits
 from .drift_sections import _wiki_root
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .drift_traversal import FlowVerification
 from .drift_view_projection import ViewProjection, project_views
 from .drift_views import ViewPage
 from .knowledge_orchestration import runtime_generation_options
@@ -63,6 +64,10 @@ class ContentVerification:
     unclassified: tuple[ContentMismatch, ...]
     resolved: tuple[ContentMismatch, ...]
     rules: tuple[RuleFacts, ...]
+    # Keep the independent traversal commitments available after both
+    # temporary trees close, without retaining source or rendered bodies.
+    base_flows: Mapping[str, FlowVerification]
+    head_flows: Mapping[str, FlowVerification]
 
     @property
     def complete(self) -> bool:
@@ -394,9 +399,19 @@ def verify_generated_content(
     split = frozenset(before.views.index_omissions).union(after.views.index_omissions)
     baseline = _inspect_content("base", prior, before, limits=lookup_limits, split=split,
                                 prior=prior, retired={}, unowned=set())
+    # The source-based roster already uses the new allocation at both
+    # endpoints. Historical proof accounts only for deleted legacy paths.
+    # A live successor still needs an independent structural comparison.
+    migrated = {
+        old for old, new in mapping.history.moves.items()
+        if old in prior.pages and old not in wiki.pages and old not in after.owners
+        and new in after.owners and new in wiki.pages and new in after.pages
+        and prior.pages[old] == wiki.pages[new] == after.owners[new].kind
+        and after.owners[new].kind in _ENTRY_KINDS
+    }
     candidate = _inspect_content(
         "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, previous=before.pages, split=split,
-        previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys(),
+        previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys() - migrated,
     )
     debt = set(baseline.mismatches)
     def obligation(row: ContentMismatch) -> tuple[str, str, str | None]:
@@ -446,4 +461,5 @@ def verify_generated_content(
     return ContentVerification(
         mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved,
         (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence),
+        before.views.flow_verification, after.views.flow_verification,
     )

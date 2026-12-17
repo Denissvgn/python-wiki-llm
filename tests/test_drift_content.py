@@ -81,6 +81,26 @@ def test_comparison_reuses_the_section_join_owner_capture(repo, monkeypatch):
         assert side.lookup.work["owner_records"] > 0
 
 
+def test_hidden_leaf_has_verifiable_evidence_even_when_markdown_is_unchanged(repo):
+    source = "__all__ = ['run']\ndef run(): step1()\n" + "".join(
+        f"def step{i}(): step{i + 1}()\n" for i in range(1, 9)
+    )
+    _write(repo, f"{_SRC}/app.py", source + "def step9(): print('old')\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "display prefix")
+    _write(repo, f"{_SRC}/app.py", source + "def step9(): open('new')\n")
+    _commit(repo, "hidden leaf changes")
+    result = _check(repo)
+    path = "flows/api-run.md"
+    before, after = result.base_flows[path], result.head_flows[path]
+    assert before.depth_truncated and after.depth_truncated
+    assert before.scoped == after.scoped
+    assert before.digest != after.digest
+    assert before.traversal.emitted == after.traversal.emitted == 11
+    assert before.reachable.emitted and after.reachable.emitted
+    assert not any(row.path == path for row in result.introduced)
+
+
 def test_stale_touched_repaired_and_existing_debt_keep_distinct_evidence(repo, monkeypatch):
     api.bootstrap_wiki(_SRC, _WIKI)
     start = _commit(repo, "current wiki")
