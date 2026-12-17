@@ -23,6 +23,7 @@ from llm_wiki_engine.knowledge_links import _build_page_registry, _classify_targ
 from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.markdown_sections import GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING
 from llm_wiki_engine.sync_retained_links import _rewrite_region
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
@@ -186,7 +187,17 @@ def _guarded_script(side: _History, source: str, symbol: str) -> str:
     marker = side.source("pyproject.toml").decode()
     project = tomllib.loads(marker)
     scripts = project["project"]["scripts"]
-    find = project["tool"]["setuptools"]["packages"]["find"]
+    setuptools = project["tool"]["setuptools"]
+    find = setuptools["packages"]["find"]
+    # Discovery roots say where packages are found. Setuptools can still
+    # ship a different implementation via a root, package or subpackage
+    # mapping. Only support the literal src layout and equivalent mappings.
+    mappings = setuptools.get("package-dir", {})
+    _require(isinstance(mappings, dict) and "package_dir" not in setuptools and all(
+        (not key or all(part.isidentifier() for part in key.split(".")))
+        and location == ("src/" + key.replace(".", "/") if key else "src")
+        for key, location in mappings.items()
+    ), "unsupported package-directory override")
     _require(find["where"] == ["src"] and "scripts" not in project["project"].get("dynamic", []),
              "unknown package layout")
     module = source.removeprefix("src/").removesuffix(".py").replace("/", ".")
@@ -275,6 +286,18 @@ def _check_behavior(old, new, base, head, moves):
             _require(sum(text.count(paragraph) for text in head.docs.values()) == 1, "duplicated Behavior")
 
 
+def _reference_context(side, origin, target, reference):
+    """Only exact generated roster rows may change labels or collapse."""
+    if origin == "index.md" and reference.syntax == "link_open":
+        section = "Workflows" if target.startswith("workflows/") else GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING
+        if reference.section == section and target in side.docs:
+            name = Path(target).stem
+            entry = side.docs[target].split("\n", 3)[2].split("`")[1]
+            if reference.line == f"- [{name}]({target}) - entry: `{entry}`":
+                return "generated:" + entry
+    return reference.context
+
+
 def _links(side, registry, paths, retired, limits):
     refs = Counter()
     # The common registry includes deleted targets so even an unresolved
@@ -291,16 +314,46 @@ def _links(side, registry, paths, retired, limits):
             folded = portable_path_key(text)
             if not any(stem in folded for stem in stems):
                 continue
-        for syntax, target in rendered_workflow_references(text):
+        for reference in rendered_workflow_references(text):
+            target = reference.target
             outcome = _classify_target(
                 source_path=path, normalized_target=target, is_image=False, registry=registry,
                 existing_assets=frozenset(), resolve_local_alias=lambda key: aliases.get(portable_path_key(key)),
             )
             if outcome.canonical_path in paths:
                 url = urlsplit(target)
-                refs[path, outcome.canonical_path, syntax, url.query, url.fragment] += 1
+                context = _reference_context(side, path, outcome.canonical_path, reference)
+                refs[path, outcome.canonical_path, reference.syntax, url.query, url.fragment, context] += 1
                 _require(len(refs) <= limits.records, "historical reference budget")
     return refs
+
+
+def _retained_origins(base, head, moves, origins):
+    """Corroborate a rename only for a unique exact document after link repair.
+
+    A missing guide could have been edited, moved or deleted. Similarity or a
+    matching label alone cannot discharge its obligations. Limit this proof to
+    siblings so that relative links retain their original resolution context.
+    """
+    retained = {path: moves.get(path, path) for path in origins if path in moves or path in head.docs}
+    missing = origins - retained.keys()
+    if not missing:
+        return retained
+    destinations = {portable_path_key(old): new for old, new in moves.items()}
+    incoming = defaultdict(list)
+    outgoing = defaultdict(list)
+    for path in head.docs.keys() - base.docs.keys() - set(moves.values()):
+        head.check_time()
+        incoming[Path(path).parent, sha256_digest(head.docs[path].encode())].append(path)
+    for path in missing:
+        base.check_time()
+        expected = _rewrite_region(base.docs[path], path, destinations, mermaid=True)
+        outgoing[Path(path).parent, sha256_digest(expected.encode())].append(path)
+    for key, previous in outgoing.items():
+        matches = incoming.get(key, [])
+        if len(previous) == len(matches) == 1:
+            retained[previous[0]] = matches[0]
+    return retained
 
 
 def _check_references(base, head, moves, limits):
@@ -311,18 +364,22 @@ def _check_references(base, head, moves, limits):
     registry, _ = _build_page_registry(list(pages.values()))
     before, after = (_links(side, registry, paths, moves, limits) for side in (base, head))
     failed = {target for _, target, *_ in after if target in moves}
-    for (origin, target, *suffix), count in before.items():
-        if target not in moves:
-            continue
-        source = moves.get(origin, origin)
-        if source not in head.docs:
-            continue
-        new = moves[target]
-        # The generated process index intentionally folds two labels into one.
-        if not (origin == "index.md" and target.startswith("flows/")):
-            count += before[origin, new, *suffix]
-        if after[source, new, *suffix] < count:
-            failed.add(target)
+    origins = {origin for origin, *_ in before}
+    retained = _retained_origins(base, head, moves, origins)
+    # References to the pre-existing canonical process also survive the
+    # consolidation. Only the two generated index entries may collapse.
+    ownership = {path: old for old, new in moves.items() for path in (old, new)}
+    for origin, target, *suffix in before:
+        old = ownership[target]
+        new = moves[old]
+        source = retained.get(origin)
+        previous = before[origin, old, *suffix]
+        existing = before[origin, new, *suffix]
+        count = previous + existing
+        if old.startswith("flows/") and suffix[-1].startswith("generated:"):
+            count = max(previous, existing)
+        if source is None or after[source, new, *suffix] < count:
+            failed.add(old)
     return failed
 
 

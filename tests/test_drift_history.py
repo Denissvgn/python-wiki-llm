@@ -158,11 +158,13 @@ def process_pages(tmp_path_factory):
     return repo
 
 
-def _generate_process_pages(repo):
-    source = "src/pkg/cli.py"
-    _write(repo, "project/src/pkg/__init__.py", "")
-    _write(repo, "project/" + source, _MAIN)
-    _write(repo, "project/pyproject.toml", _SCRIPT)
+def _generate_process_pages(repo, package="pkg"):
+    folder = "project/src"
+    for component in package.split("."):
+        folder += "/" + component
+        _write(repo, folder + "/__init__.py", "")
+    _write(repo, folder + "/cli.py", _MAIN)
+    _write(repo, "project/pyproject.toml", _SCRIPT.replace("pkg.cli", package + ".cli"))
     with pytest.MonkeyPatch.context() as legacy:
         legacy.setattr(entrypoints, "_resolve_module_file", lambda *_: None)
         api.bootstrap_wiki("project", "wiki")
@@ -177,6 +179,7 @@ def _generate_process_pages(repo):
 
 @pytest.mark.parametrize("problem", [
     None, "script", "layout", "guard", "rebind", "missing", "duplicate", "canonical", "wrong-symbol", "link",
+    "lost-canonical-reference",
 ])
 def test_script_consolidation_requires_proven_base_declaration_and_both_behavior_bodies(
     repo, process_pages, problem,
@@ -198,6 +201,8 @@ def test_script_consolidation_requires_proven_base_declaration_and_both_behavior
         old.write_text(old.read_text().replace("../modules/cli.md", "../modules/other.md"))
     if problem == "wrong-symbol":
         canonical.write_text(canonical.read_text().replace("`main`", "`other`"))
+    if problem == "lost-canonical-reference":
+        _write(repo, "wiki/guides/package.md", "# Package\n\n[Use demo](../flows/process-demo.md)\n")
     _commit(repo, "separate script records")
     _write(repo, "project/" + source, _MAIN)
     _write(repo, "project/pyproject.toml", _SCRIPT)
@@ -229,3 +234,99 @@ def test_unverified_historical_transfer_blocks_content_verification(repo, workfl
         result = verify_generated_content(pair, wiki_dir="wiki")
     assert not result.complete and not result.mapping.history.moves
     assert any(_OLD in gap for rule in result.rules for gap in rule.limitations)
+
+
+@pytest.fixture(scope="module")
+def nested_process_pages(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("nested-versions")
+    with pytest.MonkeyPatch.context() as environment:
+        environment.chdir(repo)
+        _generate_process_pages(repo, package="pkg.sub")
+    return repo
+
+
+@pytest.mark.parametrize("endpoint,mapping,expected", [
+    ("base", '"" = "src"', True),
+    ("head", '"pkg.sub" = "src/pkg/sub"', True),
+    ("base", '"" = "alternate"', False),
+    ("base", 'pkg = "alternate/pkg"', False),
+    ("base", '"pkg.sub" = "alternate/pkg/sub"', False),
+    ("head", '"pkg.sub" = "alternate/pkg/sub"', False),
+])
+def test_packaging_must_bind_the_same_process_on_both_sides(
+    repo, nested_process_pages, endpoint, mapping, expected,
+):
+    shutil.copytree(nested_process_pages / "project", repo / "project")
+    for folder in ("pkg", "pkg/sub"):
+        _write(repo, f"project/alternate/{folder}/__init__.py", "")
+    _write(repo, "project/alternate/pkg/sub/cli.py", "def main(): print(123)\n")
+    for side, version in (("base", "previous"), ("head", "wiki")):
+        script = _SCRIPT.replace("pkg.cli", "pkg.sub.cli")
+        if side == endpoint:
+            script += f"\n[tool.setuptools.package-dir]\n{mapping}\n"
+        _write(repo, "project/pyproject.toml", script)
+        shutil.copytree(nested_process_pages / version, repo / "wiki")
+        if side == "head":
+            page = repo / "wiki" / _CANONICAL
+            page.write_text(page.read_text().partition("## Behavior")[0]
+                            + f"## Behavior\n\n{_ORIGINAL}\n\n{_TRANSFERRED}\n")
+        _commit(repo, side)
+        if side == "base":
+            (repo / "wiki").rename(repo.parent / "previous")
+    proof = _proof(repo)
+    if expected:
+        assert proof.moves == {_PROCESS: _CANONICAL} and not proof.limitations
+    else:
+        assert not proof.moves and not proof.bindings and proof.limitations
+
+
+@pytest.mark.parametrize("problem", [
+    "renamed", "ambiguous-rename", "renamed-lost", "deleted", "label", "exchange", "same-label",
+    "same-block", "table", "definition", "uses", "diagram", "definition-preserved", "stale",
+])
+def test_bind_rendered_reference_to_its_document_and_use(repo, workflow_pages, problem):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    guide = "wiki/guides/start.md"
+    shutil.copytree(versions / "project", repo / "project")
+    shutil.copytree(versions / "previous", repo / "wiki")
+    external = "https://example.test/other"
+    links = "[release]({})\n\n[other]({})"
+    if problem == "same-label":
+        links = "[go]({})\n\n[go]({})"
+    if problem == "same-block":
+        links = "[go]({}) or [go]({})"
+    if problem == "table":
+        links = "| Release | Test |\n|--|--|\n| [go]({}) | [go]({}) |"
+    if problem in {"definition", "uses", "definition-preserved"}:
+        links = "[go][first]\n\n[go][second]\n\n[first]: {}\n[second]: {}"
+    if problem == "diagram":
+        links = '```mermaid\nflowchart LR\nclick Run "{}"\nclick Other "{}"\n```'
+    intro = "# Guide\n\n" + "Preserve these release instructions.\n\n" * 20
+    _write(repo, guide, intro + links.format("../" + _OLD, external) + "\n")
+    _commit(repo, "committed procedure")
+    (repo / "wiki").rename(repo.parent / "previous")
+    shutil.copytree(versions / "wiki", repo / "wiki")
+    after = links.format("../" + new, external)
+    if problem in {"same-label", "same-block", "definition", "exchange", "diagram", "table"}:
+        after = links.format(external, "../" + new)
+    if problem == "uses":
+        after = after.replace("[go][first]\n\n[go][second]", "[go][second]\n\n[go][first]")
+    if problem == "label":
+        after = after.replace("[release]", "[unrelated]")
+    if problem == "renamed-lost":
+        after = after.replace(f"[release](../{new})", "release")
+    if problem == "stale":
+        after += f"\n\n[old](../{_OLD})"
+    (repo / guide).unlink()
+    if problem != "deleted":
+        target = "wiki/guides/operator.md" if "rename" in problem else guide
+        _write(repo, target, intro + after + "\n")
+        if problem == "ambiguous-rename":
+            _write(repo, "wiki/guides/another.md", intro + after + "\n")
+    _commit(repo, "transferred workflow")
+    proof = _proof(repo)
+    if problem in {"renamed", "definition-preserved"}:
+        assert proof.moves == {_OLD: new} and not proof.limitations
+    else:
+        assert not proof.moves and proof.limitations
