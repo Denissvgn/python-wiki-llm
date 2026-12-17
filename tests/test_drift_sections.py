@@ -242,3 +242,188 @@ def test_endpoint_preserves_actual_budget_failure_and_counters(repo, dimension):
         assert result.work["read_operations"] > 0
     if dimension == "expanded_bytes":
         assert result.fallback == "skipped-expanded-limit"
+
+
+def test_resumes_only_the_exact_partition_and_reports_missing_at_the_end(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    paths = [*(f"absent_{i:03}.py" for i in range(50)), _TARGET]
+    with _pair(repo) as pair:
+        owner = read_recorded_ownership(pair.head, _WIKI)
+        assert owner
+        assert any(row["entry_point"]["source_path"] == _TARGET for row in owner.flows.values())
+        monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 50)
+        monkeypatch.setattr(drift_sections, "_owners", lambda *_: pytest.fail("reloaded owner roster"))
+        uninterrupted = _discover(pair.head, paths, recorded=owner)
+        first = _discover(pair.head, paths, recorded=owner, pause_after=1)
+        assert first.continuation and not first.evidence.complete and not first.missing
+        assert first.work["partitions"] == 1 and not first.sections
+        for stale in (
+            replace(first.continuation, offset=0),
+            replace(first.continuation, offset=51),
+            replace(first.continuation, binding="different"),
+        ):
+            rejected = _discover(pair.head, paths, continuation=stale)
+            assert not rejected.evidence.complete and not rejected.missing
+        for endpoint, selectors in (
+            (pair.base, paths), (pair.head, paths[:-1]), (replace(pair.head, sha="different"), paths),
+            (replace(pair.head, profile="another-policy"), paths),
+            (replace(pair.head, helpers={"python": "different"}), paths),
+        ):
+            rejected = _discover(endpoint, selectors, continuation=first.continuation)
+            assert not rejected.evidence.complete and not rejected.missing
+        resumed = _discover(pair.head, reversed(paths), continuation=first.continuation, page_size=1)
+        assert resumed.evidence.complete and resumed.sections == uninterrupted.sections
+        assert resumed.completion == uninterrupted.completion and resumed.completion
+        assert resumed.missing == tuple(paths[:-1])
+        assert resumed.work["partitions"] == 2
+        assert resumed.work["records_read"] == uninterrupted.work["records_read"]
+        assert resumed.work["owner_records"] > 0
+        assert resumed.work["recheck_operations"] > 0
+        replayed = _discover(pair.head, paths, continuation=first.continuation)
+        assert not replayed.evidence.complete and not replayed.missing
+
+
+def test_resume_rechecks_an_earlier_partition_before_returning_absence(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 1)
+        paths = [_TARGET, "zzz_absent.py"]
+        endpoint = replace(pair.head, root=repo)
+        first = _discover(endpoint, paths, pause_after=1)
+        assert first.continuation and not first.evidence.complete
+        target = repo / _WIKI / "entities/User.md"
+        target.write_bytes(target.read_bytes() + b"\n")
+        failed = _discover(endpoint, paths, continuation=first.continuation)
+        assert not failed.evidence.complete and not failed.missing and not failed.completion
+
+
+def test_cumulative_limits_include_earlier_partitions_and_join(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 1)
+    paths = ["absent.py", _TARGET]
+    with _pair(repo) as pair:
+        result = _discover(pair.head, paths)
+        assert result.evidence.complete and result.work["partitions"] == 2
+        for field, measured in (
+            ("total_records", "records_read"), ("total_bytes", "bytes_read"),
+            ("recheck_bytes", "recheck_bytes"), ("recheck_operations", "recheck_operations"),
+            ("total_decoded_bytes", "decoded_bytes"),
+            ("total_expanded_bytes", "expanded_bytes"), ("memory_bytes", "peak_bytes"),
+        ):
+            value = result.work[measured]
+            exact = _discover(pair.head, paths, limits=LookupLimits(**{field: value}))
+            assert exact.evidence.complete, (field, exact)
+            limited = _discover(pair.head, paths, limits=LookupLimits(**{field: value - 1}))
+            assert not limited.evidence.complete and not limited.missing and not limited.completion
+            assert limited.exhausted == field and limited.work[measured] < value
+
+
+def test_single_source_over_capture_limit_stays_unknown(repo):
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        found = _discover(pair.head)
+        assert found.evidence.complete
+        assert found.work["records_read"] > 2 * found.work["owner_records"]
+        limited = _discover(pair.head, limits=LookupLimits(records=found.work["owner_records"]))
+        assert not limited.evidence.complete and limited.exhausted == "records"
+        assert not limited.missing and not limited.completion
+
+
+@pytest.mark.parametrize("records", [9_999, 10_000, 10_001])
+def test_join_charges_the_last_observation_to_the_same_capture(tmp_path, records):
+    from llm_wiki_cli.services.drift_section_budget import SectionBudget
+    from llm_wiki_cli.services.drift_sections import _check_budget
+
+    ledger = SectionBudget(tmp_path, LookupLimits(total_records=20_000))
+    # Each window has its own 10,000-record allowance, shared by selected
+    # storage validation and recomputed observations. The third is residual.
+    for expected in (10_000, 10_000, 2):
+        allowance, _ = ledger.begin()
+        assert allowance.records == expected
+        part = {"records_read": 0}
+        if expected == 2:
+            break
+        _check_budget(part, "records_read", 5_000, allowance.records)
+        if records == 10_001:
+            with pytest.raises(drift_lookups.LookupBudgetError, match="records"):
+                _check_budget(part, "records_read", 5_001, allowance.records)
+            assert part["records_read"] == 5_000
+            return
+        _check_budget(part, "records_read", records - 5_000, allowance.records)
+        ledger.account(part)
+        if ledger.work["records_read"] == 20_000:
+            with pytest.raises(drift_lookups.LookupBudgetError, match="total_records"):
+                ledger.begin()
+            return
+    assert ledger.work["records_read"] == 19_998
+
+
+def test_partition_response_replay_mixed_generation_and_cumulative_timeout(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections, drift_section_budget
+
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    monkeypatch.setattr(drift_sections, "_PARTITION_SOURCES", 1)
+    paths = ["absent.py", _TARGET]
+    with _pair(repo) as pair:
+        owner = read_recorded_ownership(pair.head, _WIKI)
+        assert owner
+        collect = drift_lookups.collect_drift_lookups
+        for damage in ("replay", "generation", "skip"):
+            previous = []
+
+            def damaged(*args, **kwargs):
+                response = collect(*args, **kwargs)
+                if previous:
+                    if damage == "replay":
+                        return previous[0]
+                    if damage == "generation":
+                        return replace(response, snapshot=replace(response.snapshot, surface_hash="other"))
+                    return replace(response, partition="next")
+                previous.append(response)
+                return response
+
+            monkeypatch.setattr(drift_lookups, "collect_drift_lookups", damaged)
+            failed = _discover(pair.head, paths, recorded=owner)
+            assert not failed.evidence.complete and not failed.missing and not failed.completion
+
+        monkeypatch.setattr(drift_lookups, "collect_drift_lookups", collect)
+        paused = _discover(pair.head, paths, recorded=owner, pause_after=1)
+        assert paused.continuation
+        now = drift_section_budget.time.monotonic()
+        with monkeypatch.context() as m:
+            m.setattr(drift_section_budget.time, "monotonic", lambda: now + 121)
+            failed = _discover(pair.head, paths, continuation=paused.continuation)
+        assert failed.exhausted == "milliseconds" and failed.work["partitions"] == 1
+        assert not failed.evidence.complete and not failed.missing
+
+
+def test_failed_owner_attempt_is_not_repeated_with_a_fresh_allowance(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_sections
+
+    _commit(repo, "source")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        limits = LookupLimits(records=1)
+        failed = []
+        assert read_recorded_ownership(pair.head, _WIKI, limits=limits, on_failure=failed.append) is None
+        monkeypatch.setattr(drift_sections, "_owners", lambda *_: pytest.fail("retried unavailable owner read"))
+        lookup = _discover(pair.head, recorded=failed[0], limits=limits)
+        assert not lookup.evidence.complete and lookup.exhausted == "records"
+        assert lookup.work["records_denied"] > 1 and lookup.work["bytes_read"] > 0

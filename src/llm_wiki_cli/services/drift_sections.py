@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from llm_wiki_engine.canonical_json import compact_bytes
@@ -17,13 +17,14 @@ from llm_wiki_engine.knowledge_artifacts import (
 )
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME, parse_governance_ledger
 from llm_wiki_engine.knowledge_storage import (
+    LOGICAL_SCHEMA,
     MAX_EXPANDED_BYTES,
-    MAX_OBJECT_BYTES,
     ROOT_FILENAME,
     KnowledgeStorageError,
     digest,
 )
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
 from llm_wiki_engine.section_ownership import observe_page_sections
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest, SyncManifestError
@@ -35,9 +36,15 @@ from .change_selection import _safe_diff_path
 from .documentation_queries import surface_page_records
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
-from .drift_lookups import DriftLookups, LookupLimits, LookupSnapshot, Row
+from .drift_lookups import DriftLookups, LookupBudgetError, LookupLimits, LookupPartition, LookupSnapshot, Row
+from .drift_section_budget import SectionBudget
 from .drift_snapshots import DriftEndpoint
-from .sync_analysis import SyncOwnershipError, _recorded_entity_pages
+from .sync_analysis import SyncOwnershipError, _RecordedEntityPages, _recorded_entity_pages
+
+# These are planning targets. The hard reader and join limits still apply
+# to every partition, including an unusually large single source.
+_PARTITION_SOURCES = 128
+_PARTITION_PAGES = 320
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,8 @@ class SectionDiscovery:
     fallback: str | None
     work: Mapping[str, int]
     exhausted: str | None = None
+    completion: str | None = None
+    continuation: SectionContinuation | None = None
 
 
 def _wiki_root(endpoint: DriftEndpoint, wiki_dir: str) -> Path:
@@ -95,8 +104,7 @@ def _check_budget(work: dict[str, int], field: str, count: int, maximum: int) ->
 
 def _owners(
     session: StorageReadSession, limits: LookupLimits, work: dict[str, int],
-    snapshot: LookupSnapshot | None = None,
-) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], str, Mapping[str, Row]]:
+) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row]]:
     """Bind the independent owner roster to the generation paged by the lookup."""
     raw = session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
     manifest_hash = digest(raw)
@@ -105,10 +113,9 @@ def _owners(
     _check_budget(work, "expanded_bytes", expansion, limits.expanded_bytes)
     manifest = SyncManifest.from_payload(payload, object_reader=session.read)
     marker = manifest.artifact_hashes
-    if marker is None or (snapshot is not None and snapshot != LookupSnapshot(
-        marker.knowledge_index_hash, manifest_hash, marker.surface_index_hash,
-    )):
+    if marker is None:
         raise KnowledgeStorageError("manifest", "unbound lookup", code="storage-mixed-generation")
+    snapshot = LookupSnapshot(marker.knowledge_index_hash, manifest_hash, marker.surface_index_hash)
     _bound(session, ROOT_FILENAME, marker.knowledge_index_hash)
     surface = validate_surface_index_bytes(_bound(session, SURFACE_INDEX_FILENAME, marker.surface_index_hash))
     pages = surface_page_records(surface)
@@ -133,7 +140,50 @@ def _owners(
     flows = {flow["id"]: flow for flow in surface["flows"]}
     if len(flows) != len(surface["flows"]):
         raise ValueError("Ambiguous recorded flow entry point")
-    return manifest, by_path, uids, manifest_hash, flows
+    return manifest, by_path, uids, snapshot, flows
+
+
+def _identity(endpoint: DriftEndpoint) -> str:
+    # The accepted profile commits the policy SHA and digest. A local
+    # inspection without a Git endpoint cannot share its identity.
+    return digest(compact_bytes([
+        "section-owners/v1", getattr(endpoint, "sha", None), getattr(endpoint, "profile", None),
+        dict(getattr(endpoint, "helpers", {})),
+    ]))
+
+
+@dataclass(frozen=True)
+class _Owners:
+    identity: str
+    snapshot: LookupSnapshot
+    manifest: SyncManifest
+    pages: Mapping[str, Row]
+    uids: Mapping[str, str]
+    flows: Mapping[str, Row]
+    entities: _RecordedEntityPages
+    budget: SectionBudget
+
+
+def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
+    session = budget.session
+    limits, _ = budget.begin()
+    part = {"records_read": 0, "expanded_bytes": 0}
+    try:
+        with session.phase():
+            manifest, pages, uids, snapshot, flows = _owners(session, limits, part)
+    except KnowledgeStorageError as exc:
+        if exc.code != "storage-budget-exhausted":
+            raise
+        # A full read must expand these same catalog fields.
+        skipped = "skipped-expanded-limit" if exc.field == "expanded_bytes" else None
+        raise LookupBudgetError(budget.dimension(exc.field, limits), fallback=skipped) from exc
+    finally:
+        budget.account(part)
+    budget.work["owner_records"] = part["records_read"]
+    budget.work["owner_expanded_bytes"] = part["expanded_bytes"]
+    budget.recheck(owner=True)
+    return _Owners(_identity(endpoint), snapshot, manifest, freeze(pages), freeze(uids),
+                   freeze(flows), _recorded_entity_pages(manifest), budget)
 
 
 @dataclass(frozen=True)
@@ -142,6 +192,12 @@ class RecordedOwnership:
     sources: Mapping[str, str]
     manifest_hash: str
     flow_entries: Mapping[str, tuple[str, str, str]]
+    _verified: _Owners | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def flows(self) -> Mapping[str, Row]:
+        """Committed surface rows by entry ID, including unbound observations."""
+        return self._verified.flows if self._verified else {}
 
     def source_at(self, path: str) -> str | None:
         return self.sources.get(portable_path_key(path))
@@ -151,19 +207,30 @@ class RecordedOwnership:
         return {source for path in paths if (source := self.source_at(path))}
 
 
+@dataclass(frozen=True)
+class OwnerFailure:
+    """Keep the original failed charge instead of retrying an unavailable basis."""
+
+    field: str
+    code: str
+    fallback: str | None
+    work: Mapping[str, int]
+
+
 def read_recorded_ownership(
     endpoint: DriftEndpoint, wiki_dir: str, *, limits: LookupLimits = LookupLimits(),
+    on_failure: Callable[[OwnerFailure], None] | None = None,
 ) -> RecordedOwnership | None:
     """Use only the accepted base to seed empty-module retention.
 
     The caller must reconcile this hash with discovery before relying on
     those destinations. A missing hash supplies no evidence of absence.
     """
+    budget = None
     try:
-        session = StorageReadSession(_wiki_root(endpoint, wiki_dir), max_bytes=limits.bytes)
-        with session.phase():
-            manifest, pages, _, stamp, flows = _owners(session, limits, {"records_read": 0, "expanded_bytes": 0})
-        session.recheck()
+        budget = SectionBudget(_wiki_root(endpoint, wiki_dir), limits)
+        verified = _load_owners(endpoint, budget)
+        manifest, pages = verified.manifest, verified.pages
         retained = set()
         sources = {portable_path_key(path): page["source_path"] for path, page in pages.items()
                    if page["kind"] in ("flows", "workflows") and page["source_path"]}
@@ -172,18 +239,24 @@ def read_recorded_ownership(
             if page["source_path"] != owner.source_path and not (
                 path in manifest.tombstones and page["source_path"] is None
             ):
-                return None
+                raise ValueError("Inconsistent page ownership")
             sources[portable_path_key(path)] = owner.source_path
             if owner.scope == "module":
                 retained.add(owner.source_path)
         entries = {}
         for path, page in pages.items():
-            if page["kind"] == "flows" and (flow := flows.get(page["id"])):
+            if page["kind"] == "flows" and (flow := verified.flows.get(page["id"])):
                 entry = flow["entry_point"]
                 if entry["source_path"] and entry["symbol"]:
                     entries[path] = (entry["source_path"], entry["symbol"], flow["category"])
-        return RecordedOwnership(frozenset(retained), freeze(sources), stamp, freeze(entries))
-    except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
+        return RecordedOwnership(frozenset(retained), freeze(sources), verified.snapshot.manifest_hash,
+                                 freeze(entries), verified)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as exc:
+        if on_failure:
+            on_failure(OwnerFailure(
+                getattr(exc, "field", "owners"), getattr(exc, "code", "storage-invalid"),
+                getattr(exc, "fallback", None), freeze(budget.work) if budget else {},
+            ))
         return None
 
 
@@ -216,9 +289,9 @@ def _consistent_owner(
 
 def _join(
     session: StorageReadSession, result: DriftLookups, selected: set[str],
-    limits: LookupLimits, work: dict[str, int],
+    limits: LookupLimits, work: dict[str, int], owners: _Owners,
 ) -> tuple[list[ObservedSection], list[str]]:
-    manifest, pages, uids, _, _ = _owners(session, limits, work, result.snapshot)
+    manifest, pages, uids = owners.manifest, owners.pages, owners.uids
     records = result.records
     mappings = manifest.page_source_mappings
     retained = manifest.tombstones
@@ -248,7 +321,6 @@ def _join(
             raise ValueError("Unknown section owner")
         sections[row["page_locator"]].append(row)
 
-    entity_pages = _recorded_entity_pages(manifest)
     found: list[ObservedSection] = []
     issues: list[str] = []
     if retained.keys() - mappings.keys():
@@ -267,7 +339,7 @@ def _join(
         if mapping is not None and path not in retained:
             if mapping.entity_name is not None and mapping.occurrence is not None:
                 try:
-                    recorded = entity_pages.resolve((source, mapping.entity_name, mapping.occurrence))
+                    recorded = owners.entities.resolve((source, mapping.entity_name, mapping.occurrence))
                 except SyncOwnershipError:
                     recorded = None
             else:
@@ -277,9 +349,10 @@ def _join(
                 continue
         # A committed page hash alone does not establish that its persisted
         # section list is exhaustive. Recompute the coordinates on these bytes.
-        markdown = decode_markdown_bytes(session.read(path, MAX_OBJECT_BYTES))
+        markdown = decode_markdown_bytes(session.observations[path].content)
         observed = observe_page_sections(markdown, locator, kind).sections
         _check_budget(work, "records_read", len(observed), limits.records)
+        work["join_records"] = work.get("join_records", 0) + len(observed)
         actual = [{**item.to_payload(), "canonical_path": path} for item in observed]
         captured = sorted(sections[locator], key=lambda row: row["ordinal"])
         if not actual or compact_bytes(actual) != compact_bytes(captured):
@@ -293,75 +366,215 @@ def _join(
     return found, issues
 
 
+@dataclass(frozen=True)
+class SectionContinuation:
+    """Single-use, in-process cursor. Never accept serialized state as evidence."""
+
+    binding: str
+    offset: int
+    _run: _SectionRun = field(repr=False)
+
+
+def _binding(
+    endpoint: DriftEndpoint, paths: tuple[str, ...], wiki: Path, scope: str, rule: str,
+    limits: LookupLimits, owners: _Owners,
+) -> str:
+    if (owners.identity != _identity(endpoint) or owners.budget.session.root != wiki
+            or owners.budget.limits != limits):
+        raise KnowledgeStorageError("owners", "different lookup basis", code="storage-mixed-generation")
+    return digest(compact_bytes([
+        "section-join/v1", owners.identity, vars(owners.snapshot), scope, rule, paths,
+        vars(limits), _PARTITION_SOURCES, _PARTITION_PAGES,
+    ]))
+
+
+def _partition_ends(paths: tuple[str, ...], owners: _Owners, flat: bool) -> tuple[int, ...]:
+    """Partition ordered selectors before loading any source relationships."""
+    if flat:
+        return (len(paths),)
+    counts = Counter(page["source_path"] for page in owners.pages.values())
+    counts.update(owner.source_path for path, owner in owners.manifest.page_source_mappings.items()
+                  if owners.pages[path]["source_path"] is None)
+    ends = []
+    start = pages = 0
+    for i, path in enumerate(paths):
+        if i > start and (i - start >= _PARTITION_SOURCES or pages + counts[path] > _PARTITION_PAGES):
+            ends.append(i)
+            start, pages = i, 0
+        pages += counts[path]
+    return (*ends, len(paths))
+
+
+class _SectionRun:
+    """Advance the source selector cursor only after its whole join succeeds."""
+
+    def __init__(
+        self, owners: _Owners, budget: SectionBudget, paths: tuple[str, ...], binding: str,
+    ):
+        self.owners = owners
+        self.budget = budget
+        self.paths = paths
+        self.binding = self.chain = binding
+        root = budget.session.observations[ROOT_FILENAME].content
+        self.flat = _decode_json_object(root, "root").get("schema_version") == LOGICAL_SCHEMA
+        self.ends = _partition_ends(paths, owners, self.flat)
+        self.offset = 0
+        self.found: list[ObservedSection] = []
+        self.issues: list[str] = []
+        self.fallback: str | None = None
+        self.pending: SectionContinuation | None = None
+
+    def advance(self, rule: str, request: Collector, page_size: int) -> None:
+        budget = self.budget
+        number = budget.work["partitions"]
+        end = self.ends[number]
+        if (self.ends[number - 1] if number else 0) != self.offset or not self.offset < end <= len(self.paths):
+            raise ValueError("Invalid source partition")
+        selectors = self.paths[self.offset:end]
+        key = digest(compact_bytes([self.chain, number, self.offset, end, selectors]))
+        limits, decoded = budget.begin(flat=self.flat)
+        partition = LookupPartition(key, budget.session, self.owners.snapshot,
+                                    tuple(self.owners.pages.values()), decoded)
+        part: dict[str, int] = {}
+        try:
+            result = drift_lookups.collect_drift_lookups(
+                budget.session.root, selectors, rule=rule, request=request, scope=request.source,
+                page_size=page_size, limits=limits, partition=partition,
+            )
+            if (not isinstance(result, DriftLookups) or result.snapshot != self.owners.snapshot
+                    or result.partition != key):
+                raise ValueError("Missing or stale partition")
+            part = dict(result.work)
+            self.fallback = result.fallback
+            count = sum(len(rows) for rows in result.records.values())
+            if (part["result_records"] != count or count > limits.records
+                    or result.evidence != request.row(rule, observed=count, emitted=count)):
+                raise ValueError("Incomplete lookup response")
+            selected = set(selectors)
+            found, issues = _join(budget.session, result, selected, limits, part, self.owners)
+            mapped = {item.source for item in found}
+            rows = result.records["paths"]
+            if (len(rows) != len(selectors) or {row["path"] for row in rows} != selected
+                    or any(row["mapped"] is not (row["path"] in mapped) for row in rows)):
+                issues.append("Incomplete source mapping")
+            joined = compact_bytes([vars(item) for item in found])
+            if len(joined) > budget.window:
+                raise LookupBudgetError("memory_bytes")
+            self.chain = digest(compact_bytes([key, count, digest(joined), sorted(mapped)]))
+            self.found.extend(found)
+            self.issues.extend(issues)
+            budget.work["joined_bytes"] += len(joined)
+            budget.work["partitions"] += 1
+            self.offset = end
+        except LookupBudgetError as exc:
+            if not part:
+                part = dict(exc.work)
+                self.fallback = exc.fallback
+            raise LookupBudgetError(budget.dimension(exc.field, limits)) from exc
+        finally:
+            budget.account(part)
+
+    def finish(self, rule: str, request: Collector) -> SectionDiscovery:
+        work = self.budget.work
+        if (self.offset != len(self.paths) or work["partitions"] != len(self.ends)
+                or len({s.locator for s in self.found}) != len(self.found)):
+            raise ValueError("Incomplete or overlapping section partitions")
+        self.budget.recheck()
+        session = self.budget.session
+        marker = session.root / ADOPTION_FILENAME
+        if ADOPTION_FILENAME not in session.observations and (marker.exists() or marker.is_symlink()):
+            raise KnowledgeStorageError("maintenance", "marker appeared during lookup", code="storage-mutation")
+        mapped = {item.source for item in self.found}
+        missing = () if self.issues else tuple(path for path in self.paths if path not in mapped)
+        count = work["result_records"]
+        row = request.row(
+            rule, observed=None, emitted=len(self.found), reason=self.issues[0],
+            recovery="Verify source ownership and regenerate the section index",
+        ) if self.issues else request.row(rule, observed=count, emitted=count)
+        facts = RuleFacts(rule, "v1", (request,), (row,), limitations=tuple(self.issues))
+        stamp = digest(compact_bytes([self.binding, self.chain, self.offset, missing])) if not self.issues else None
+        self.budget.check_time()
+        return SectionDiscovery(tuple(self.found), missing, facts, self.owners.snapshot, self.fallback,
+                                freeze(work), completion=stamp)
+
+
 def discover_sections(
     endpoint: DriftEndpoint, paths: Iterable[str], *, wiki_dir: str, scope: str,
     rule: str = "section-lookup", page_size: int = 100, limits: LookupLimits = LookupLimits(),
+    recorded: RecordedOwnership | OwnerFailure | None = None, pause_after: int | None = None,
+    continuation: SectionContinuation | None = None,
 ) -> SectionDiscovery:
-    """Read only the endpoint's repository-relative wiki. Selectors are source-relative."""
-    request = Collector("lookup", scope, limits.records, limits.records)
+    """Read only the endpoint's repository-relative wiki. Selectors are source-relative.
+
+    A caller may yield between source partitions, within the lifetime of the
+    open endpoint. Delivery page size never changes partition ownership.
+    """
+    request = Collector("lookup", scope, limits.total_records, limits.total_records)
+    run = None
     work: dict[str, int] = {}
     fallback = exhausted = None
     try:
         if isinstance(paths, (str, bytes, Mapping)):
             raise ValueError("Expected source path collection")
+        if pause_after is not None and (type(pause_after) is not int or pause_after < 1):
+            raise ValueError("Expected a positive number of partitions")
         selected: set[str] = set()
         for index, path in enumerate(paths, 1):
             if index * 2 > limits.selectors:
-                raise drift_lookups.LookupBudgetError("selectors")
+                raise LookupBudgetError("selectors")
             selected.add(_safe_diff_path(path))
-        if not selected:
+        if not selected and continuation is None:
             request = Collector("lookup", scope, applicable=False)
             row = request.row(rule, observed=0, emitted=0, reason="No affected source paths")
             return SectionDiscovery((), (), RuleFacts(rule, "v1", (request,), (row,)), None, None, {})
+        ordered = tuple(sorted(selected))
+        if isinstance(recorded, OwnerFailure):
+            work = dict(recorded.work)
+            if recorded.code == "storage-budget-exhausted":
+                raise LookupBudgetError(recorded.field, work, recorded.fallback)
+            raise KnowledgeStorageError(recorded.field, "ownership read failed", code=recorded.code)
         wiki = _wiki_root(endpoint, wiki_dir)
-        result = drift_lookups.collect_drift_lookups(
-            wiki, selected, rule=rule, request=request, scope=scope, page_size=page_size, limits=limits,
-        )
-        if not isinstance(result, DriftLookups) or not isinstance(result.snapshot, LookupSnapshot):
-            raise ValueError("Missing lookup response")
-        work = dict(result.work)
-        fallback = result.fallback
-        count = sum(len(rows) for rows in result.records.values())
-        if (work["result_records"] != count or count > limits.records
-                or result.evidence != request.row(rule, observed=count, emitted=count)):
-            raise ValueError("Incomplete lookup response")
-        if work["bytes_read"] >= limits.bytes:
-            raise KnowledgeStorageError("bytes", "no remaining budget", code="storage-budget-exhausted")
-        session = StorageReadSession(wiki, max_bytes=limits.bytes - work["bytes_read"])
-        try:
-            with session.phase():
-                found, issues = _join(session, result, selected, limits, work)
-            before, reads = session.bytes_read, session.reads
-            try:
-                session.recheck()
-            finally:
-                work["recheck_bytes"] += session.bytes_read - before
-                work["recheck_operations"] += session.reads - reads
-        finally:
-            work["bytes_read"] += session.bytes_read
-            work["read_operations"] += session.reads
-            work["recheck_bytes_required"] += session.recheck_work()["bytes"]
-        mapped = {item.source for item in found}
-        rows = result.records["paths"]
-        if (len(rows) != len(selected) or {row["path"] for row in rows} != selected
-                or any(row["mapped"] is not (row["path"] in mapped) for row in rows)):
-            issues.append("Incomplete source mapping")
-        row = request.row(
-            rule, observed=None, emitted=len(found), reason=issues[0],
-            recovery="Verify source ownership and regenerate the section index",
-        ) if issues else dict(result.evidence)
-        facts = RuleFacts(rule, "v1", (request,), (row,), limitations=tuple(issues))
-        missing = () if issues else tuple(sorted(selected - mapped))
-        return SectionDiscovery(tuple(found), missing, facts, result.snapshot, result.fallback, freeze(work))
+        if continuation is not None:
+            pending = continuation._run
+            if (continuation is not pending.pending or recorded is not None
+                    or continuation.binding != pending.chain or continuation.offset != pending.offset
+                    or pending.binding != _binding(endpoint, ordered, wiki, scope, rule, limits, pending.owners)):
+                raise ValueError("Stale section continuation")
+            pending.pending = None
+            run = pending
+        else:
+            if recorded is None:
+                budget = SectionBudget(wiki, limits)
+                work = budget.work
+                owners = _load_owners(endpoint, budget)
+            else:
+                verified = recorded._verified
+                if verified is None or verified.snapshot.manifest_hash != recorded.manifest_hash:
+                    raise ValueError("Unbound owner roster")
+                owners = verified
+                budget = owners.budget.fork()
+            binding = _binding(endpoint, ordered, wiki, scope, rule, limits, owners)
+            run = _SectionRun(owners, budget, ordered, binding)
+        work = run.budget.work
+        initial = work["partitions"]
+        while run.offset < len(ordered):
+            if work["partitions"] - initial == pause_after:
+                run.pending = SectionContinuation(run.chain, run.offset, run)
+                row = request.exhausted(rule, emitted=0, continuation=run.chain)
+                facts = RuleFacts(rule, "v1", (request,), (row,), limitations=("Section lookup interrupted",))
+                return SectionDiscovery((), (), facts, None, run.fallback, freeze(work), continuation=run.pending)
+            run.advance(rule, request, page_size)
+        return run.finish(rule, request)
     except (KnowledgeStorageError, KnowledgeArtifactError, SyncManifestError) as exc:
         if exc.code == "storage-budget-exhausted":
-            if isinstance(exc, drift_lookups.LookupBudgetError) and not work:
-                work = dict(exc.work)
-                fallback = exc.fallback
-            exc = drift_lookups.LookupBudgetError(exc.field, work, fallback)
-            exhausted = exc.field
-        gap = dict(drift_lookups.lookup_gap(rule, request, exc))
-    except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
+            fallback = run.fallback if run else getattr(exc, "fallback", None)
+            error = LookupBudgetError(exc.field, work, fallback)
+            work = dict(error.work)
+            exhausted = error.field
+            gap = dict(drift_lookups.lookup_gap(rule, request, error))
+        else:
+            gap = dict(drift_lookups.lookup_gap(rule, request, exc))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError, IndexError):
         gap = request.unavailable(rule, "Invalid section lookup", "Verify the endpoint wiki and its source mappings")
     facts = RuleFacts(rule, "v1", (request,), (gap,), limitations=(gap["reason"],))
     return SectionDiscovery((), (), facts, None, fallback, freeze(work), exhausted)

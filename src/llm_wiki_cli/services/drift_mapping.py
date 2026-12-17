@@ -26,7 +26,7 @@ from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page
 from .drift_python import PythonExport, compare_python
 from .drift_reachability import GraphLimits
 from .drift_sections import (
-    ObservedSection, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
+    ObservedSection, OwnerFailure, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
 )
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
 from .drift_views import ViewDiscovery, ViewPage, discover_views, paired_workflow_rosters
@@ -210,7 +210,15 @@ def map_affected_sections(
     )
     api = compare_openapi(snapshots)
     facts = (python, dependencies, api)
-    prior = read_recorded_ownership(snapshots.base, wiki_dir, limits=lookup_limits)
+    failures: dict[str, OwnerFailure] = {}
+
+    def read_owners(scope: str, endpoint: DriftEndpoint) -> RecordedOwnership | None:
+        def remember(failure: OwnerFailure) -> None:
+            failures[scope] = failure
+
+        return read_recorded_ownership(endpoint, wiki_dir, limits=lookup_limits, on_failure=remember)
+
+    prior = read_owners("base", snapshots.base)
     owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
     seeds = set(owners.changed_paths)
     if changed_pages:
@@ -245,7 +253,7 @@ def map_affected_sections(
                           != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
-    current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
+    current = read_owners("head", snapshots.head) if inspect_wiki else None
     rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
 
     def views_for(
@@ -275,6 +283,7 @@ def map_affected_sections(
         lookup = discover_sections(
             endpoint, sorted(selectors), wiki_dir=wiki_dir, scope=scope, rule="section-" + scope,
             page_size=page_size, limits=lookup_limits,
+            recorded=(prior if scope == "base" else current) or failures.get(scope),
         )
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
                                lookup, views)

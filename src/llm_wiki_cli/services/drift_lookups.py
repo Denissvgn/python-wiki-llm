@@ -106,16 +106,29 @@ def _invalid_page(message: str) -> KnowledgeStorageError:
 
 @dataclass(frozen=True)
 class LookupLimits:
-    """Maximum cumulative work for a lookup and its single possible fallback."""
+    """Bounds for one capture and, separately, a complete source/section join.
+
+    Selectors and result pages never renew. A partition can spend only the
+    lesser of the capture allowance and the remaining endpoint allowance.
+    """
 
     bytes: int = _MAX_BYTES
     expanded_bytes: int = _MAX_BYTES
     records: int = _MAX_RECORDS
     selectors: int = _MAX_SELECTORS
     pages: int = _MAX_PAGES
+    total_records: int = 100_000
+    total_bytes: int = 512 << 20
+    total_decoded_bytes: int = 512 << 20
+    total_expanded_bytes: int = 256 << 20
+    recheck_bytes: int = 128 << 20
+    recheck_operations: int = 100_000
+    memory_bytes: int = 256 << 20
+    milliseconds: int = 120_000
+    partitions: int = 128
 
     def __post_init__(self) -> None:
-        for field in ("bytes", "expanded_bytes", "records", "selectors", "pages"):
+        for field in vars(self):
             value = getattr(self, field)
             if type(value) is not int or not 1 <= value <= getattr(LookupLimits, field):
                 raise ValueError(f"Invalid lookup {field} limit")
@@ -126,6 +139,17 @@ class LookupSnapshot:
     root_hash: str
     manifest_hash: str
     surface_hash: str
+
+
+@dataclass(frozen=True)
+class LookupPartition:
+    """A bounded selection inside one still-provisional section read."""
+
+    key: str
+    session: StorageReadSession
+    snapshot: LookupSnapshot
+    pages: Sequence[Row]
+    decoded_bytes: int
 
 
 @dataclass(frozen=True)
@@ -144,6 +168,7 @@ class DriftLookups:
     evidence: Row
     work: Mapping[str, int]
     fallback: str | None
+    partition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -167,10 +192,13 @@ class ImpactLookup:
 
 
 class _Capture:
-    def __init__(self, wiki_root: Path, limits: LookupLimits):
-        self.session = StorageReadSession(
+    def __init__(self, wiki_root: Path, limits: LookupLimits, partition: LookupPartition | None = None):
+        self.partition = partition
+        self.session = partition.session if partition else StorageReadSession(
             wiki_root, max_bytes=limits.bytes, coalesce_rechecks=True
         )
+        self.start_bytes, self.start_reads = self.session.bytes_read, self.session.reads
+        self.decode_limit = min(limits.bytes, partition.decoded_bytes) if partition else limits.bytes
         self.limits = limits
         self.records = self.selectors = self.expanded = self.decoded = 0
         self.last: knowledge_storage_access.ScopedKnowledgeRead | None = None
@@ -198,7 +226,7 @@ class _Capture:
             self.selectors += len(batch)
             max_records = self.limits.records - self.records
             expansion = self.limits.expanded_bytes - self.expanded
-            decoded = self.limits.bytes - self.decoded
+            decoded = self.decode_limit - self.decoded
             if decoded <= 0:
                 raise _budget("decoded bytes")
             if max_records <= 0 or expansion <= 0:
@@ -254,12 +282,12 @@ class _Capture:
                 )
 
     def lookup(
-        self, paths: Sequence[str], surface: Row, *, include_sections: bool
+        self, paths: Sequence[str], page_rows: Sequence[Row], *, include_sections: bool
     ) -> dict[str, Iterable[Row]]:
         path_set = set(paths)
         pages = [
             page
-            for page in surface_page_records(surface)
+            for page in page_rows
             if page["source_path"] in path_set
         ]
         concepts: dict[str, Row] = {}
@@ -358,7 +386,7 @@ class _Capture:
         self, root: bytes, surface: bytes, manifest_bytes: bytes, schema: Any
     ) -> tuple[ValidatedKnowledgeArtifacts, SyncManifest]:
         remaining_expansion = self.limits.expanded_bytes - self.expanded
-        remaining_decoded = self.limits.bytes - self.decoded
+        remaining_decoded = self.decode_limit - self.decoded
         if remaining_expansion <= 0 or len(root) > remaining_decoded:
             raise _budget(
                 "expanded bytes" if remaining_expansion <= 0 else "decoded bytes"
@@ -472,6 +500,10 @@ class _Capture:
         return artifacts, manifest
 
     def finish(self) -> None:
+        if self.partition:
+            # The join checks all observations together, including pages from
+            # earlier partitions, before it exposes any negative result.
+            return
         start = self.session.bytes_read
         reads = self.session.reads
         try:
@@ -489,8 +521,8 @@ class _Capture:
 
     def work(self) -> dict[str, int]:
         return {
-            "bytes_read": self.session.bytes_read,
-            "read_operations": self.session.reads,
+            "bytes_read": self.session.bytes_read - self.start_bytes,
+            "read_operations": self.session.reads - self.start_reads,
             "expanded_bytes": self.expanded,
             "decoded_bytes": self.decoded,
             "records_read": self.records,
@@ -606,11 +638,12 @@ def capture_impact_lookup(
     limits: LookupLimits = LookupLimits(),
     include_sections: bool = False,
     compact_fallback: bool = False,
+    partition: LookupPartition | None = None,
 ) -> ImpactLookup:
     """Read the source selectors and all attributed rows on one committed basis."""
     if len(paths) * 2 > limits.selectors:
         raise _budget("selectors")
-    capture = _Capture(wiki_root, limits)
+    capture = _Capture(wiki_root, limits, partition)
     try:
         return _capture_impact(capture, paths, include_sections, compact_fallback)
     except (KnowledgeStorageError, KnowledgeArtifactError, SyncManifestError) as exc:
@@ -624,15 +657,23 @@ def capture_impact_lookup(
 def _capture_impact(
     capture: _Capture, paths: Sequence[str], include_sections: bool, compact_fallback: bool,
 ) -> ImpactLookup:
-    with capture.session.phase():
-        root = capture.session.read(ROOT_FILENAME, MAX_EXPANDED_BYTES)
-        manifest = capture.session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
-        surface = capture.session.read(SURFACE_INDEX_FILENAME, MAX_EXPANDED_BYTES)
-    binding = LookupSnapshot(digest(root), digest(manifest), digest(surface))
+    if capture.partition:
+        inputs = capture.session.observations
+        root = inputs[ROOT_FILENAME].content
+        manifest = inputs[MANIFEST_FILENAME].content
+        surface = inputs[SURFACE_INDEX_FILENAME].content
+        binding = capture.partition.snapshot
+        pages = capture.partition.pages
+    else:
+        with capture.session.phase():
+            root = capture.session.read(ROOT_FILENAME, MAX_EXPANDED_BYTES)
+            manifest = capture.session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
+            surface = capture.session.read(SURFACE_INDEX_FILENAME, MAX_EXPANDED_BYTES)
+        binding = LookupSnapshot(digest(root), digest(manifest), digest(surface))
+        pages = surface_page_records(validate_surface_index_bytes(surface))
+        capture.charge_records(len(pages))
     capture.root_hash = binding.root_hash
     schema = _decode_json_object(root, "root").get("schema_version")
-    surface_payload = validate_surface_index_bytes(surface)
-    capture.charge_records(len(surface_payload["pages"]))
     try:
         if schema == LOGICAL_SCHEMA:
             raise KnowledgeStorageError(
@@ -640,7 +681,7 @@ def _capture_impact(
                 "full lookup required for flat storage",
                 code="flat-native-adoption-required",
             )
-        rows = capture.lookup(paths, surface_payload, include_sections=include_sections)
+        rows = capture.lookup(paths, pages, include_sections=include_sections)
         marker = None if capture.last is None else capture.last.manifest.artifact_hashes
         if marker is None or marker.surface_index_hash != binding.surface_hash:
             raise KnowledgeStorageError(
@@ -664,6 +705,8 @@ def _capture_impact(
         ):
             raise
         capture.fallback = capture.fallback_blocker(root, schema, exc.field)
+        if capture.partition and schema != LOGICAL_SCHEMA and not capture.fallback:
+            capture.fallback = "skipped-partition-retry"
         if capture.fallback:
             raise
         capture.fallback = exc.code
@@ -812,6 +855,7 @@ def collect_drift_lookups(
     scope: str,
     page_size: int = 100,
     limits: LookupLimits = LookupLimits(),
+    partition: LookupPartition | None = None,
 ) -> DriftLookups:
     """Collect required path and section evidence for the entire supplied scope."""
     if request.source != scope or request.origin != "lookup" or not request.applicable:
@@ -825,7 +869,7 @@ def collect_drift_lookups(
         normalized.add(_portable_supplied_path(path))
     selected = tuple(sorted(normalized))
     capture = capture_impact_lookup(
-        wiki_root, selected, limits=limits, include_sections=True, compact_fallback=True
+        wiki_root, selected, limits=limits, include_sections=True, compact_fallback=True, partition=partition
     )
     progress = dict(capture.work)
     try:
@@ -857,6 +901,7 @@ def collect_drift_lookups(
         evidence,
         {**capture.work, **page_work},
         capture.fallback,
+        partition.key if partition else None,
     )
 
 
