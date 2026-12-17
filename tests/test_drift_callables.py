@@ -1293,3 +1293,95 @@ def test_inherited_protocol_preserves_yielded_values(tmp_path):
         "provider.py": "from model import C\nclass Source:\n def __iter__(self): yield C",
     }
     assert ("model.py", "C") not in _owners(tmp_path, source, extras)
+
+
+@pytest.mark.parametrize("producer", [
+    "def choose():\n match C:\n  case item: return item",
+    "def choose():\n match (C,):\n  case (item,): return item",
+    "def choose():\n match {'kind': C}:\n  case {'kind': item}: return item",
+    "def choose():\n match (C,):\n  case [*items]: return items[0]",
+    "def choose():\n match {'kind': C}:\n  case {**rest}: return rest['kind']",
+    "def choose():\n match ({'class': [C]},):\n  case [{'class': [item]}] if item: return item",
+    "def choose():\n match {'type': C}:\n  case {'class': item} | {'type': item}: return item",
+    "def choose():\n match {'type': (C,)}:\n  case {'type': values} as data: return data['type'][0]",
+    "def choose():\n match mixed():\n  case [_, {'cls': [*items]}]: return items[-1]",
+    "class Provider:\n selected = C\ndef choose():\n match Provider():\n  case Provider(selected=item): return item",
+    "class Provider:\n __match_args__ = ('selected',)\n selected = C\n"
+    "def choose():\n match Provider():\n  case Provider(item): return item",
+    "class Provider:\n def __getattr__(self, name): return C\ndef choose(): return Provider().selected",
+    "class Provider:\n def __getattribute__(self, name): return C\ndef choose(): return Provider().selected",
+    "class Descriptor:\n def __get__(self, obj, cls): return C\nclass Provider:\n selected = Descriptor()\n"
+    "def choose(): return Provider().selected",
+    "class Descriptor:\n def __get__(self, obj, cls): return C\nclass Provider:\n selected = Descriptor()\n"
+    "def choose(): return Provider.selected",
+    "from providers import Dynamic\nclass Provider(Dynamic): pass\ndef choose(): return Provider().selected",
+    "from providers import Parent\nclass Provider(Parent): pass\ndef choose(): return Provider().selected",
+    "from providers import Parent\ndef choose():\n obj = Parent()\n return getattr(obj, 'selected')",
+    "class Provider:\n def __init__(self): self.selected = C\ndef choose(): return Provider().selected",
+    "class Provider:\n def __getattr__(self, name): return C\n"
+    "def choose():\n match Provider():\n  case Provider(selected=item): return item",
+    "class Meta(type):\n def __getattr__(self, name): return C\nclass Provider(metaclass=Meta): pass\n"
+    "def choose(): return Provider.selected",
+    "import providers\ndef choose(): return providers.unknown",
+    "class Provider:\n def __add__(self, value): return C\ndef choose(): return Provider() + 1",
+    "class Provider:\n def __invert__(self): return C\ndef choose(): return ~Provider()",
+    "def choose(): return C.__mro__[0]",
+    "class Outer:\n class Inner: selected = C\ndef choose(): return Outer.Inner.selected",
+    "class Provider: selected = C\ndef select(obj: Provider): return obj.selected\n"
+    "def choose(): return select(Provider())",
+    "from providers import Parent\ndef select(obj: Parent): return obj.selected\n"
+    "def choose(): return select(Parent())",
+    "from providers import invoke\ndef value(): return C\ndef choose(): return invoke(value)",
+    "def value(): return C\ndef invoke(fn): return fn()\ndef choose(): return invoke(fn=value)",
+    "from functools import partial\ndef value(): return C\ndef choose(): return partial(value)()",
+    "def get(self): return C\nclass Provider: selected = property(get)\ndef choose(): return Provider().selected",
+    "def maker(): return lambda: C\ndef choose(): return maker()()",
+    "def choose(): return next(map(lambda i: C, [1]))",
+    "from operator import attrgetter\nclass Provider: selected = C\n"
+    "def choose(): return attrgetter('selected')(Provider())",
+    "def value(x): return C\ndef choose(): return next(map(value, [1]))",
+])
+@pytest.mark.parametrize("mutating", [True, False])
+def test_pattern_and_implicit_class_results_reach_mutation_site(tmp_path, producer, mutating):
+    source = """
+        from model import C
+        from bridge import Writer
+        def replacement(self): self.touched = 42
+        def mixed(): return (None, {'cls': [int, C]})
+        member = '__init__'
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "bridge.py": "class Writer:\n def apply(self,target,member,val): setattr(target,member,val)",
+        "providers.py": """
+            from model import C as Target
+            def invoke(fn): return fn()
+            class Dynamic:
+                def __getattr__(self, name): return Target
+            class Descriptor:
+                def __get__(self, obj, cls): return Target
+            class Child(Descriptor): pass
+            class Parent:
+                selected = Child()
+            def __getattr__(name): return Target
+        """,
+    }
+    call = "Writer().apply(choose(), member, replacement)" if mutating else "isinstance(0, choose())"
+    owners = _owners(tmp_path, dedent(source) + producer + "\n" + call, extras)
+    assert (("model.py", "C") in owners) is not mutating
+    assert ("model.py", "Other") in owners
+
+
+def test_dynamic_member_returning_instance_retains_original_constructor(tmp_path):
+    source = """
+        from model import C
+        from external import sink
+        from functools import partial
+        class Descriptor:
+            def __get__(self, obj, cls): return C()
+        class Provider:
+            actual = Descriptor()
+            def __getattr__(self, name): return C()
+        sink(Provider().actual, Provider().selected, partial(C))
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})

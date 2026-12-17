@@ -78,7 +78,9 @@ def _reference(expr):
 _RESULT = "()"  # Not a legal Python identifier.
 _PRODUCERS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _ITERATION = {"builtins.next", "builtins.iter", "builtins.anext", "builtins.aiter"}
-_PROTOCOLS = {"__iter__", "__next__", "__getitem__", "__aiter__", "__anext__", "__await__", "__enter__", "__aenter__"}
+_IMPLICIT = "<implicit>"
+_ACCESS = "<attribute>"
+_ATTRIBUTE_HOOKS = {"__getattr__", "__getattribute__"}
 
 
 def _arguments(expr):
@@ -103,6 +105,7 @@ class _ValueScope(set[str]):
     def __init__(self, tree):
         super().__init__()
         self.locals = {}
+        self.deferred = defaultdict(set)
         # Outer expressions are visited before inner ones. Nested bindings
         # replace only their own uses, never the outer iterable expression.
         for expr in ast.walk(tree):
@@ -127,6 +130,10 @@ class _ValueScope(set[str]):
                     self.locals[node] = bound[node.id]
 
 
+def _lambda_name(node):
+    return f"<lambda {node.lineno},{node.col_offset}>"
+
+
 def _values(expr, module, shadow):
     """Possible class-bearing value paths, including inputs to opaque operations.
 
@@ -144,6 +151,9 @@ def _values(expr, module, shadow):
     if isinstance(expr, ast.DictComp):
         yield from _values(expr.key, module, shadow)
         yield from _values(expr.value, module, shadow)
+        return
+    if isinstance(expr, ast.Lambda):
+        yield (_lambda_name(expr),)
         return
     if isinstance(expr, ast.Name):
         yield (shadow.locals.get(expr, expr.id),)
@@ -192,17 +202,29 @@ def _values(expr, module, shadow):
             for default in expr.args[2:]:
                 yield from _values(default, module, shadow)
             return
-        if isinstance(expr.func, ast.Lambda):
-            yield from _produced_values(expr.func, module, shadow)
-        else:
-            for ref in _values(expr.func, module, shadow):
-                yield (*ref, _RESULT)
+        for ref in _values(expr.func, module, shadow):
+            yield (*ref, _RESULT)
+        if target == "functools.partial" and expr.args:
+            # A bound constructor remains a callable, not the class itself.
+            key = f"<partial {expr.lineno},{expr.col_offset}>"
+            for ref in _values(expr.args[0], module, shadow):
+                shadow.deferred[key, _RESULT].add((*ref, _RESULT))
+            yield (key,)
+        if target in {"builtins.classmethod", "builtins.staticmethod"} and expr.args:
+            yield from _values(expr.args[0], module, shadow)
+        if not isinstance(expr.func, (ast.Name, ast.Attribute, ast.Lambda)):
+            # An opaque selection may return a member of its input, even
+            # when no visible attribute syntax names it at the call site.
+            for arg in (*expr.args, *(kw.value for kw in expr.keywords)):
+                for ref in _values(arg, module, shadow):
+                    yield (*ref, "*")
         # Ordinary arguments already have their own escape check at this
         # call. Also follow inputs to calls exempted from that check.
         if target in _ITERATION or target in {"builtins.tuple", "builtins.vars"}:
             for arg in expr.args:
                 yield from _values(arg, module, shadow)
-        if target == "builtins.iter" and len(expr.args) == 2:
+        if ((target == "builtins.iter" and len(expr.args) == 2)
+                or (target in {"builtins.map", "builtins.property"} and expr.args)):
             for ref in _values(expr.args[0], module, shadow):
                 yield (*ref, _RESULT)
         return
@@ -255,6 +277,74 @@ def _unpacked(target):
         yield from _unpacked(target.value)
     elif target is not None:
         yield target
+
+
+def _pattern_bindings(pattern, subjects, module, shadow, results):
+    """Connect captures to all possible contents, without relying on a case matching."""
+    if isinstance(pattern, (ast.MatchAs, ast.MatchStar)) and pattern.name:
+        results[pattern.name,].update(subjects)
+    if isinstance(pattern, ast.MatchMapping) and pattern.rest:
+        results[pattern.rest,].update(subjects)
+    if isinstance(pattern, ast.MatchClass):
+        # Positional patterns read __match_args__ dynamically. Retain the
+        # whole subject and every possible member when the name is unknown.
+        instances = {(*ref, _RESULT) for ref in _values(pattern.cls, module, shadow)}
+        for name, child in zip(["*"] * len(pattern.patterns) + pattern.kwd_attrs,
+                               pattern.patterns + pattern.kwd_patterns):
+            _require(len(subjects) + len(instances) <= 100_000)
+            members = {(*ref, name) for ref in subjects | instances}
+            _pattern_bindings(child, members | subjects, module, shadow, results)
+    else:
+        for child in ast.iter_child_nodes(pattern):
+            if isinstance(child, ast.pattern):
+                _pattern_bindings(child, subjects, module, shadow, results)
+
+
+def _class_results(node, module, shadow, results):
+    """Over-approximate explicit and implicit member results from selected syntax."""
+    cls = node.name
+    for keyword in node.keywords:
+        if keyword.arg == "metaclass":
+            for ref in _values(keyword.value, module, shadow):
+                results[cls, _ACCESS].add((*ref, _RESULT, _ACCESS))
+    for member in node.body:
+        if isinstance(member, ast.ClassDef):
+            results[cls, member.name].add((member.name,))
+            results[cls, _RESULT, member.name].add((member.name,))
+        elif isinstance(member, _PRODUCERS):
+            values = set(_produced_values(member, module, shadow))
+            args = member.args.posonlyargs + member.args.args
+            if args:
+                # A receiver-qualified read or assignment also belongs to this
+                # instance. Keep the unqualified alternatives for shadowing.
+                receiver = args[0].arg
+                values.update({(cls, _RESULT, *ref[1:]) for ref in values if ref[0] == receiver and len(ref) > 1})
+                if member.decorator_list and (receiver,) in values:
+                    values.add((cls,))
+                for statement in ast.walk(member):
+                    if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                        targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                        for target in targets:
+                            ref = _reference(target)
+                            if len(ref) == 2 and ref[0] == receiver:
+                                results[cls, _RESULT, ref[1]].update(_values(statement.value, module, shadow))
+            results[cls, member.name, _RESULT].update(values)
+            results[cls, _RESULT, member.name, _RESULT].update(values)
+            if member.decorator_list:
+                results[cls, _RESULT, member.name].update(values)
+            if member.name in _ATTRIBUTE_HOOKS:
+                results[cls, _RESULT, _ACCESS].update(values)
+            # Opaque operations can invoke user code without an explicit
+            # call, including descriptors, operators and iterator protocols.
+            if member.name.startswith("__") and member.name.endswith("__"):
+                results[cls, _RESULT, _IMPLICIT].update(values)
+        elif isinstance(member, (ast.Assign, ast.AnnAssign)):
+            targets = member.targets if isinstance(member, ast.Assign) else [member.target]
+            for binding in targets:
+                for name in _unpacked(binding):
+                    if isinstance(name, ast.Name):
+                        results[cls, name.id].update(_values(member.value, module, shadow))
+                        results[cls, _RESULT, name.id].update(results[cls, name.id])
 
 
 def _aliases(tree):
@@ -322,6 +412,8 @@ class _MutationPaths:
     formals: set
     read_only: set
     member_writes: set
+    calls: dict
+    forwarded: dict
 
 
 def _receiver_arguments(expr):
@@ -523,6 +615,8 @@ def _mutation_paths(tree, module):
         member_writes.update(_values(member, module, shadow))
     safe = _read_only_parameters(module, tree, shadow)
     conditional = defaultdict(set)
+    inputs = defaultdict(set)
+    forwarded = defaultdict(set)
     functions = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
     queries = set()
     mutators = _mutator_names(imports, assignments)
@@ -602,11 +696,16 @@ def _mutation_paths(tree, module):
             if i == 0 and target in {"typing.cast", "functools.partial"}:
                 continue
             if isinstance(target, tuple) and not any(isinstance(a, ast.Starred) for a in node.args):
-                conditional[target, i].update(_values(arg, module, shadow))
+                values = set(_values(arg, module, shadow))
+                conditional[target, i].update(values)
+                inputs[target, i].update(values)
                 continue
             escapes.update(_values(arg, module, shadow))
         for keyword in node.keywords:
-            escapes.update(_values(keyword.value, module, shadow))
+            values = set(_values(keyword.value, module, shadow))
+            escapes.update(values)
+            if isinstance(target, tuple):
+                inputs[target, keyword.arg].update(values)
     aliases = _aliases(tree)
     results = defaultdict(set)
     bases = defaultdict(set)
@@ -614,7 +713,16 @@ def _mutation_paths(tree, module):
                for method in cls.body if isinstance(method, _PRODUCERS)}
     for node in ast.walk(tree):
         if isinstance(node, _PRODUCERS) and node not in methods:
-            results[node.name, _RESULT].update(_produced_values(node, module, shadow))
+            values = set(_produced_values(node, module, shadow))
+            results[node.name, _RESULT].update(values)
+            args = node.args.posonlyargs + node.args.args + node.args.kwonlyargs
+            for index, parameter in enumerate(args):
+                for ref in values:
+                    if ref[0] == parameter.arg and len(ref) > 1:
+                        for slot in (index, parameter.arg, None):
+                            forwarded[node.name, slot].add(ref[1:])
+        elif isinstance(node, ast.Lambda):
+            results[_lambda_name(node), _RESULT].update(_produced_values(node, module, shadow))
         elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension, ast.withitem)):
             if isinstance(node, ast.withitem):
                 binding, source = node.optional_vars, node.context_expr
@@ -628,33 +736,23 @@ def _mutation_paths(tree, module):
         elif isinstance(node, ast.ClassDef):
             for base in node.bases:
                 bases[node.name].update(_values(base, module, shadow))
-            for method in node.body:
-                if isinstance(method, _PRODUCERS):
-                    values = set(_produced_values(method, module, shadow))
-                    results[node.name, method.name, _RESULT].update(values)
-                    results[node.name, _RESULT, method.name, _RESULT].update(values)
-                    if method.decorator_list:
-                        results[node.name, _RESULT, method.name].update(values)
-                elif isinstance(method, (ast.Assign, ast.AnnAssign)):
-                    targets = method.targets if isinstance(method, ast.Assign) else [method.target]
-                    for name in targets:
-                        if isinstance(name, ast.Name):
-                            results[node.name, name.id].update(_values(method.value, module, shadow))
-                            results[node.name, _RESULT, name.id].update(results[node.name, name.id])
+            _class_results(node, module, shadow, results)
+        elif isinstance(node, ast.Match):
+            subjects = set(_values(node.subject, module, shadow))
+            for case in node.cases:
+                _pattern_bindings(case.pattern, subjects, module, shadow, results)
     for binding, value in assignments:
         for target in _unpacked(binding):
             subject = target.value if isinstance(target, ast.Subscript) else target
             key = _reference(subject)
             if key:
-                if isinstance(value, ast.Lambda):
-                    results[(*key, _RESULT)].update(_produced_values(value, module, shadow))
-                else:
-                    results[key].update(_values(value, module, shadow))
+                results[key].update(_values(value, module, shadow))
         if isinstance(binding, ast.Name):
             ref = _reference(value) or _literal_member(value, module, shadow)
             if ref:
                 aliases[binding.id].add(ref)
                 direct.add(binding)
+    results.update(shadow.deferred)
     opaque.update(node.id for node in stores - direct)
     if receivers:
         for fn in tree.body:
@@ -666,17 +764,17 @@ def _mutation_paths(tree, module):
                 for i, default in enumerate([*defaults, *fn.args.kw_defaults]):
                     if default:
                         arguments[(None, fn.name), i].update(_receiver_arguments(default))
-    classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+    classes = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
     if callback_scope:
         escapes.update((name,) for name in classes | imports.keys())
     return _MutationPaths(imports, aliases, pending, escapes,
                           classes, conditional, receivers, opaque, parameters, arguments, indirect, queries,
                           mutators - _SETTERS,
                           {fn for fn, node in functions.items() if module and module.local(node) and fn not in shadow},
-                          results, bases, formals, safe, member_writes)
+                          results, bases, formals, safe, member_writes, inputs, forwarded)
 
 
-def _exposed_classes(paths, modules, sinks):
+def _exposed_classes(paths, modules, sinks, forwarded=None):
     """Propagate only selected identities across value-producing operations.
 
     A summary key is a source expression or a lookup on a selected identity.
@@ -685,6 +783,7 @@ def _exposed_classes(paths, modules, sinks):
     is distinct from a known function with no class-bearing return.
     """
     methods = defaultdict(set)
+    forwarded = forwarded or {}
     roots = {}
     for path, facts in paths.items():
         roots[path] = facts.classes | facts.imports.keys() | {key[0] for key in facts.results}
@@ -721,14 +820,18 @@ def _exposed_classes(paths, modules, sinks):
             # Declaration, constructed instance or callable, respectively.
             found.add(current)
         if root in facts.classes and rest == [_RESULT]:
-            # An opaque consumer may advance an iterator or await an instance.
-            # Only selected protocols add values, never the class itself.
-            for member in _PROTOCOLS:
-                method = (*ref, member, _RESULT)
-                if method in facts.results or facts.bases.get(root) and member in methods:
-                    found.update(read(path, method))
+            if (*ref, _IMPLICIT) in facts.results or facts.bases.get(root):
+                found.update(read(path, (*ref, _IMPLICIT)))
+        if root in facts.classes and rest and rest[-1] not in {_RESULT, _ACCESS, _IMPLICIT}:
+            hook = (*ref[:-1], _ACCESS)
+            if hook in facts.results:
+                found.update(read(path, hook))
         if root in facts.classes and rest == [_RESULT, _RESULT]:
             found.update(read(path, (root, _RESULT, "__call__", _RESULT)))
+        if root in facts.classes and rest == ["__mro__"]:
+            found.add((path, (root,)))
+        for caller, argument in forwarded.get(current, ()):
+            found.update(read(caller, argument))
         if ref[-1] == "*":
             if not rest:
                 for name in roots[path] - {"*"}:
@@ -775,6 +878,8 @@ def _exposed_classes(paths, modules, sinks):
                         found.add((provider, ()))
                     else:
                         found.update(read(provider, parts[index:]))
+                        if ("__getattr__", _RESULT) in paths[provider].results:
+                            found.update(read(provider, ("__getattr__", _RESULT, *parts[index + 1:])))
                 if index == len(parts) or parts[index] == _RESULT:
                     break
                 module += ("" if module.endswith(".") else ".") + parts[index]
@@ -892,7 +997,19 @@ def _modified_imports(paths, modules):
                 module += ("" if module.endswith(".") else ".") + part
             if mode == "receiver":
                 _require(followed or root in facts.aliases)
-    yield from _exposed_classes(paths, modules, sinks)
+    # Preserve invocation/lookup paths rooted at a selected parameter.
+    # The argument is bound in the caller, even across module boundaries.
+    forwarded = defaultdict(set)
+    remaining = 100_000
+    for caller, facts in paths.items():
+        for ((provider, fn), slot), arguments in facts.calls.items():
+            if provider in paths:
+                for suffix in paths[provider].forwarded.get((fn, slot), ()):
+                    remaining -= len(arguments)
+                    _require(remaining >= 0)
+                    for arg in arguments:
+                        forwarded[provider, (fn, _RESULT)].add((caller, (*arg, *suffix)))
+    yield from _exposed_classes(paths, modules, sinks, forwarded)
 
 
 class _CallableModule:
