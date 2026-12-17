@@ -600,6 +600,10 @@ class KnowledgeStoreReader:
             if len(self.objects) >= self.max_objects:
                 _fail("objects", "storage inspection budget exhausted", "storage-budget-exhausted")
             raw = self.read_object(path, desc["bytes"])
+            # A packed member lookup can spend part of the remaining decode
+            # allowance on routing indexes while locating the object.
+            if self.bytes_read + len(raw) > self.max_bytes:
+                _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
             self.bytes_read += len(raw)
             if len(raw) != desc["bytes"] or digest(raw) != desc["hash"]:
                 _fail(path, "object bytes do not match their commitment")
@@ -882,6 +886,14 @@ class KnowledgeStoreReader:
     def select(self, selectors: Iterable[str], *, max_records: int = 1000,
                collections: Iterable[str] | None = None,
                selector_collections: Mapping[str, str] | None = None) -> KnowledgeSlice:
+        payload = self._select_payload(selectors, max_records=max_records, collections=collections,
+                                       selector_collections=selector_collections)
+        return KnowledgeSlice(canonical_bytes(payload))
+
+    def _select_payload(self, selectors: Iterable[str], *, max_records: int,
+                        collections: Iterable[str] | None,
+                        selector_collections: Mapping[str, str] | None = None) -> dict[str, Any]:
+        """Internal reader-owned values. Detach once, after storage-specific validation."""
         projected = collections is not None
         selected_collections = _selected_collections(collections)
         selectors = sorted(set(selectors))
@@ -946,4 +958,4 @@ class KnowledgeStoreReader:
                           selected_collections=sorted(selected_collections))
         if selector_collections is not None:
             result["selector_collections"] = dict(selector_collections)
-        return KnowledgeSlice(canonical_bytes(result))
+        return result

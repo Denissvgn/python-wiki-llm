@@ -18,15 +18,20 @@ from llm_wiki_engine.knowledge_artifacts import (
     validate_surface_index_bytes,
 )
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME, parse_governance_ledger
+from llm_wiki_engine.knowledge_model import _parse_bundle
+from llm_wiki_engine.knowledge_packs import PACKED_SCHEMAS, open_knowledge_store
 from llm_wiki_engine.knowledge_storage import (
     LOGICAL_SCHEMA,
     MAX_EXPANDED_BYTES,
     ROOT_FILENAME,
     KnowledgeStorageError,
+    canonical_bytes,
     digest,
 )
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+from llm_wiki_engine.maintenance_projection import BINDING_KEY, validate_maintenance_binding
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
+from llm_wiki_engine.maintenance_state import maintenance_state_hash
 from llm_wiki_engine.manifest_storage import ManifestStoreReader
 from llm_wiki_engine.section_ownership import observe_page_sections
 from llm_wiki_engine.source_selection import locate_exact_repository_path
@@ -137,6 +142,56 @@ def _owner_count(raw: bytes, fields: set[str] | None = None) -> int:
     return count
 
 
+def _verify_owner_root(
+    session: StorageReadSession, manifest: SyncManifest, root: bytes, payload: Row,
+    limits: LookupLimits, work: dict[str, int], decoded: int,
+) -> None:
+    """Validate evaluated ownership even when no source selection follows."""
+    schema = payload["schema_version"]
+    if schema == LOGICAL_SCHEMA:
+        bundle = payload["bundle"]
+        extensions = payload.get("extensions", {})
+        binding = extensions.get(BINDING_KEY)
+        if BINDING_KEY in extensions:
+            _check_budget(work, "records_read", 1, limits.records)
+            binding = validate_maintenance_binding(binding)
+    else:
+        # Dispatch, physical root parsing, and both passes over the embedded
+        # logical root in the packed format. No data object has been read yet.
+        nested = len(canonical_bytes(payload["store"])) if schema in PACKED_SCHEMAS else 0
+        _check_budget(work, "decoded_bytes", 2 * (len(root) + nested), min(decoded, limits.bytes))
+        expansion = limits.expanded_bytes - work["expanded_bytes"]
+        if expansion <= 0:
+            raise LookupBudgetError("expanded_bytes")
+        reader = open_knowledge_store(
+            root, session.read, read_range=session.read_range, meter_indexes=True,
+            max_bytes=len(root) + min(decoded, limits.bytes) - work["decoded_bytes"],
+            max_expanded_bytes=expansion, max_selected_records=limits.records - work["records_read"],
+        )
+        bundle = reader.root["bundle"]
+        try:
+            selection = reader._select_payload(
+                ["extension:" + BINDING_KEY], max_records=1, collections=("extensions",),
+            )
+        finally:
+            work["decoded_bytes"] += reader.bytes_read - len(root)
+            work["expanded_bytes"] += reader.expanded_bytes
+            work["records_read"] += reader.selected_record_count
+        rows = selection["records"]["extensions"]
+        if not selection["lookup_complete"] or len(rows) > 1:
+            raise ValueError("Ambiguous maintenance binding")
+        binding = validate_maintenance_binding(rows[0]["value"]) if rows else None
+    knowledge_storage_access.verify_bundle_commitments(
+        root, _parse_bundle(bundle, "bundle"), manifest.artifact_hashes,
+    )
+    state = manifest.maintenance_state
+    if ((state is None) != (binding is None)
+            or (binding is not None and state is not None and (
+                binding["adoption_id"] != state["adoption_id"]
+                or binding["state_hash"] != maintenance_state_hash(state)))):
+        raise KnowledgeStorageError("maintenance", "unbound store", code="storage-mixed-generation")
+
+
 def _owners(
     session: StorageReadSession, limits: LookupLimits, work: dict[str, int], decoded: int,
 ) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row], str]:
@@ -169,13 +224,15 @@ def _owners(
     adoption = knowledge_storage_access._captured_adoption_marker(session, before_decode=before_decode)
     state = manifest.maintenance_state
     if ((adoption is None) != (state is None)
+            or (adoption is None) != (marker.maintenance_adoption_hash is None)
             or (adoption is not None and state is not None
                 and (adoption["adoption_id"] != state["adoption_id"]
                      or digest(session.observations[ADOPTION_FILENAME].content) != marker.maintenance_adoption_hash))):
         raise KnowledgeStorageError("maintenance", "unbound adoption", code="storage-mixed-generation")
     root = _bound(session, ROOT_FILENAME, marker.knowledge_index_hash)
     before_decode("root", root)
-    schema = _decode_json_object(root, "root")["schema_version"]
+    root_payload = _decode_json_object(root, "root")
+    schema = root_payload["schema_version"]
     surface_bytes = _bound(session, SURFACE_INDEX_FILENAME, marker.surface_index_hash)
     before_decode("surface", surface_bytes)
     _check_budget(work, "records_read", _owner_count(surface_bytes, {"pages", "flows"}), limits.records)
@@ -195,6 +252,8 @@ def _owners(
             raise ValueError("Ambiguous governance identity")
     if work["records_read"] != expected:
         raise ValueError("Owner cardinality differs from its preflight")
+    work["metadata_expanded_bytes"] = work["expanded_bytes"]
+    _verify_owner_root(session, manifest, root, root_payload, limits, work, decoded)
     drift_lookups.check_absent_authorities(session)
     by_path = {page["canonical_path"]: page for page in pages}
     if len({portable_path_key(path) for path in by_path}) != len(pages):
@@ -246,7 +305,7 @@ def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
         raise LookupBudgetError(budget.dimension(exc.field, limits), fallback=skipped) from exc
     finally:
         part["metadata_decoded_bytes"] = part["decoded_bytes"]
-        part["metadata_expanded_bytes"] = part["expanded_bytes"]
+        part.setdefault("metadata_expanded_bytes", part["expanded_bytes"])
         budget.account(part)
     budget.work["owner_records"] = part["records_read"]
     budget.work["owner_expanded_bytes"] = part["expanded_bytes"]
@@ -364,7 +423,7 @@ def _consistent_owner(
 
 def _join(
     session: StorageReadSession, result: DriftLookups, selected: set[str],
-    limits: LookupLimits, work: dict[str, int], owners: _Owners,
+    limits: LookupLimits, work: dict[str, int], owners: _Owners, decoded: int,
 ) -> tuple[list[ObservedSection], list[str]]:
     manifest, pages, uids = owners.manifest, owners.pages, owners.uids
     records = result.records
@@ -424,7 +483,9 @@ def _join(
                 continue
         # A committed page hash alone does not establish that its persisted
         # section list is exhaustive. Recompute the coordinates on these bytes.
-        markdown = decode_markdown_bytes(session.observations[path].content)
+        content = session.observations[path].content
+        _check_budget(work, "decoded_bytes", len(content), min(decoded, limits.bytes))
+        markdown = decode_markdown_bytes(content)
         observed = observe_page_sections(markdown, locator, kind).sections
         _check_budget(work, "records_read", len(observed), limits.records)
         work["join_records"] = work.get("join_records", 0) + len(observed)
@@ -528,7 +589,7 @@ class _SectionRun:
                     or result.evidence != request.row(rule, observed=count, emitted=count)):
                 raise ValueError("Incomplete lookup response")
             selected = set(selectors)
-            found, issues = _join(budget.session, result, selected, limits, part, self.owners)
+            found, issues = _join(budget.session, result, selected, limits, part, self.owners, decoded)
             mapped = {item.source for item in found}
             rows = result.records["paths"]
             if (len(rows) != len(selectors) or {row["path"] for row in rows} != selected
@@ -549,8 +610,10 @@ class _SectionRun:
                 part = dict(exc.work)
                 self.fallback = exc.fallback
             dimension = budget.dimension(exc.field, limits)
-            if (not self.flat and dimension in {"records", "result_records"}
-                    and end - self.offset > 1):
+            if not self.flat and end - self.offset > 1 and dimension in {
+                "records", "result_records", "bytes", "decoded_bytes",
+                "expanded_bytes", "slice_expanded_bytes", "result_bytes",
+            }:
                 # Retry only smaller, disjoint source windows. The failed
                 # attempt is still charged by finally, including any result
                 # pages read before the join exceeded its allowance.
@@ -559,7 +622,7 @@ class _SectionRun:
                 return
             raise LookupBudgetError(dimension) from exc
         finally:
-            budget.account(part)
+            budget.account(part or partition.progress)
 
     def finish(self, rule: str, request: Collector) -> SectionDiscovery:
         work = self.budget.work

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -139,10 +139,9 @@ class LookupLimits:
     partitions: int = 128
 
     def __post_init__(self) -> None:
-        for field in vars(self):
-            value = getattr(self, field)
-            if type(value) is not int or not 1 <= value <= getattr(LookupLimits, field):
-                raise ValueError(f"Invalid lookup {field} limit")
+        for name, value in vars(self).items():
+            if type(value) is not int or not 1 <= value <= getattr(LookupLimits, name):
+                raise ValueError(f"Invalid lookup {name} limit")
 
 
 @dataclass(frozen=True)
@@ -163,6 +162,7 @@ class LookupPartition:
     decoded_bytes: int
     schema: str
     manifest: SyncManifest
+    progress: dict[str, int] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -294,7 +294,9 @@ class _Capture:
                     self.decoded = self.metadata_decoded + reader.bytes_read
                     self.records += reader.selected_record_count - prior_count
             self.last = captured
-            selected = captured.slice.to_payload()
+            selected = captured._metered_payload if self.partition else captured.slice.to_payload()
+            if selected is None:
+                raise KnowledgeStorageError("slice", "missing metered selection")
             if selected["root_hash"] != self.root_hash:
                 raise KnowledgeStorageError(
                     "root", "selected slice changed generation", code="storage-mutation"
@@ -390,6 +392,8 @@ class _Capture:
         # bytes and file identity remain pinned to the final charged recheck.
         prior = self.session.observations.get(path)
         markdown = prior.content if prior else self.session.read(path, MAX_OBJECT_BYTES)
+        if self.partition:
+            self.charge_metadata("decoded_bytes", len(markdown))
         _verify_markdown(markdown, path, page["source_hash"])
         self.charge_records(len(page["sections"]))
         return [
@@ -428,10 +432,9 @@ class _Capture:
             if len(root) > remaining_expansion:
                 raise _budget("expanded_bytes")
             if self.partition:
-                self.charge_metadata("decoded_bytes", len(root) + len(surface))
-                remaining_decoded = self.decode_limit - self.decoded
-                if remaining_decoded < len(root):
-                    raise _budget("decoded_bytes")
+                # The preflight and the flat artifact validator both parse
+                # the root. Reserve both before either parser can run.
+                self.charge_metadata("decoded_bytes", 2 * len(root) + len(surface))
             payload = _decode_json_object(root, "root")
             self.charge_records(
                 sum(
@@ -471,7 +474,8 @@ class _Capture:
                     code="storage-mixed-generation",
                 )
             self.expanded += int(artifacts.storage_statistics.get("expanded_bytes", len(root)))
-            self.decoded += len(root) + int(artifacts.storage_statistics.get("logical_object_bytes", 0))
+            if not self.partition:
+                self.decoded += len(root) + int(artifacts.storage_statistics.get("logical_object_bytes", 0))
             adoption = knowledge_storage_access._captured_adoption_marker(
                 self.session, before_decode=(lambda _, raw: self.charge_metadata("decoded_bytes", len(raw)))
                 if self.partition else None,
@@ -514,6 +518,8 @@ class _Capture:
             for concept in artifacts.knowledge.concepts:
                 path = concept.document.canonical_path
                 markdown = self.session.read(path, MAX_OBJECT_BYTES)
+                if self.partition:
+                    self.charge_metadata("decoded_bytes", len(markdown))
                 decoded_markdown[path] = _verify_markdown(
                     markdown, path, concept.facets.semantics.page_hash
                 )
@@ -676,14 +682,21 @@ def capture_impact_lookup(
     if len(paths) * 2 > limits.selectors:
         raise _budget("selectors")
     capture = _Capture(wiki_root, limits, partition)
+    result = None
     try:
-        return _capture_impact(capture, paths, include_sections, compact_fallback)
+        result = _capture_impact(capture, paths, include_sections, compact_fallback)
+        return result
     except (KnowledgeStorageError, KnowledgeArtifactError, SyncManifestError) as exc:
         if exc.code != "storage-budget-exhausted":
             raise
         cause = exc.__cause__
         field = cause.field if isinstance(cause, KnowledgeStorageError) and cause.code == exc.code else exc.field
         raise LookupBudgetError(field, capture.work(), capture.fallback) from exc
+    finally:
+        if partition:
+            # Integrity failures can occur after successful decoding. Even
+            # when no receipt is returned, the attempt consumed its allowance.
+            partition.progress.update(result.work if result else capture.work())
 
 
 def _capture_impact(
@@ -904,7 +917,7 @@ def collect_drift_lookups(
     capture = capture_impact_lookup(
         wiki_root, selected, limits=limits, include_sections=True, compact_fallback=True, partition=partition
     )
-    progress = dict(capture.work)
+    progress = partition.progress if partition else dict(capture.work)
     try:
         records, page_work = exhaust_lookup_pages(
             capture.page,

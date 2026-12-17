@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import json
+from typing import Any
 
 from .canonical_json import compact_line_bytes
+from .immutable import FrozenDict, FrozenList
 
 SCOPES = frozenset({"module", "class", "callable"})
 ANALYSIS_SCOPES = frozenset({"snapshot", "selected-source", "full-inventory"})
@@ -73,8 +75,26 @@ def _bool(value, label):
 
 
 def _copy(value):
-    # This also refuses NaN, non-JSON values and invalid UTF-8 scalars.
-    return json.loads(compact_line_bytes(value))
+    # Keep the canonical encoder's checks for NaN, non-JSON values and
+    # invalid UTF-8 scalars. A parsed observation already has JSON types,
+    # so detach it without repeatedly decoding the same evidence.
+    encoded = compact_line_bytes(value)
+    try:
+        return _copy_json(value)
+    except TypeError:
+        # Preserve the encoder's coercions for non-native scalar subclasses
+        # and non-string object keys supplied outside storage validation.
+        return json.loads(encoded)
+
+
+def _copy_json(value: Any) -> Any:
+    if value is None or type(value) in (str, int, float, bool):
+        return value
+    if type(value) in (dict, FrozenDict) and all(type(key) is str for key in value):
+        return {key: _copy_json(value[key]) for key in sorted(value)}
+    if type(value) in (list, tuple, FrozenList):
+        return [_copy_json(item) for item in value]
+    raise TypeError("Non-native JSON value")
 
 
 def validate_implementation_summary(value: object) -> dict:

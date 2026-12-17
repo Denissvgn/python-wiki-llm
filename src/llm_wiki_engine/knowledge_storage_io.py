@@ -319,6 +319,7 @@ class StorageReadSession:
             raise KnowledgeStorageError("max_bytes", "invalid read budget")
         self.root = _absolute_path(Path(wiki_dir))
         self.maximum = max_bytes
+        self._reserved_rechecks: int | None = None
         self.bytes_read = 0
         self.reads = 0
         self.observations: dict[str, ReadObservation] = {}
@@ -350,9 +351,20 @@ class StorageReadSession:
     def _read_guarded(self, *args, **kwargs):
         return (self._phase.read if self._phase is not None else read_guarded)(*args, **kwargs)
 
+    def reserve_new_rechecks(self, enabled: bool) -> None:
+        """Include new final verification obligations in this capture's byte ceiling."""
+        self._reserved_rechecks = 0 if enabled else None
+
+    def _available(self, fresh: bool) -> int:
+        remaining = self.maximum - self.bytes_read
+        if self._reserved_rechecks is None:
+            return remaining
+        remaining -= self._reserved_rechecks
+        return remaining // 2 if fresh else remaining
+
     def read(self, relative: str, maximum: int) -> bytes:
         _require_relative_name(relative)
-        remaining = self.maximum - self.bytes_read
+        remaining = self._available(relative not in self.observations)
         if remaining < 0:
             raise KnowledgeStorageError("read", "inspection budget exhausted", code="storage-budget-exhausted")
         try:
@@ -364,6 +376,8 @@ class StorageReadSession:
         self.bytes_read += len(observed.content)
         self.reads += 1
         prior = self.observations.get(relative)
+        if prior is None and self._reserved_rechecks is not None:
+            self._reserved_rechecks += len(observed.content)
         if prior is not None and prior != observed:
             raise KnowledgeStorageError(relative, "input changed during the request", code="storage-mutation")
         self.observations[relative] = observed
@@ -382,12 +396,14 @@ class StorageReadSession:
     def read_range(self, relative: str, offset: int, length: int, file_bytes: int) -> bytes:
         """Read and retain an authenticated member range, without reading its whole pack."""
         _require_relative_name(relative)
-        if type(length) is not int or length < 0 or length > self.maximum - self.bytes_read:
+        key = (relative, offset, length, file_bytes)
+        if type(length) is not int or length < 0 or length > self._available(key not in self.range_observations):
             raise KnowledgeStorageError("read", "inspection budget exhausted", code="storage-budget-exhausted")
         observed = self._read_guarded(self.root / relative, length, offset=offset, length=length, file_bytes=file_bytes)
         self.bytes_read += len(observed.content)
         self.reads += 1
-        key = (relative, offset, length, file_bytes)
+        if key not in self.range_observations and self._reserved_rechecks is not None:
+            self._reserved_rechecks += length
         self._remember_range(key, observed)
         return observed.content
 

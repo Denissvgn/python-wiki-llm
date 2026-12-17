@@ -797,3 +797,28 @@ def test_full_comparison_validator_requires_included_observation_truncation(snap
     payload["truncated"] = False
     with pytest.raises(ValueError, match="truncation must be disclosed"):
         ie.validate_implementation_comparison(payload)
+
+
+def test_detached_json_copy_retains_canonical_shape_and_validation(monkeypatch):
+    from llm_wiki_engine.immutable import freeze
+
+    shared = {"é": (1, 2.5, None, False), "a": []}
+    native = {"z": [shared], "a": [shared]}
+    expected = json.loads(pi.canonical_bytes(native))
+    with monkeypatch.context() as m:
+        m.setattr(json, "loads", lambda *_: pytest.fail("re-decoded a validated JSON observation"))
+        for value in (native, freeze(native)):
+            detached = ie._copy(value)
+            assert detached == expected and list(detached) == ["a", "z"]
+            detached["a"][0]["a"].append("local")
+            assert detached["z"] == expected["z"] and not shared["a"]
+
+    class Custom(dict):
+        pass
+
+    for other in (Custom(shared), {2: [1], 1: True}, {"key": Custom(shared)}):
+        detached = ie._copy(other)
+        assert detached == json.loads(pi.canonical_bytes(other)) and type(detached) is dict
+    for invalid in (float("nan"), float("inf"), object(), "\ud800"):
+        with pytest.raises((ValueError, TypeError)):
+            ie._copy({"bad": invalid})

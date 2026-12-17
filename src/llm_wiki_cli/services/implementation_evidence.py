@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
-import json
 import re
 from types import MappingProxyType
 
@@ -23,7 +22,7 @@ from llm_wiki_engine.implementation_summary import (
     UNAVAILABLE_REASONS,
     validate_implementation_summary,
 )
-from llm_wiki_engine.implementation_summary import _bool, _object
+from llm_wiki_engine.implementation_summary import _bool, _copy, _object
 from . import python_implementation as pi
 
 DECLARATIONS_SCHEMA = "llm-wiki-implementation-declarations/v1"
@@ -42,11 +41,6 @@ def _hash(value, label, nullable=False):
     if not isinstance(value, str) or not _HASH.fullmatch(value):
         raise ValueError(f"{label}: invalid SHA-256 commitment")
     return value
-
-
-def _copy(value):
-    # This also refuses NaN, non-JSON values and invalid UTF-8 scalars.
-    return json.loads(pi.canonical_bytes(value))
 
 
 def _freeze(value):

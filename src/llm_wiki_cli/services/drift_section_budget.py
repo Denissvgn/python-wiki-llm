@@ -50,6 +50,8 @@ class SectionBudget:
         fresh.started = self.started
         fresh.work.update(self.work)
         fresh.session.observations.update(self.session.observations)
+        for key, observation in self.session.range_observations.items():
+            fresh.session._remember_range(key, observation)
         fresh.session.bytes_read = self.session.bytes_read
         fresh.session.reads = self.session.reads
         return fresh
@@ -72,6 +74,7 @@ class SectionBudget:
         self.start_bytes = self.session.bytes_read
         size = min(limits.bytes, self.window)
         self.session.maximum = self.start_bytes + min(size, self._remaining("total_bytes", "bytes_read"))
+        self.session.reserve_new_rechecks(True)
         # Flat storage validates a single, indivisible generation. It has no
         # additional capture allowance after the initial ownership read.
         records = limits.records - (self.work["owner_records"] if flat else 0)
@@ -147,6 +150,7 @@ class SectionBudget:
             raise LookupBudgetError("memory_bytes")
         self.work["peak_bytes"] = max(self.work["peak_bytes"], size)
         self.session.maximum = self.session.bytes_read + needed["bytes"]
+        self.session.reserve_new_rechecks(False)
         start, reads = self.session.bytes_read, self.session.reads
         try:
             self.session.recheck()

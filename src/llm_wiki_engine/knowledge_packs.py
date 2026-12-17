@@ -19,7 +19,7 @@ import zlib
 
 from .knowledge_storage import (
     COLLECTIONS, MAX_EXPANDED_BYTES, MAX_OBJECT_BYTES, MAX_READ_OBJECTS, MAX_ROOT_BYTES,
-    OBJECT_SCHEMA, KnowledgeSlice, KnowledgeStorageError, KnowledgeStorePlan,
+    OBJECT_SCHEMA, KnowledgeStorageError, KnowledgeStorePlan,
     KnowledgeStoreReader, build_knowledge_store, canonical_bytes, decode_bytes, digest,
     parse_store_root, _fields, _hash, _integer,
 )
@@ -705,7 +705,7 @@ def inspect_pack(raw: bytes, relative: str) -> dict[str, Any]:
 
 class PackedKnowledgeStoreReader(KnowledgeStoreReader):
     def __init__(self, root_bytes: bytes, read_file: Callable[[str, int], bytes], *,
-                 read_range: RangeReader | None = None, **limits):
+                 read_range: RangeReader | None = None, meter_indexes: bool = False, **limits):
         packed = parse_packed_root(root_bytes)
         self.storage_format = packed_family(packed)
         self.packing = packed["packing"]
@@ -725,6 +725,7 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
         self._selected_locations: dict[str, tuple[dict[str, Any], list[Any]]] = {}
         self._verified_pack_hashes: set[str] = set()
         self._physical_bytes = len(root_bytes)
+        self._meter_indexes = meter_indexes
         super().__init__(canonical_bytes(packed["store"]), self._read_member, **limits)
         self.bytes_read += len(root_bytes) - len(self.root_bytes)
         self.root_bytes = root_bytes
@@ -777,6 +778,10 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
                 _fail(path, "index page size differs")
             if digest(raw) != descriptor["hash"]:
                 _fail(path, "routing index checksum differs")
+            if self._meter_indexes:
+                if self.bytes_read + len(raw) > self.max_bytes:
+                    _fail("decoded_bytes", "routing index exceeds allowance", "storage-budget-exhausted")
+                self.bytes_read += len(raw)
             node = decode_bytes(raw, limit=MAX_INDEX_BYTES, field=path)
             if paged and canonical_bytes(node) != raw:
                 _fail(path, "index pages must use canonical JSON")
@@ -1063,14 +1068,14 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
             if position != len(content):
                 _fail("index", "index container has uncommitted trailing data")
 
-    def select(self, selectors, *, max_records: int = 1000, collections=None, selector_collections=None) -> KnowledgeSlice:
-        payload = super().select(selectors, max_records=max_records, collections=collections,
-                                 selector_collections=selector_collections).to_payload()
+    def _select_payload(self, selectors, *, max_records, collections, selector_collections=None):
+        payload = super()._select_payload(selectors, max_records=max_records, collections=collections,
+                                          selector_collections=selector_collections)
         payload.update(schema_version="llm-wiki-knowledge-slice/v2" if collections is None else "llm-wiki-knowledge-slice/v3",
                        storage_format=self.storage_format,
                        archive_validation_scope="selected-members")
         payload["work"]["physical_bytes"] = self._physical_bytes
-        return KnowledgeSlice(canonical_bytes(payload))
+        return payload
 
     def statistics(self) -> dict[str, Any]:
         return {**super().statistics(), "physical_packs": self.packing["packs"],
@@ -1091,10 +1096,12 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
 
 
 def open_knowledge_store(root_bytes: bytes, read_file: Callable[[str, int], bytes], *,
-                         read_range: RangeReader | None = None, **limits) -> KnowledgeStoreReader:
+                         read_range: RangeReader | None = None, meter_indexes: bool = False,
+                         **limits) -> KnowledgeStoreReader:
     version = json.loads(root_bytes).get("schema_version")
     if version in PACKED_SCHEMAS:
-        return PackedKnowledgeStoreReader(root_bytes, read_file, read_range=read_range, **limits)
+        return PackedKnowledgeStoreReader(root_bytes, read_file, read_range=read_range,
+                                          meter_indexes=meter_indexes, **limits)
     return KnowledgeStoreReader(root_bytes, read_file, **limits)
 
 
