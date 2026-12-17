@@ -269,7 +269,6 @@ def _collect(dispatch, tree, path, data, modules, seen, module, unrelated):
 
 _BUILTIN_ACCESS = {"getattr", "setattr", "delattr", "hasattr", "vars", "attrgetter"}
 _OPAQUE = "?"  # Cannot be confused with a Python identifier.
-_ARGUMENT = "<argument>"
 
 
 def _dotted(expr):
@@ -283,6 +282,10 @@ def _dotted(expr):
     return ""
 
 
+def _call_site(call):
+    return f"<call:{call.lineno}:{call.col_offset}:{call.end_lineno}:{call.end_col_offset}>"
+
+
 def _value_references(value):
     """Possible values, retaining the difference between a function and its result."""
     if isinstance(value, (ast.NamedExpr, ast.Starred, ast.Subscript, ast.Await)):
@@ -293,8 +296,9 @@ def _value_references(value):
     elif isinstance(value, (ast.Tuple, ast.List, ast.BoolOp, ast.Dict, ast.Set)):
         for item in ast.iter_child_nodes(value):
             yield from _value_references(item)
-    elif isinstance(value, ast.Call) and (callee := _dotted(value.func)):
-        yield callee + "()"
+    elif isinstance(value, ast.Call):
+        callee = _call_site(value) if value.args or value.keywords else _dotted(value.func)
+        yield callee + "()" if callee else _OPAQUE
     elif isinstance(value, ast.expr):
         yield _dotted(value) or _OPAQUE
 
@@ -316,6 +320,26 @@ def _assignment_references(target, value):
         for reference in _value_references(value):
             # Keep computed results opaque to ordinary call resolution.
             yield target.id, _OPAQUE + "." + reference if reference.endswith("()") else reference
+
+
+def _forwarded_names(fn):
+    """Unchanged parameters and transparent copies in a straight-line helper."""
+    if fn.decorator_list or not isinstance(fn.body[-1], ast.Return):
+        return set()
+    names = _parameters(fn.args)
+    for stmt in fn.body[:-1]:
+        if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+            return set()
+        target = stmt.targets[0]
+        value = stmt.value
+        while isinstance(target, (ast.List, ast.Tuple)) and isinstance(value, (ast.List, ast.Tuple)):
+            if len(target.elts) != 1 or len(value.elts) != 1:
+                return set()
+            target, value = target.elts[0], value.elts[0]
+        if not isinstance(target, ast.Name) or not isinstance(value, ast.Name) or value.id not in names:
+            return set()
+        names.add(target.id)
+    return names - _scope_names([fn.body[-1]]).bound
 
 
 def _reference_aliases(tree, path, modules, origins):
@@ -505,17 +529,28 @@ class _AliasWalk:
         targets = set()
         while pending:
             path, value, via = pending.pop()
+            derived = any(name.startswith("<call:") for _, name in via)
+            if value == "*" and derived:
+                # A helper can return a member of its actual module, even
+                # when the helper imports none of that module's providers.
+                opaque.add(path)
             if (path, value) in via:
                 opaque.add(path)
                 continue
-            if (path, value) in seen:
+            if (path, value, derived) in seen:
                 continue
-            seen.add((path, value))
+            seen.add((path, value, derived))
             self.charge(1)
             if value == "*":
                 # The supplied object is the module itself. Its ordinary
                 # imports are not automatically additional receivers.
                 targets.add((path, "*"))
+                continue
+            if path in opaque:
+                # Its import closure and local values are included below.
+                # Avoid expanding all combinations of same-spelled aliases.
+                if (path, value) in qualified:
+                    targets.add((path, value))
                 continue
             result = value.endswith("()")
             symbol = value.removesuffix("()")
@@ -527,13 +562,7 @@ class _AliasWalk:
                 outcomes = self.returns[path, symbol]
                 self.charge(len(outcomes))
                 route = via | {(path, value)}
-                pending.extend((path, outcome, route) for outcome in sorted(outcomes) if outcome != _ARGUMENT)
-                if _ARGUMENT in outcomes:
-                    supplied = self.arguments.get((path, symbol), ())
-                    self.charge(len(supplied))
-                    pending.extend((source, argument, route) for source, argument in sorted(supplied))
-                    if not supplied:
-                        opaque.add(path)
+                pending.extend((path, outcome, route) for outcome in sorted(outcomes))
                 found = True
             elif not result and (path, symbol) in qualified:
                 targets.add((path, symbol))
@@ -559,10 +588,16 @@ class _AliasWalk:
         while opaque:
             path = opaque.pop()
             expanded.add(path)
-            self.charge(len(imports[path]))
+            local = self.returns.get((path, _OPAQUE), ())
+            self.charge(len(imports[path]) + len(local))
+            targets.update((path, name) for name in local)
             for provider, member in imports[path]:
                 targets.add((provider, member))
-                if provider not in expanded and (member == "*" or member in self.origins.get(provider, {})):
+                # A module, alias or result-producing function can supply
+                # another selected provider. A terminal binding cannot.
+                if provider not in expanded and (
+                    member == "*" or member in self.origins.get(provider, {}) or (provider, member) in self.returns
+                ):
                     opaque.add(provider)
         return targets
 
@@ -708,7 +743,6 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations, candidate
     # before walking their incoming edges, including nested definitions.
     forwarding = {owner for _, _, owner in mutations if owner}
     forwarding.update(site.owner for sites in calls.values() for site in sites if site.owner)
-    forwarding.update(owner for owner, outcomes in walk.returns.items() if _ARGUMENT in outcomes)
     endpoints.update(symbol.rsplit(".", 1)[-1] for _, symbol in forwarding)
     for symbols in (*walk.origins.values(), *candidates.values()):
         endpoints.update(name.rsplit(".", 1)[-1] for name in symbols)
@@ -801,13 +835,24 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
     ]
     namespace_uses = {}
     defaults = defaultdict(set)
+    forwarded = {fn.body[-1]: _forwarded_names(fn) for fn in tree.body if isinstance(fn, _FUNCTION)}
+    # Include local declarations that escape as values in the per-file
+    # fallback. A plain invocation does not expose its callee's namespace.
+    local_names = {name.partition(".")[0] for name in method_names}
+    invoked = set()
+    copied = {}
     while pending:
         expr, owner, names, instance, parameters = pending.pop()
         if isinstance(expr, (ast.Return, ast.Yield, ast.YieldFrom)) and owner:
+            actuals = forwarded.get(expr, ()) if isinstance(expr, ast.Return) else ()
+            if actuals:
+                for child in ast.walk(expr):
+                    if isinstance(child, ast.Call):
+                        copied[child] = actuals
             for value in _value_references(expr.value):
-                returns[owner].add(value)
-                if value.partition(".")[0] in parameters:
-                    returns[owner].add(_ARGUMENT)
+                if value not in actuals:
+                    returns[owner].add(value)
+                if value in actuals or value.partition(".")[0] in parameters:
                     returns[owner].update(defaults[owner])
         if parameters and isinstance(expr, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
             # The file-wide may-alias index can see an unrelated import with
@@ -847,6 +892,10 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         elif isinstance(expr, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             names = set()
         pending.extend((child, owner, names, instance, parameters) for child in ast.iter_child_nodes(expr))
+        if isinstance(expr, ast.Call):
+            invoked.add(expr.func)
+        if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load) and expr not in invoked and expr.id in local_names:
+            returns[path, _OPAQUE].add(expr.id)
         if isinstance(expr, ast.Attribute):
             if (expr.attr in properties and expr not in seen
                     and not (isinstance(expr.value, ast.Name) and expr.value.id in names)):
@@ -868,10 +917,21 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         if isinstance(expr, ast.Call) and (expr.args or expr.keywords):
             arguments = tuple(value for arg in (*expr.args, *(k.value for k in expr.keywords))
                               for value in _value_references(arg))
+            # A selected helper can return any of its arguments through a
+            # local alias, unpacking, nested call or opaque expression. Keep
+            # actuals with this occurrence, not every invocation of that
+            # callable. Expand them only when its result reaches a writer.
+            site = returns[path, _call_site(expr)]
+            reference = _dotted(expr.func)
+            site.add(reference + "()" if reference else _OPAQUE)
+            for value in arguments:
+                if value in copied.get(expr, ()):
+                    site.update(defaults[owner])
+                else:
+                    site.add(value)
             if expr.args and isinstance(expr.func, ast.Attribute) and expr.func.attr == "setdefault":
                 # This operation cannot replace an existing declaration.
                 namespace_uses[expr.func.value] = _literal_name(expr.args[0]), False
-            reference = _dotted(expr.func)
             if not reference and isinstance(expr.func, ast.Attribute):
                 reference = expr.func.attr
             if not reference or reference in parameters:

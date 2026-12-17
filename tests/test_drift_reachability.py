@@ -1160,3 +1160,63 @@ def test_writer_own_computed_namespace_follows_selected_exports(tmp_path, writer
     result = _inspect(endpoint)
     assert result.traversal.reason and result.reachable.observed is None
     assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize(("expression", "affected"), [
+    ("bridge.identity(service)", True),
+    ("bridge.alias(service)", True),
+    ("bridge.alias(parameter=service)", True),
+    ("bridge.nested(service)", True),
+    ("bridge.unpack(service)", True),
+    ("bridge.opaque(service)", True),
+    ("bridge.mixed(service)", True),
+    ("bridge.recursive(service)", True),
+    ("bridge.unwrap(registry)", True),
+    ("bridge.nested(registry).published", True),
+    ("bridge.opaque(registry)", True),
+    ("bridge.alias(registry.select())", True),
+    ("bridge.alias(bridge.nested(registry.published))", True),
+    ("bridge.alias(decoy if flag else service)", True),
+    ("bridge.identity(decoy)", False),
+    ("bridge.alias(decoy)", False),
+    ("bridge.nested(decoy)", False),
+    ("bridge.unpack(decoy)", False),
+])
+@pytest.mark.parametrize("extra_import", ["", "import service as extra\n"])
+def test_computed_return_retains_actual_arguments_by_occurrence(tmp_path, expression, affected, extra_import):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = {
+        "service.py": _namespace_fixture("")["service.py"],
+        "writer.py": "def apply(target): target.__dict__.update(parse=print)\n",
+        "registry.py": "import service as published\ndef select(): return published\n",
+        "decoy.py": "def parse(x): return x\n",
+        "bridge.py": (
+            f"import decoy\n{extra_import}"
+            "def identity(parameter): return parameter\n"
+            "def alias(parameter):\n    supplied = parameter\n    return supplied\n"
+            "def nested(parameter): return identity(parameter)\n"
+            "def unpack(parameter):\n    supplied, = (parameter,)\n    return supplied\n"
+            "def opaque(parameter): return lookup(parameter)\n"
+            "def unwrap(parameter): return parameter.published\n"
+            "def mixed(parameter):\n    supplied = decoy\n    if flag: supplied = parameter\n    return supplied\n"
+            "def recursive(parameter): return recursive(parameter) if flag else alias(parameter)\n"
+        ),
+    }
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    app = ("import service\nimport writer\nimport bridge\nimport registry\nimport decoy\n"
+           "unused = bridge.identity(service)\nignored = bridge.alias(service)\n"
+           f"writer.apply({expression})\n"
+           "def start(): return service.parse(1)\ndef unrelated(): return 42\n")
+    endpoint = _capture(tmp_path, app)
+    source = endpoint.accepted
+    dispatch = build_dispatch(source, source.inventory.inventory)
+    assert (("service.py", "parse") in dispatch.implementations) != affected
+    assert (("app.py", "start") in dispatch.uncertain_owners) == affected
+    result = _inspect(endpoint, root="start")
+    assert bool(result.traversal.reason) == affected
+    assert (result.reachable.observed is None) == affected
+    assert result.scoped.observed == 1
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
