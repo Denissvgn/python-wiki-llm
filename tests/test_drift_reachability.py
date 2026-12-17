@@ -333,3 +333,135 @@ def test_bad_script_does_not_hide_valid_target(tmp_path):
     gaps = [r for r in result.evidence.coverage if r["status"] != "complete"]
     assert len(gaps) == 2 and all(r["omitted"] == r["emitted"] == 1 for r in gaps)
     assert _report(result)["exit_code"] == 2
+
+
+def _overloads(decorator="overload"):
+    return (f"@{decorator}\ndef parse(x: int): ...\n"
+            f"@{decorator}\ndef parse(x: str): ...\n"
+            "def parse(x): return consume(x)\n")
+
+
+@pytest.mark.parametrize(("imports", "decorator"), [
+    ("from typing import overload\n", "overload"),
+    ("import typing as t\n", "t.overload"),
+    ("from typing import overload as signature\n", "signature"),
+])
+def test_overload_dispatch_requires_one_bound_qualified_implementation(tmp_path, imports, decorator):
+    before = {
+        "api.py": imports + "from provider import consume\n" + _overloads(decorator),
+        "other.py": "def parse(x): return x\n",
+        "app.py": ('from api import parse as load\nimport other\n__all__ = ["start", "unused"]\n'
+                   'def start(): return load(1)\ndef unused(): return other.parse(1)\n'),
+        "provider.py": "def consume(x): return x\n",
+    }
+    with _pair(tmp_path / "repo", before, {"provider.py": "def consume(x): return x+1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert not side.ambiguous_owners
+        assert [r.owner for r in side.roots] == [("app.py", "start")]
+        assert len(side.calls) == 3
+        assert not any(c.uncertain for c in side.calls)
+    assert _report(result)["exit_code"] == 0
+
+
+@pytest.mark.parametrize("bad", [
+    "def overload(fn): return fn\n" + _overloads(),
+    "from typing import overload\n" + _overloads().replace("...", "return 1"),
+    "from typing import overload\n" + _overloads() + "def parse(x): return x\n",
+    "from typing import overload\n" + _overloads().replace("def parse(x):", "@wrap\ndef parse(x):"),
+    "from typing import overload\noverload = wrap\n" + _overloads(),
+    "import typing as t\nsetattr(t, 'overload', wrap)\n" + _overloads("t.overload"),
+    "from typing import overload\n" + _overloads() + "parse = foreign\n",
+])
+def test_repeated_declarations_cannot_prove_dispatch_from_spelling(tmp_path, bad):
+    before = {"service.py": bad + "def consume(x): return x\n",
+              "caller.py": 'from service import parse\n__all__ = ["start"]\ndef start(): parse(1)\n'}
+    with _pair(tmp_path / "repo", before, {"service.py": before["service.py"] + "\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert result.head.ambiguous_owners == {("service.py", "parse")}
+    assert [r.owner for r in result.head.uncertain_roots] == [("caller.py", "start")]
+    assert _report(result)["exit_code"] == 2
+
+
+_PROPERTY = """from reader import read
+from writer import write
+class Box:
+    @property
+    def value(self): return read()
+    @value.setter
+    def value(self, x): write(x)
+    def enter(self): return self.value
+    def edit(self, x): self.value = x
+"""
+
+
+@pytest.mark.parametrize(("provider", "expected"), [("reader", "enter"), ("writer", "edit")])
+def test_accessor_origins_and_access_modes_are_not_interchangeable(tmp_path, provider, expected):
+    before = {
+        "model.py": _PROPERTY, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+        "app.py": ('from model import Box\n__all__ = ["enter", "edit"]\n'
+                   'def enter(): return Box().enter()\ndef edit(): Box().edit(1)\n'),
+    }
+    path = provider + ".py"
+    with _pair(tmp_path / "repo", before, {path: before[path] + "\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert not side.ambiguous_owners
+        assert [r.owner for r in side.roots] == [("app.py", expected)]
+        assert not any(c.uncertain for c in side.calls)
+    assert _report(result)["exit_code"] == 0
+
+
+@pytest.mark.parametrize("source", [
+    "property = foreign\n" + _PROPERTY,
+    _PROPERTY.replace("@value.setter", "@other.setter"),
+    _PROPERTY.replace("self.value = x", "self = x; self.value = x"),
+    _PROPERTY + "    def __getattribute__(self, x): return 1\n",
+    _PROPERTY + "Box.value = other\n",
+    _PROPERTY + "alias = Box\nsetattr(alias, 'value', other)\n",
+])
+def test_unsafe_descriptors_keep_conservative_fallback(tmp_path, source):
+    before = {
+        "model.py": source, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+    }
+    with _pair(tmp_path / "repo", before, {"reader.py": "def read(): return 1\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+
+
+def test_decorated_locals_with_equal_spelling_keep_distinct_callers(tmp_path):
+    source = ("def first():\n    @log\n    def wrapped(): print(1)\n    return wrapped\n"
+              "def second():\n    @log\n    def wrapped(): print(2)\n    return wrapped\n")
+    with _pair(tmp_path / "repo", {"lib.py": source}, {"lib.py": source + "\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert not result.head.ambiguous_owners
+    assert {site.caller for site in result.head.calls} == {
+        ("lib.py", "first.<locals>.wrapped"), ("lib.py", "second.<locals>.wrapped"),
+    }
+
+
+def test_overload_proof_never_trusts_local_typing_or_incomplete_candidate_groups(tmp_path):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+
+    before = {"service.py": ("from typing import overload\n" + _overloads()
+                             + "def consume(x): return x\ndef start(): parse(1)\n")}
+    with _pair(tmp_path / "repo", before, {"typing.py": "def overload(fn): return fn\n"}) as pair:
+        source = pair.base.accepted
+        inventory = source.inventory.inventory
+        dispatch = build_dispatch(source, inventory)
+        edge, = [e for e in resolve_call_edges(inventory) if e["from"]["symbol"] == "start"]
+        assert dispatch.resolve(edge) == (("service.py", "parse"), 6)
+        assert not dispatch.resolve(dict(edge, candidates=edge["candidates"][:-1]))
+        assert not dispatch.resolve(dict(edge, candidates=edge["candidates"][:1] * 3))
+        head = pair.head.accepted
+        assert not build_dispatch(head, head.inventory.inventory).implementations
+
+
+def test_disappearing_absolute_provider_cannot_become_a_proven_external_leaf(tmp_path):
+    before = {"app.py": _chain(2), "tail.py": "def leaf(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"tail.py": None}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    assert result.base.roots == result.head.roots == result.head.uncertain_roots
+    assert [r.owner for r in result.base.roots] == [("app.py", "f0")]
+    assert not result.base.uncertain_roots

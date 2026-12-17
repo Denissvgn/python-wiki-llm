@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import tomllib
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 
+from .drift_callables import CallableProof, build_callable_owners
+from .drift_dispatch import Dispatch, build_dispatch
 from .drift_evidence import Collector, discovery_evidence
 from .drift_facts import RuleFacts
-from .drift_snapshots import DriftSnapshots, DriftSource
+from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .entrypoints import (
     CATEGORY_PROCESS, entry_points_from_detailed_observations, get_detailed_entry_points,
 )
@@ -49,6 +51,7 @@ class CallSite:
     digest: str
     occurrence: int
     uncertain: bool
+    expression: str
 
 
 @dataclass(frozen=True)
@@ -105,23 +108,50 @@ def _declarations(inventory: dict):
             yield (file, symbol), record
 
 
-def _sites(graph: _Graph, observations: list[dict]) -> tuple[CallSite, ...]:
+def _sites(
+    graph: _Graph, observations: list[dict], dispatch: Dispatch, unproven: set[Owner],
+) -> tuple[CallSite, ...]:
     counts: Counter[str] = Counter()
     sites = []
     for edge in observations:
         caller = edge["from"]["file"], edge["from"]["symbol"]
+        caller = dispatch.callers.get((caller, edge["line"]), caller)
         to = edge["to"]
         target = (to["file"], to["symbol"]) if to["file"] else None
         kind = edge["kind"]
+        if resolved := dispatch.resolve(edge):
+            target, kind = resolved[0], "internal"
         uncertain = (
             caller not in graph.records or caller in graph.ambiguous
             or (kind == "internal" and (target not in graph.records or target in graph.ambiguous))
+            or target in unproven
             or kind not in {"external", "internal"}
         )
         digest = sha256_digest(compact_bytes(edge))
         counts[digest] += 1
-        sites.append(CallSite(caller, target, kind, edge["line"], digest, counts[digest], uncertain))
+        sites.append(CallSite(caller, target, kind, edge["line"], digest, counts[digest],
+                              uncertain, edge.get("name", "")))
     return tuple(sorted(sites, key=lambda site: (site.digest, site.occurrence)))
+
+
+def _delegates(synthetic: dict[Owner, CallableProof], dispatch: Dispatch):
+    """Keep implicit dispatch separate from the extractor's explicit call census."""
+    for (owner, line), targets in dispatch.accesses.items():
+        caller = dispatch.qualified.get((owner, line), owner)
+        for declaration in targets:
+            yield caller, dispatch.qualified[declaration], line, "property"
+    for owner, proof in synthetic.items():
+        if proof.kind != "guard":  # guard calls already have their own occurrences
+            for target in proof.delegates:
+                yield owner, target, proof.line, "construction"
+
+
+def _qualified(inventory: dict, dispatch: Dispatch):
+    for owner, record in _declarations(inventory):
+        line = record.get("line", 0)
+        if owner in dispatch.implementations and line != dispatch.implementations[owner]:
+            continue
+        yield dispatch.qualified.get((owner, line), owner), record
 
 
 def _scripts(source: DriftSource, request: Collector, rule: str) -> tuple[list[dict], dict]:
@@ -166,9 +196,10 @@ def _scripts(source: DriftSource, request: Collector, rule: str) -> tuple[list[d
 
 
 def _capture(
-    source: DriftSource, scope: str, rule: str, limits: GraphLimits,
+    endpoint: DriftEndpoint, scope: str, rule: str, limits: GraphLimits,
     collectors: list[Collector], coverage: list[dict],
 ) -> _Graph:
+    source = endpoint.accepted
     nodes = Collector("calls", scope + "/owners", limits.nodes, limits.nodes)
     calls = Collector("calls", scope + "/edges", limits.edges, limits.edges)
     discovery = Collector("discovery", scope + "/entries")
@@ -195,6 +226,15 @@ def _capture(
                 ))
             return _Graph(source)
         expected += len(record.get("calls", []))
+    if expected > limits.edges:
+        coverage.append(nodes.row(rule, observed=count, emitted=count))
+        coverage.append(calls.exhausted(rule, observed=expected, emitted=0))
+        coverage.append(discovery.unavailable(
+            rule, "Call inventory exceeds graph budget", "Repeat within call budget",
+        ))
+        return graph
+    dispatch = build_dispatch(source, inventory)
+    for owner, record in _qualified(inventory, dispatch):
         if owner in graph.records:
             graph.ambiguous.add(owner)
         graph.records[owner] = None
@@ -204,8 +244,21 @@ def _capture(
         recovery="Disambiguate declaration ownership" if graph.ambiguous else None,
     ))
 
-    if expected > limits.edges:
-        coverage.append(calls.exhausted(rule, observed=expected, emitted=0))
+    delegates = []
+    total = expected
+    synthetic = build_callable_owners(endpoint, inventory)
+    unproven = {(path, cls["name"]) for path, data in inventory.items() if data["language"] == "python"
+                for cls in data.get("classes", ())} - synthetic.keys()
+    for caller, target, line, via in _delegates(synthetic, dispatch):
+        total += 1
+        if total <= limits.edges:
+            delegates.append({
+                "from": {"file": caller[0], "symbol": caller[1]},
+                "to": {"file": target[0], "symbol": target[1]},
+                "kind": "internal", "line": line, "via": via,
+            })
+    if total > limits.edges:
+        coverage.append(calls.exhausted(rule, observed=total, emitted=0))
         coverage.append(discovery.unavailable(
             rule, "Call inventory exceeds graph budget", "Repeat within call budget",
         ))
@@ -220,11 +273,14 @@ def _capture(
         FlowRoot((e["file"], e["symbol"]) if e["file"] else None, e["category"], e["id"])
         for e in entry_points_from_detailed_observations(details)
     )
-    if row["status"] == "complete" and any(e.owner not in graph.records for e in graph.entries):
+    qualified = {owner for owner, _ in dispatch.qualified}
+    if row["status"] == "complete" and any(
+        e.owner not in graph.records or e.owner in qualified for e in graph.entries
+    ):
         row.update(status="partial", reason="Missing entry owner", recovery="Resolve entry ownership")
     coverage.append(row)
 
-    for owner, record in _declarations(inventory):
+    for owner, record in _qualified(inventory, dispatch):
         if owner not in graph.ambiguous:
             graph.records[owner] = sha256_digest(compact_bytes(record))
     result = resolve_call_observations(inventory)
@@ -238,19 +294,42 @@ def _capture(
             rule, "Inconsistent call observations", "Repeat call resolution",
         ))
         return graph
-    graph.calls = _sites(graph, rows)
+    graph.calls = _sites(graph, [*rows, *delegates], dispatch, unproven)
     gaps = []
     if len(rows) < expected:
         gaps.append("Call observations omitted")
-    if any(site.uncertain for site in graph.calls):
-        gaps.append("Unresolved or ambiguous call owner")
+    uncertain = sum(site.uncertain for site in graph.calls)
+    if uncertain:
+        gaps.append(f"Unresolved or ambiguous call owners ({uncertain} occurrences)")
+    if dispatch.uncertain:
+        gaps.append(f"Unverified descriptor access or source ({len(dispatch.uncertain)} paths)")
     coverage.append(calls.row(
-        rule, observed=expected, emitted=len(rows), reason=", ".join(gaps) or None,
+        rule, observed=total, emitted=len(graph.calls), reason=", ".join(gaps) or None,
         recovery="Resolve owners and repeat call collection" if gaps else None,
     ))
-    graph.admitted = (source.admission.complete and len(rows) == expected
+    graph.admitted = (source.admission.complete and not dispatch.uncertain and len(rows) == expected
                       and row["status"] == script_row["status"] == "complete")
     return graph
+
+
+def _check_providers(base: _Graph, head: _Graph, coverage: list[dict]) -> None:
+    """A missing selected module can look like an external package to one resolver."""
+    for scope, graph, peer in (("base", base, head), ("head", head, base)):
+        lost = {(site.caller, site.expression) for site in peer.calls
+                if site.kind == "internal" and site.target and site.expression
+                and site.target[0] not in graph.source.admission.paths}
+        if not lost:
+            continue
+        external = {site for site in graph.calls if site.kind == "external"
+                    and (site.caller, site.expression) in lost}
+        if not external:
+            continue
+        graph.calls = tuple(replace(site, uncertain=True) if site in external else site
+                            for site in graph.calls)
+        row = next(item for item in coverage if item["source"] == scope + "/edges")
+        gap = f"Lost selected providers ({len(external)} external occurrences)"
+        row.update(status="partial", reason=", ".join(filter(None, (row["reason"], gap))),
+                   recovery="Verify the removed or added providers and repeat call resolution")
 
 
 def _walk(reverse: dict[Owner, set[Owner]], seeds: set[Owner]) -> frozenset[Owner]:
@@ -323,8 +402,9 @@ def discover_flow_impact(
     """Find callers at any static distance using each accepted graph independently."""
     collectors: list[Collector] = []
     coverage: list[dict] = []
-    base = _capture(snapshots.base.accepted, "base", rule, limits, collectors, coverage)
-    head = _capture(snapshots.head.accepted, "head", rule, limits, collectors, coverage)
+    base = _capture(snapshots.base, "base", rule, limits, collectors, coverage)
+    head = _capture(snapshots.head, "head", rule, limits, collectors, coverage)
+    _check_providers(base, head, coverage)
     before, after = _impact(base, head), _impact(head, base)
     limitations = tuple(
         f"{scope} includes conservative candidates without confirmed callable changes"
