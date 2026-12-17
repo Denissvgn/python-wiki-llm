@@ -76,6 +76,9 @@ def _reference(expr):
 
 
 _RESULT = "()"  # Not a legal Python identifier.
+_PRODUCERS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_ITERATION = {"builtins.next", "builtins.iter", "builtins.anext", "builtins.aiter"}
+_PROTOCOLS = {"__iter__", "__next__", "__getitem__", "__aiter__", "__anext__", "__await__", "__enter__", "__aenter__"}
 
 
 def _arguments(expr):
@@ -160,17 +163,24 @@ def _values(expr, module, shadow):
                 yield from _values(default, module, shadow)
             return
         if isinstance(expr.func, ast.Lambda):
-            yield from _values(expr.func.body, module, shadow)
+            yield from _produced_values(expr.func, module, shadow)
         else:
             for ref in _values(expr.func, module, shadow):
                 yield (*ref, _RESULT)
         # Ordinary arguments already have their own escape check at this
         # call. Also follow inputs to calls exempted from that check.
-        if target in {"builtins.tuple", "builtins.vars", "builtins.iter", "builtins.next"}:
+        if target in _ITERATION or target in {"builtins.tuple", "builtins.vars"}:
             for arg in expr.args:
                 yield from _values(arg, module, shadow)
+        if target == "builtins.iter" and len(expr.args) == 2:
+            for ref in _values(expr.args[0], module, shadow):
+                yield (*ref, _RESULT)
         return
-    if isinstance(expr, (ast.NamedExpr, ast.Starred, ast.Subscript)):
+    if isinstance(expr, ast.Yield):
+        # The yielded value leaves via the producer. This expression itself
+        # receives a value supplied by send(), checked at the sending call.
+        return
+    if isinstance(expr, (ast.NamedExpr, ast.Starred, ast.Subscript, ast.Await, ast.YieldFrom)):
         yield from _values(expr.value, module, shadow)
     elif isinstance(expr, ast.IfExp):
         yield from _values(expr.body, module, shadow)
@@ -180,15 +190,41 @@ def _values(expr, module, shadow):
             yield from _values(value, module, shadow)
 
 
-def _returned_values(fn, module, shadow):
-    """Possible result identities only. Do not mix in returns of nested functions."""
-    pending = list(fn.body)
+def _produced_values(fn, module, shadow):
+    """Include every value a caller could obtain by calling, iterating or awaiting.
+
+    Follow nested expressions even when the enclosing result is inert. A
+    yield inside a comparison, for example, is independently observable.
+    Nested declarations evaluate their defaults here but own their bodies.
+    """
+    pending: list[ast.AST]
+    if isinstance(fn, ast.Lambda):
+        yield from _values(fn.body, module, shadow)
+        pending = [fn.body]
+    else:
+        pending = list(fn.body)
     while pending:
         node = pending.pop()
-        if isinstance(node, ast.Return):
+        if isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom)):
             yield from _values(node.value, module, shadow)
-        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+        if isinstance(node, ast.Lambda):
+            pending.append(node.args)
+        elif isinstance(node, (*_PRODUCERS, ast.ClassDef)):
+            body = set(node.body)
+            pending.extend(child for child in ast.iter_child_nodes(node) if child not in body)
+        else:
             pending.extend(ast.iter_child_nodes(node))
+
+
+def _unpacked(target):
+    """Every binding can receive a produced value when positions are unknown."""
+    if isinstance(target, (ast.Tuple, ast.List)):
+        for element in target.elts:
+            yield from _unpacked(element)
+    elif isinstance(target, ast.Starred):
+        yield from _unpacked(target.value)
+    elif target is not None:
+        yield target
 
 
 def _aliases(tree):
@@ -425,8 +461,8 @@ def _mutation_paths(tree, module):
                     if len(binding.elts) == len(node.value.elts) and not any(
                             isinstance(e, ast.Starred) for e in (*binding.elts, *node.value.elts)):
                         assignments.extend(zip(binding.elts, node.value.elts))
-                else:
-                    assignments.append((binding, node.value))
+                        continue
+                assignments.append((binding, node.value))
         elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
             shadow.add(node.name)
             opaque.add(node.name)
@@ -496,8 +532,8 @@ def _mutation_paths(tree, module):
                     arguments[key].update(_receiver_arguments(value))
             for kw in node.keywords:
                 arguments[identity, kw.arg].update(_receiver_arguments(kw.value))
-        if target in {"builtins.isinstance", "builtins.issubclass", "builtins.getattr",
-                      "builtins.tuple", "builtins.vars", "builtins.iter", "builtins.next", "dataclasses.field"}:
+        if target in _ITERATION or target in {"builtins.isinstance", "builtins.issubclass", "builtins.getattr",
+                                            "builtins.tuple", "builtins.vars", "dataclasses.field"}:
             continue
         mutator = (target in {"builtins.setattr", "builtins.delattr"}
                    or name and name[-1] in mutators)
@@ -545,18 +581,26 @@ def _mutation_paths(tree, module):
     results = defaultdict(set)
     bases = defaultdict(set)
     methods = {method for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef)
-               for method in cls.body if isinstance(method, ast.FunctionDef)}
+               for method in cls.body if isinstance(method, _PRODUCERS)}
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node not in methods:
-            results[node.name, _RESULT].update(_returned_values(node, module, shadow))
-        elif isinstance(node, (ast.For, ast.comprehension)) and isinstance(node.target, ast.Name):
-            results[node.target.id,].update(_values(node.iter, module, shadow))
+        if isinstance(node, _PRODUCERS) and node not in methods:
+            results[node.name, _RESULT].update(_produced_values(node, module, shadow))
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension, ast.withitem)):
+            if isinstance(node, ast.withitem):
+                binding, source = node.optional_vars, node.context_expr
+            else:
+                binding, source = node.target, node.iter
+            values = set(_values(source, module, shadow))
+            for target in _unpacked(binding):
+                key = _reference(target)
+                if key:
+                    results[key].update(values)
         elif isinstance(node, ast.ClassDef):
             for base in node.bases:
                 bases[node.name].update(_values(base, module, shadow))
             for method in node.body:
-                if isinstance(method, ast.FunctionDef):
-                    values = set(_returned_values(method, module, shadow))
+                if isinstance(method, _PRODUCERS):
+                    values = set(_produced_values(method, module, shadow))
                     results[node.name, method.name, _RESULT].update(values)
                     results[node.name, _RESULT, method.name, _RESULT].update(values)
                     if method.decorator_list:
@@ -568,13 +612,14 @@ def _mutation_paths(tree, module):
                             results[node.name, name.id].update(_values(method.value, module, shadow))
                             results[node.name, _RESULT, name.id].update(results[node.name, name.id])
     for binding, value in assignments:
-        subject = binding.value if isinstance(binding, ast.Subscript) else binding
-        key = _reference(subject)
-        if key:
-            if isinstance(value, ast.Lambda):
-                results[(*key, _RESULT)].update(_values(value.body, module, shadow))
-            else:
-                results[key].update(_values(value, module, shadow))
+        for target in _unpacked(binding):
+            subject = target.value if isinstance(target, ast.Subscript) else target
+            key = _reference(subject)
+            if key:
+                if isinstance(value, ast.Lambda):
+                    results[(*key, _RESULT)].update(_produced_values(value, module, shadow))
+                else:
+                    results[key].update(_values(value, module, shadow))
         if isinstance(binding, ast.Name):
             ref = _reference(value) or _literal_member(value, module, shadow)
             if ref:
@@ -645,6 +690,17 @@ def _exposed_classes(paths, modules, sinks):
         if (root in facts.classes and (not rest or rest == [_RESULT])) or (*ref, _RESULT) in facts.results:
             # Declaration, constructed instance or callable, respectively.
             found.add(current)
+        if root in facts.classes and rest == [_RESULT]:
+            # An opaque consumer may advance an iterator or await an instance.
+            # Only selected protocols add values, never the class itself.
+            for member in _PROTOCOLS:
+                method = (*ref, member, _RESULT)
+                if method in facts.results:
+                    found.update(read(path, method))
+            for base in facts.bases.get(root, ()):
+                found.update(read(path, (*base, _RESULT)))
+        if root in facts.classes and rest == [_RESULT, _RESULT]:
+            found.update(read(path, (root, _RESULT, "__call__", _RESULT)))
         if ref[-1] == "*":
             if not rest:
                 for name in roots[path] - {"*"}:

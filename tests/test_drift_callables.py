@@ -1187,3 +1187,79 @@ def test_return_proven_class_free_at_opaque_sink(tmp_path):
         unknown(select(), instance.select(), Factory())
     """
     assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+@pytest.mark.parametrize(("producer", "value"), [
+    ("def choices(): yield C", "next(choices())"),
+    ("choices = lambda: (yield C)", "next(choices())"),
+    ("", "next((lambda: (yield C))())"),
+    ("def choices(): yield from (C,)", "next(choices())"),
+    ("def choices(): yield C\ndef select():\n for item in choices(): return item", "select()"),
+    ("class Factory:\n def choices(self): yield C", "next(Factory().choices())"),
+    ("def choices(): return isinstance((yield C), int)", "next(choices())"),
+    ("def choices(): yield C\ndef relay(): yield from choices()", "next(relay())"),
+    ("def choices(): yield C\nchosen, = choices()", "chosen"),
+    ("def choices(): yield (1, C)\ndef select():\n for _, item in choices(): return item", "select()"),
+    ("def choices(): yield (1, C)", "next(item for _, item in choices())"),
+    ("def choices(): yield C\nvalues = choices()", "values.__next__()"),
+    ("def choices(): yield from choices() if flag else (C,)", "next(choices())"),
+    ("def outer():\n def inner(): yield C\n return inner()", "next(outer())"),
+    ("from producers import values as options", "next(options())"),
+    ("from producers import Source\nclass Local(Source): pass", "next(Local().values())"),
+    ("async def choose(): return C", "await choose()"),
+    ("async def choose(): return C\nasync def relay(): return await choose()", "await relay()"),
+    ("async def choices(): yield C", "await anext(choices())"),
+    ("async def choices(): yield C\nasync def choose():\n async for item in choices(): return item",
+     "await choose()"),
+    ("async def choices(): yield (1, C)", "(await anext(choices()))[1]"),
+    ("class Factory:\n async def choose(self): return C", "await Factory().choose()"),
+    ("class Factory:\n async def choices(self): yield C", "await anext(Factory().choices())"),
+    ("class Factory:\n def __iter__(self): yield C", "next(iter(Factory()))"),
+    ("class Factory:\n def __next__(self): return C", "next(Factory())"),
+    ("class Factory:\n def __await__(self):\n  if flag: yield\n  return C", "await Factory()"),
+    ("class Factory:\n async def __aiter__(self): yield C", "await anext(aiter(Factory()))"),
+    ("class Factory:\n async def __anext__(self): return C", "await anext(Factory())"),
+    ("class Factory:\n def __call__(self): yield C", "next(Factory()())"),
+    ("class Factory:\n def __getitem__(self, index): return C", "next(iter(Factory()))"),
+    ("def choose(): return C", "next(iter(choose, None))"),
+    ("def choices():\n def inner(value=(yield C)): pass", "next(choices())"),
+    ("def choices(): yield C\nclass Wrapper:\n def __iter__(self): return choices()", "next(iter(Wrapper()))"),
+    ("class Factory:\n def __enter__(self): return C\n def __exit__(self, *args): pass"
+     "\ndef select():\n with Factory() as item: return item", "select()"),
+    ("class Factory:\n async def __aenter__(self): return C\n async def __aexit__(self, *args): pass"
+     "\nasync def select():\n async with Factory() as item: return item", "await select()"),
+])
+@pytest.mark.parametrize("mutating", [True, False])
+def test_produced_class_reaches_only_unverified_consumers(tmp_path, producer, value, mutating):
+    source = """
+        from model import C
+        from bridge import Writer
+        def replacement(self): self.touched = True
+        member = '__init__'
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "bridge.py": "class Writer:\n def apply(self,target,member,val): setattr(target,member,val)",
+        "producers.py": "from model import C\ndef values(): yield C\nclass Source:\n def values(self): yield C",
+    }
+    call = f"Writer().apply({value}, member, replacement)" if mutating else f"isinstance(0, {value})"
+    source = dedent(source) + producer + "\nasync def consume():\n " + call
+    owners = _owners(tmp_path, source, extras)
+    assert (("model.py", "C") in owners) is not mutating
+    assert ("model.py", "Other") in owners
+
+
+def test_consumed_producer_ignores_nested_declarations_and_instance_values(tmp_path):
+    source = """
+        from model import C
+        from external import sink
+        def choices():
+            def hidden(): yield C
+            async def other(): return C
+            class Nested:
+                def values(self): yield C
+            yield C()
+        async def consume():
+            sink(next(choices()))
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
