@@ -124,7 +124,7 @@ def _modified_imports(tree, path, modules):
                 module += ("" if module.endswith(".") else ".") + part
 
 
-class _Module:
+class _CallableModule:
     """Resolve direct bindings only, using the original declaration and captured facts."""
 
     def __init__(self, path, tree, data, modules):
@@ -733,7 +733,7 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
                 modified.update(_modified_imports(tree, path, modules))
             except _Unknown:
                 return {}
-            module = _Module(path, tree, data, modules)
+            module = _CallableModule(path, tree, data, modules)
             if module.namespace:
                 namespace_calls[path] = module.namespace
             for name, value in module.defaults.items():

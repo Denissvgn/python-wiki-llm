@@ -16,6 +16,7 @@ from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorage
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.sync_manifest import SyncManifest, TOMBSTONE_SOURCE_MISSING
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
 
 from .change_selection import _safe_diff_path
@@ -87,7 +88,14 @@ def _committed_wiki(
 ) -> _Wiki:
     try:
         root = _wiki_root(endpoint, wiki_dir)
-        pages = {p.relative_path: p.kind for p in collect_wiki_pages(root)}
+        pages = {}
+        destinations = set()
+        for page in collect_wiki_pages(root):
+            key = portable_path_key(page.relative_path)
+            if key in destinations:
+                return _Wiki(None, {}, None, ("Ambiguous committed wiki destination",))
+            destinations.add(key)
+            pages[page.relative_path] = page.kind
     except _ERRORS:
         return _Wiki(None, {}, None, ("Missing or unsafe committed wiki",))
 

@@ -57,6 +57,24 @@ def _functions(rows):
     return [r for r in rows if r.path == _PATH and r.difference.heading_path[-1:] == ("Functions",)]
 
 
+def test_ambiguous_committed_destination_prevents_a_clean_verdict(repo, monkeypatch):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "current wiki")
+    _write(repo, "note.txt", "no source changes")
+    _commit(repo, "unrelated change")
+    collect = drift_content.collect_wiki_pages
+
+    def colliding(root):
+        pages = collect(root)
+        module = next(page for page in pages if page.relative_path == _PATH)
+        return [*pages, replace(module, relative_path="modules/App.md")]
+
+    monkeypatch.setattr(drift_content, "collect_wiki_pages", colliding)
+    result = _check(repo)
+    assert not result.complete
+    assert any("Ambiguous committed wiki" in reason for _, reason in _errors(result))
+
+
 def test_comparison_reuses_the_section_join_owner_capture(repo, monkeypatch):
     from llm_wiki_cli.services import drift_content, drift_sections
 
