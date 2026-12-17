@@ -518,16 +518,23 @@ def test_non_table_code_examples_cannot_create_a_renamed_retirement(prefix):
 
 @pytest.mark.parametrize("indent", range(4))
 @pytest.mark.parametrize("marker", ["-", "+", "*", "1.", "12)"])
-def test_rendered_retired_link_tracks_destination_and_existing_examples(indent, marker):
-    expected = "# Index\n\n## Modules\n\n- [app](modules/app.md)\n"
+@pytest.mark.parametrize("intro", [False, True])
+def test_rendered_retired_link_tracks_destination_and_existing_examples(indent, marker, intro):
+    title = "# Index\n\n"
+    modules = "## Modules\n\n- [app](modules/app.md)\n"
+    expected = title + modules
     old = "- [launch](workflows/launch.md) - entry: `app.launch`\n"
-    previous = expected + "\n## Workflows\n\n" + old
-    custom = "\n## Available workflows\n\n"
+    workflows = "\n## Workflows\n\n" + old
+    previous = expected + workflows
+    custom = "### Notes\n\n#### Available workflows\n\n" if intro else "\n## Available workflows\n\n"
+
+    def page(fragment):
+        return title + fragment + "\n" + modules if intro else expected + fragment
 
     def check(content, example=""):
         return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
-                            expected=expected, previous=previous, previous_actual=previous + example,
-                            actual=expected + custom + content)
+                            expected=expected, previous=previous, previous_actual=page(example) + workflows,
+                            actual=page(custom + content))
 
     retired = check(old)
     assert retired.differences[0].reason == "obsolete-section"
@@ -540,6 +547,43 @@ def test_rendered_retired_link_tracks_destination_and_existing_examples(indent, 
     assert check("```markdown\n" + line + "```\n") == _CLEAN
     assert check("    " + line) == _CLEAN
     assert check("`" + line.rstrip() + "`\n") == _CLEAN
+    assert check("See " + old[2:]) == _CLEAN
+
+
+def test_retired_intro_entries_do_not_require_any_section_heading():
+    title = "# Index\n\n"
+    modules = "## Modules\n\n- [app](modules/app.md)\n"
+    previous = title + modules + "\n## Workflows\n\n- [ship](workflows/ship.md)\n"
+    result = compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                          expected=title + modules, previous=previous, previous_actual=previous,
+                          actual=title + "1. [Continue][ref]\n\n[ref]: workflows/ship.md\n")
+    assert [(row.heading_path[-1], row.reason) for row in result.differences] == [
+        ("Modules", "missing-section"), ("Workflows", "obsolete-section"),
+    ]
+    assert not result.limitations
+
+
+def test_retired_index_table_in_intro_preserves_accepted_examples_and_code():
+    title = "# Index\n\n"
+    modules = "## Modules\n\n- [app](modules/app.md)\n"
+    table = "| Surface | Pages |\n|---|---|\n| Workflows | 3 |\n"
+    overview = "\n## Surface Overview\n\n" + table
+
+    def check(fragment, accepted=""):
+        return compare_page(kind=PageKind.INDEX, locator=mcp_uri(PageKind.INDEX),
+                            expected=title + modules, previous=title + modules + overview,
+                            previous_actual=title + accepted + modules + overview,
+                            actual=title + fragment + "\n" + modules)
+
+    moved = "### Catalog\n\n" + _table_layout(table, "no outer pipes")
+    result = check(moved)
+    item, = result.differences
+    assert item.reason == "obsolete-section" and item.heading_path[-1] == "Surface Overview"
+    assert not result.limitations and check(table) == result
+    assert check(moved, table + "\n") == _CLEAN
+    assert check(moved + "\n" + table, table + "\n") == result
+    assert check("```md\n" + moved + "```\n") == _CLEAN
+    assert check("".join("    " + line for line in table.splitlines(keepends=True))) == _CLEAN
 
 
 @pytest.mark.parametrize("heading", ["Inputs", "Runtime", "Steps", "Action references"])

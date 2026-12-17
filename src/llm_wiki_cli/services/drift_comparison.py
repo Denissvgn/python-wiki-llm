@@ -76,11 +76,18 @@ class _ComparedSection:
 
 
 @dataclass(frozen=True)
+class _CustomBlock:
+    body: str
+    links: tuple[_RetiredEntry, ...]
+    intro: bool = False
+
+
+@dataclass(frozen=True)
 class _ComparedPage:
     header: str
     # Insertion order is the order of owned sections. Keep every occurrence.
     sections: dict[str, list[_ComparedSection]]
-    custom: tuple[_ComparedSection, ...]
+    custom: tuple[_CustomBlock, ...]
 
 
 _OWNED = {SectionOwnership.GENERATED, SectionOwnership.MIXED}
@@ -207,7 +214,7 @@ def _comparison_page(
 ) -> _ComparedPage:
     document = parse_markdown_document(markdown, locator)
     sections: dict[str, list[_ComparedSection]] = defaultdict(list)
-    custom: list[_ComparedSection] = []
+    custom: list[_CustomBlock] = []
     links = _comparison_links(document)
     if sum(s.level == 1 for s in document.sections) > 1:
         gaps.add("Ambiguous repeated page title")
@@ -226,6 +233,11 @@ def _comparison_page(
             if aliases and document.normalized_markdown.endswith(aliases, 0, heading.start):
                 starts[i] -= len(aliases)
     starts.append(len(document.normalized_markdown))
+    # A list or table can precede every H2, including beneath an H3. Scan
+    # that interval once, independently of the generated header commitment.
+    intro = document.normalized_markdown[:starts[0]]
+    if 0 in links or ("|" in intro and "-" in intro):
+        custom.append(_CustomBlock(intro, tuple(links.get(0, ())), intro=True))
     for i, section in enumerate(headings):
         key = section.title.casefold()
         if kind is PageKind.INDEX and key in excluded:
@@ -236,7 +248,7 @@ def _comparison_page(
         if key in adapter:
             ownership = SectionOwnership.GENERATED
         if ownership not in _OWNED:
-            custom.append(_ComparedSection(section, "", links=tuple(links.get(section.locator, ()))))
+            custom.append(_CustomBlock(section.body, tuple(links.get(section.body_start, ()))))
             bare = re.sub(r"<!--.*?(?:-->|\Z)", "", section.title).strip()
             if "llm-wiki-generated:" in key or (
                 bare != section.title and classify_section_ownership(
@@ -253,7 +265,7 @@ def _comparison_page(
             gaps.add("Ambiguous repeated generated heading")
         text = document.normalized_markdown[starts[i]:min(starts[i + 1], section.end)]
         row = _comparison_section(section, text, kind, ownership is SectionOwnership.MIXED, gaps)
-        sections[key].append(replace(row, links=tuple(links.get(section.locator, ()))))
+        sections[key].append(replace(row, links=tuple(links.get(section.body_start, ()))))
     return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
 
 
@@ -266,14 +278,14 @@ class _RetiredEntry:
     destination: str | None = None
 
 
-def _comparison_links(document: MarkdownSectionDocument) -> dict[str, list[_RetiredEntry]]:
-    """Resolve references in document scope, then bind each list item to its section."""
+def _comparison_links(document: MarkdownSectionDocument) -> dict[int, list[_RetiredEntry]]:
+    """Resolve references globally and group by body offset, zero for the intro."""
     markdown = document.normalized_markdown
     if "[" not in markdown or not re.search(r"(?m)^[ \t>]*(?:[-*+]|\d+[.)])[ \t]", markdown):
         return {}
     from markdown_it import MarkdownIt
 
-    entries: dict[str, list[_RetiredEntry]] = defaultdict(list)
+    entries: dict[int, list[_RetiredEntry]] = defaultdict(list)
     sections = [section for section in document.sections if section.level == 2]
     starts = [section.body_start for section in sections]
     offsets = [0, *(match.end() for match in re.finditer("\n", markdown))]
@@ -293,10 +305,11 @@ def _comparison_links(document: MarkdownSectionDocument) -> dict[str, list[_Reti
                     destination = posixpath.normpath(path)
                     offset = offsets[items[-1]]
                     index = bisect_right(starts, offset) - 1
-                    if index < 0 or offset >= sections[index].end:
+                    if index >= 0 and offset >= sections[index].end:
                         continue
-                    line = items[-1] - bisect_left(offsets, starts[index])
-                    entries[sections[index].locator].append(_RetiredEntry(
+                    start = starts[index] if index >= 0 else 0
+                    line = items[-1] - bisect_left(offsets, start)
+                    entries[start].append(_RetiredEntry(
                         hash_json(["link", destination]), line=line, destination=portable_path_key(destination),
                     ))
     return entries
@@ -329,25 +342,27 @@ def _comparison_tables(markdown: str) -> dict[int, list[tuple[int, list[str]]]]:
 
 
 def _comparison_entries(
-    kind: PageKind, compared: _ComparedSection, schemas: dict[str, tuple[str, bool] | None],
+    kind: PageKind, compared: _ComparedSection | _CustomBlock, schemas: dict[str, tuple[str, bool] | None],
     *, custom_gaps: set[str] | None = None,
 ) -> list[_RetiredEntry]:
     """Bind each row to its column names and the source heading's cell policy."""
-    section = compared.section
-    tables = _comparison_tables(section.body)
-    policy = classify_section_ownership(kind, section, canonical_occurrence=1)
+    body = compared.section.body if isinstance(compared, _ComparedSection) else compared.body
+    tables = _comparison_tables(body)
     entries = list(compared.links)
     table = 0
     for rows in tables.values():
         headers = rows[0][1]
         schema = hash_json(headers)
-        if custom_gaps is None:
+        if isinstance(compared, _ComparedSection):
             # Unknown headings must not decide which columns can be ignored.
+            section = compared.section
+            policy = classify_section_ownership(kind, section, canonical_occurrence=1)
             title = section.title if section.title in {"Imports", "Applications"} else ""
             mixed = policy is SectionOwnership.MIXED
             if schemas.setdefault(schema, (title, mixed)) != (title, mixed):
                 schemas[schema] = None
         else:
+            assert custom_gaps is not None
             rule = schemas.get(schema, ("", False))
             if rule is None:
                 custom_gaps.add("Ambiguous column ownership in renamed table")
@@ -362,8 +377,10 @@ def _comparison_entries(
                 row[description] = ""
             normalized = _comparison_row(kind, title, headers, row)
             entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, line_number))
-    # Other projection types (graphs, etc.) still require a body match.
-    return sorted(entries, key=lambda e: e.line) or [_RetiredEntry(hash_json(["body", section.body.rstrip()]))]
+    # Only complete sections can carry body-only evidence such as graphs.
+    if entries or (isinstance(compared, _CustomBlock) and compared.intro):
+        return sorted(entries, key=lambda e: e.line)
+    return [_RetiredEntry(hash_json(["body", body.rstrip()]))]
 
 
 def _row_delta(

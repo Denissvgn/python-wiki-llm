@@ -555,8 +555,17 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     api.bootstrap_wiki(_SRC, _WIKI)
     start = _commit(repo, "three modules trigger workflow")
     index = repo / _WIKI / "index.md"
-    link = next(line for line in index.read_text(encoding="utf-8").splitlines()
-                if "(workflows/launch.md)" in line)
+    original = index.read_text(encoding="utf-8")
+    link = next(line for line in original.splitlines() if "(workflows/launch.md)" in line)
+
+    def with_example(text, copies):
+        lead, rest = text.split("\n## ", 1)
+        entries = "\n".join(f"  {n + 1}) {link[2:]}" for n in range(copies))
+        return f"{lead}\n### Available workflows\n\n{entries}\n\n## {rest}"
+
+    index.write_text(with_example(original, 1), encoding="utf-8")
+    documented = _commit(repo, "a list example coexists with the active workflow")
+    index.write_text(original, encoding="utf-8")
     _write(repo, f"{_SRC}/app.py", "import a, b\ndef launch(): a.read(); b.read()\n")
     _commit(repo, "now below the threshold")
     stale = _check(repo)
@@ -566,6 +575,8 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     _commit(repo, "retire generated workflow")
     clean = _check(repo, base=start)
     assert not clean.introduced and not clean.base_debt, clean.introduced
+    removed = _check(repo, base=documented)
+    assert removed.complete and not removed.introduced and not removed.base_debt
     content = index.read_text(encoding="utf-8").rstrip()
     assert link not in content
     index.write_text(f"{content}\n\n## Available workflows\n\n{link}\n\nAn editorial note.\n", encoding="utf-8")
@@ -575,6 +586,21 @@ def test_lost_workflow_keeps_the_previous_destination_until_retired(repo):
     annotated = _check(repo, base=start)
     assert any(r.path == "index.md" and r.difference.heading_path[-1:] == ("Workflows",)
                for r in annotated.introduced)
+    index.write_text(with_example(content, 1), encoding="utf-8")
+    _commit(repo, "move the withdrawn entry into the introduction")
+    moved = _check(repo, base=start)
+    assert moved.complete and _index_sections(moved.introduced) == {"Workflows"}
+    assert not moved.resolved and not moved.unclassified
+    unchanged = _check(repo, base=documented)
+    assert unchanged.complete and not unchanged.introduced and not unchanged.base_debt
+
+    index.write_text(with_example(content, 2), encoding="utf-8")
+    _commit(repo, "a second copy survives alongside the example")
+    extra = _check(repo, base=documented)
+    assert extra.complete and extra.introduced == moved.introduced
+    repeated = _check(repo, base=start)
+    assert not repeated.complete and not repeated.resolved
+    assert any("Ambiguous repeated retired row" in reason for _, reason in _errors(repeated))
 
 
 def test_indented_retired_link_is_carried_debt_until_the_rendered_link_is_gone(repo):
@@ -591,6 +617,12 @@ def test_indented_retired_link_is_carried_debt_until_the_rendered_link_is_gone(r
         check = _check(repo, base=debt)
         assert _index_sections(check.base_debt) == {"Workflows"}
         assert not check.resolved and not check.introduced and not check.unclassified
+    lead, rest = body.split("\n## ", 1)
+    page.write_text(f"{lead}\n### Available workflows\n\n  1) {entry[2:]}\n\n## {rest}\n", encoding="utf-8")
+    _commit(repo, "keep the retired link before the first generated heading")
+    moved = _check(repo, base=debt)
+    assert moved.complete and _index_sections(moved.base_debt) == {"Workflows"}
+    assert not moved.resolved and not moved.introduced and not moved.unclassified
     page.write_text(f"{body}\n\n## Available workflows\n\n    {entry}\n", encoding="utf-8")
     api.sync_wiki(_SRC, _WIKI)
     _commit(repo, "retain only a block of sample code")
