@@ -224,6 +224,88 @@ def test_bounded_index_refuses_missing_graph_and_excess_bytes(tmp_path):
         traversal.build_flow_verifier(endpoint, inventory, resolve_call_edges(inventory)[:-1])
 
 
+@pytest.mark.parametrize("kind", ["unknown", "mixed", "ambiguous", "overloads", "empty"])
+def test_index_admits_every_source_and_declaration_before_dispatch(tmp_path, kind, monkeypatch):
+    name = "Long" + "界" * 100
+    source = "def run(): pass\n"
+    if kind == "empty":
+        for i in range(10):
+            (tmp_path / f"{'x' * 100}{i}.py").touch()
+        limit = 1000
+    elif kind == "overloads":
+        source += ("from typing import overload\n"
+                   + (f"@overload\ndef {name}(x: str) -> str: ...\n" * 8)
+                   + f"def {name}(x): return x\n")
+        limit = 8 * len(name.encode())
+    elif kind == "ambiguous":
+        source += f"def {name}(): pass\n" * 4
+        limit = 4 * len(name.encode())
+    elif kind == "mixed":
+        source += "".join(f"@dynamic\nclass {name}{i}: pass\n" for i in range(50))
+        limit = 128
+    else:
+        source = f"@dynamic\nclass {name}: pass\n"
+        limit = 1
+    endpoint = _capture(tmp_path, source)
+    _verifier(endpoint)
+    monkeypatch.setattr(traversal, "build_dispatch", lambda *_: pytest.fail("unadmitted graph"))
+    with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
+        _verifier(endpoint, limits=traversal.TraversalLimits(bytes=limit))
+
+
+def test_empty_graph_still_charges_its_binding(tmp_path):
+    endpoint = _capture(tmp_path, "")
+    with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
+        _verifier(endpoint, limits=traversal.TraversalLimits(bytes=32))
+
+
+def test_reordered_edge_census_respects_remaining_bytes(tmp_path):
+    endpoint = _capture(tmp_path, "def run(): print(1); print(2)\n")
+    inventory = endpoint.accepted.inventory.inventory
+    edges = resolve_call_edges(inventory)[::-1]
+    edges[0]["name"] = "x" * 100_000
+    with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
+        traversal.build_flow_verifier(endpoint, inventory, edges, limits=traversal.TraversalLimits(bytes=4096))
+
+
+def test_edge_binding_cannot_substitute_boolean_for_integer(tmp_path):
+    endpoint = _capture(tmp_path, "def run(): print(1)\n")
+    inventory = endpoint.accepted.inventory.inventory
+    edges = resolve_call_edges(inventory)
+    assert edges[0]["line"] == 1
+    edges[0]["line"] = True
+    with pytest.raises(ValueError, match="Captured call targets differ"):
+        traversal.build_flow_verifier(endpoint, inventory, edges)
+
+
+def test_cumulative_graph_boundary_and_cursor_are_independent_of_edge_order(tmp_path):
+    endpoint = _capture(tmp_path, "def run(): a(); a(); b()\ndef a(): pass\n@dynamic\nclass b: pass\n")
+
+    def bounded(size, **options):
+        return _verifier(endpoint, limits=traversal.TraversalLimits(bytes=size, page=1), **options)
+
+    # Find the exact admission boundary without freezing the encoded schema.
+    low, high = 1, 8192
+    while high - low > 1:
+        middle = (low + high) // 2
+        try:
+            bounded(middle)
+        except traversal.TraversalBudgetError:
+            low = middle
+        else:
+            high = middle
+    forward, flow = bounded(high)
+    backward, _ = bounded(high, reverse=True)
+    for reverse in (False, True):
+        with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
+            bounded(low, reverse=reverse)
+        with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
+            bounded(high, reverse=reverse, uncertain_providers=frozenset({("app.py", "a")}))
+    cursor = forward.page(flow).traversal.continuation
+    assert cursor and backward.page(flow).traversal.continuation == cursor
+    assert forward.page(flow, cursor) == backward.page(flow, cursor)
+
+
 def test_genuine_effect_limit_does_not_change_traversal_coverage(tmp_path, monkeypatch):
     from llm_wiki_cli.services.drift_effects import EffectLimits, build_effect_evidence
 

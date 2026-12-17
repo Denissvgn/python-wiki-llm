@@ -392,13 +392,13 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
         # the additional source observations and must not rewrite this text.
         assert "observed: 20, emitted: 8, omitted: 12" in result.pages[path]
         assert result.pages[path] == effects_only.pages[path]
-        from llm_wiki_cli.services import drift_view_projection
+        from llm_wiki_cli.services import drift_traversal, drift_view_projection
 
-        def unavailable(*_args, **_kwargs):
-            raise drift_view_projection.TraversalBudgetError("Call graph bytes exhausted")
+        def bounded(*args, **kwargs):
+            return drift_traversal.build_flow_verifier(*args, **kwargs, limits=drift_traversal.TraversalLimits(bytes=1))
 
         with monkeypatch.context() as broken:
-            broken.setattr(drift_view_projection, "build_flow_verifier", unavailable)
+            broken.setattr(drift_view_projection, "build_flow_verifier", bounded)
             failed = project(enabled=enabled)
         assert failed.pages == effects_only.pages and not failed.evidence.complete
         assert {row["origin"] for row in failed.evidence.coverage

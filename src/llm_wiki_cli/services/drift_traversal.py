@@ -12,7 +12,7 @@ import hashlib
 from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass, field
 
-from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
+from llm_wiki_engine.canonical_json import CHUNK_BYTES, canonical_chunks, compact_bytes, sha256_digest
 
 from .drift_callables import build_callable_owners
 from .drift_dispatch import build_dispatch
@@ -24,7 +24,7 @@ from .extraction_service import resolve_call_edges
 
 Owner = tuple[str, str]
 _Declaration = tuple[Owner, int]  # 0 when a unique owner needs no line disambiguation
-_SCHEMA = "drift-static-closure/v2"
+_SCHEMA = "drift-static-closure/v3"
 
 
 class TraversalBudgetError(ValueError):
@@ -131,17 +131,33 @@ def _owner(record: dict) -> Owner:
     return record["file"], record["symbol"]
 
 
-def _missing(reason: str) -> _Effect:
-    return _Effect(0, 0, hashlib.sha256(reason.encode()).digest(), reason, True)
+_UNKNOWN = _Effect(0, 0, hashlib.sha256(b"unknown").digest(), "unverified callable declarations", True)
 
 
-_UNKNOWN = _missing("unverified callable declarations")
+@dataclass
+class _GraphBudget:
+    """Admit canonical JSON lines before retaining graph records or their digests."""
+
+    remaining: int
+
+    def encode(self, value) -> bytes:
+        digest = hashlib.sha256()
+        size = min(CHUNK_BYTES, max(64, self.remaining + 1))
+        for chunk in canonical_chunks(value, chunk_bytes=size):
+            self.remaining -= len(chunk)
+            if self.remaining < 0:
+                raise TraversalBudgetError("Call graph bytes exhausted")
+            digest.update(chunk)
+        return digest.digest()
 
 
-def _accepted_graph(endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: TraversalLimits):
+def _accepted_graph(
+    endpoint: DriftEndpoint, inventory: dict, edges: list[dict], limits: TraversalLimits, budget: _GraphBudget,
+):
     """Only generator-approved empty files may be omitted from the display."""
     source = endpoint.accepted
     full = source.inventory.inventory
+    inputs = [budget.encode(["source", path]) for path in full]
     if (source.inventory.source_snapshot is not source.snapshot or not source.admission.complete
             or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()
             or full.keys() != {path for path, row in source.admission.paths.items() if row.state == "extracted"}
@@ -155,19 +171,26 @@ def _accepted_graph(endpoint: DriftEndpoint, inventory: dict, edges: list[dict],
         calls += len(record.get("calls", []))
         if calls > limits.edges:
             raise TraversalBudgetError("Call edge budget exhausted")
+        # A group can have an implementation plus many signatures, or no
+        # proven implementation at all. Charge every accepted declaration.
+        inputs.append(budget.encode(["declaration", owner, record.get("line"), record.get("kind")]))
         declarations[owner].append(record)
     if calls != len(edges):
         raise ValueError("Incomplete captured call edges")
     # A name and source line alone cannot authenticate a target. Preserve
     # duplicate sites and permit benign changes in enumeration order.
-    accepted = resolve_call_edges(full)
-    if accepted != edges:
-        def census(rows):
-            return Counter(hashlib.sha256(compact_bytes(row)).digest() for row in rows)
-
-        if census(accepted) != census(edges):
-            raise ValueError("Captured call targets differ from the accepted inventory")
-    return full, declarations
+    before = budget.remaining
+    edge_digests = [budget.encode(edge) for edge in edges]
+    # Compare canonical digests even when Python equality would accept a
+    # boolean in place of a line number. The replay has exactly the admitted
+    # bytes and cannot increase the remaining graph budget.
+    recheck = _GraphBudget(before - budget.remaining)
+    if Counter(recheck.encode(edge) for edge in resolve_call_edges(full)) != Counter(edge_digests):
+        raise ValueError("Captured call targets differ from the accepted inventory")
+    identity = hashlib.sha256()
+    for digest in sorted(inputs):
+        identity.update(digest)
+    return full, declarations, edge_digests, identity
 
 
 def _index(
@@ -176,44 +199,57 @@ def _index(
 ) -> _Graph:
     if len(edges) > limits.edges:
         raise TraversalBudgetError("Call edge budget exhausted")
-    inventory, declarations = _accepted_graph(endpoint, inventory, edges, limits)
+    budget = _GraphBudget(limits.bytes)
+    inventory, declarations, edge_digests, identity = _accepted_graph(endpoint, inventory, edges, limits, budget)
     dispatch = build_dispatch(endpoint.accepted, inventory)
     synthetic = build_callable_owners(endpoint, inventory)
     evidence = build_effect_evidence(endpoint, inventory)
-    keys = {owner: (owner, dispatch.implementations.get(owner, 0)) for owner in declarations}
+    encode = budget.encode
+    identity.update(encode([_SCHEMA, evidence.binding, asdict(limits)]))
+    keys = {}
     effects = {}
     uncertain = set()
     gaps = {}
     sites = defaultdict(list)
     delegates = defaultdict(list)
     caller_lines = {}
-    budget = limits.bytes
     remaining = limits.edges
 
-    def encode(value) -> bytes:
-        nonlocal budget
-        raw = compact_bytes(value)
-        budget -= len(raw)
-        if budget < 0:
-            raise TraversalBudgetError("Call graph bytes exhausted")
-        return hashlib.sha256(raw).digest()
-
-    def add(key, kind, target, value):
+    def add(key, kind, target, edge_digest):
         nonlocal remaining
         remaining -= 1
         if remaining < 0:
             raise TraversalBudgetError("Call edge budget exhausted")
-        sites[key].append(_Site(encode([key, kind, target, value]), target, kind))
+        digest = hashlib.sha256(encode([key, kind, target]) + edge_digest).digest()
+        sites[key].append(_Site(digest, target, kind))
 
-    for owner, records in declarations.items():
-        key = keys[owner]
+    for owner in sorted(declarations):
+        key = owner, dispatch.implementations.get(owner, 0)
         causes = []
         if owner in dispatch.uncertain_owners or owner[0] in dispatch.uncertain_paths:
             causes.append("unverified descriptor or dispatch source")
         if owner in uncertain_providers:
             causes.append("lost selected provider")
+        identity.update(encode([key, causes]))
+        keys[owner] = key
         if causes:
             gaps[owner] = tuple(causes)
+
+    remaining_delegates = limits.edges
+
+    def delegate(key, target):
+        nonlocal remaining_delegates
+        remaining_delegates -= 1
+        if remaining_delegates < 0:
+            raise TraversalBudgetError("Call edge budget exhausted")
+        identity.update(encode(["delegate", key, target]))
+        delegates[key].append(target)
+
+    def missing(key, reason):
+        return _Effect(0, 0, encode([key, "missing", reason, key in uncertain]), reason, True)
+
+    for owner, key in keys.items():
+        records = declarations[owner]
         if owner in dispatch.properties:
             for record in records:
                 for call in record.get("calls", []):
@@ -225,12 +261,12 @@ def _index(
             proof = synthetic[owner]
             effects[key] = _Effect(sum(map(len, proof.effects.values())), 0,
                                    encode([key, proof.kind, proof.line, proof.effects]))
-            for delegate in proof.delegates:
-                delegates[key].append(keys.get(delegate, (delegate, 0)))
+            for target in proof.delegates:
+                delegate(key, keys.get(target, (target, 0)))
             continue
         if len(records) != 1 and owner not in dispatch.implementations and owner not in dispatch.properties:
-            effects[key] = _missing("ambiguous callable owners")
             uncertain.add(key)
+            effects[key] = missing(key, "ambiguous callable owners")
             continue
         if (records[0].get("kind") == "class"
                 or owner[1] == "__main__" and inventory[owner[0]].get("main_block")):
@@ -241,17 +277,17 @@ def _index(
             current = owner, line
             facts = evidence.get(owner, line=line or None)
             if facts is None:
-                effects[current] = _missing(evidence.issues.get(owner[0], "unverified callable declarations"))
+                effects[current] = missing(current, evidence.issues.get(owner[0], _UNKNOWN.issue))
             else:
                 effects[current] = _Effect(
                     sum(kind.emitted for kind in facts.kinds.values()),
                     sum(kind.omitted for kind in facts.kinds.values()),
-                    encode([current, facts.digest, facts.reason]), facts.reason,
+                    encode([current, facts.digest, facts.reason, current in uncertain]), facts.reason,
                 )
             for target, target_line in dispatch.accesses.get((owner, line or records[0].get("line")), ()):
-                delegates[current].append((target, target_line))
+                delegate(current, (target, target_line))
 
-    for edge in edges:
+    for edge, edge_digest in zip(edges, edge_digests, strict=True):
         caller = _owner(edge["from"])
         site = caller, edge["line"], edge["name"]
         key = caller_lines.get(site, keys[caller])
@@ -262,7 +298,7 @@ def _index(
         elif kind == "internal":
             target = _owner(edge["to"])
             resolved = keys.get(target, (target, 0))
-        add(key, kind, resolved, edge)
+        add(key, kind, resolved, edge_digest)
     for key, targets in delegates.items():
         # A guard's calls already appear in the captured graph. Keep their
         # occurrences, without charging an extra synthetic site for each one.
@@ -274,14 +310,10 @@ def _index(
             if existing[target]:
                 existing[target] -= 1
             else:
-                add(key, "delegate", target, None)
+                add(key, "delegate", target, b"")
     for outgoing in sites.values():
         outgoing.sort(key=lambda site: site.digest)
-    identity = hashlib.sha256(compact_bytes([
-        _SCHEMA, evidence.binding, asdict(limits), sorted(inventory), sorted(gaps.items()),
-    ]))
     for key in sorted(effects):
-        identity.update(compact_bytes(key))
         identity.update(effects[key].digest)
     for key in sorted(sites):
         for site in sites[key]:
