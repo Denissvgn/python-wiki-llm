@@ -1109,3 +1109,81 @@ def test_opaque_callee_can_mutate_selected_class_result(tmp_path, lookup):
     source = "from model import C\ndef choose(): return C\ndef replacement(self): self.touched = True\n"
     source += lookup + "\nmember = '__init__'\npatch(choose(), member, replacement)"
     assert ("model.py", "C") not in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+@pytest.mark.parametrize(("setup", "value"), [
+    ("instance = Factory()", "instance.select()"),
+    ("class Concrete(Factory): pass", "Concrete().select()"),
+    ("def select(): return getattr(model, 'C')", "select()"),
+    ("registry = {'key': C}\ndef select(): return registry.get('key')", "select()"),
+    ("def select(): return vars(model)['C']", "select()"),
+    ("def select(): return {'key': C}.get('key')", "select()"),
+    ("def select(): return [Factory()][0].select()", "select()"),
+    ("def select(): return Factory()", "select().select()"),
+    ("instance = Factory()\nchoose = instance.select", "choose()"),
+    ("def select(): return Factory().select", "select()()"),
+    ("def select(): return select() if flag else getattr(model, 'C')", "select()"),
+    ("def select(): return Unknown() if flag else Factory()", "select().select()"),
+    ("def select(): return {'key': (C,)}", "select().pop('key')[0]"),
+    ("registry = {'key': C}\ndef select(): return next(iter(registry.values()))", "select()"),
+    ("def select(): return (lambda: C)()", "select()"),
+    ("def select(): return (C if flag else int)", "select()"),
+    ("def select(): return model", "select().C"),
+    ("def select(factory): return factory.select()", "select(Factory())"),
+    ("def select(): return type(C())", "select()"),
+    ("def select(): return C().__class__", "select()"),
+    ("registry = {}\nregistry['key'] = C\ndef select(): return registry.get('key')", "select()"),
+    ("class Proxy(Factory):\n def relay(self): return self.select()", "Proxy().relay()"),
+    ("class Proxy:\n def __init__(self): self.value = C\n def select(self): return self.value",
+     "Proxy().select()"),
+    ("class Proxy:\n @property\n def selected(self): return C", "Proxy().selected"),
+    ("def select():\n def nested(): return C\n return nested()", "select()"),
+    ("def select():\n registry = {'key': C}\n return registry.get('key', int)", "select()"),
+    ("def select():\n for candidate in [C]: return candidate", "select()"),
+    ("def select():\n return next(item for item in [C])", "select()"),
+    ("def select():\n return getattr(Factory(), 'select')()", "select()"),
+    ("def select(): return model.__dict__['C']", "select()"),
+    ("def select(): return vars(model).get('C')", "select()"),
+    ("def select(): return model.__dict__.get('C')", "select()"),
+    ("select = lambda: C", "select()"),
+    ("def select(): return getattr(Factory(), method)()", "select()"),
+    ("class Concrete(Imported): pass", "Concrete().select()"),
+    ("import facade as f\ninstance = f.Concrete()", "instance.select()"),
+])
+@pytest.mark.parametrize("mutating", [True, False])
+def test_selected_return_provenance_at_mutation_site(tmp_path, setup, value, mutating):
+    source = """
+        import model
+        from model import C
+        from bridge import Writer
+        from provider import Factory as Imported
+        class Factory:
+            def select(self): return C
+        def replacement(self): self.touched = True
+        member = '__init__'
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "bridge.py": "class Writer:\n def apply(self,target,member,val): setattr(target,member,val)",
+        "provider.py": "from model import C as Item\nclass Factory:\n def select(self): return Item",
+        "facade.py": "from provider import Factory\nclass Concrete(Factory): pass",
+    }
+    call = f"Writer().apply({value}, member, replacement)" if mutating else f"isinstance(0, {value})"
+    owners = _owners(tmp_path, dedent(source) + setup + "\n" + call, extras)
+    assert (("model.py", "C") in owners) is not mutating
+    assert ("model.py", "Other") in owners
+
+
+def test_return_proven_class_free_at_opaque_sink(tmp_path):
+    source = """
+        from model import C
+        from external import unknown
+        class Unrelated:
+            def select(self): return C
+        class Factory:
+            def select(self): return C()
+        def select(): return 42
+        instance = Factory()
+        unknown(select(), instance.select(), Factory())
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
