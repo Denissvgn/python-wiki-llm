@@ -92,17 +92,19 @@ def test_wide_trace_boundary_outside_summary_and_hidden_collector_mutation(tmp_p
     assert changed.digest != original.digest
 
 
-def test_synthetic_delegation_and_missing_callable_are_not_empty_effects(tmp_path):
-    source = ("class Client:\n    def __init__(self): helper()\ndef helper(): print(42)\n"
-              "def run(): Client(); Client()\n")
-    original = _inspect(_capture(tmp_path, source))
-    assert not original.reachable.reason and not original.scoped.reason
-    assert original.reachable.emitted == original.scoped.emitted + 1
-    assert original.traversal.emitted == 6
-    unknown = _inspect(_capture(tmp_path, "@dynamic\n" + source))
-    assert unknown.scoped.observed is None and unknown.scoped.missing == 1
-    assert unknown.reachable.reason and unknown.reachable.missing == 1
-    assert unknown.traversal.unverified == 1 and unknown.traversal.reason
+@pytest.mark.parametrize("client", [
+    "class Client:\n    def __init__(self): helper()\n", "class Client: pass\n", "@dynamic\nclass Client: pass\n",
+    "from enum import Enum\nclass Client(Enum): ONE = 1\n",
+])
+def test_construction_stays_unverified_whatever_the_class_shows(tmp_path, client):
+    endpoint = _capture(tmp_path, client + "def helper(): print(42)\ndef run(): Client(); Client()\ndef other(): helper()\n")
+    result = _inspect(endpoint)
+    assert result.traversal.observed == result.traversal.emitted == 3
+    assert result.traversal.unverified == 1 and "class construction" in (result.traversal.reason or "")
+    for effects in (result.scoped, result.reachable):
+        assert effects.reason and effects.observed is None and effects.missing == 1
+    other = _inspect(endpoint, root="other")
+    assert not other.traversal.reason and not other.reachable.reason
 
 
 def test_unresolved_call_does_not_invalidate_local_effects(tmp_path):
@@ -196,22 +198,23 @@ def test_same_name_class_cannot_borrow_function_or_missing_delegate(tmp_path):
     assert unknown.scoped.observed is None and unknown.reachable.observed is None
 
 
-def test_overload_and_property_edges_are_line_bound(tmp_path):
+def test_overloads_and_accessors_are_never_followed(tmp_path):
     source = ("from typing import overload\n@overload\ndef run(x: str) -> str: ...\n"
               "@overload\ndef run(x: int) -> int: ...\ndef run(x): print(x)\ndef start(): run(1)\n")
-    result = _inspect(_capture(tmp_path, source), root="start")
-    assert result.traversal.unresolved == 0
-    assert result.reachable.emitted == 2 and not result.reachable.reason
+    endpoint = _capture(tmp_path, source)
+    caller, group = _inspect(endpoint, root="start"), _inspect(endpoint, root="run")
+    assert caller.traversal.unresolved == 1 and "ambiguous target" in (caller.reachable.reason or "")
+    assert group.traversal.unverified == 1 and "repeated declaration" in (group.reachable.reason or "")
+    assert caller.reachable.observed is group.reachable.observed is None
     source = ("class Client:\n    @property\n    def state(self):\n        getter()\n        return 1\n"
               "    @state.setter\n    def state(self, value): setter()\n"
               "    def read(self): return self.state\n    def write(self): self.state = 1\n"
               "def getter(): print(123)\ndef setter(): missing()\n")
     endpoint = _capture(tmp_path, source)
-    read = _inspect(endpoint, root="Client.read")
-    write = _inspect(endpoint, root="Client.write")
-    assert read.traversal.unresolved == 0 and read.traversal.external == 1
-    assert write.traversal.unresolved == 1 and write.traversal.external == 0
-    assert not read.reachable.reason and not write.reachable.reason
+    for root in ("Client.read", "Client.write"):
+        result = _inspect(endpoint, root=root)
+        assert result.traversal.observed == 1 and result.traversal.unverified == 1
+        assert result.reachable.observed is None and "property access" in (result.reachable.reason or "")
 
 
 def test_bounded_index_refuses_missing_graph_and_excess_bytes(tmp_path):
@@ -225,7 +228,7 @@ def test_bounded_index_refuses_missing_graph_and_excess_bytes(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["unknown", "mixed", "ambiguous", "overloads", "empty"])
-def test_index_admits_every_source_and_declaration_before_dispatch(tmp_path, kind, monkeypatch):
+def test_index_admits_every_source_and_declaration_before_analysis(tmp_path, kind, monkeypatch):
     name = "Long" + "界" * 100
     source = "def run(): pass\n"
     if kind == "empty":
@@ -248,7 +251,7 @@ def test_index_admits_every_source_and_declaration_before_dispatch(tmp_path, kin
         limit = 1
     endpoint = _capture(tmp_path, source)
     _verifier(endpoint)
-    monkeypatch.setattr(traversal, "build_dispatch", lambda *_: pytest.fail("unadmitted graph"))
+    monkeypatch.setattr(traversal, "unverified_owners", lambda _: pytest.fail("unadmitted graph"))
     with pytest.raises(traversal.TraversalBudgetError, match="Call graph bytes exhausted"):
         _verifier(endpoint, limits=traversal.TraversalLimits(bytes=limit))
 
@@ -321,12 +324,14 @@ def test_genuine_effect_limit_does_not_change_traversal_coverage(tmp_path, monke
         assert stage.reason and "records" in stage.reason
 
 
-def test_guard_delegates_keep_real_call_multiplicity(tmp_path):
+def test_guard_keeps_real_call_multiplicity_without_claiming_its_effects(tmp_path):
     endpoint = _capture(tmp_path, "def run(): print(123)\nif __name__ == '__main__': run(); run()\n")
     result = _inspect(endpoint, root="__main__")
-    assert result.traversal.observed == 4 and not result.traversal.reason
-    assert result.scoped.emitted == result.reachable.emitted == 1
-    assert not result.reachable.reason and not result.scoped.reason
+    assert result.traversal.observed == 4 and result.traversal.unverified == 1
+    assert "module guard" in (result.traversal.reason or "")
+    for effects in (result.scoped, result.reachable):
+        assert effects.observed is None and (effects.emitted, effects.missing) == (1, 1)
+    assert not _inspect(endpoint).reachable.reason
 
 
 def test_single_adjacency_stays_bounded_at_a_page_boundary(tmp_path):
@@ -339,46 +344,34 @@ def test_single_adjacency_stays_bounded_at_a_page_boundary(tmp_path):
     assert result.reachable.observed is None
 
 
-def _model(tmp_path, caller, *, paired=True):
+def _model(tmp_path, caller):
     model = ("from reader import read\nclass Box:\n    @property\n"
-             "    def value(self): return read()\n    def enter(self): return self.value\n")
-    if paired:
-        model += "    @value.setter\n    def value(self, x): unknown_writer(x)\n"
+             "    def value(self): return read()\n    def enter(self): return self.value\n"
+             "    @value.setter\n    def value(self, x): unknown_writer(x)\n")
     (tmp_path / "model.py").write_text(model, encoding="utf-8")
     (tmp_path / "reader.py").write_text("def read(): print('reader')\n", encoding="utf-8")
     (tmp_path / "empty.py").write_text("", encoding="utf-8")
     return _capture(tmp_path, "from model import Box\n" + caller + "\ndef unrelated(): return 42\n")
 
 
-@pytest.mark.parametrize("paired", [True, False])
-def test_verified_getter_reaches_reader_with_sparse_generator_inventory(tmp_path, paired, monkeypatch):
+def test_sparse_generator_inventory_keeps_every_accepted_source(tmp_path):
     from llm_wiki_cli.services.drift_owners import _generator_inventory
 
-    endpoint = _model(tmp_path, "def start(): return Box().enter()\n", paired=paired)
+    endpoint = _model(tmp_path, "from reader import read\ndef start(): return read()\n")
     inventory = _generator_inventory(endpoint.accepted, frozenset())
     assert "empty.py" not in inventory and "empty.py" in endpoint.accepted.inventory.inventory
-    owners = traversal.build_callable_owners
-
-    def checked(endpoint, supplied):
-        assert supplied == endpoint.accepted.inventory.inventory
-        return owners(endpoint, supplied)
-
-    monkeypatch.setattr(traversal, "build_callable_owners", checked)
     edges = resolve_call_edges(inventory)
     verifier = traversal.build_flow_verifier(endpoint, inventory, edges)
     proof = verifier.inspect(build_flow({"file": "app.py", "symbol": "start"}, edges))
     assert proof == _inspect(endpoint, root="start")
-    assert not proof.traversal.reason and proof.traversal.external == 1
-    assert proof.traversal.emitted == 6 and not proof.reachable.reason
-    assert proof.reachable.emitted > proof.scoped.emitted
+    assert proof.traversal.emitted == 3 and not proof.traversal.reason and not proof.reachable.reason
 
 
 @pytest.mark.parametrize("caller", [
-    "def start(): return Box().value",
-    "from builtins import getattr as get\ndef start(): return get(Box(), 'value')",
-    "from operator import attrgetter\ndef start(): return attrgetter('value')(Box())",
-    "def start(): return vars(Box)['value'].fget(Box())",
-    "def helper(): return Box().value\ndef start(): return helper()",
+    "def start(box): return box.value",
+    "from builtins import getattr as get\ndef start(box): return get(box, 'value')",
+    "from operator import attrgetter\ndef start(box): return attrgetter('value')(box)",
+    "def helper(box): return box.value\ndef start(box): return helper(box)",
 ])
 def test_unproven_descriptor_keeps_observations_and_unrelated_owners(tmp_path, caller):
     endpoint = _model(tmp_path, caller)

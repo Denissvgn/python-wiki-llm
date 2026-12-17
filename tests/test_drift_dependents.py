@@ -33,15 +33,24 @@ def _selected(result):
     return [row["emitted"] for row in result.scope.coverage if row["origin"] == "selection"]
 
 
-@pytest.mark.parametrize("gap", ["runtime import", "unknown call", "owner budget", "call budget"])
+@pytest.mark.parametrize("gap", [
+    "runtime import", "unknown call", "constructor", "property", "overload", "replacement", "owner budget", "call budget",
+])
 def test_unexplained_graph_gap_selects_every_source_and_entry(tmp_path, gap):
     before = {
         "lib.py": "def value(): return 1\n",
         "app.py": "from lib import value\n__all__ = ['start']\ndef start(): value()\n",
         "other.py": "__all__ = ['idle']\ndef idle(): value = 1\n",
     }
-    dynamic = {"runtime import": "from importlib import import_module as load\nservice = load(name)\n",
-               "unknown call": "def call(fn): fn(); fn()\n"}
+    dynamic = {
+        "runtime import": "from importlib import import_module as load\nservice = load(name)\n",
+        "unknown call": "def call(fn): fn(); fn()\n",
+        "constructor": "class Box: pass\ndef build(): Box()\n",
+        "property": "class Box:\n    @property\n    def size(self): return 1\ndef measure(box): return box.size\n",
+        "overload": ("from typing import overload\n@overload\ndef read(x: int): ...\n@overload\n"
+                     "def read(x: str): ...\ndef read(x): return x\ndef load(): return read(1)\n"),
+        "replacement": "import lib\nlib.value = print\n",
+    }
     limits = {"owner budget": reach.GraphLimits(nodes=1), "call budget": reach.GraphLimits(edges=1)}
     if gap != "owner budget":
         before["loader.py"] = dynamic.get(gap, dynamic["unknown call"])
@@ -333,9 +342,12 @@ def test_constructor_delegate_shares_changed_provider_with_both_graphs(tmp_path)
     }
     with _pair(tmp_path / "repo", before, {"provider.py": "def prepare(): return 1\n"}) as pair:
         result = discover_dependents(pair, rule="flow")
+    # Nothing shows that construction calls the provider, so nothing is left out.
+    assert result.scope.complete and _selected(result) == [len(before)] * 2
     for side in (result.base, result.head):
-        assert [e.owner for e in side.flows] == [("app.py", "start")]
-    assert _report(result)["exit_code"] == 0
+        assert side.paths == before.keys()
+        assert {e.owner for e in side.flows} == {("app.py", "start"), ("app.py", "unused")}
+    assert _report(result)["exit_code"] == 2
 
 
 def test_unproven_constructor_keeps_provider_and_callers_in_scope(tmp_path):
