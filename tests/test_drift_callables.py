@@ -792,3 +792,144 @@ def test_selected_subscription_provider_cannot_hide_classvar(tmp_path):
             def __class_getitem__(cls, item): return ClassVar[item]
     """}
     assert ("a.py", "C") not in _owners(tmp_path, source, extras)
+
+
+@pytest.mark.parametrize("lookup", [
+    "Target = getattr(model, 'C')",
+    "Target = vars(model)['C']",
+    "Target = model.__dict__['C']",
+    "Target, = (C,)",
+    "[Target] = [C]",
+    "def choose(): return C\nTarget = choose()",
+    "def choose(): return C\nAlias = choose()\nTarget = Alias",
+    "def choose(): return C\nTarget = C if flag else choose()",
+    "Target = {'item': C}['item']",
+    "class Holder: item = C\nTarget = Holder.item",
+    "Target = next(iter([C]))",
+    "Target = globals()['C']",
+    "for Target in (C,): pass",
+    "from facade import Target",
+])
+def test_unresolved_receiver_of_dispatch_write_withholds_original_owner(tmp_path, lookup):
+    source = "from model import C\nimport model\ndef replacement(self): print('replacement')\n"
+    source += lookup + "\nTarget.__init__ = replacement\ndef run(): return C()"
+    extras = {
+        "model.py": "class C: pass\nclass Child(C): pass",
+        "facade.py": "import model\nTarget = getattr(model, 'C')",
+    }
+    owners = _owners(tmp_path, source, extras)
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Child") not in owners
+
+
+@pytest.mark.parametrize("write", [
+    "choose().__init__ = replacement",
+    "choose().__new__ = replacement",
+    "choose().__post_init__ = replacement",
+    "del choose().__init__",
+    "setattr(choose(), '__init__', replacement)",
+    "import builtins as b\nb.setattr(choose(), '__init__', replacement)",
+    "assign = setattr\nassign(choose(), '__init__', replacement)",
+    "def install(target): target.__init__ = replacement\ninstall(choose())",
+    "Target = choose()\nTarget.__init__.__code__ = replacement.__code__",
+    "Target = choose()\nTarget.__getattribute__ = replacement",
+])
+def test_direct_and_indirect_dispatch_mutations_require_receiver_proof(tmp_path, write):
+    source = "class C: pass\ndef choose(): return C\ndef replacement(self): print('replacement')\n"
+    assert ("a.py", "C") not in _owners(tmp_path, source + write)
+
+
+@pytest.mark.parametrize("member", [
+    "shared = CV[int]",
+    "shared: object = CV[int]",
+    "shared = unknown()",
+    "shared = int\n shared = CV[int]",
+    "class Inner: item = CV[int]\n shared = Inner.item",
+])
+def test_qualified_field_type_needs_proven_member(tmp_path, member):
+    source = "from dataclasses import dataclass\nfrom typing import ClassVar as CV\nclass Kinds:\n "
+    source += member + "\n@dataclass\nclass C:\n x: Kinds.shared = 42"
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+def test_read_only_lookup_and_plain_qualified_field_preserve_owners(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        import model
+        from model import C
+        Target = getattr(model, 'C')
+        (Alias,) = (C,)
+        def run():
+            assert vars(model)['C'] is Target is Alias
+            return C()
+        class Kinds:
+            ordinary = int
+        @dataclass
+        class Record:
+            x: Kinds.ordinary = 42
+    """
+    owners = _owners(tmp_path, source, {"model.py": "class C: pass"})
+    assert owners["model.py", "C"].kind == "object"
+    effects = owners["a.py", "Record"].effects
+    assert [row["name"] for row in effects["inputs"]] == ["x"]
+    assert [row["name"] for row in effects["writes"]] == ["self.x"]
+
+
+@pytest.mark.parametrize("call", [
+    "apply = install\napply(choose())",
+    "install(choose())",
+    "Alias = choose()\ninstall(Alias)",
+    "install(*(choose(),))",
+    "def relay(value): install(value)\nrelay(choose())",
+    "invoke = getattr(helpers, 'install')\ninvoke(choose())",
+])
+def test_dynamic_receiver_through_mutating_function_arguments(tmp_path, call):
+    source = "import helpers\nfrom helpers import install\nclass C: pass\ndef choose(): return C\n"
+    extras = {"helpers.py": "def install(target): target.__init__ = replacement"}
+    assert ("a.py", "C") not in _owners(tmp_path, source + call, extras)
+
+
+@pytest.mark.parametrize("change", [
+    "Alias = Kinds\nAlias.shared = CV[int]",
+    "Kinds.shared = CV[int]",
+    "setattr(Kinds, 'shared', CV[int])",
+])
+def test_replaced_qualified_annotation_is_not_a_verified_field(tmp_path, change):
+    source = "from dataclasses import dataclass\nfrom typing import ClassVar as CV\nclass Kinds:\n shared = int\n"
+    source += change + "\n@dataclass\nclass C:\n x: Kinds.shared = 42"
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+def test_literal_dispatch_name_in_selected_query_is_not_a_write(tmp_path):
+    source = """
+        class C: pass
+        def matches(data, name):
+            return [record for record in data.get("records", ()) if record.get("name") == name]
+        def contains(data, symbol):
+            return bool(matches(data, symbol))
+        def run(data): return contains(data or {}, "__getattr__")
+    """
+    assert ("a.py", "C") in _owners(tmp_path, source)
+
+
+def test_forwarded_dispatch_name_to_mutating_helper_stays_unknown(tmp_path):
+    source = """
+        class C: pass
+        def choose(): return C
+        def patch(target, member): setattr(target, member, replacement)
+        def apply(obj, name): patch(obj, name)
+        apply(choose(), "__init__")
+    """
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+@pytest.mark.parametrize("lookup", [
+    "Target, = (C,)",
+    "Target = getattr(model, 'C')",
+    "Target = vars(model)['C']",
+])
+def test_identifiable_dispatch_receiver_preserves_unrelated_class(tmp_path, lookup):
+    source = "from model import C\nimport model\n" + lookup + "\nTarget.__init__ = replacement"
+    owners = _owners(tmp_path, source, {"model.py": "class C: pass\nclass Other: pass"})
+    assert ("model.py", "C") not in owners
+    assert owners["model.py", "Other"].kind == "object"
