@@ -473,3 +473,53 @@ def test_link_heading_repair_and_unbounded_html_label(repo, workflow_pages, form
         assert proof.moves == {_OLD: new} and not proof.limitations
     else:
         assert not proof.moves and proof.limitations
+
+
+def test_sync_and_history_rewrite_only_rendered_workflow_destinations(repo, workflow_pages):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    shutil.copytree(versions / "project", repo / "project")
+    shutil.copytree(versions / "previous", repo / "wiki")
+    example = f"[guide](../{_OLD})"
+    literal = f"\n<pre>Example {example}</pre>\n"
+    old = repo / "wiki" / _OLD
+    expected_behavior = old.read_text().partition("## Behavior")[2] + literal
+    old.write_text(old.read_text() + literal)
+    guide = repo / "wiki/guides/start.md"
+    template = (
+        "# Guide\n\n"
+        f'<a href="../{{page}}#behavior" title="Literal {example}">Release</a>\n\n'
+        f'<div>\n<a href="../{{page}}">{example}</a>\n</div>\n\n'
+        f'Next <!-- {example} --> read [release](../{{page}} "Literal {example}") or `{example}`.\n\n'
+        f'\\{example}\n\n    {example}\n\n```markdown\n{example}\n```\n\n'
+        f'<pre>\n```mermaid\nclick Run "../{_OLD}"\n```\n</pre>\n\n'
+        '```mermaid\nflowchart LR\nclick Run "../{page}#behavior"\n```\n'
+    )
+    guide.write_text(template.format(page=_OLD))
+    _commit(repo, "literal text beside live links")
+    api.sync_wiki("project", "wiki")
+    assert guide.read_text() == template.format(page=new)
+    assert (repo / "wiki" / new).read_text().partition("## Behavior")[2] == expected_behavior
+    _commit(repo, "rendered destination repair")
+    proof = _proof(repo)
+    assert proof.moves == {_OLD: new} and not proof.limitations
+
+
+@pytest.mark.parametrize("preserved", [True, False])
+def test_literal_behavior_custody_is_independent_of_the_writer(repo, workflow_pages, preserved):
+    versions, name, _ = workflow_pages
+    new = f"workflows/{name}.md"
+    shutil.copytree(versions / "project", repo / "project")
+    for version, path in (("previous", _OLD), ("wiki", new)):
+        shutil.copytree(versions / version, repo / "wiki")
+        page = repo / "wiki" / path
+        literal = _OLD if preserved else path
+        page.write_text(page.read_text() + f"\n<pre>Example [guide](../{literal})</pre>\n")
+        _commit(repo, version)
+        if version == "previous":
+            (repo / "wiki").rename(repo.parent / "previous")
+    proof = _proof(repo)
+    if preserved:
+        assert proof.moves == {_OLD: new} and not proof.limitations
+    else:
+        assert not proof.moves and proof.limitations

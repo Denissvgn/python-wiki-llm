@@ -13,12 +13,13 @@ from urllib.parse import quote, unquote, urlsplit
 
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
 from llm_wiki_engine.markdown_sections import section_body
-from llm_wiki_engine.sync_retained_links import _rewrite_region
+from llm_wiki_engine.sync_retained_links import _new_destination
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path
 
 from .extraction_service import _legacy_workflow_name, _module_name, _qualified_workflow_name
+from .publication_links import _line_offsets, _parsed_resources, _record_span
 
 
 def has_generated_surface_shape(kind: PageKind, markdown: str) -> bool:
@@ -218,10 +219,46 @@ _HREF = re.compile(r"""\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", 
 _SUFFIX = re.compile(r"&#(?:x[\da-f]+|\d+);?|([?#])", re.I)
 
 
+def _rendered_destinations(text: str) -> Iterator[tuple[int, int, str]]:
+    """Return original URL spans only for actual links and Mermaid clicks."""
+    from markdown_it import MarkdownIt
+    from markdown_it.rules_inline import link
+
+    parser = MarkdownIt("commonmark", {"maxNesting": 64}).enable("table")
+    # Record only the Markdown link rule. Images, definitions and unparsed
+    # Markdown-shaped text are not permission to change authored bytes.
+    parser.inline.ruler.at("link", _record_span(link, "link"))
+    tokens = parser.parse(text)
+    if "](" in text:
+        for start, end, target, _ in _parsed_resources(text, tokens):
+            yield start, end, target
+    offsets = _line_offsets(text)
+    for token in tokens:
+        if token.type != "fence" or token.info.strip().casefold() != "mermaid" or not token.map:
+            continue
+        begin, end = (offsets[line] for line in token.map)
+        diagram = text[begin:end]
+        for click in iter_mermaid_click_targets(diagram):
+            start = diagram.index('"', click.start, click.end) + 1
+            start = diagram.index(click.target, start, click.end)
+            yield begin + start, begin + start + len(click.target), click.target
+
+
 def rewrite_workflow_links(text: str, relative: str, moves: Mapping[str, str]) -> str:
-    """Repair only unambiguous rendered tags. The planner checks leftovers."""
-    text = _rewrite_region(text, relative, moves, mermaid=True)
-    if "href" not in text.casefold():
+    """Repair only rendered destinations. The planner checks leftovers."""
+    folded = text.casefold()
+    edits = []
+    if "](" in text or "mermaid" in folded:
+        for start, end, target in _rendered_destinations(text):
+            try:
+                destination = _new_destination(target, relative, moves)
+            except ValueError:
+                continue
+            if destination and destination != target:
+                edits.append((start, end, destination))
+    for start, end, destination in sorted(edits, reverse=True):
+        text = text[:start] + destination + text[end:]
+    if "href" not in folded:
         return text
     uses = Counter((ref.raw_tag, ref.target) for ref in rendered_workflow_references(text, locate=False)
                    if ref.raw_tag)
