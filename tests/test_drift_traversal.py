@@ -107,14 +107,16 @@ def test_unresolved_call_does_not_invalidate_local_effects(tmp_path):
     result = _inspect(_capture(tmp_path, "def run(): unknown(); print(42)\n"))
     assert result.traversal.unresolved == 1 and result.traversal.external == 1
     assert result.traversal.observed == result.traversal.emitted == 3
-    assert "unresolved" in result.traversal.reason
+    assert result.traversal.reason and "unresolved" in result.traversal.reason
     assert result.scoped.observed == result.scoped.emitted == 1
     assert not result.scoped.reason
 
 
 def test_declaration_loss_beyond_depth_does_not_erase_scoped_proof(tmp_path):
     endpoint = _capture(tmp_path, _chain(9))
-    records = endpoint.accepted.inventory.data_effect_observations["callables"]
+    sidecar = endpoint.accepted.inventory.data_effect_observations
+    assert sidecar is not None
+    records = sidecar["callables"]
     records[:] = [row for row in records if row["symbol"] != "f9"]
     result = _inspect(endpoint, root="f0")
     assert result.scoped.observed == 0 and result.scoped.reason is None
@@ -184,7 +186,9 @@ def test_same_name_class_cannot_borrow_function_or_missing_delegate(tmp_path):
     assert result.scoped.observed is None and result.scoped.missing == 1
     assert result.reachable.observed is None and result.reachable.emitted == 0
     endpoint = _capture(tmp_path, "class Client:\n    def __init__(self): print(123)\ndef run(): Client()\n")
-    records = endpoint.accepted.inventory.data_effect_observations["callables"]
+    sidecar = endpoint.accepted.inventory.data_effect_observations
+    assert sidecar is not None
+    records = sidecar["callables"]
     records[:] = [row for row in records if row["symbol"] != "Client.__init__"]
     unknown = _inspect(endpoint)
     assert unknown.scoped.observed is None and unknown.reachable.observed is None
