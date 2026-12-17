@@ -1385,3 +1385,83 @@ def test_dynamic_member_returning_instance_retains_original_constructor(tmp_path
         sink(Provider().actual, Provider().selected, partial(C))
     """
     assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+@pytest.mark.parametrize("producer", [
+    "def lookup(self, name): return C\nclass Provider: __getattr__ = lookup\ndef choose(): return Provider().selected",
+    "def lookup(self, obj, owner): return C\nclass D: __get__ = lookup\nclass Provider: selected = D()\n"
+    "def choose(): return Provider().selected",
+    "def lookup(self, name): return C\nclass Provider:\n if flag: __getattr__ = lookup\n"
+    " else: __getattr__ = other\ndef choose(): return Provider().selected",
+    "class Provider:\n __getattribute__ = lambda self, name: C\ndef choose(): return Provider().selected",
+    "from reader import lookup as get\nclass Base: __getattr__ = get\nclass Provider(Base): pass\n"
+    "def choose(): return Provider().selected",
+    "from reader import lookup\nclass Base:\n alias = lookup\n __getattr__ = alias\n"
+    "class Provider(Base): pass\ndef choose(): return Provider().selected",
+    "class Provider:\n def lookup(self, name): return C\n __getattr__ = lookup\n"
+    "def choose(): return Provider().selected",
+    "class Provider: pass\nfrom reader import lookup\nProvider.__getattr__ = lookup\n"
+    "def choose(): return Provider().selected",
+    "class Provider: selected=C\ndef read(obj: Provider):\n alias=obj\n return alias.selected\n"
+    "def choose(): return read(Provider())",
+    "class Provider: selected=C\ndef read(obj: Provider): return obj.selected\n"
+    "def relay(obj: Provider): return read(obj)\ndef choose(): return relay(Provider())",
+    "class Provider: selected=C\ndef read(obj):\n first, = (obj,)\n result=first.selected\n return result\n"
+    "def choose(): return read(Provider())",
+    "class Provider: selected=C\nfrom relay import send\ndef choose(): return send(Provider())",
+    "class Provider: selected=C\nfrom reader import read\ndef twice(obj): return read(obj)\n"
+    "def relay(item):\n alias = item\n return twice(alias)\ndef choose(): return relay(Provider())",
+    "class Provider: selected=C\nfrom reader import read\n"
+    "def relay(item):\n alias = item if flag else None\n return read(obj=alias)\n"
+    "def choose(): return relay(item=Provider())",
+    "class Provider: selected=C\nfrom reader import read\n"
+    "def relay(obj): return relay(obj) if flag else read(obj)\ndef choose(): return relay(Provider())",
+    "class Provider: selected=C\ndef identity(v): return v\n"
+    "def choose(): return identity(Provider()).selected",
+    "class Provider: selected=C\ndef read(obj): return obj.selected\n"
+    "def choose():\n lookup = read\n return lookup(Provider())",
+    "class Provider: selected=C\nfrom reader import read\ndef choose(): return read(*(Provider(),))",
+    "class Provider: selected=C\nfrom reader import read\ndef choose(): return read(**{'obj': Provider()})",
+    "class Provider: selected=C\nclass Reader:\n def read(self, obj): return obj.selected\n"
+    "def choose(): return Reader().read(Provider())",
+    "class Provider: selected=C\nread = lambda obj: obj.selected\ndef choose(): return read(Provider())",
+    "class Provider: selected=C\nfrom unknown import read\ndef choose(): return read(Provider())",
+    "class Provider: selected=C\nfrom unknown import read\ndef choose():\n obj = Provider()\n return read(obj)",
+    "class Provider: selected=C\ndef read(obj=Provider()): return obj.selected\ndef choose(): return read()",
+])
+@pytest.mark.parametrize("mutating", [True, False])
+def test_assigned_and_forwarded_class_results_require_verified_use(tmp_path, producer, mutating):
+    source = """
+        from model import C
+        from bridge import Writer
+        def replacement(self): self.touched = 42
+        member = '__init__'
+        flag = True
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "bridge.py": "class Writer:\n def apply(self,target,member,val): setattr(target,member,val)",
+        "reader.py": "from model import C as Target\ndef lookup(self, name): return Target\n"
+                     "def read(obj):\n alias = obj\n return alias.selected",
+        "relay.py": "from reader import read\ndef send(value):\n item = value\n return read(item)",
+    }
+    call = "Writer().apply(choose(), member, replacement)" if mutating else "isinstance(0, choose())"
+    owners = _owners(tmp_path, dedent(source) + producer + "\n" + call, extras)
+    assert (("model.py", "C") in owners) is not mutating
+    assert ("model.py", "Other") in owners
+
+
+def test_assigned_member_and_indirect_read_of_ordinary_data(tmp_path):
+    source = """
+        from model import C
+        from external import sink
+        def lookup(self, name): return C()
+        class Provider:
+            __getattr__ = lookup
+        def read(obj):
+            other = obj
+            return other.selected
+        def relay(obj): return read(obj)
+        sink(relay(Provider()))
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})

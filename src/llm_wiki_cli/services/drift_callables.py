@@ -79,6 +79,7 @@ _RESULT = "()"  # Not a legal Python identifier.
 _PRODUCERS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _ITERATION = {"builtins.next", "builtins.iter", "builtins.anext", "builtins.aiter"}
 _IMPLICIT = "<implicit>"
+_MEMBERS = "<members>"
 _ACCESS = "<attribute>"
 _ATTRIBUTE_HOOKS = {"__getattr__", "__getattribute__"}
 
@@ -102,10 +103,46 @@ def _arguments(expr):
 class _ValueScope(set[str]):
     """Potentially shadowed names, with separate identities for comprehension targets."""
 
-    def __init__(self, tree):
+    def __init__(self, tree, module):
         super().__init__()
         self.locals = {}
         self.deferred = defaultdict(set)
+        self.parameters = defaultdict(set)
+        self.defaults = {}
+        # A formal is a node in the value graph, not a string shared with
+        # unrelated functions. Return paths and relay arguments can therefore
+        # join through ordinary aliases, including recursive calls.
+        methods = {method for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef)
+                   for method in cls.body if isinstance(method, _PRODUCERS)}
+        named = {n.name for n in ast.walk(tree) if isinstance(n, (*_PRODUCERS, ast.ClassDef))}
+        self.providers = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                named.update(import_bindings(node))
+                for name, binding in import_bindings(node).items():
+                    if not module or module.modules.candidates(binding["module"], module.path):
+                        self.providers.add(name)
+            elif isinstance(node, (ast.MatchAs, ast.MatchStar, ast.ExceptHandler)) and node.name:
+                named.add(node.name)
+            elif isinstance(node, ast.MatchMapping) and node.rest:
+                named.add(node.rest)
+        for fn in ast.walk(tree):
+            if isinstance(fn, _PRODUCERS) and fn not in methods:
+                args = fn.args
+                positional = args.posonlyargs + args.args
+                defaults = [None] * (len(positional) - len(args.defaults)) + args.defaults + args.kw_defaults
+                scope = _scope_names(fn.body)
+                bound = {name: f"<local {fn.lineno}>{name}"
+                         for name in scope.bound - named - scope.globals - scope.nonlocals}
+                for index, arg in enumerate(positional + args.kwonlyargs):
+                    key = f"<arg {arg.lineno},{arg.col_offset}>{arg.arg}"
+                    bound[arg.arg] = key
+                    for slot in (index, arg.arg, None):
+                        self.parameters[fn.name, slot].add((key,))
+                    if defaults[index] is not None:
+                        self.defaults[key] = defaults[index]
+                for statement in fn.body:
+                    self._bind(statement, bound)
         # Outer expressions are visited before inner ones. Nested bindings
         # replace only their own uses, never the outer iterable expression.
         for expr in ast.walk(tree):
@@ -122,6 +159,25 @@ class _ValueScope(set[str]):
                     self._bind(condition, bound)
             for value in (expr.key, expr.value) if isinstance(expr, ast.DictComp) else (expr.elt,):
                 self._bind(value, bound)
+
+        # Retain selected instance sources when an opaque selector obscures
+        # the member read. Include aliases without making the constructor
+        # itself an exposure of the class object.
+        dependents = defaultdict(set)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and node.value:
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    for part in _unpacked(target):
+                        if isinstance(part, ast.Name):
+                            for value in ast.walk(node.value):
+                                if isinstance(value, ast.Name) and isinstance(value.ctx, ast.Load):
+                                    dependents[self.locals.get(value, value.id)].add(self.locals.get(part, part.id))
+        pending = list(self.providers)
+        while pending:
+            new = dependents[pending.pop()] - self.providers
+            self.providers.update(new)
+            pending.extend(new)
 
     def _bind(self, value, bound):
         if bound:
@@ -212,6 +268,11 @@ def _values(expr, module, shadow):
             yield (key,)
         if target in {"builtins.classmethod", "builtins.staticmethod"} and expr.args:
             yield from _values(expr.args[0], module, shadow)
+        if target is None:
+            for arg in (*expr.args, *(kw.value for kw in expr.keywords)):
+                for ref in _values(arg, module, shadow):
+                    if ref[0] in shadow.providers and _MEMBERS not in ref:
+                        yield (*ref, _MEMBERS)
         if not isinstance(expr.func, (ast.Name, ast.Attribute, ast.Lambda)):
             # An opaque selection may return a member of its input, even
             # when no visible attribute syntax names it at the call site.
@@ -300,6 +361,26 @@ def _pattern_bindings(pattern, subjects, module, shadow, results):
                 _pattern_bindings(child, subjects, module, shadow, results)
 
 
+def _member_results(cls, name, values, results):
+    results[cls, name, _RESULT].update(values)
+    results[cls, _RESULT, name, _RESULT].update(values)
+    if name in _ATTRIBUTE_HOOKS:
+        results[cls, _RESULT, _ACCESS].update(values)
+    if name.startswith("__") and name.endswith("__"):
+        results[cls, _RESULT, _IMPLICIT].update(values)
+
+
+def _class_members(node):
+    """Include alternatives in control flow, keeping nested declarations separate."""
+    pending = list(node.body)
+    while pending:
+        member = pending.pop()
+        if isinstance(member, (*_PRODUCERS, ast.ClassDef, ast.Assign, ast.AnnAssign)):
+            yield member
+        elif not isinstance(member, ast.expr):
+            pending.extend(ast.iter_child_nodes(member))
+
+
 def _class_results(node, module, shadow, results):
     """Over-approximate explicit and implicit member results from selected syntax."""
     cls = node.name
@@ -307,7 +388,7 @@ def _class_results(node, module, shadow, results):
         if keyword.arg == "metaclass":
             for ref in _values(keyword.value, module, shadow):
                 results[cls, _ACCESS].add((*ref, _RESULT, _ACCESS))
-    for member in node.body:
+    for member in _class_members(node):
         if isinstance(member, ast.ClassDef):
             results[cls, member.name].add((member.name,))
             results[cls, _RESULT, member.name].add((member.name,))
@@ -327,24 +408,28 @@ def _class_results(node, module, shadow, results):
                         for target in targets:
                             ref = _reference(target)
                             if len(ref) == 2 and ref[0] == receiver:
-                                results[cls, _RESULT, ref[1]].update(_values(statement.value, module, shadow))
-            results[cls, member.name, _RESULT].update(values)
-            results[cls, _RESULT, member.name, _RESULT].update(values)
+                                stored = set(_values(statement.value, module, shadow))
+                                results[cls, _RESULT, ref[1]].update(stored)
+                                results[cls, _RESULT, _MEMBERS].update(stored)
+            _member_results(cls, member.name, values, results)
             if member.decorator_list:
                 results[cls, _RESULT, member.name].update(values)
-            if member.name in _ATTRIBUTE_HOOKS:
-                results[cls, _RESULT, _ACCESS].update(values)
-            # Opaque operations can invoke user code without an explicit
-            # call, including descriptors, operators and iterator protocols.
-            if member.name.startswith("__") and member.name.endswith("__"):
-                results[cls, _RESULT, _IMPLICIT].update(values)
+                results[cls, _RESULT, _MEMBERS].update(values)
         elif isinstance(member, (ast.Assign, ast.AnnAssign)):
             targets = member.targets if isinstance(member, ast.Assign) else [member.target]
             for binding in targets:
                 for name in _unpacked(binding):
                     if isinstance(name, ast.Name):
-                        results[cls, name.id].update(_values(member.value, module, shadow))
-                        results[cls, _RESULT, name.id].update(results[cls, name.id])
+                        values = set(_values(member.value, module, shadow))
+                        results[cls, name.id].update(values)
+                        results[cls, _RESULT, name.id].update(values)
+                        results[cls, _RESULT, _MEMBERS].update(values)
+                        # A function assigned to a class is also a method,
+                        # whether obtained from the module or class namespace.
+                        if name.id.startswith("__") and name.id.endswith("__"):
+                            calls = {(*value, _RESULT) for value in values}
+                            calls.update((cls, *value, _RESULT) for value in values if len(value) == 1)
+                            _member_results(cls, name.id, calls, results)
 
 
 def _aliases(tree):
@@ -414,6 +499,7 @@ class _MutationPaths:
     member_writes: set
     calls: dict
     forwarded: dict
+    bindings: dict
 
 
 def _receiver_arguments(expr):
@@ -545,7 +631,7 @@ def _mutation_paths(tree, module):
     pending = []
     escapes = set()
     member_writes = set()
-    shadow = _ValueScope(tree)
+    shadow = _ValueScope(tree, module)
     formals = set()
     calls = []
     receivers = set()
@@ -700,7 +786,10 @@ def _mutation_paths(tree, module):
                 conditional[target, i].update(values)
                 inputs[target, i].update(values)
                 continue
-            escapes.update(_values(arg, module, shadow))
+            values = set(_values(arg, module, shadow))
+            escapes.update(values)
+            if isinstance(target, tuple):
+                inputs[target, None].update(values)
         for keyword in node.keywords:
             values = set(_values(keyword.value, module, shadow))
             escapes.update(values)
@@ -709,18 +798,17 @@ def _mutation_paths(tree, module):
     aliases = _aliases(tree)
     results = defaultdict(set)
     bases = defaultdict(set)
+    for key, default in shadow.defaults.items():
+        results[key,].update(_values(default, module, shadow))
     methods = {method for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef)
                for method in cls.body if isinstance(method, _PRODUCERS)}
     for node in ast.walk(tree):
         if isinstance(node, _PRODUCERS) and node not in methods:
             values = set(_produced_values(node, module, shadow))
             results[node.name, _RESULT].update(values)
-            args = node.args.posonlyargs + node.args.args + node.args.kwonlyargs
-            for index, parameter in enumerate(args):
-                for ref in values:
-                    if ref[0] == parameter.arg and len(ref) > 1:
-                        for slot in (index, parameter.arg, None):
-                            forwarded[node.name, slot].add(ref[1:])
+            for index, parameter in enumerate(node.args.posonlyargs + node.args.args + node.args.kwonlyargs):
+                for slot in (index, parameter.arg, None):
+                    forwarded[node.name, slot].add(())
         elif isinstance(node, ast.Lambda):
             results[_lambda_name(node), _RESULT].update(_produced_values(node, module, shadow))
         elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension, ast.withitem)):
@@ -744,9 +832,12 @@ def _mutation_paths(tree, module):
     for binding, value in assignments:
         for target in _unpacked(binding):
             subject = target.value if isinstance(target, ast.Subscript) else target
-            key = _reference(subject)
+            key = (shadow.locals[subject],) if subject in shadow.locals else _reference(subject)
             if key:
-                results[key].update(_values(value, module, shadow))
+                values = set(_values(value, module, shadow))
+                results[key].update(values)
+                if len(key) == 2 and key[1].startswith("__") and key[1].endswith("__"):
+                    _member_results(*key, {(*ref, _RESULT) for ref in values}, results)
         if isinstance(binding, ast.Name):
             ref = _reference(value) or _literal_member(value, module, shadow)
             if ref:
@@ -771,7 +862,7 @@ def _mutation_paths(tree, module):
                           classes, conditional, receivers, opaque, parameters, arguments, indirect, queries,
                           mutators - _SETTERS,
                           {fn for fn, node in functions.items() if module and module.local(node) and fn not in shadow},
-                          results, bases, formals, safe, member_writes, inputs, forwarded)
+                          results, bases, formals, safe, member_writes, inputs, forwarded, shadow.parameters)
 
 
 def _exposed_classes(paths, modules, sinks, forwarded=None):
@@ -786,10 +877,33 @@ def _exposed_classes(paths, modules, sinks, forwarded=None):
     forwarded = forwarded or {}
     roots = {}
     for path, facts in paths.items():
-        roots[path] = facts.classes | facts.imports.keys() | {key[0] for key in facts.results}
+        roots[path] = facts.classes | facts.imports.keys()
         for key in facts.results:
+            if key[-1] == _RESULT:
+                roots[path].add(key[0])
             if len(key) == 4 and key[1] == key[3] == _RESULT:
                 methods[key[2]].add((path, key))
+
+    # Do not materialize demands for ordinary scalar bindings without a
+    # path from any class, callable, module or uncertain method dispatch.
+    dependents = defaultdict(set)
+    for path, facts in paths.items():
+        for key, origins in facts.results.items():
+            for value in origins:
+                dependents[path, value[0]].add((path, key[0]))
+                if "*" in roots[path] or any(name in methods for name in value[1:]):
+                    roots[path].add(key[0])
+    for (provider, key), origins in forwarded.items():
+        for path, value in origins:
+            dependents[path, value[0]].add((provider, key[0]))
+            if "*" in roots[path] or any(name in methods for name in value[1:]):
+                roots[provider].add(key[0])
+    active = [(path, name) for path, names in roots.items() for name in names]
+    while active:
+        for path, name in dependents.get(active.pop(), ()):
+            if name not in roots[path]:
+                roots[path].add(name)
+                active.append((path, name))
 
     def reachable(provider, key):
         names = roots[provider]
@@ -797,6 +911,7 @@ def _exposed_classes(paths, modules, sinks, forwarded=None):
 
     dependencies = defaultdict(set)
     values = {}
+    _require(len(sinks) <= 100_000)
     pending = {(path, ref) for path, ref, _ in sinks if reachable(path, ref)}
 
     def read(provider, key):
@@ -899,6 +1014,57 @@ def _exposed_classes(paths, modules, sinks, forwarded=None):
                 yield owner, value[0]
 
 
+def _forwarded_inputs(paths):
+    """Project actuals through scoped aliases without copying every ordinary argument."""
+    origins = defaultdict(set)
+    available = defaultdict(set)
+    projected = set()
+    remaining = 100_000
+    for caller, facts in paths.items():
+        for group in (facts.escapes, facts.member_writes, *facts.results.values(), *facts.calls.values()):
+            for ref in group:
+                for size in range(1, len(ref)):
+                    projected.add((caller, ref[:size]))
+
+        for ((provider, fn), slot), args in facts.calls.items():
+            if provider not in paths:
+                continue
+            for suffix in paths[provider].forwarded.get((fn, slot), ()):
+                for key in paths[provider].bindings.get((fn, slot), ((fn, _RESULT),)):
+                    remaining -= len(args)
+                    _require(remaining >= 0)
+                    if suffix:
+                        projected.add((provider, key))
+                    for arg in args:
+                        origins[provider, key].add((caller, (*arg, *suffix)))
+        for key, values in facts.results.items():
+            if len(key) == 1 or key[-1] == _RESULT:
+                for value in values:
+                    if len(value) == 1 and value[0].startswith(("<arg ", "<local ")):
+                        origins[caller, key].add((caller, value))
+    # Resolve callers of each formal in a finite union. Pure relays and
+    # local aliases share the same graph as the receiver of the final read.
+    consumers = defaultdict(set)
+    active = set()
+    for destination, sources in origins.items():
+        for source in sources:
+            if source in origins:
+                consumers[source].add(destination)
+            else:
+                available[destination].add(source)
+                active.add(destination)
+    while active:
+        source = active.pop()
+        for destination in consumers[source]:
+            additions = available[source] - available[destination]
+            if additions:
+                remaining -= len(additions)
+                _require(remaining >= 0)
+                available[destination].update(additions)
+                active.add(destination)
+    return {key: values for key, values in available.items() if key in projected}
+
+
 def _modified_imports(paths, modules):
     """Follow writes across modules, including chained re-exports and aliases."""
     pending = [(path, ref, "write", frozenset()) for path, facts in paths.items() for ref in facts.writes if ref]
@@ -999,16 +1165,9 @@ def _modified_imports(paths, modules):
                 _require(followed or root in facts.aliases)
     # Preserve invocation/lookup paths rooted at a selected parameter.
     # The argument is bound in the caller, even across module boundaries.
-    forwarded = defaultdict(set)
-    remaining = 100_000
-    for caller, facts in paths.items():
-        for ((provider, fn), slot), arguments in facts.calls.items():
-            if provider in paths:
-                for suffix in paths[provider].forwarded.get((fn, slot), ()):
-                    remaining -= len(arguments)
-                    _require(remaining >= 0)
-                    for arg in arguments:
-                        forwarded[provider, (fn, _RESULT)].add((caller, (*arg, *suffix)))
+    forwarded = _forwarded_inputs(paths)
+    for provider, key in forwarded:
+        paths[provider].results.setdefault(key, set())
     yield from _exposed_classes(paths, modules, sinks, forwarded)
 
 
