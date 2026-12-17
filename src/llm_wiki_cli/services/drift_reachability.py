@@ -200,6 +200,18 @@ def _scripts(source: DriftSource, request: Collector, rule: str) -> tuple[list[d
     )
 
 
+def _selected_entry_owners(source: DriftSource) -> set[Owner] | None:
+    """Include manifest-only and detector-only roots in mutation fallback."""
+    scripts, row = _scripts(source, Collector("discovery", "dispatch/pyproject.toml"), "flow")
+    if row["status"] != "complete":
+        return None
+    details = get_detailed_entry_points(
+        source.inventory.inventory, root=source.snapshot.root, include_plugins=False, console_scripts=scripts,
+    )
+    return {(entry["file"], entry["symbol"]) for entry in entry_points_from_detailed_observations(details)
+            if entry["file"]}
+
+
 def _capture(
     endpoint: DriftEndpoint, scope: str, rule: str, limits: GraphLimits,
     collectors: list[Collector], coverage: list[dict],
@@ -320,6 +332,7 @@ def _capture(
     dispatch_gaps = dispatch.uncertain_paths | {p for p, _ in dispatch.uncertain_owners - inactive}
     if dispatch_gaps:
         gaps.append(f"Unverified descriptor access or source ({len(dispatch_gaps)} paths)")
+    gaps.extend(sorted(dispatch.limits))
     coverage.append(calls.row(
         rule, observed=total, emitted=len(graph.calls), reason=", ".join(gaps) or None,
         recovery="Resolve owners and repeat call collection" if gaps else None,

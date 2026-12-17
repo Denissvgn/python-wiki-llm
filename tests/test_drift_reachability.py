@@ -999,3 +999,91 @@ def test_selected_ordinary_function_replacement_tracks_its_own_callers(tmp_path,
             assert ("api-start" in {r.entry_id for r in side.flows}) == gap
             assert not _inspect(endpoint, root="unrelated").traversal.reason
     assert _report(result)["exit_code"] == (2 if key == "parse" else 0)
+
+
+@pytest.mark.parametrize(("hops", "cycle"), [(1, False), (2, False), (14, False), (9, True)])
+def test_forwarded_namespace_writer_covers_all_importers(tmp_path, hops, cycle):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    (tmp_path / "writer.py").write_text("def apply(x): x.__dict__.update(parse=print)\n", encoding="utf-8")
+    target = "writer"
+    for index in range(hops):
+        body = f"import {target}\ndef apply(x): {target}.apply(x)\n"
+        if cycle and index == 0:
+            body = f"import f{hops-1}\n" + body + f"    if retry: f{hops-1}.apply(x)\n"
+            body = body.replace("def apply(x): ", "def apply(x):\n    ")
+        target = f"f{index}"
+        (tmp_path / f"{target}.py").write_text(body, encoding="utf-8")
+    app = (f"import {target}\nimport service\n{target}.apply(x=service)\n"
+           "def start(): return service.parse(1)\ndef unrelated(): return 42\n")
+    endpoint = _capture(tmp_path, app)
+    affected = _inspect(endpoint, root="start")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize(("body", "gap"), [
+    ("def patch(target):\n    alias = target\n    alias.parse = print\npatch(service)", True),
+    ("def patch(target):\n    alias = target\n    second = alias\n    second.parse = print\npatch(service)", True),
+    ("def patch(target):\n    def inner():\n        alias = target\n        alias.parse = print\n"
+     "    inner()\npatch(service)", True),
+    ("def patch():\n    alias = target\n    alias.parse = print\npatch()", False),
+])
+def test_receiver_assignment_does_not_borrow_shadowed_import(tmp_path, body, gap):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    (tmp_path / "decoy.py").write_text("def parse(x): return x\n", encoding="utf-8")
+    (tmp_path / "patch.py").write_text("import service\nimport decoy as target\n" + body + "\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, "import service\nimport patch\ndef start(): return service.parse(1)\n"
+                        "def unrelated(): return 42\n")
+    affected = _inspect(endpoint, root="start")
+    assert bool(affected.traversal.reason) == gap
+    assert (affected.reachable.observed is None) == gap
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+def test_oversize_mutation_source_cannot_certify_console_root(tmp_path):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+    from tests.test_drift_traversal import _inspect
+
+    writer = "import app\nfrom provider import fresh\napp.main = fresh\n"
+    files = {"app.py": "def main(): return 1\nimport patch\n", "patch.py": writer,
+             "pyproject.toml": '[project.scripts]\nentry = "app:main"\n',
+             "provider.py": "def fresh(): pass\n"}
+    with _pair(tmp_path / "repo", files, {"patch.py": writer + "#" + "." * (4 << 20)}) as pair:
+        result = discover_dependents(pair, rule="flow")
+        for endpoint, side in ((pair.base, result.base), (pair.head, result.head)):
+            assert [flow.owner for flow in side.entries] == [("app.py", "main")]
+            report = _inspect(endpoint, root="main", uncertain_providers=side.uncertain_providers)
+            assert report.traversal.reason and report.reachable.observed is None
+            assert report.scoped.observed == 1
+        assert _report(result)["exit_code"] == 2
+        assert any("4 MiB" in (row["reason"] or "") for row in result.evidence.coverage)
+
+
+@pytest.mark.parametrize("call", ["getattr(writer, name)(value)", "ops[0](value)", "send(value)"])
+def test_dynamic_forwarder_cannot_hide_namespace_writer(tmp_path, call):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    (tmp_path / "writer.py").write_text("def apply(x): x.__dict__.update(parse=print)\n", encoding="utf-8")
+    (tmp_path / "bridge.py").write_text("import writer\nname = 'apply'\nops = [writer.apply]\n"
+                                       f"def patch(value, send=writer.apply): {call}\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, "import bridge\nimport service\nbridge.patch(service)\n"
+                        "def run(): return service.parse(1)\ndef unrelated(): return 42\n")
+    report = _inspect(endpoint)
+    assert report.traversal.reason and report.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+def test_supplied_nonexported_root_remains_unverified_after_losing_writer(tmp_path):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    patch = tmp_path / "patch.py"
+    patch.write_text("import app\napp.task = print\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, "def task(): return 42\nimport patch\n")
+    assert _inspect(endpoint, root="task").reachable.observed is None
+    patch.unlink()
+    assert _inspect(endpoint, root="task").reachable.observed is None

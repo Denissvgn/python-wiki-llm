@@ -37,6 +37,7 @@ class Dispatch:
     uncertain_owners: set[Owner] = field(default_factory=set)
     uncertain_paths: set[str] = field(default_factory=set)
     replaced_functions: set[Owner] = field(default_factory=set)
+    limits: set[str] = field(default_factory=set)
 
     @property
     def uncertain(self) -> set[str]:
@@ -387,7 +388,9 @@ class _AliasWalk:
 
     origins: dict
     remaining: int = 100_000
-    consumers: dict[Owner, set[str]] = field(default_factory=lambda: defaultdict(set))
+    consumers: dict[Owner, set[Owner]] = field(default_factory=lambda: defaultdict(set))
+    indirect: dict[str, set[Owner]] = field(default_factory=lambda: defaultdict(set))
+    exposed: dict[str, set[str]] = field(default_factory=dict)
 
     def charge(self, cost):
         self.remaining -= cost
@@ -402,11 +405,19 @@ class _AliasWalk:
             if (provider, symbol, via) in seen:
                 continue
             seen.add((provider, symbol, via))
-            self.charge(1 + symbol.count("."))
-            if len(via) > 64 or symbol.count(".") > 64:
+            depth = symbol.count(".")
+            self.charge(1)
+            if len(via) > 64 or depth > 64:
                 raise ValueError("Alias depth exhausted")
             yield provider, symbol
-            for name, target, member in _aliases_for_reference(self.origins.get(provider, {}), symbol):
+            aliases = self.origins.get(provider, {})
+            # Every dotted module import also has a binding for its head.
+            # Avoid generating and searching every prefix of an ordinary
+            # field chain when no head or wildcard could match.
+            if symbol != "*" and "*" not in aliases and symbol.partition(".")[0] not in aliases:
+                continue
+            self.charge(depth)
+            for name, target, member in _aliases_for_reference(aliases, symbol):
                 if member.partition(".")[0] == _OPAQUE:
                     continue
                 self.charge(1)
@@ -439,17 +450,47 @@ class _AliasWalk:
                 return False
         return True
 
+    def forwarding_paths(self, writers, imports):
+        """Walk reverse call occurrences once, independent of display depth."""
+        visited = set(writers)
+        pending = list(visited)
+        paths = set()
+        # A computed invocation can supply a writer from this module or
+        # one of its imports without spelling the selected callable.
+        indirect = defaultdict(set)
+        for path in self.indirect:
+            for key in imports[path]:
+                indirect[key].add(path)
+        expanded = set()
+        while pending:
+            owner = pending.pop()
+            callers = set(self.consumers.get(owner, ()))
+            for path in {owner[0], *indirect[owner], *indirect[owner[0], "*"]} - expanded:
+                expanded.add(path)
+                callers.update(self.indirect.get(path, ()))
+            self.charge(1 + len(callers))
+            for caller in callers:
+                paths.add(caller[0])
+                if caller[1] and caller not in visited:
+                    visited.add(caller)
+                    pending.append(caller)
+        return paths
+
 
 def _replacements(walk, mutations, candidates, dispatch):
     """A possible replacement invalidates proof without inventing a target."""
     by_member = defaultdict(set)
     qualified = defaultdict(set)
     imports = defaultdict(set)
+    supplied = defaultdict(set)
     for path, aliases in walk.origins.items():
-        for bindings in aliases.values():
+        exposed = walk.exposed.get(path, {"*"})
+        for alias, bindings in aliases.items():
             for provider, imported in bindings:
                 if provider != path:
                     imports[path].add((provider, imported or "*"))
+                    if "*" in exposed or alias in exposed:
+                        supplied[path].add((provider, imported or "*"))
     for path, symbols in candidates.items():
         for symbol in symbols:
             target = path, symbol
@@ -458,6 +499,7 @@ def _replacements(walk, mutations, candidates, dispatch):
             qualified[path, symbol.partition(".")[0]].add(target)
             qualified[path, "*"].add(target)
     replaced = set()
+    writers = set()
     for path, reference, owner in mutations:
         targets = set()
         for provider, symbol in walk.references(path, reference):
@@ -476,9 +518,7 @@ def _replacements(walk, mutations, candidates, dispatch):
                 # when the writer itself declares no callable candidates.
                 possible = {(path, "*"), *imports[path]}
                 if owner:
-                    for consumer in walk.consumers.get(owner, ()):
-                        walk.charge(1 + len(imports[consumer]))
-                        possible.update(imports[consumer])
+                    writers.add(owner)
                 for key in possible:
                     targets.update(qualified.get(key, ()))
                 if not targets:
@@ -488,6 +528,16 @@ def _replacements(walk, mutations, candidates, dispatch):
             replaced.update(targets)
             if owner:
                 dispatch.uncertain_owners.add(owner)
+    # Do not stop at an intermediate caller that merely forwards a parameter.
+    # Share the reverse walk and charge each importing scope only once.
+    imported = set()
+    for path in walk.forwarding_paths(writers, imports):
+        walk.charge(len(supplied[path]))
+        imported.update(supplied[path])
+    for key in imported:
+        options = qualified.get(key, ())
+        walk.charge(len(options))
+        replaced.update(options)
     return replaced
 
 
@@ -558,13 +608,24 @@ def _descriptor(properties, member):
     return bool(properties) and (member is None or not properties.isdisjoint(member.split(".")))
 
 
-def _reflective_accesses(walk, calls, properties, dispatch, mutations):
+def _reflective_accesses(walk, calls, properties, dispatch, mutations, candidates):
     """Resolve possible operations after scanning, independent of file order."""
+    # Prefix substitution preserves the last component unless that name
+    # itself is an alias. Skip only names that can reach neither a selected
+    # callable nor an accessor, even through a chain of renamed imports.
+    endpoints = set(_BUILTIN_ACCESS)
+    for symbols in (*walk.origins.values(), *candidates.values()):
+        endpoints.update(name.rsplit(".", 1)[-1] for name in symbols)
     for (path, reference), sites in calls.items():
+        callers = {site.owner or (path, "") for site in sites}
+        if reference == _OPAQUE:
+            walk.indirect[path].update(callers)
+            continue
+        if reference.rsplit(".", 1)[-1] not in endpoints:
+            continue
         operations = set()
         for provider, symbol in walk.references(path, reference):
-            if provider != path:
-                walk.consumers[provider, symbol].add(path)
+            walk.consumers[provider, symbol].update(callers)
             name = symbol.rsplit(".", 1)[-1]
             if name in _BUILTIN_ACCESS:
                 operations.add(name)
@@ -591,7 +652,8 @@ def _reflective_accesses(walk, calls, properties, dispatch, mutations):
                         dispatch.uncertain_paths.add(path)
 
 
-def _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls):
+def _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls,
+                     exposed):
     """Locate a missing edge at its lexical owner, including indirect accessors."""
     _reference_aliases(tree, path, modules, origins[path])
     imported = _import_receivers(tree.body, path, modules)
@@ -635,8 +697,28 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
         (tree, None, _module_names(module, path, data, modules), None, set()),
     ]
     namespace_uses = {}
+    qualifiers = set()
     while pending:
         expr, owner, names, instance, parameters = pending.pop()
+        # A caller can forward an imported value through containers, aliases
+        # and defaults. Qualifying another name alone does not pass a module.
+        if isinstance(expr, ast.Attribute):
+            qualifiers.add(expr.value)
+        if isinstance(expr, (ast.Name, ast.Attribute)) and expr not in qualifiers and isinstance(expr.ctx, ast.Load):
+            reference = _dotted(expr)
+            if reference in {"globals", "locals", "eval", "exec", "vars", "sys.modules"}:
+                exposed.add("*")
+            elif reference in origins[path]:
+                exposed.add(reference)
+        if parameters and isinstance(expr, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+            # The file-wide may-alias index can see an unrelated import with
+            # this name. A lexical parameter is an additional opaque source,
+            # even when it reaches the write through several assignments.
+            targets = expr.targets if isinstance(expr, ast.Assign) else [expr.target]
+            for target in targets:
+                for alias, value in _assignment_references(target, expr.value):
+                    if value.partition(".")[0] in parameters:
+                        origins[path][alias].add((path, _OPAQUE))
         if isinstance(expr, (*_FUNCTION, ast.Lambda)):
             # Defaults and decorators run before binding the new parameters.
             # A captured nested body has its own owner. If the extractor
@@ -654,7 +736,9 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
                 )):
                     unknown(owner)
                 body_owner = lines.get(expr.lineno, owner)
-                local = names - nested - _scope_names(expr.body).bound
+                scope = _scope_names(expr.body)
+                nested.update((scope.bound & module.keys()) - scope.globals)
+                local = names - nested - scope.bound
                 pending.extend((child, body_owner, local, receivers.get(expr), nested) for child in expr.body)
             continue
         elif isinstance(expr, ast.ClassDef):
@@ -687,11 +771,13 @@ def _scan_references(tree, path, data, modules, properties, seen, dispatch, orig
             reference = _dotted(expr.func)
             if not reference and isinstance(expr.func, ast.Attribute):
                 reference = expr.func.attr
+            if not reference or reference in parameters:
+                calls[path, _OPAQUE].add(_PossibleAccess(owner, "", False, None, False, None))
             if reference:
                 if not expr.args:
                     # Preserve keyword-only uses when joining callers to
                     # possible writer imports. No positional accessor here.
-                    calls.setdefault((path, reference), set())
+                    calls[path, reference].add(_PossibleAccess(owner, "", False, None, False, None))
                     continue
                 receiver = receiver_name(expr.args[0])
                 calls[path, reference].add(_PossibleAccess(
@@ -719,6 +805,34 @@ def _invalidate(dispatch, inventory, replaced):
             dispatch.replaced_functions.discard(caller)
 
 
+def _missing_writer_targets(source, inventory, missing, modules, ordinary):
+    """Retain every entry and internal target, including implicit console roots.
+
+    Captured imports can additionally expose a directly supplied root even
+    when that callable has neither an incoming call nor an entry declaration.
+    """
+    from .drift_reachability import _selected_entry_owners
+    from .extraction_service import resolve_call_edges
+
+    entries = _selected_entry_owners(source)
+    if entries is None:
+        return ordinary
+    reachable = {(row["file"], row["symbol"]) for edge in resolve_call_edges(inventory)
+                 for row in (edge["to"], *edge.get("candidates", ()))}
+    providers = set()
+    for path in missing:
+        data = inventory.get(path)
+        if not data or not source.admission.complete:
+            return ordinary
+        for item in data.get("imports", ()):
+            module = item["module"]
+            providers.update(modules.candidates(module, path))
+            if item.get("type") == "from":
+                child = module + ("" if module.endswith(".") else ".") + item["name"]
+                providers.update(modules.candidates(child, path))
+    return entries | reachable | {owner for owner in ordinary if owner[0] in providers}
+
+
 def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     """Narrow duplicate groups only against verified selected Python bytes."""
     dispatch = Dispatch()
@@ -734,6 +848,7 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
     origins = defaultdict(lambda: defaultdict(set))
     mutations = set()
     calls = defaultdict(set)
+    exposed = defaultdict(set)
     ordinary = set()
     for path in paths:
         data = inventory.get(path, {})
@@ -779,24 +894,27 @@ def build_dispatch(source: DriftSource, inventory: dict) -> Dispatch:
                 data = {"python_bindings": {}}
             elif candidates[path] or properties and data.get("classes"):
                 _collect(dispatch, tree, path, data, modules, seen, module, properties - inherited)
-            _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls)
+            _scan_references(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls,
+                             exposed[path])
             scanned.add(path)
-        except (KnowledgeStorageError, OSError, ValueError, RecursionError, SyntaxError):
+        except (KnowledgeStorageError, OSError, ValueError, RecursionError, SyntaxError) as exc:
+            if isinstance(exc, KnowledgeStorageError) and exc.code == "storage-limit":
+                cap = "4 MiB per file" if remaining >= 4 << 20 else "128 MiB cumulative"
+                dispatch.limits.add(f"Dispatch source read limit ({cap})")
             dispatch.uncertain_paths.add(path)
     try:
-        walk = _AliasWalk(origins)
-        _reflective_accesses(walk, calls, properties, dispatch, mutations)
+        walk = _AliasWalk(origins, exposed=exposed)
+        _reflective_accesses(walk, calls, properties, dispatch, mutations, candidates)
         replaced = _replacements(walk, mutations, candidates, dispatch)
-    except ValueError:
+    except ValueError as exc:
+        dispatch.limits.add(str(exc))
         dispatch.uncertain_paths.update(paths)
         scanned.clear()
         replaced = set()
     if scanned != set(paths):
         # Missing mutation evidence defeats negative proofs for all candidate
         # providers. Ordinary calls outside those groups remain independent.
-        from .extraction_service import resolve_call_edges
-        referenced = {(row["file"], row["symbol"]) for edge in resolve_call_edges(inventory)
-                      for row in (edge["to"], *edge.get("candidates", ()))}
+        referenced = _missing_writer_targets(source, inventory, set(paths) - scanned, modules, ordinary)
         replaced.update((p, s) for p, values in candidates.items() for s in values
                         if (p, s) not in ordinary or (p, s) in referenced
                         or s in inventory[p].get("all_exports", ()))
