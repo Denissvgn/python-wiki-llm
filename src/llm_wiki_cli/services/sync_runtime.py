@@ -19,7 +19,11 @@ from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_maintenance_page
 from llm_wiki_engine.knowledge_links import iter_resolved_page_links
 from llm_wiki_engine.sync_retained_links import _rewrite_region
-from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
+from .workflow_migration import (
+    WorkflowDestination,
+    has_generated_surface_shape as _has_generated_surface_shape,
+    rendered_workflow_targets as _rendered_workflow_targets,
+)
 
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
@@ -248,8 +252,6 @@ from .bootstrap_runtime import (
 )
 from .extraction_service import (
     InventoryResult,
-    _legacy_workflow_name,
-    _qualified_workflow_name,
     get_call_graph,
     get_inventory_result,
     get_docker_inventory,
@@ -334,9 +336,6 @@ _GUARD_PATH_SAMPLE_LIMIT = 8
 _GUARD_PREVIEW_COMMAND_LIMIT = 3072
 _FLOW_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _DEPRECATION_HEADER = historical.STALE_HEADER
-_GENERATED_FLOW_MARKER = "<!-- Auto-generated from static call edges."
-_GENERATED_WORKFLOW_MARKER = "<!-- Auto-generated static call-chain projection."
-_LEGACY_GENERATED_WORKFLOW_MARKER = "<!-- Auto-detected call chain."
 _LEGACY_NEUTRAL_FLOW_BEHAVIOR = (
     "_Describe what this flow does, when it is triggered, and its key side "
     "effects or outputs. Replace this placeholder._"
@@ -3342,24 +3341,6 @@ def _apply_source_selection_prune(
             emit(f"  REMOVE retired generated surface page: {relative}")
 
 
-def _rendered_workflow_targets(text: str):
-    """Resolve list items, references and diagrams while excluding code samples."""
-    from markdown_it import MarkdownIt
-
-    parser = MarkdownIt("commonmark", {"maxNesting": 64}).enable("table")
-    environment = {}
-    for token in parser.parse(text, environment):
-        if token.type == "fence" and token.info.strip().casefold() == "mermaid":
-            diagram = f"{token.markup}mermaid\n{token.content}{token.markup}\n"
-            for click in iter_mermaid_click_targets(diagram):
-                yield click.target
-        for child in token.children or ():
-            if child.type in {"link_open", "image"}:
-                yield child.attrGet("href" if child.type == "link_open" else "src")
-    for record in environment.get("references", {}).values():
-        yield record["href"]
-
-
 def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]:
     """Rewrite only parsed workflow destinations. Keep ambiguous references for review."""
     from llm_wiki_engine.knowledge_storage_io import StorageReadSession
@@ -3402,8 +3383,9 @@ def _planned_workflow_moves(
     for name, row in workflows.items():
         source = row["entry_module_path"]
         symbol = row["entry"].removeprefix(row["entry_module"] + ".")
-        legacy = _legacy_workflow_name(source, symbol)
-        owners[source, f"**Entry point:** `{row['entry']}`"] = (name, legacy, symbol)
+        destination = WorkflowDestination(name, source, symbol)
+        legacy = destination.legacy
+        owners[source, destination.header] = destination
         candidates.update((portable_path_key(name), portable_path_key(legacy)))
         if name != legacy:
             collision_paths.update(portable_path_key(stem + ".md") for stem in (name, legacy))
@@ -3432,18 +3414,13 @@ def _planned_workflow_moves(
             continue
         if _has_generated_surface_shape(PageKind.WORKFLOWS, text):
             unverified.discard(portable_path_key(path.name))
-        new_name, legacy, symbol = owner
-        if new_name == name:
+        if owner.name == name:
             continue
-        qualified = _qualified_workflow_name(legacy, source, symbol)
-        new = canonical_path(PageKind.WORKFLOWS, new_name)
+        new = owner.path
         if (
             committed_state is None or committed_state.artifacts is None
             or name in workflows
-            or header[0] != f"# {name}"
-            or not _has_generated_surface_shape(PageKind.WORKFLOWS, text)
-            or len(re.findall(r"^## Behavior\s*$", text, re.MULTILINE)) != 1
-            or (name != legacy and not re.fullmatch(re.escape(qualified) + r"(?:_[1-9]\d*)?", name))
+            or not owner.accepts(name, source, text)
             or portable_path_key(Path(new).name) in occupied or new in moves.values()
         ):
             raise GeneratedSurfacePruneError(f"Review uncertain workflow migration: {old} to {new}")
@@ -3643,22 +3620,6 @@ def _generated_surface_pages_without_index(wiki_dir: Path) -> tuple[str, ...]:
             if _has_generated_surface_shape(kind, markdown):
                 generated.append(relative)
     return tuple(generated)
-
-
-def _has_generated_surface_shape(kind: PageKind, markdown: str) -> bool:
-    if "**Entry point:** `" not in markdown:
-        return False
-    if kind is PageKind.FLOWS:
-        return (
-            _GENERATED_FLOW_MARKER in markdown
-            and _section_body(markdown, "Call sequence") is not None
-        )
-    if kind is PageKind.WORKFLOWS:
-        return (
-            _GENERATED_WORKFLOW_MARKER in markdown
-            or _LEGACY_GENERATED_WORKFLOW_MARKER in markdown
-        ) and _section_body(markdown, "Sequence") is not None
-    return False
 
 
 def _has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:

@@ -1,0 +1,389 @@
+"""Prove legacy entry transfers over immutable, Git-verified endpoint blobs.
+
+Only use inside open_drift_snapshots. A proof is local to that invocation.
+Never read approvals or migration assertions from the proposed tree.
+"""
+
+from __future__ import annotations
+
+import ast
+import time
+import tomllib
+from collections import Counter, defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from markdown_it import MarkdownIt
+
+from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
+from llm_wiki_engine.knowledge_links import _build_page_registry, _classify_target
+from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
+from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.sync_retained_links import _rewrite_region
+from llm_wiki_engine.validation import portable_path_key
+from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
+
+from ..extractors.python_bindings import _scope_names
+from ..extractors.python_extractor import _is_main_guard
+from . import entrypoints
+from .drift_lookups import LookupLimits
+from .drift_sections import RecordedOwnership, _identity, _wiki_root
+from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .extraction_service import _allocated_workflows, _caller_components
+from .python_imports import PythonModuleIndex
+from .workflow_migration import WorkflowDestination, has_generated_surface_shape, rendered_workflow_references
+
+_Binding = tuple[str, str, str]
+_ERRORS = (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError, RecursionError, SyntaxError, OverflowError)
+
+
+@dataclass(frozen=True)
+class HistoricalProof:
+    moves: Mapping[str, str]
+    bindings: Mapping[str, _Binding]
+    limitations: tuple[str, ...]
+
+
+def _require(condition, reason: str) -> None:
+    if not condition:
+        raise ValueError(reason)
+
+
+class _History:
+    """One bounded read of retained Markdown, including non-registry documents."""
+
+    def __init__(self, endpoint: DriftEndpoint, recorded: RecordedOwnership, wiki_dir: str,
+                 limits: LookupLimits, deadline: float):
+        self.endpoint = endpoint
+        self.recorded = recorded
+        self.root = _wiki_root(endpoint, wiki_dir)
+        verified = recorded._verified
+        if (not verified or verified.identity != _identity(endpoint)
+                or verified.budget.session.root != self.root
+                or verified.snapshot.manifest_hash != recorded.manifest_hash
+                or not endpoint.accepted.admission.complete):
+            raise ValueError("unverified entry ownership")
+        self.pages = verified.pages
+        self.modules = {path: row["module_page"] for path, row in verified.manifest.sources.items()}
+        self.inventory = endpoint.accepted.inventory.inventory
+        self.deadline = deadline
+        # Reserve a second read for rechecks and bound retained text on both sides.
+        allowance = min(limits.bytes // 2, limits.total_bytes // 2, limits.memory_bytes // 8,
+                        limits.total_decoded_bytes, limits.recheck_bytes)
+        _require(allowance > 0, "historical byte budget")
+        reader = StorageReadSession(self.root, max_bytes=allowance)
+        self.docs: dict[str, str] = {}
+        with reader.phase():
+            for path in self.root.rglob("*"):
+                self.check_time()
+                if path.suffix.casefold() != ".md" or not path.is_file():
+                    continue
+                relative = path.relative_to(self.root)
+                if (relative.parts[0] == "legacy"
+                        or relative.parts[0].startswith(DEFAULT_LAYOUT.page_move_recovery_prefix)):
+                    continue
+                _require(len(self.docs) < min(limits.records, limits.total_records, limits.recheck_operations),
+                         "historical document budget")
+                key = relative.as_posix()
+                self.docs[key] = reader.read(key, MAX_OBJECT_BYTES).decode("utf-8")
+        self.remaining = allowance - reader.bytes_read
+        reader.maximum += reader.bytes_read
+        reader.recheck()
+
+    def check_time(self) -> None:
+        _require(time.monotonic() < self.deadline, "historical time budget")
+
+    def source(self, path: str) -> bytes:
+        snapshot = self.endpoint.accepted.snapshot
+        expected = snapshot.captured_content_hashes.get(path)
+        _require(expected and self.remaining > 0, "uncaptured or oversized historical source")
+        with (snapshot.root / path).open("rb") as stream:
+            raw = stream.read(min(self.remaining, 4 << 20) + 1)
+        self.remaining -= len(raw)
+        _require(self.remaining >= 0 and len(raw) <= 4 << 20 and sha256_digest(raw) == expected,
+                 "unverified historical source")
+        return raw
+
+
+def _behavior(text: str) -> str:
+    """Require a single, real, final Behavior section. Keep authored bytes exact."""
+    tokens = MarkdownIt("commonmark").parse(text)
+    headings = [(token, tokens[i + 1].content) for i, token in enumerate(tokens)
+                if token.type == "heading_open" and token.tag in {"h1", "h2"}]
+    sections = [token for token, name in headings if name.casefold() == "behavior"]
+    generated = [(token, name) for token, name in headings if token.level == 0 and token.tag == "h2"
+                 and name in {"Sequence", "Call sequence"}]
+    _require(len(generated) == 1, "ambiguous generated section")
+    _require(len(sections) == 1 and sections[0] is headings[-1][0] and sections[0].tag == "h2"
+             and sections[0].level == 0, "ambiguous Behavior")
+    lines = text.split("\n")
+    span = sections[0].map
+    if not span:
+        raise ValueError("unpositioned Behavior")
+    start = span[0]
+    _require(lines[start] == "## Behavior", "noncanonical Behavior")
+    token, heading = generated[0]
+    if not token.map:
+        raise ValueError("unpositioned generated section")
+    marker = ("<!-- Auto-generated from static call edges.",) if heading == "Call sequence" else (
+        "<!-- Auto-generated static call-chain projection.", "<!-- Auto-detected call chain.",
+    )
+    # The optional overview precedes the marker on newer flow pages.
+    # Require the actual comment inside this section, never a code sample.
+    begin = token.map[1]
+    end = next(other.map[0] for other, _ in headings if other.map and other.map[0] >= begin)
+    _require(sum(1 for item in tokens if item.type == "html_block" and item.level == 0 and item.map
+                 and begin <= item.map[0] < end and item.content.startswith(marker)) == 1,
+             "missing generated section marker")
+    _require(lines[start + 1] == "", "ambiguous Behavior boundary")
+    body = "\n".join(lines[start + 2:])
+    _require(body.strip(), "empty Behavior")
+    return body
+
+
+def _workflows(side: _History):
+    owners = defaultdict(list)
+    for name, source, symbol, row in _allocated_workflows(side.inventory):
+        owners[source, symbol].append((WorkflowDestination(name, source, symbol), row["modules_touched_paths"]))
+    return owners
+
+
+def _workflow_move(old, base, head, before, after):
+    page = base.pages[old]
+    source, name = page["source_path"], page["id"]
+    _require(page["kind"] == "workflows" and old == canonical_path(PageKind.WORKFLOWS, name)
+             and source and base.recorded.source_at(old) == source, "missing base owner")
+    matches = [(owner, touched) for (file, _), group in before.items() if file == source
+               for owner, touched in group if name in {owner.legacy, owner.name}
+               and owner.accepts(name, source, base.docs[old])]
+    _require(len(matches) == 1, "ambiguous base workflow")
+    (original, prior_modules), = matches
+    key = source, original.symbol
+    if key not in after:
+        return None  # A real retirement is handled by the normal roster comparison.
+    _require(len(after[key]) == 1, "ambiguous successor")
+    (successor, current_modules), = after[key]
+    new = successor.path
+    if new == old:
+        return None  # A missing live page has not been migrated.
+    _require(not any(portable_path_key(path) == portable_path_key(new) for path in base.docs)
+             and not any(portable_path_key(item.path) == portable_path_key(old)
+                         for group in after.values() for item, _ in group), "occupied or missing successor")
+    for side, path, touched in ((base, old, prior_modules), (head, new, current_modules)):
+        modules = sorted({side.modules[relative] for relative in touched})
+        links = ", ".join(f"[{page}](../modules/{page}.md)" for page in modules)
+        _require(side.docs[path].split("\n", 4)[3] == "**Modules involved:** " + links,
+                 "unverified workflow module links")
+        _require(sum(symbol == original.symbol for symbol, _, _ in
+                     _caller_components(side.inventory[source])) == 1, "ambiguous declaration")
+    _require(head.pages[new]["source_path"] == source and head.recorded.source_at(new) == source
+             and successor.accepts(successor.name, source, head.docs[new]), "invalid successor")
+    return new
+
+
+def _guarded_script(side: _History, source: str, symbol: str) -> str:
+    """Reconstruct the narrow, unambiguous src-layout console-script case."""
+    marker = side.source("pyproject.toml").decode()
+    project = tomllib.loads(marker)
+    scripts = project["project"]["scripts"]
+    find = project["tool"]["setuptools"]["packages"]["find"]
+    _require(find["where"] == ["src"] and "scripts" not in project["project"].get("dynamic", []),
+             "unknown package layout")
+    module = source.removeprefix("src/").removesuffix(".py").replace("/", ".")
+    package = module.rpartition(".")[0]
+    _require(source == "src/" + module.replace(".", "/") + ".py" and package
+             and all(part.isidentifier() for part in module.split("."))
+             and any(fnmatchcase(package, pattern) for pattern in find.get("include", ["*"]))
+             and not any(fnmatchcase(package, pattern) for pattern in find.get("exclude", []))
+             and PythonModuleIndex.build(side.inventory).candidates(module, "") == {source},
+             "unverified package owner")
+    target = f"{module}:{symbol}"
+    names = [name for name, value in scripts.items() if value == target]
+    _require(len(names) == 1 and symbol == "main", "ambiguous console script")
+    name, = names
+    parsed = entrypoints._parse_scripts_section(marker)
+    _require(len(parsed) == len(scripts) and scripts == {
+        item["name"]: item["module"] + ":" + item["attr"] for item in parsed
+    }, "ambiguous script declaration")
+    entries = entrypoints._detect_process(side.inventory, parsed)
+    labels = {entrypoints._slug(name), entrypoints._slug(Path(source).stem)}
+    matches = [entry for entry in entries if entrypoints._slug(entry["label"]) in labels]
+    _require(len(matches) == 2 and all((e["file"], e["symbol"]) == (source, symbol) for e in matches),
+             "ambiguous process label")
+    tree = ast.parse(side.source(source))
+    declarations = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == symbol]
+    pattern = ast.parse('if __name__ == "__main__": main()').body[0]
+    guards = [node for node in ast.walk(tree) if isinstance(node, ast.If) and _is_main_guard(node.test)]
+    data = side.inventory[source]
+    _require(len(guards) == len(declarations) == 1 and declarations[0].lineno < guards[0].lineno
+             and guards[0] in tree.body and ast.dump(guards[0]) == ast.dump(pattern)
+             and sum(symbol in _scope_names([s]).bound for s in tree.body) == 1
+             and not any(isinstance(n, ast.Name) and n.id in {"globals", "exec"} for n in ast.walk(tree))
+             and not declarations[0].decorator_list and data["main_block_call_bindings"] ==
+             [{"kind": "local", "symbol": symbol}] and data["python_bindings"].get(symbol) ==
+             {"kind": "local", "symbol": symbol} and "__name__" not in data["python_bindings"]
+             and "*" not in data["python_bindings"], "unverified main guard")
+    return name
+
+
+def _process_move(old: str, base: _History, head: _History) -> tuple[str, _Binding] | None:
+    entry = base.recorded.flow_entries.get(old)
+    if not entry or entry[2] != "process":
+        return None
+    source, symbol, _ = entry
+    if entry not in head.recorded.flow_entries.values():
+        return None
+    label = _guarded_script(base, source, symbol)
+    _require(label == _guarded_script(head, source, symbol), "changed process label")
+    stem = Path(source).stem
+    new = canonical_path(PageKind.FLOWS, "process-" + entrypoints._slug(label))
+    _require(old == canonical_path(PageKind.FLOWS, "process-" + entrypoints._slug(stem)) and old != new
+             and not base.recorded.source_at(new) and new not in base.recorded.flow_entries
+             and head.recorded.flow_entries.get(new) == entry, "invalid process destinations")
+    for side, path, title, owner in ((base, old, stem, source), (base, new, label, None), (head, new, label, source)):
+        page = side.pages[path]
+        row = side.recorded.flows[page["id"]]
+        text = side.docs[path]
+        link = f"**Source:** [{side.modules[source]}](../modules/{side.modules[source]}.md)"
+        _require(page["source_path"] == owner and row["category"] == "process" and row["detector"] == "builtin"
+                 and row["entry_point"] == {"source_path": owner, "symbol": symbol, "label": title}
+                 and text.startswith(f"# {title}\n\n**Entry point:** `{symbol}` (`process`)\n")
+                 and has_generated_surface_shape(PageKind.FLOWS, text)
+                 and text.split("\n", 4)[3] == (link if owner else "")
+                 and text.partition("## Call sequence")[0].count("**Source:**") == int(bool(owner)),
+                 "mismatched process evidence")
+    return new, entry
+
+
+def _check_behavior(old, new, base, head, moves):
+    expected = _behavior(base.docs[old])
+    if old.startswith("flows/"):
+        neutral = ("This flow starts at `main` and is classified as `process`. The generated call and data-flow "
+                   "sections are bounded static projections; runtime conditions and side effects require "
+                   "source-level confirmation.")
+        transferred = expected.removeprefix(neutral + "\n\n") if expected.rstrip("\n") != neutral else ""
+        expected = _behavior(base.docs[new])
+        if transferred:
+            expected = expected.rstrip("\n") + "\n\n" + transferred
+    else:
+        expected = _rewrite_region(expected, old, {portable_path_key(k): v for k, v in moves.items()},
+                                   mermaid=True)
+    _require(_behavior(head.docs[new]) == expected, "changed Behavior")
+    for paragraph in expected.rstrip("\n").split("\n\n"):
+        if paragraph.strip():
+            head.check_time()
+            _require(sum(text.count(paragraph) for text in head.docs.values()) == 1, "duplicated Behavior")
+
+
+def _links(side, registry, paths, retired, limits):
+    refs = Counter()
+    # The common registry includes deleted targets so even an unresolved
+    # reference on the head can still be attributed to the old destination.
+    # A portable alias can strand a reference to a removed page. Only
+    # exact spelling provides evidence that its replacement is reachable.
+    aliases = {portable_path_key(path): path for path in retired}
+    stems = {portable_path_key(Path(path).stem) for path in paths}
+    for path, text in side.docs.items():
+        side.check_time()
+        # A local path or locator must spell the destination stem, unless
+        # escaped. Always parse possible encodings and container syntax.
+        if not any(char in text for char in "%&\\\t"):
+            folded = portable_path_key(text)
+            if not any(stem in folded for stem in stems):
+                continue
+        for syntax, target in rendered_workflow_references(text):
+            outcome = _classify_target(
+                source_path=path, normalized_target=target, is_image=False, registry=registry,
+                existing_assets=frozenset(), resolve_local_alias=lambda key: aliases.get(portable_path_key(key)),
+            )
+            if outcome.canonical_path in paths:
+                url = urlsplit(target)
+                refs[path, outcome.canonical_path, syntax, url.query, url.fragment] += 1
+                _require(len(refs) <= limits.records, "historical reference budget")
+    return refs
+
+
+def _check_references(base, head, moves, limits):
+    paths = moves.keys() | set(moves.values())
+    pages = {p.relative_path: p for side in (base, head) for p in collect_wiki_pages(side.root)
+             if p.relative_path in paths}
+    _require(paths == pages.keys(), "unregistered transfer")
+    registry, _ = _build_page_registry(list(pages.values()))
+    before, after = (_links(side, registry, paths, moves, limits) for side in (base, head))
+    failed = {target for _, target, *_ in after if target in moves}
+    for (origin, target, *suffix), count in before.items():
+        if target not in moves:
+            continue
+        source = moves.get(origin, origin)
+        if source not in head.docs:
+            continue
+        new = moves[target]
+        # The generated process index intentionally folds two labels into one.
+        if not (origin == "index.md" and target.startswith("flows/")):
+            count += before[origin, new, *suffix]
+        if after[source, new, *suffix] < count:
+            failed.add(target)
+    return failed
+
+
+def prove_history(
+    snapshots: DriftSnapshots, *, wiki_dir: str, limits: LookupLimits,
+    prior: RecordedOwnership | None, current: RecordedOwnership | None,
+) -> HistoricalProof:
+    """Only prove deleted, previously committed entries with a verified successor."""
+    prefix = "" if wiki_dir == "." else wiki_dir + "/"
+    changed = {path.removeprefix(prefix) for path in snapshots.changed_paths
+               if path.startswith((prefix + "workflows/", prefix + "flows/process-")) and path.endswith(".md")}
+    if not changed:
+        return HistoricalProof({}, {}, ())
+    moves: dict[str, str] = {}
+    bindings: dict[str, _Binding] = {}
+    gaps = []
+    # Both immutable Git trees bind all source and reference blobs. Include
+    # the complete set of changed coordinates, even if no target can be chosen.
+    review_id = sha256_digest(compact_bytes([
+        "entry-migration/v1", snapshots.base.sha, snapshots.head.sha, snapshots.policy_sha,
+        snapshots.policy_digest, snapshots.base.profile, wiki_dir, sorted(changed),
+    ]))
+    review = f"Require trusted migration review for {review_id}"
+    try:
+        roots = [_wiki_root(side, wiki_dir) for side in (snapshots.base, snapshots.head)]
+        removed = sorted(path for path in changed if (roots[0] / path).is_file() and not (roots[1] / path).exists())
+        if not removed:
+            return HistoricalProof({}, {}, ())
+        if not prior or not current:
+            raise ValueError("unavailable historical ownership")
+        deadline = time.monotonic() + limits.milliseconds / 1000
+        base = _History(snapshots.base, prior, wiki_dir, limits, deadline)
+        head = _History(snapshots.head, current, wiki_dir, limits, deadline)
+        before, after = _workflows(base), _workflows(head)
+        for old in removed:
+            try:
+                if old.startswith("workflows/"):
+                    if new := _workflow_move(old, base, head, before, after):
+                        moves[old] = new
+                elif process := _process_move(old, base, head):
+                    new, entry = process
+                    moves[old] = new
+                    bindings[new] = entry
+            except _ERRORS:
+                gaps.append(f"Unverified historical owner at {old}. {review}")
+        if moves:
+            failed = _check_references(base, head, moves, limits)
+            for old, new in moves.items():
+                try:
+                    _check_behavior(old, new, base, head, moves)
+                except _ERRORS:
+                    failed.add(old)
+            for old in sorted(failed):
+                new = moves.pop(old)
+                bindings.pop(new, None)
+                gaps.append(f"Unverified Behavior or retained references at {old} -> {new}. {review}")
+        head.check_time()
+    except _ERRORS:
+        return HistoricalProof({}, {}, (f"Incomplete historical migration evidence. {review}",))
+    return HistoricalProof(moves, bindings, tuple(gaps))
