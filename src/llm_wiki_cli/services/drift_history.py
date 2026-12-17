@@ -28,7 +28,7 @@ from llm_wiki_engine.markdown_sections import GENERATED_INDEX_ENTRY_POINT_FLOWS_
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
 
-from ..extractors.python_bindings import _scope_names
+from ..extractors.python_bindings import _definition_expressions, _scope_names
 from ..extractors.python_extractor import _is_main_guard
 from . import entrypoints
 from .drift_lookups import LookupLimits
@@ -243,6 +243,165 @@ def _setuptools_backend(side: _History, project: dict) -> None:
     _require(delegated, "unverified wheel hook")
 
 
+# Only model initialization using these standard-library facilities. Neither
+# import machinery nor arbitrary code obtained from a package is trusted.
+_IMPORTS = {
+    "__future__.annotations", "importlib", "importlib.metadata", "pathlib.Path", "tomllib", "re",
+    "collections.abc.Iterator", "collections.abc.Mapping", "contextlib.contextmanager",
+    "contextvars.ContextVar", "types.MappingProxyType", "types.ModuleType",
+}
+_CALLS = {
+    "any", "bool", "dict", "isinstance", "len", "list", "sorted", "str", "tuple", "hash",
+    "TypeError", "ValueError", "AttributeError", "Path", "MappingProxyType", "ContextVar",
+}
+_MEMBERS = {
+    "Distribution", "discover", "resolve", "parent", "metadata", "read_text", "is_file",
+    "name", "loads", "get_all", "strip", "get", "items", "compile", "fullmatch", "update",
+}
+
+
+class _PackageSearch(ast.NodeVisitor):
+    """Check import-time code, including direct calls into captured registration modules."""
+
+    def __init__(self, side: _History, index: PythonModuleIndex, path: str, depth: int = 0):
+        side.check_time()
+        _require(depth < 8, "package import depth")
+        self.side = side
+        self.index = index
+        self.depth = depth
+        self.tree = ast.parse(side.source(path))
+        self.functions = {node.name: node for node in self.tree.body if isinstance(node, ast.FunctionDef)}
+        self.classes = {node.name for node in self.tree.body if isinstance(node, ast.ClassDef)}
+        self.bound = Counter(name for item in self.tree.body for name in _scope_names([item]).bound)
+        self.reserved = _CALLS | self.classes | self.functions.keys() | {"property", "contextmanager"}
+        self.providers: dict[str, _PackageSearch] = {}
+        self.checked: set[str] = set()
+        self.in_class = False
+        self.visit(self.tree)
+
+    def generic_visit(self, node: ast.AST) -> None:
+        if isinstance(node, (ast.Match, ast.Lambda, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal,
+                             ast.With, ast.AsyncWith, ast.Delete)):
+            raise ValueError("dynamic package initialization")
+        if isinstance(node, ast.ExceptHandler) and node.name:
+            _require(not node.name.startswith("__") and node.name not in self.reserved, "exception binding")
+        super().generic_visit(node)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        # Even a read can hand out the live search list or package namespace.
+        _require((not node.id.startswith("__") or node.id in {"__name__", "__file__", "__all__",
+                                                              "__version__", "__slots__"})
+                 and (node.id not in {"__name__", "__file__"} or isinstance(node.ctx, ast.Load))
+                 and node.id not in {"globals", "locals", "vars", "exec", "eval", "getattr", "setattr",
+                                     "delattr", "dir", "open", "breakpoint"}
+                 and node.id not in self.functions and node.id not in self.providers
+                 and (isinstance(node.ctx, ast.Load) or node.id not in self.reserved),
+                 "package namespace escape")
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        _require(isinstance(node.ctx, ast.Load) and node.attr in _MEMBERS
+                 or self.in_class and isinstance(node.value, ast.Name) and node.value.id in {"self", "other"}
+                 and node.attr.startswith("_") and not node.attr.startswith("__"), "unknown package object")
+        self.visit(node.value)
+
+    def visit_Import(self, node: ast.Import | ast.ImportFrom) -> None:
+        base = node.module if isinstance(node, ast.ImportFrom) else ""
+        if isinstance(node, ast.ImportFrom) and (node.level or not base):
+            raise ValueError("relative package initializer import")
+        for item in node.names:
+            _require(not item.asname and not item.name.startswith("__"), "ambiguous package import")
+            module = f"{base}.{item.name}" if base else item.name
+            if module in _IMPORTS:
+                top = module.split(".")[0]
+                root = self.side.endpoint.proposed.snapshot.root
+                _require(not self.index.candidates(top, "") and not (root / "src" / f"{top}.py").exists()
+                         and not (root / "src" / top).exists(), "shadowed standard library")
+                continue
+            # Support from package import submodule only when both providers
+            # are unique, captured and themselves safe to initialize.
+            if not base or "." in base or item.name in self.providers or item.name in self.reserved:
+                raise ValueError("unverified package import")
+            parent = self._module(base, f"src/{base}/__init__.py")
+            parent._check_export(item.name)
+            self.providers[item.name] = self._module(module, f"src/{base}/{item.name}.py")
+
+    visit_ImportFrom = visit_Import
+
+    def _module(self, name: str, path: str) -> _PackageSearch:
+        _require(self.index.candidates(name, "") == {path}, "ambiguous package provider")
+        return _PackageSearch(self.side, self.index, path, self.depth + 1)
+
+    def _check_export(self, name: str) -> None:
+        _require(not self.bound[name], "shadowed package child")
+        # A lazy export guarded by a *different* literal name cannot supply
+        # this child. The remaining lookup must raise AttributeError.
+        if hook := self.functions.get("__getattr__"):
+            arg, = hook.args.args
+            branch, failure = hook.body
+            if not isinstance(branch, ast.If) or branch.orelse:
+                raise ValueError("dynamic package export")
+            test = branch.test
+            _require(isinstance(test, ast.Compare) and isinstance(test.left, ast.Name)
+                     and test.left.id == arg.arg and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                     and isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value != name
+                     and isinstance(failure, ast.Raise) and isinstance(failure.exc, ast.Call)
+                     and isinstance(failure.exc.func, ast.Name) and failure.exc.func.id == "AttributeError",
+                     "dynamic package export")
+            self.visit(failure)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        _require(node in self.tree.body and not node.keywords and not node.decorator_list
+                 and not node.name.startswith("__") and self.bound[node.name] == 1
+                 and all(isinstance(base, ast.Name) and base.id in {"object", "LookupError"} for base in node.bases),
+                 "dynamic package class")
+        self.in_class = True
+        for item in node.body:
+            self.visit(item)
+            if isinstance(item, ast.FunctionDef) and (item.name.startswith("__") or item.name in _MEMBERS):
+                for statement in item.body:
+                    self.visit(statement)
+        self.in_class = False
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        _require(self.in_class or node in self.tree.body and self.bound[node.name] == 1,
+                 "ambiguous package function")
+        _require(not node.name.startswith("__") or node.name in {
+            "__init__", "__getattr__", "__eq__", "__hash__", "__repr__",
+        }, "special package hook")
+        _require(all(isinstance(d, ast.Name) and d.id in {"property", "contextmanager"}
+                     for d in node.decorator_list), "dynamic package decorator")
+        for expression in _definition_expressions(node):
+            self.visit(expression)
+
+    def _call(self, name: str) -> None:
+        self.side.check_time()
+        if name in self.checked:
+            return
+        function = self.functions[name]
+        _require(not function.decorator_list and self.bound[name] == 1, "ambiguous registration function")
+        self.checked.add(name)
+        for statement in function.body:
+            self.visit(statement)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        target = node.func
+        if isinstance(target, ast.Name):
+            if target.id in self.functions:
+                self._call(target.id)
+            else:
+                _require(target.id in _CALLS or target.id in self.classes, "unknown package call")
+        elif isinstance(target, ast.Attribute):
+            if isinstance(target.value, ast.Name) and target.value.id in self.providers:
+                self.providers[target.value.id]._call(target.attr)
+            else:
+                _require(target.attr in _MEMBERS, "unverified package method")
+                self.visit(target)
+        else:
+            raise ValueError("dynamic package call")
+        for argument in [*node.args, *node.keywords]:
+            self.visit(argument)
+
+
 def _package_module(side: _History, project: dict, source: str) -> str:
     """Prove setuptools would discover this module in the accepted src tree."""
     _setuptools_backend(side, project)
@@ -281,12 +440,13 @@ def _package_module(side: _History, project: dict, source: str) -> str:
     # PackageFinder stops at the first directory without an initializer,
     # including ancestors that were not themselves selected for distribution.
     directory = "src"
-    for part in package.split("."):
+    components = module.split(".")
+    for part, child in zip(components, components[1:]):
         directory += "/" + part
         initializer = directory + "/__init__.py"
         _require(not (root / (directory + ".py")).exists(), "shadowed package")
         if not namespaces or (root / initializer).exists():
-            side.source(initializer)
+            _PackageSearch(side, index, initializer)._check_export(child)
             parent = directory.removeprefix("src/").replace("/", ".")
             _require(index.candidates(parent, "") == {initializer}, "ambiguous package")
     return module

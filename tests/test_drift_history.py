@@ -384,6 +384,52 @@ def test_package_discovery_checks_every_parent_in_each_git_tree(
         assert not proof.moves and not proof.bindings and proof.limitations
 
 
+@pytest.mark.parametrize("endpoint,package,initializer,expected", [
+    ("base", "pkg", '"""Package documentation about __path__."""\n__all__ = ["sub"]\n', True),
+    ("head", "pkg/sub", '__version__ = "1"\n', True),
+    ("base", "pkg", '__path__ = [__path__[0] + "/alternatives"]\n', False),
+    ("head", "pkg/sub", '__path__.insert(0, __path__[0] + "/alternatives")\n', False),
+    ("base", "pkg/sub", 'search = __path__\nsearch[:] = ["elsewhere"]\n', False),
+    ("head", "pkg", 'globals()["__" + "path__"] = ["elsewhere"]\n', False),
+    ("base", "pkg", 'from pkgutil import extend_path\n__path__ = extend_path(__path__, __name__)\n', False),
+    ("head", "pkg/sub", 'import sys\nfrom .alternatives import cli\nsys.modules[__name__ + ".cli"] = cli\n', False),
+    ("base", "pkg", 'def redirect():\n    __path__.clear()\nredirect()\n', False),
+    ("head", "pkg", 'def install(x=__path__.clear()): pass\n', False),
+    ("base", "pkg/sub", 'def redirect(): __path__.clear()\nlist = redirect\nlist()\n', False),
+    ("head", "pkg", 'from importlib import import_module\nimport_module("patch")\n', False),
+    ("base", "pkg", 'from registry import hooks\nhooks.record({"cli": "cli"})\n', True),
+    ("head", "pkg/sub", 'from registry import hooks\nhooks.record({"cli": "cli"})\n', False),
+])
+def test_initializer_must_preserve_package_search_on_both_endpoints(
+    repo, nested_process_pages, endpoint, package, initializer, expected,
+):
+    shutil.copytree(nested_process_pages / "project", repo / "project")
+    _write(repo, "project/src/pkg/sub/alternatives/__init__.py", "")
+    _write(repo, "project/src/pkg/sub/alternatives/cli.py", "def main(): return 42\n")
+    _write(repo, "project/src/registry/__init__.py", "")
+    for side, version in (("base", "previous"), ("head", "wiki")):
+        _write(repo, f"project/src/{package}/__init__.py", initializer if side == endpoint else "")
+        if initializer.startswith("from registry"):
+            provider = "names = {}\ndef record(entries):\n    names.update(entries)\n"
+            if not expected and side == endpoint:
+                provider += '    import sys\n    sys.modules["pkg.sub"].__path__.clear()\n'
+            _write(repo, "project/src/registry/hooks.py", provider)
+        shutil.copytree(nested_process_pages / version, repo / "wiki")
+        if side == "head":
+            page = repo / "wiki" / _CANONICAL
+            page.write_text(page.read_text().partition("## Behavior")[0]
+                            + f"## Behavior\n\n{_ORIGINAL}\n\n{_TRANSFERRED}\n")
+        _commit(repo, side)
+        if side == "base":
+            (repo / "wiki").rename(repo.parent / "previous")
+    proof = _proof(repo)
+    if expected:
+        assert proof.moves == {_PROCESS: _CANONICAL} and not proof.limitations
+    else:
+        assert not proof.moves and not proof.bindings
+        assert any("trusted migration review for sha256:" in gap for gap in proof.limitations)
+
+
 _INLINE = 'Follow <A title="release" HREF = \'{}\'><em>release</em></A> now.'
 _BLOCK = '<div>\n<a\n href={}>release</a> or <a href="https://example.test/">test</a>\n</div>'
 _EXAMPLES = '\\<a href="{0}">sample</a>\n\n`<a href="{0}">code</a>`\n\n' \
