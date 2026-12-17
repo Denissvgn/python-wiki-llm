@@ -726,3 +726,118 @@ def test_selected_consumer_is_required_for_negative_mutation_evidence(tmp_path, 
     assert (("app.py", "run") in proof.uncertain_owners) == (state != "safe")
     assert bool(_inspect(endpoint).traversal.reason) == (state != "safe")
     assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+def _namespace_fixture(mutation):
+    service = "from typing import overload\n" + _overloads() + "def consume(x): return x\n"
+    return {
+        "service.py": service, "other.py": service,
+        "replacement.py": "def fresh(x): return x\n",
+        "bridge.py": "from builtins import vars as namespace, setattr as write\n",
+        "patch.py": "import service\nfrom replacement import fresh\n" + mutation + "\n",
+        "app.py": ("import patch\nimport service\nimport other\n__all__ = ['start', 'unrelated']\n"
+                   "def start(): return service.parse(1)\ndef unrelated(): return other.parse(1)\n"),
+    }
+
+
+@pytest.mark.parametrize("mutation", [
+    "bindings = vars(service)\nbindings['parse'] = fresh",
+    "service.__dict__.update(parse=fresh)",
+    "target, replacement = service, fresh\ntarget.parse = replacement",
+    "target, [fn] = [service, (fresh,)]\ntarget.parse = fn",
+    "refs = service, fresh\nsvc, fn = refs\nsvc.parse = fn",
+    "mapping = service.__dict__\nalias = mapping\nalias.update({'parse': fresh})",
+    "apply = vars(service).update\napply(parse=fresh)",
+    "from bridge import namespace as ns\nns(service)['parse'] = fresh",
+    "import bridge\nbridge.write(service, 'parse', fresh)",
+    "getattr(service, '__dict__').update(parse=fresh)",
+    "dict.__setitem__(service.__dict__, 'parse', fresh)",
+    "obj = service if ready else other_service\nobj.parse = fresh",
+])
+def test_namespace_writes_and_unpacked_aliases_do_not_prove_overloads(tmp_path, mutation):
+    from llm_wiki_cli.services.drift_dispatch import build_dispatch
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = _namespace_fixture(mutation)
+    app = files.pop("app.py")
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    endpoint = _capture(tmp_path, app)
+    source = endpoint.accepted
+    dispatch = build_dispatch(source, source.inventory.inventory)
+    assert set(dispatch.implementations) == {("other.py", "parse")}
+    affected = _inspect(endpoint, root="start")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize(("bridge", "header", "call"), [
+    ("from builtins import getattr as lookup", "from bridge import lookup", "lookup(Box(), 'value')"),
+    ("from builtins import getattr as find\nlookup = find", "import bridge", "bridge.lookup(Box(), 'value')"),
+    ("import builtins as b\nlookup = b.getattr", "from facade import resolve as read", "read(Box(), 'value')"),
+    ("from operator import attrgetter as lookup", "from bridge import lookup", "lookup('value')(Box())"),
+    ("from builtins import getattr as lookup", "import facade\nread, _ = facade.resolve, None", "read(Box(), key)"),
+    ("from builtins import getattr as lookup", "from bridge import lookup\nif flag: lookup = custom",
+     "lookup(Box(), 'value')"),
+])
+def test_selected_reflective_reexports_keep_descriptor_gap_on_caller(tmp_path, bridge, header, call):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "model.py").write_text(_PROPERTY, encoding="utf-8")
+    (tmp_path / "bridge.py").write_text(bridge + "\n", encoding="utf-8")
+    (tmp_path / "facade.py").write_text("from bridge import lookup as resolve\n", encoding="utf-8")
+    endpoint = _capture(tmp_path, f"from model import Box\n{header}\ndef start(): return {call}\ndef unrelated(): pass\n")
+    affected = _inspect(endpoint, root="start")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize("reflection", [False, True])
+def test_aliased_provider_change_widens_discovery_on_both_endpoints(tmp_path, reflection):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+
+    if reflection:
+        before = {
+            "app.py": ("from model import Box\nfrom bridge import lookup\n__all__ = ['start']\n"
+                       "def start(): return lookup(Box(), 'value')\n"),
+            "bridge.py": "from builtins import getattr as lookup\n",
+            "model.py": _PROPERTY, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+        }
+        changed = {"reader.py": "def read(): return 42\n"}
+    else:
+        before = _namespace_fixture("bindings = vars(service)\nbindings['parse'] = fresh")
+        changed = {"replacement.py": "def fresh(x): return 42\n"}
+    with _pair(tmp_path / "repo", before, changed) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    for side in (result.base, result.head):
+        assert "api-start" in {flow.entry_id for flow in side.flows}
+
+
+@pytest.mark.parametrize("access", [
+    "service.__dict__.setdefault(name, fresh)",
+    "vars(service)['unrelated'] = fresh",
+    "service.__dict__['unrelated'] = fresh",
+])
+def test_namespace_nonreplacement_keeps_overload_and_independent_root(tmp_path, access):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    files = _namespace_fixture(access)
+    app = files.pop("app.py")
+    for path, content in files.items():
+        (tmp_path / path).write_text(content, encoding="utf-8")
+    endpoint = _capture(tmp_path, app)
+    for root in ("start", "unrelated"):
+        assert not _inspect(endpoint, root=root).traversal.reason
+
+
+@pytest.mark.parametrize("access", ["ns = vars(service)", "ns = service.__dict__"])
+def test_escaped_module_mapping_does_not_invalidate_every_caller(tmp_path, access):
+    from tests.test_drift_traversal import _capture, _inspect
+
+    (tmp_path / "model.py").write_text(_PROPERTY, encoding="utf-8")
+    (tmp_path / "service.py").write_text(_namespace_fixture("")["service.py"], encoding="utf-8")
+    endpoint = _capture(tmp_path, "import service\n" + access + "\nns['parse'] = print\n"
+                        "def start(): service.parse(1)\ndef unrelated(): return 42\n")
+    assert _inspect(endpoint, root="start").reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
