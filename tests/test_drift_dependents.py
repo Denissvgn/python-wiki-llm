@@ -29,6 +29,49 @@ def test_reverse_reexports_cycle_and_unchanged_consumers(tmp_path):
     assert result.base.paths == result.head.paths == before.keys() - {"unrelated.py"}
 
 
+def _selected(result):
+    return [row["emitted"] for row in result.scope.coverage if row["origin"] == "selection"]
+
+
+@pytest.mark.parametrize("gap", ["runtime import", "unknown call", "owner budget", "call budget"])
+def test_unexplained_graph_gap_selects_every_source_and_entry(tmp_path, gap):
+    before = {
+        "lib.py": "def value(): return 1\n",
+        "app.py": "from lib import value\n__all__ = ['start']\ndef start(): value()\n",
+        "other.py": "__all__ = ['idle']\ndef idle(): value = 1\n",
+    }
+    dynamic = {"runtime import": "from importlib import import_module as load\nservice = load(name)\n",
+               "unknown call": "def call(fn): fn(); fn()\n"}
+    limits = {"owner budget": reach.GraphLimits(nodes=1), "call budget": reach.GraphLimits(edges=1)}
+    if gap != "owner budget":
+        before["loader.py"] = dynamic.get(gap, dynamic["unknown call"])
+    with _pair(tmp_path / "repo", before, {"lib.py": "def value(): return 2\n"}) as pair:
+        result = discover_dependents(pair, limits=limits.get(gap, reach.GraphLimits()))
+    assert not result.evidence.complete
+    # The gap cannot omit a page, so what must be inspected is still known.
+    assert result.scope.complete and _selected(result) == [len(before)] * 2
+    for side in (result.base, result.head):
+        assert side.paths == before.keys()
+        assert {flow.owner for flow in side.flows} == {("app.py", "start"), ("other.py", "idle")}
+
+
+def test_complete_graphs_exclude_proven_bystanders_from_the_scope(tmp_path):
+    before = {"lib.py": "def value(): return 1\n", "app.py": "from lib import value\ndef start(): value()\n",
+              "other.py": "def idle(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"lib.py": "def value(): return 2\n"}) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete and result.scope.complete and _selected(result) == [2, 2]
+    assert result.head.paths == {"lib.py", "app.py"}
+
+
+def test_unknown_entries_leave_the_scope_itself_incomplete(tmp_path):
+    before = {"app.py": "def run(): pass\n", "pyproject.toml": '[project]\nname = "app"\ndynamic = ["scripts"]\n'}
+    with _pair(tmp_path / "repo", before, {"app.py": "def run(): return 1\n"}) as pair:
+        result = discover_dependents(pair)
+    gaps = {row["source"] for row in result.scope.coverage if row["status"] != "complete"}
+    assert gaps == {"base/pyproject.toml", "head/pyproject.toml"}
+
+
 def test_removed_provider_reaches_surviving_importers_on_both_sides(tmp_path):
     before = {"old.py": "class Token: pass\n", "alias.py": "from old import Token\n",
               "user.py": "import alias\n", "app.py": "import user\n"}

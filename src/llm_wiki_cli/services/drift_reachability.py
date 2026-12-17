@@ -97,6 +97,7 @@ class _Graph:
     uncertain_providers: set[Owner] = field(default_factory=set)
     raw: dict[Owner, Owner] = field(default_factory=dict)
     entries: tuple[FlowRoot, ...] = ()
+    roster: tuple[tuple[Collector, dict], ...] = ()
     calls: tuple[CallSite, ...] = ()
     admitted: bool = False
 
@@ -200,16 +201,30 @@ def _scripts(source: DriftSource, request: Collector, rule: str) -> tuple[list[d
     )
 
 
-def _selected_entry_owners(source: DriftSource) -> set[Owner] | None:
-    """Include manifest-only and detector-only roots in mutation fallback."""
-    scripts, row = _scripts(source, Collector("discovery", "dispatch/pyproject.toml"), "flow")
-    if row["status"] != "complete":
-        return None
+def _entry_roster(
+    source: DriftSource, scope: str, rule: str,
+) -> tuple[tuple[FlowRoot, ...], tuple[tuple[Collector, dict], ...]]:
+    """Enumerate entries from declarations alone, whatever the call graph costs."""
+    manifest = Collector("discovery", scope + "/pyproject.toml")
+    discovery = Collector("discovery", scope + "/entries")
+    scripts, script_row = _scripts(source, manifest, rule)
     details = get_detailed_entry_points(
         source.inventory.inventory, root=source.snapshot.root, include_plugins=False, console_scripts=scripts,
     )
-    return {(entry["file"], entry["symbol"]) for entry in entry_points_from_detailed_observations(details)
-            if entry["file"]}
+    entries = tuple(
+        FlowRoot((e["file"], e["symbol"]) if e["file"] else None, e["category"], e["id"])
+        for e in entry_points_from_detailed_observations(details)
+    )
+    row = discovery_evidence(rule, discovery, details, scope=discovery.source)
+    return entries, ((manifest, script_row), (discovery, row))
+
+
+def _selected_entry_owners(source: DriftSource) -> set[Owner] | None:
+    """Include manifest-only and detector-only roots in mutation fallback."""
+    entries, ((_, scripts), _) = _entry_roster(source, "dispatch", "flow")
+    if scripts["status"] != "complete":
+        return None
+    return {entry.owner for entry in entries if entry.owner}
 
 
 def _capture(
@@ -219,15 +234,15 @@ def _capture(
     source = endpoint.accepted
     nodes = Collector("calls", scope + "/owners", limits.nodes, limits.nodes)
     calls = Collector("calls", scope + "/edges", limits.edges, limits.edges)
-    discovery = Collector("discovery", scope + "/entries")
-    manifest = Collector("discovery", scope + "/pyproject.toml")
+    graph = _Graph(source)
+    graph.entries, graph.roster = _entry_roster(source, scope, rule)
+    (manifest, script_row), (discovery, found) = graph.roster
+    row = dict(found)  # The graph can qualify its own copy, never the roster.
     collectors.extend(source.admission.collectors(scope=scope))
     collectors.extend((nodes, discovery, calls, manifest))
     coverage.extend(source.admission.evidence(rule, scope=scope))
-    scripts, script_row = _scripts(source, manifest, rule)
-    coverage.append(script_row)
+    coverage.extend((script_row, row))
 
-    graph = _Graph(source)
     inventory = source.inventory.inventory
     # Count before resolving any calls. Do not select an arbitrary prefix of
     # an over-budget graph, which would make results depend on input order.
@@ -237,18 +252,14 @@ def _capture(
         count += 1
         if count > limits.nodes:
             coverage.append(nodes.exhausted(rule, emitted=0))
-            for request in (discovery, calls):
-                coverage.append(request.unavailable(
-                    rule, "Owner inventory exceeds graph budget", "Repeat within owner budget",
-                ))
-            return _Graph(source)
+            coverage.append(calls.unavailable(
+                rule, "Owner inventory exceeds graph budget", "Repeat within owner budget",
+            ))
+            return graph
         expected += len(record.get("calls", []))
     if expected > limits.edges:
         coverage.append(nodes.row(rule, observed=count, emitted=count))
         coverage.append(calls.exhausted(rule, observed=expected, emitted=0))
-        coverage.append(discovery.unavailable(
-            rule, "Call inventory exceeds graph budget", "Repeat within call budget",
-        ))
         return graph
     dispatch = build_dispatch(source, inventory)
     for owner, record in _qualified(inventory, dispatch):
@@ -282,26 +293,13 @@ def _capture(
             })
     if total > limits.edges:
         coverage.append(calls.exhausted(rule, observed=total, emitted=0))
-        coverage.append(discovery.unavailable(
-            rule, "Call inventory exceeds graph budget", "Repeat within call budget",
-        ))
         return graph
 
-    snapshot = source.snapshot
-    details = get_detailed_entry_points(
-        inventory, root=snapshot.root, include_plugins=False, console_scripts=scripts,
-    )
-    row = discovery_evidence(rule, discovery, details, scope=discovery.source)
-    graph.entries = tuple(
-        FlowRoot((e["file"], e["symbol"]) if e["file"] else None, e["category"], e["id"])
-        for e in entry_points_from_detailed_observations(details)
-    )
     qualified = {owner for owner, _ in dispatch.qualified}
     if row["status"] == "complete" and any(
         e.owner not in graph.records or e.owner in qualified for e in graph.entries
     ):
         row.update(status="partial", reason="Missing entry owner", recovery="Resolve entry ownership")
-    coverage.append(row)
 
     for owner, record in _qualified(inventory, dispatch):
         if owner not in graph.ambiguous:

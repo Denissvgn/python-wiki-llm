@@ -57,7 +57,14 @@ class ContentMismatch:
 
 @dataclass(frozen=True)
 class ContentVerification:
-    """Carry identical mismatches or proven subsets for the same owner."""
+    """Carry identical mismatches or proven subsets for the same owner.
+
+    The verdict rests on `rules`: every page in scope was rendered from
+    committed source and compared. `analysis` holds what committed ownership
+    metadata and static analysis could not establish about that source. No
+    generated page claims it, so a gap there cannot hide a mismatch or make
+    the comparison incomplete.
+    """
 
     mapping: SectionImpact
     introduced: tuple[ContentMismatch, ...]
@@ -65,6 +72,7 @@ class ContentVerification:
     unclassified: tuple[ContentMismatch, ...]
     resolved: tuple[ContentMismatch, ...]
     rules: tuple[RuleFacts, ...]
+    analysis: tuple[RuleFacts, ...]
     # Keep the independent traversal commitments available after both
     # temporary trees close, without retaining source or rendered bodies.
     base_flows: Mapping[str, FlowVerification]
@@ -73,6 +81,13 @@ class ContentVerification:
     @property
     def complete(self) -> bool:
         return all(rule.complete for rule in self.rules)
+
+    def definitions(self) -> dict[str, dict]:
+        """Plan a report. Accepted policy may also require analysis, never waive a rule."""
+        return {
+            facts.rule: facts.definition(required=required)
+            for group, required in ((self.rules, True), (self.analysis, False)) for facts in group
+        }
 
 
 @dataclass(frozen=True)
@@ -249,6 +264,7 @@ class _Inspection:
 def _inspect_content(
     scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
     prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
+    unbound: Set[str] = frozenset(),
     previous: Mapping[str, str] | None = None,
     previous_actual: Mapping[str, str] | None = None,
     split: frozenset[str] = frozenset(),
@@ -323,6 +339,10 @@ def _inspect_content(
                                     for title in split} if owner.kind is PageKind.INDEX else None,
                     )
                     differences.extend(_difference(owner, delta) for delta in result.differences)
+                    if path in unbound and not result.differences:
+                        # A mismatch explains a missing owner. A page that is
+                        # already current shows that its metadata was not saved.
+                        gaps.add(f"Current page without a recorded owner at {path}")
                     if result.limitations:
                         gaps.update(f"{path}: {reason}" for reason in result.limitations)
                     else:
@@ -417,9 +437,11 @@ def verify_generated_content(
         and prior.pages[old] == wiki.pages[new] == after.owners[new].kind
         and after.owners[new].kind in _ENTRY_KINDS
     }
+    unbound = {path for path, bound in mapping.head.bindings.items() if not bound}
     candidate = _inspect_content(
         "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, previous=before.pages, split=split,
         previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys() - migrated,
+        unbound=unbound if mapping.head.lookup.evidence.complete else frozenset(),
     )
     debt = set(baseline.mismatches)
     def obligation(row: ContentMismatch) -> tuple[str, str, str | None]:
@@ -469,5 +491,6 @@ def verify_generated_content(
     return ContentVerification(
         mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved,
         (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence),
+        (mapping.binding, *mapping.analysis, *before.views.analysis, *after.views.analysis),
         before.views.flow_verification, after.views.flow_verification,
     )

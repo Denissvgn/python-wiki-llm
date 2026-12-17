@@ -6,15 +6,18 @@ from dataclasses import replace
 import pytest
 
 from llm_wiki_cli import api
-from llm_wiki_cli.services import drift_content
+from llm_wiki_cli.services import drift_content, drift_view_projection
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_python import PythonExport
+from llm_wiki_cli.services.drift_reachability import GraphLimits
+from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from tests.test_change_selection import git
+from tests.test_drift_report import _example, _inputs
 from tests.test_drift_snapshots import _protect, _state
 from tests.test_exact_change_ranges import _commit, _write
 
@@ -23,6 +26,14 @@ _WIKI = "docs/wiki"
 _PATH = "modules/app.md"
 _OLD = "def run(value: int) -> int:\n    return value\n"
 _NEW = "def run(value: str) -> str:\n    return value\n"
+# No static analysis can name the module, the attribute or the callback.
+_DYNAMIC = (
+    "import importlib\n__all__ = ['launch']\n\nclass Registry:\n"
+    "    def __init__(self, source): self.source = source\n"
+    "    def start(self, name): return getattr(self.source, name)()\n\n"
+    "def launch(name, callback):\n"
+    "    return callback(Registry(importlib.import_module(name)).start('main'))\n"
+)
 
 
 @pytest.fixture
@@ -44,6 +55,29 @@ def _check(repo, *, base="HEAD~", **options):
 def _errors(check):
     return [(rule.rule, r["reason"]) for rule in check.rules for r in rule.coverage
             if r["status"] in ("partial", "unavailable")]
+
+
+def _decide(check, *, required=()):
+    """Let the report contract turn the verified evidence into an exit code."""
+    rules = check.definitions()
+    for rule in required:
+        rules[rule]["required"] = True
+    values = _inputs(_example("clean-with-size-hold"))
+    values.update(
+        rules=rules, limitations=[],
+        coverage=[row for facts in (*check.rules, *check.analysis) for row in facts.coverage],
+        findings=[{
+            "rule": "generated-head", "entity": item.path, "kind": "structural",
+            "before": None, "after": item.path, "source": item.source or item.path,
+            "target": {"path": item.path, "section": item.difference.locator},
+            "ownership": "generated", "expected_digest": item.difference.expected_hash,
+            "actual_digest": item.difference.actual_hash, "reason": item.difference.reason,
+            "repair": "Refresh the generated section",
+        } for item in check.introduced],
+    )
+    report = build_drift_report(**values)
+    validate_drift_report(report, trusted_rules=rules)
+    return report["decision"], report["exit_code"]
 
 
 def _edit(repo, path, old, new):
@@ -117,6 +151,69 @@ def test_hidden_leaf_has_verifiable_evidence_even_when_markdown_is_unchanged(rep
     assert before.traversal.emitted == after.traversal.emitted == 11
     assert before.reachable.emitted and after.reachable.emitted
     assert not any(row.path == path for row in result.introduced)
+
+
+def test_unresolvable_source_behavior_cannot_block_a_verified_comparison(repo):
+    _write(repo, f"{_SRC}/plugins.py", _DYNAMIC)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "current wiki")
+    page = (repo / _WIKI / "flows/api-launch.md").read_text(encoding="utf-8")
+    assert "| unresolved_call | `launch` | `callback` |" in page
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "change a signature without refreshing the wiki")
+    stale = _check(repo)
+    assert stale.complete and _functions(stale.introduced), _errors(stale)
+    assert _decide(stale) == ("drift", 1)
+
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh the wiki")
+    repaired = _check(repo, base=start)
+    assert repaired.complete and not repaired.introduced, _errors(repaired)
+    assert _decide(repaired) == ("clean", 0)
+    # The gaps stay on record. Only these rules describe behavior that no
+    # generated page claims, and a policy can still insist on any of them.
+    unresolved = {facts.rule for facts in repaired.analysis if not facts.complete}
+    assert unresolved == {"section-dependents", "flow-closure-base", "flow-closure-head"}
+    assert not {facts.rule for facts in repaired.analysis} & {facts.rule for facts in repaired.rules}
+    for rule in unresolved:
+        assert _decide(repaired, required=[rule]) == ("incomplete", 2)
+    # Evidence about the pages themselves still fails closed.
+    unread = _check(repo, base=start, lookup_limits=LookupLimits(pages=2))
+    assert not unread.complete and _decide(unread) == ("incomplete", 2)
+
+
+def test_losing_the_analysis_widens_the_inspection_and_keeps_the_verdict(repo, monkeypatch):
+    _write(repo, f"{_SRC}/app.py", "__all__ = ['run']\n" + _OLD)
+    other = "__all__ = ['keep']\ndef keep(value: {0}): return value\n"
+    _write(repo, f"{_SRC}/other.py", other.format("int"))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/other.py", other.format("str"))
+    _commit(repo, "an unrelated module is already stale")
+    _write(repo, f"{_SRC}/app.py", "__all__ = ['run']\n" + _NEW)
+    _commit(repo, "introduce a mismatch")
+    narrow = _check(repo)
+    assert narrow.complete and all(facts.complete for facts in narrow.analysis), _errors(narrow)
+    assert {"modules/app.md", "flows/api-run.md"} <= {row.path for row in narrow.introduced}
+    assert narrow.mapping.head.paths == {"app.py"} and not narrow.base_debt
+
+    # Without a call graph every page is inspected, so older debt shows up
+    # next to exactly the same introduced mismatches.
+    exhaustive = _check(repo, graph_limits=GraphLimits(nodes=1))
+    assert exhaustive.complete and not exhaustive.mapping.analysis[0].complete
+    assert exhaustive.mapping.head.paths == {"app.py", "other.py"}
+    assert exhaustive.introduced == narrow.introduced and not exhaustive.unclassified
+    assert {"modules/other.md", "flows/api-keep.md"} <= {row.path for row in exhaustive.base_debt}
+
+    def unavailable(*args, **kwargs):
+        raise ValueError("no evidence")
+
+    monkeypatch.setattr(drift_view_projection, "build_flow_verifier", unavailable)
+    lost = _check(repo)
+    assert not lost.head_flows and {facts.rule for facts in lost.analysis if not facts.complete} == {
+        "flow-closure-base", "flow-closure-head",
+    }
+    assert lost.complete and lost.introduced == narrow.introduced
+    assert _decide(lost) == _decide(exhaustive) == _decide(narrow) == ("drift", 1)
 
 
 def test_stale_touched_repaired_and_existing_debt_keep_distinct_evidence(repo, monkeypatch):
@@ -222,6 +319,65 @@ def test_deleted_module_and_entity_need_real_retirement_or_removal(repo):
     retired = _check(repo, base=start)
     assert not retired.introduced, retired.introduced
     assert not retired.unclassified and not retired.base_debt
+
+
+def test_current_page_without_committed_metadata_is_not_clean(repo):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "current wiki")
+
+    def metadata():
+        return {path: path.read_bytes() for path in (repo / _WIKI).rglob("*")
+                if path.is_file() and path.suffix != ".md"}
+
+    committed = metadata()
+    _write(repo, f"{_SRC}/added.py", "class Added: pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    for path in metadata().keys() - committed.keys():
+        path.unlink()
+    for path, content in committed.items():
+        path.write_bytes(content)
+    _commit(repo, "add a module and only the refreshed Markdown")
+    check = _check(repo, base=start)
+    assert not check.introduced and _decide(check) == ("incomplete", 2)
+    (rule, reason), = _errors(check)
+    assert rule == "generated-head"
+    for path in ("modules/added.md", "entities/Added.md"):
+        assert f"Current page without a recorded owner at {path}" in reason
+
+
+@pytest.mark.parametrize("changes", [
+    {"app.py": _NEW},
+    {"app.py": _OLD + "\nclass Added: pass\n"},
+    {"added.py": "__all__ = ['added']\nclass Added: pass\ndef added(): pass\n"},
+    {"store.py": None, "pkg/shelf.py": "class Store: pass\n"},
+    {"store.py": "def unrelated(): pass\n", "shelf.py": "class Store: pass\n"},
+    {"entry.py": "VALUE = 1\n", "main.py": "__all__ = ['launch']\ndef launch(): pass\n"},
+    {"pkg/app.py": "class Other: pass\n"},
+    {"store.py": None},
+], ids=["signature", "class added", "module added", "module moved", "class moved", "entry point moved",
+        "page name collision", "module deleted"])
+def test_unrefreshed_change_is_drift_until_a_sync_clears_it(repo, changes):
+    _write(repo, f"{_SRC}/store.py", "class Store: pass\n")
+    _write(repo, f"{_SRC}/entry.py", "__all__ = ['launch']\ndef launch(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "current wiki")
+    for path, text in changes.items():
+        if text is None:
+            (repo / _SRC / path).unlink()
+        else:
+            _write(repo, f"{_SRC}/{path}", text)
+    _commit(repo, "change the source only")
+    stale = _check(repo, base=start)
+    # A new or moved page has no owner on record yet. That is the drift, not
+    # a reason to withhold it.
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    # Whatever the call graph excluded, an exhaustive inspection agrees.
+    exhaustive = _check(repo, base=start, graph_limits=GraphLimits(nodes=1))
+    assert exhaustive.introduced == stale.introduced
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh the wiki")
+    fresh = _check(repo, base=start)
+    assert _decide(fresh) == ("clean", 0), (_errors(fresh), fresh.introduced)
 
 
 def test_ambiguous_duplicate_heading_cannot_mask_an_independent_change(repo):

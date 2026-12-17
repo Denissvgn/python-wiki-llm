@@ -23,6 +23,7 @@ from .relationships import _build_class_index, _resolved_bases
 _Edge = tuple[str, str]  # provider path, consumer path
 _Inheritance = tuple[reach.Owner, reach.Owner]  # base, subclass
 _Missing = tuple[str, str, str]  # importer, module, imported member
+_SCOPE = "section-scope"
 _SCRIPT = {"javascript", "typescript"}
 
 
@@ -36,9 +37,16 @@ class EndpointDependents:
 
 @dataclass(frozen=True)
 class Dependents:
+    """Keep what will be inspected apart from the graphs that can narrow it.
+
+    An unexplained gap in either graph selects every source and entry. Such a
+    gap can enlarge the scope but never hide a page from it.
+    """
+
     base: EndpointDependents
     head: EndpointDependents
     evidence: RuleFacts
+    scope: RuleFacts
 
 
 def _python_gap(source: DriftSource, path: str, data: dict) -> str | None:
@@ -237,6 +245,22 @@ def _endpoint(
     return EndpointDependents(paths, flows, graph.entries, uncertain_providers)
 
 
+def _scope_evidence(
+    sides: Iterable[tuple[str, reach._Graph, EndpointDependents]], limitations: Iterable[str],
+) -> RuleFacts:
+    """Commit to the enumerated entries and the sources selected from each endpoint."""
+    collectors: list[Collector] = []
+    coverage: list[dict] = []
+    for name, graph, side in sides:
+        for request, row in graph.roster:
+            collectors.append(request)
+            coverage.append(dict(row, rule=_SCOPE))
+        request = Collector("selection", name)
+        collectors.append(request)
+        coverage.append(request.row(_SCOPE, observed=len(side.paths), emitted=len(side.paths)))
+    return RuleFacts(_SCOPE, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations))
+
+
 def discover_dependents(
     snapshots: DriftSnapshots, *, seeds: Iterable[str] = (),
     rule: str = "section-dependents", limits: GraphLimits = GraphLimits(),
@@ -246,6 +270,7 @@ def discover_dependents(
     Use the call collector's complete pre-display roster once per endpoint.
     Import/receiver bindings and declared bases each have a separate work
     allowance of limits.edges per endpoint, counting misses as well.
+    Exclude a source or an entry only if the graphs leave no unexplained gap.
     """
     if isinstance(seeds, (str, bytes, Mapping)):
         raise ValueError("Expected a collection of source paths")
@@ -331,6 +356,7 @@ def discover_dependents(
     args = affected | extra, extra - changed, inbound, full
     left = _endpoint(old, old_impact, old_edges, *args)
     right = _endpoint(new, new_impact, new_edges, *args)
-    return Dependents(left, right, RuleFacts(
-        rule, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations),
+    evidence = RuleFacts(rule, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations))
+    return Dependents(left, right, evidence, _scope_evidence(
+        (("base", old, left), ("head", new, right)), limitations,
     ))

@@ -140,8 +140,8 @@ def test_last_of_101_flows_and_missing_whole_page_targets(tmp_path):
                                                "## Behavior\n\n## Data flow\n\n### Step data\n")}
     with _pair(tmp_path / "repo", content, {"leaf.py": "def run(): return 2\n"}) as pair:
         side = discover_dependents(pair).head
+        # A lookalike header cannot claim sections without recorded ownership.
         unknown = _discover(pair.head, side)
-        assert not unknown.evidence.complete
         assert not any(p.sections for p in unknown.pages if p.kind is PageKind.FLOWS)
         recorded = RecordedOwnership(
             frozenset(), {"flows/api-entry100.md": "app.py"}, "fixture",

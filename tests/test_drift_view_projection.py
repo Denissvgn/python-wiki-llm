@@ -59,6 +59,12 @@ def _generated(repo, folder):
             for p in collect_wiki_pages(repo / folder) if p.kind in _ALL}
 
 
+def _closure(views):
+    """Count each stage of the static analysis that accompanies the pages."""
+    facts, = views.analysis
+    return {row["origin"]: (row["status"], row["observed"], row["emitted"]) for row in facts.coverage}
+
+
 @pytest.mark.parametrize("data_flow", [True, False])
 def test_full_render_matches_independent_bootstrap_ignoring_stale_wiki(repo, monkeypatch, data_flow):
     for name in "abc":
@@ -383,13 +389,13 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
         path = "flows/api-run.md"
         assert path in result.pages
         effects_only = project(enabled=enabled)
-        rows = {(row["origin"], row["source"]): row for row in effects_only.evidence.coverage}
-        assert rows["projected-views", "head"]["status"] == "complete"
-        effects = rows["flow-effects", path]
-        assert effects["status"] == "complete" and effects["observed"] == effects["emitted"] == 20
-        assert rows["flow-traversal", path]["status"] == "complete"
-        assert rows["flow-reachable-effects", path]["status"] == "complete"
         assert effects_only.evidence.complete
+        proof = effects_only.flow_verification[path]
+        assert proof.scoped.observed == proof.scoped.emitted == 20
+        assert not (proof.scoped.reason or proof.traversal.reason or proof.reachable.reason)
+        assert _closure(effects_only) == dict.fromkeys(
+            ("flow-traversal", "flow-effects", "flow-reachable-effects"), ("complete", 1, 1),
+        )
         # The Markdown describes the bounded collector. Verification uses
         # the additional source observations and must not rewrite this text.
         assert "observed: 20, emitted: 8, omitted: 12" in result.pages[path]
@@ -402,18 +408,16 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
         with monkeypatch.context() as broken:
             broken.setattr(drift_view_projection, "build_flow_verifier", bounded)
             failed = project(enabled=enabled)
-        assert failed.pages == effects_only.pages and not failed.evidence.complete
-        assert {row["origin"] for row in failed.evidence.coverage
-                if row["source"] == path and row["status"] == "unavailable"
-                and row["reason"] == "Call graph bytes exhausted"} == {
-            "flow-effects", "flow-traversal", "flow-reachable-effects",
-        }
+        # Losing the analysis leaves the rendered page and its verdict intact.
+        assert failed.pages == effects_only.pages and failed.evidence.complete
+        assert set(_closure(failed).values()) == {("unavailable", None, 0)}
+        assert {row["reason"] for row in failed.analysis[0].coverage} == {"Call graph bytes exhausted"}
+        # Losing the calls that the page renders does not.
         monkeypatch.setattr(bootstrap_runtime, "resolve_call_edges", lambda inventory: [])
         incomplete = project(enabled=enabled)
         assert not incomplete.evidence.complete
         assert incomplete.pages.keys() == {"index.md", "dependencies.md", "load-order.md"}
-        assert any(row["origin"] == "flow-effects" and row["source"] == path and row["observed"] is None
-                   for row in incomplete.evidence.coverage)
+        assert set(_closure(incomplete).values()) == {("unavailable", None, 0)}
 
 
 @pytest.mark.parametrize("removed", [True, False])
@@ -455,12 +459,16 @@ def test_unbound_initializer_does_not_hide_known_effects_or_structural_drift(rep
     selection = select_diff_range(repo, "HEAD~..HEAD", source_root="src")
     with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
         result = verify_generated_content(pair, wiki_dir="wiki")
-    assert not result.complete and {item.path for item in result.introduced} == {path}
-    rule = next(rule for rule in result.rules if rule.rule == "view-projection-head")
-    row = next(row for row in rule.coverage if row["origin"] == "flow-effects" and row["source"] == path)
-    assert row["status"] == "partial" and row["unknown"]
-    assert row["reason"] and row["emitted"] >= 20
-    assert "12 known omissions" not in row["reason"]
+    assert {item.path for item in result.introduced} == {path}
+    # The hand edit no longer matches the committed store. That alone blocks
+    # the verdict, independently of the constructor nobody can resolve.
+    assert {facts.rule for facts in result.rules if not facts.complete} == {"section-head", "section-mapping"}
+    effects = result.head_flows[path].scoped
+    assert effects.observed is None and effects.emitted >= 20
+    assert effects.reason and "12 known omissions" not in effects.reason
+    facts = next(facts for facts in result.analysis if facts.rule == "flow-closure-head")
+    row = next(row for row in facts.coverage if row["origin"] == "flow-effects")
+    assert row["status"] == "partial" and (row["observed"], row["emitted"]) == (1, 0)
 
 
 def test_effect_capture_budget_is_distinct_from_the_presentation_limit(repo, monkeypatch):
@@ -480,13 +488,16 @@ def test_effect_capture_budget_is_distinct_from_the_presentation_limit(repo, mon
         original = project(enabled=_ALL - {PageKind.API_CONTRACTS})
         monkeypatch.setattr(drift_traversal, "build_effect_evidence", bounded)
         result = project(enabled=_ALL - {PageKind.API_CONTRACTS})
-    assert original.evidence.complete and not result.evidence.complete
+    assert original.evidence.complete and result.evidence.complete
     assert result.pages == original.pages
-    rows = {r["origin"]: r for r in result.evidence.coverage if r["source"] == "flows/api-run.md"}
-    assert rows["flow-traversal"]["status"] == "complete"
-    for kind in ("flow-effects", "flow-reachable-effects"):
-        assert rows[kind]["status"] == "partial" and rows[kind]["reason"]
-        assert rows[kind]["emitted"] == 9 and rows[kind]["omitted"] == 11
+    assert _closure(result) == {
+        "flow-traversal": ("complete", 1, 1), "flow-effects": ("partial", 1, 0),
+        "flow-reachable-effects": ("partial", 1, 0),
+    }
+    proof = result.flow_verification["flows/api-run.md"]
+    assert not proof.traversal.reason
+    for effects in (proof.scoped, proof.reachable):
+        assert effects.reason and (effects.emitted, effects.clipped, effects.observed) == (9, 11, 20)
 
 
 @pytest.mark.parametrize("broken", ["first", "middle", "zlast"])

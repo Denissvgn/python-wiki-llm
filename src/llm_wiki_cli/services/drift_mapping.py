@@ -74,6 +74,14 @@ class EndpointMapping:
     manifest: SyncManifest | None
     uncertain_providers: frozenset[Owner]
 
+    @property
+    def bindings(self) -> dict[str, bool]:
+        """Whether committed metadata assigns each projected page to its current source."""
+        return {
+            **{target.path: bool(target.observed) for target in self.targets if target.expected},
+            **{page.path: bool(page.sections) for page in self.views.pages if page.source},
+        }
+
 
 @dataclass(frozen=True)
 class FactImpact:
@@ -87,16 +95,25 @@ class FactImpact:
 
 @dataclass(frozen=True)
 class SectionImpact:
+    """Destinations to inspect, under `rules`, and what is known about each.
+
+    A missing binding is a gap in the mapping. Only a comparison can tell an
+    outdated page from a current one whose metadata was left behind.
+    """
+
     base: EndpointMapping
     head: EndpointMapping
     changes: tuple[FactImpact, ...]
     identities: tuple[tuple[PageTarget, PageTarget], ...]
     rules: tuple[RuleFacts, ...]
+    binding: RuleFacts
     history: HistoricalProof
+    # What the static graphs could not resolve. A gap widens the scope in rules.
+    analysis: tuple[RuleFacts, ...]
 
     @property
     def complete(self) -> bool:
-        return all(rule.complete for rule in self.rules)
+        return all(facts.complete for facts in (*self.rules, self.binding))
 
 
 def _paths(change: FactChange, fact: SourceFact) -> tuple[str, ...]:
@@ -108,7 +125,7 @@ def _paths(change: FactChange, fact: SourceFact) -> tuple[str, ...]:
 
 
 def _join(
-    owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str],
+    owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery,
 ) -> tuple[PageTarget, ...]:
     by_page: dict[str, list[ObservedSection]] = defaultdict(list)
     for section in lookup.sections:
@@ -132,9 +149,32 @@ def _join(
     # Include stale coordinates and tombstones even for a removed source.
     targets.extend(PageTarget(rows[0].source, path, None, tuple(rows))
                    for path, rows in sorted(by_page.items()))
-    if lookup.evidence.complete and any(t.expected and not t.observed for t in targets):
-        gaps.add("Projected destinations have no matching committed owners")
     return tuple(targets)
+
+
+def _bindings(base: EndpointMapping, head: EndpointMapping) -> RuleFacts:
+    """Count the projected pages that committed metadata assigns to the same owner.
+
+    Metadata describes the last refresh, so a page that is new, moved or reused
+    since then has no match. Its sections cannot be attributed yet.
+    """
+    rule = "section-binding"
+    recovery = "Refresh the wiki to record the current owner of each page"
+    collectors, rows = [], []
+    for scope, side in (("base", base), ("head", head)):
+        request = Collector("page-binding", scope)
+        collectors.append(request)
+        if not side.lookup.evidence.complete:
+            rows.append(request.unavailable(rule, "Incomplete committed section lookup", recovery))
+            continue
+        bound = side.bindings.values()
+        gap = not all(bound)
+        rows.append(request.row(
+            rule, observed=len(bound), emitted=sum(bound),
+            reason="Projected destinations have no matching committed owners" if gap else None,
+            recovery=recovery if gap else None,
+        ))
+    return RuleFacts(rule, "1", tuple(collectors), tuple(rows))
 
 
 def _identities(
@@ -308,7 +348,7 @@ def map_affected_sections(
             recorded=recorded or failures.get(scope),
         )
         manifest = recorded.manifest if recorded else None
-        return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
+        return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup),
                                lookup, views, manifest, affected.uncertain_providers)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
@@ -334,6 +374,6 @@ def map_affected_sections(
     )
     joined = RuleFacts("section-mapping", "1", (request,), (row,), limitations=tuple(gaps))
     return SectionImpact(base, head, changes, identities, (
-        *facts, owners.evidence, dependents.evidence, base.lookup.evidence, head.lookup.evidence,
+        *facts, owners.evidence, dependents.scope, base.lookup.evidence, head.lookup.evidence,
         base.views.evidence, head.views.evidence, joined,
-    ), history)
+    ), _bindings(base, head), history, (dependents.evidence,))

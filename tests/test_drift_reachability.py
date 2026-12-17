@@ -238,6 +238,9 @@ def test_budget_before_resolution_and_required_exit(tmp_path, monkeypatch, nodes
                 assert row["observed"] == row["omitted"] == 9
             else:
                 assert row["unknown"] and row["omitted"] is None
+        # The entries need no graph. Keep each one as an open candidate.
+        for side in (result.base, result.head):
+            assert not side.roots and [root.owner for root in side.uncertain_roots] == [("app.py", "f0")]
     else:
         assert len(result.head.roots) == 1
 

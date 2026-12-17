@@ -197,7 +197,9 @@ def _observe(
                 raw = session.read(page.path, min(MAX_OBJECT_BYTES, remaining))
                 markdown = decode_markdown_bytes(raw)
                 if not _matches_entry(page, markdown, recorded):
-                    gaps.add(f"Unverified or different entry point for {page.path}")
+                    # The page records another entry. Attribute no section to
+                    # this one, and leave the page itself for comparison.
+                    observed[page.path] = ()
                     continue
                 items = observe_page_sections(markdown, page.locator, page.kind).sections
             except KnowledgeStorageError as exc:
