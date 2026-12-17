@@ -9,6 +9,7 @@ import subprocess
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -142,6 +143,8 @@ def test_pinned_commits_survive_dirty_read_only_checkout_and_ambient_authority(r
         with drift.open_drift_snapshots(repo, selected, policy_sha=base, scratch_parent=scratch) as pair:
             assert (pair.base.sha, pair.head.sha, pair.policy_sha) == (base, head, base)
             assert pair.provider.startswith("sha256:") and not pair.helpers
+            assert pair.base.profile.startswith("sha256:")
+            assert pair.head.helpers == pair.base.helpers == pair.helpers
             assert host.calls and current_host().cwd().parent == scratch
             assert current_pack() is CODE_DOCS_PACK
             operation = current_helper_operation()
@@ -204,6 +207,10 @@ def test_separate_accepted_policy_and_both_selection_views(repo):
         assert pair.head.proposed.snapshot.all_source_paths == ("new/c.py",)
         assert set(pair.base.proposed.snapshot.all_source_paths) == {"main/a.py", "main/b.py", "new/c.py"}
         assert set(pair.head.changed_controls) == {control, scope + "/main/.gitignore", "rules.json"}
+        profile = pair.base.profile
+        assert pair.head.profile == profile
+    with drift.open_drift_snapshots(repo, selected, policy_sha=base, policy_paths=("rules.json",)) as pair:
+        assert pair.head.profile != profile
 
 
 def test_complete_deletion_is_distinct_from_unknown_scope(repo):
@@ -572,8 +579,11 @@ def test_mixed_prepared_stores_and_node_binary_are_bound_for_the_entire_comparis
     with using_host(host):
         with compare() as pair:
             original_provider = pair.provider
+            original_profile = pair.head.profile
             assert pair.helpers == {h.language: h.receipt["artifact_fingerprint"] for h in (go, ts)}
             for endpoint in (pair.base, pair.head):
+                assert endpoint.helpers == pair.helpers
+                assert isinstance(endpoint.helpers, MappingProxyType)
                 result = endpoint.accepted.inventory
                 assert set(result.inventory) == {"app.ts", "module.go"}
                 assert result.analysis_components is not None
@@ -581,8 +591,10 @@ def test_mixed_prepared_stores_and_node_binary_are_bound_for_the_entire_comparis
         with pytest.raises(drift.DriftSnapshotError, match="Node executable changed"):
             with compare() as pair:
                 assert pair.provider == original_provider
+                assert pair.head.profile == original_profile
                 node.write_bytes(b"runtime-two")  # Same length and identical --version response.
         with compare() as pair:
             assert pair.provider != original_provider
+            assert pair.head.profile != original_profile
             assert pair.helpers["typescript"] == ts.receipt["artifact_fingerprint"]
     assert _state(stores) == before and not list(scratch.iterdir())

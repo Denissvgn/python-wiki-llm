@@ -71,6 +71,8 @@ class DriftEndpoint:
     proposed: DriftSource  # Same sources under this endpoint's own controls.
     changed_controls: tuple[str, ...]
     specs: Mapping[str, PathOutcome]
+    profile: str
+    helpers: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -590,7 +592,7 @@ def _capture(
     ):
         node_runtime = _NodeRuntime.capture(Path(helpers["typescript"].runtime_executables["node"]))
 
-    def analyze(endpoint: _Trees) -> DriftEndpoint:
+    def analyze(endpoint: _Trees) -> tuple[DriftSource, DriftSource, Mapping[str, PathOutcome]]:
         def require_complete(outcomes):
             if not allow_partial:
                 for path, item in outcomes.items():
@@ -612,10 +614,11 @@ def _capture(
         require_complete(inputs)
         accepted = collect(endpoint.accepted)
         proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
-        return DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
-                             endpoint.changed_controls, inputs)
+        return accepted, proposed, inputs
 
-    base, head = map(analyze, endpoints)
+    # Finish both captures first. A provider needed by just one endpoint
+    # must still participate in the common comparison profile.
+    captures = [analyze(endpoint) for endpoint in endpoints]
     provider_inputs = {
         key: [value["implementation"], value["runtime"]] for key, value in components.items()
     }
@@ -626,10 +629,21 @@ def _capture(
         language: handle.receipt["artifact_fingerprint"] for language, handle in helpers.items()
         if "llm-wiki/extractor/" + language in components
     }
+    frozen_helpers = MappingProxyType(fingerprints)
+    profile = sha256_digest(compact_bytes({
+        "schema": "drift-capture/v1", "policy": [policy_sha, digest], "provider": provider,
+        "helpers": fingerprints, "source_root": source_root, "source_selection": source_selection,
+        "include_tests": sorted(include_tests), "specs": specs,
+    }))
+    base, head = (
+        DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
+                      endpoint.changed_controls, inputs, profile, frozen_helpers)
+        for endpoint, (accepted, proposed, inputs) in zip(endpoints, captures, strict=True)
+    )
     before, after = trees[base.root], trees[head.root]
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
-                               MappingProxyType(fingerprints), changed)
+                               frozen_helpers, changed)
     return snapshots, node_runtime
 
 
