@@ -85,12 +85,12 @@ flowchart LR
 |-------|------|-------|-------------|
 | [CallableProof](../entities/CallableProof.md) | 29 | — | — |
 | [_Unknown](../entities/Unknown.md) | 36 | `ValueError` | No static proof for this declaration. |
-| [_ValueScope](../entities/ValueScope.md) | 100 | `set[str]` | Potentially shadowed names, with separate identities for comprehension targets. |
-| [_MutationPaths](../entities/MutationPaths.md) | 305 | — | — |
-| [_CallableModule](../entities/CallableModule.md) | 898 | — | Resolve direct bindings only, using the original declaration and captured facts. |
-| [_Field](../entities/Field.md) | 1095 | — | — |
-| [_Declaration](../entities/Declaration.md) | 1330 | — | — |
-| [_Construction](../entities/Construction.md) | 1526 | — | — |
+| [_ValueScope](../entities/ValueScope.md) | 102 | `set[str]` | Potentially shadowed names, with separate identities for comprehension targets. |
+| [_MutationPaths](../entities/MutationPaths.md) | 395 | — | — |
+| [_CallableModule](../entities/CallableModule.md) | 1015 | — | Resolve direct bindings only, using the original declaration and captured facts. |
+| [_Field](../entities/Field.md) | 1212 | — | — |
+| [_Declaration](../entities/Declaration.md) | 1447 | — | — |
+| [_Construction](../entities/Construction.md) | 1643 | — | — |
 
 ## Functions
 
@@ -101,9 +101,12 @@ flowchart LR
 | `_plain_function` | `(node)` | — | — |
 | `_reference` | `(expr)` | — | — |
 | `_arguments` | `(expr)` | — | Ordinary names used to track potentially aliased call targets. |
+| `_lambda_name` | `(node)` | — | — |
 | `_values` | `(expr, module, shadow)` | — | Possible class-bearing value paths, including inputs to opaque operations. |
 | `_produced_values` | `(fn, module, shadow)` | — | Include every value a caller could obtain by calling, iterating or awaiting. |
 | `_unpacked` | `(target)` | — | Every binding can receive a produced value when positions are unknown. |
+| `_pattern_bindings` | `(pattern, subjects, module, shadow, results)` | — | Connect captures to all possible contents, without relying on a case matching. |
+| `_class_results` | `(node, module, shadow, results)` | — | Over-approximate explicit and implicit member results from selected syntax. |
 | `_aliases` | `(tree)` | — | Possible aliases only. Never use these flow-insensitive edges as proof of identity. |
 | `_read_only_parameters` | `(module, tree, shadow)` | — | Prove direct uses of a type argument without allowing aliases or handoff. |
 | `_receiver_arguments` | `(expr)` | — | Every possible value must have a name. An empty path denotes a gap. |
@@ -114,7 +117,7 @@ flowchart LR
 | `_receiver_ref` | `(value, module, functions, shadow, queries)` | — | — |
 | `_constant_loop_members` | `(tree)` | — | Exclude direct loop uses only when every iteration supplies an inert name. |
 | `_mutation_paths` | `(tree, module)` | — | Keep possible bindings, including alternatives that cannot prove identity. |
-| `_exposed_classes` | `(paths, modules, sinks)` | — | Propagate only selected identities across value-producing operations. |
+| `_exposed_classes` | `(paths, modules, sinks, forwarded = None)` | — | Propagate only selected identities across value-producing operations. |
 | `_modified_imports` | `(paths, modules)` | — | Follow writes across modules, including chained re-exports and aliases. |
 | `_metadata_visitor` | `(module, function)` | — | Prove a helper walks a namespace without replacing dispatch or bindings. |
 | `_options` | `(call, choices)` | — | — |

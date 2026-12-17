@@ -1,6 +1,6 @@
 # _AliasWalk
 
-**Location:** `src/llm_wiki_cli/services/drift_dispatch.py:386`
+**Location:** `src/llm_wiki_cli/services/drift_dispatch.py:392`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_dispatch](../modules/drift_dispatch.md)
@@ -19,16 +19,20 @@ One bounded search across selected imports, re-exports and local aliases.
 | `remaining` | `int` | `100000` | — |
 | `consumers` | `dict[Owner, set[Owner]]` | `field(default_factory=lambda: defaultdict(set))` | — |
 | `indirect` | `dict[str, set[Owner]]` | `field(default_factory=lambda: defaultdict(set))` | — |
-| `exposed` | `dict[str, set[str]]` | `field(default_factory=dict)` | — |
+| `arguments` | `dict[Owner, set[Owner]]` | `field(default_factory=lambda: defaultdict(set))` | — |
+| `returns` | `dict[Owner, set[str]]` | `field(default_factory=lambda: defaultdict(set))` | — |
+| `direct` | `dict` | `field(init=False)` | — |
 
 ## Methods
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
+| `__post_init__` | `()` | — | — |
 | `charge` | `(cost)` | — | — |
 | `references` | `(path, reference)` | — | — |
 | `receiver_complete` | `(path, receiver, qualified)` | — | Every alternative must end at a selected module or class. |
-| `forwarding_paths` | `(writers, imports)` | — | Walk reverse call occurrences once, independent of display depth. |
+| `forwarded_values` | `(writers, imports)` | — | Join only values on the reverse call occurrences of a possible writer. |
+| `supplied_targets` | `(values, imports, qualified)` | — | Follow values through re-exports and returns, never executing a getter. |
 
 ## Relationships
 
@@ -46,7 +50,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_dispatch](../modules/drift_dispatch.md) | 4 | `consumers`, `exposed`, `indirect`, `origins`, `remaining` |
+| [drift_dispatch](../modules/drift_dispatch.md) | 6 | `arguments`, `consumers`, `direct`, `indirect`, `origins`, `remaining`, `returns` |
 
 ### References
 

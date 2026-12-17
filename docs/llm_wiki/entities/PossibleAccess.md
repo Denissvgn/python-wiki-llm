@@ -1,6 +1,6 @@
 # _PossibleAccess
 
-**Location:** `src/llm_wiki_cli/services/drift_dispatch.py:592`
+**Location:** `src/llm_wiki_cli/services/drift_dispatch.py:680`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_dispatch](../modules/drift_dispatch.md)
@@ -21,6 +21,7 @@ Only keep the facts needed after all selected aliases have been scanned.
 | `member` | `str \| None` | *required* | — |
 | `attrgetter` | `bool` | *required* | — |
 | `subscript` | `tuple[str \| None, bool] \| None` | *required* | — |
+| `arguments` | `tuple[str, ...]` | *required* | — |
 
 ## Methods
 
@@ -42,7 +43,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_dispatch](../modules/drift_dispatch.md) | 0 | `attrgetter`, `member`, `module`, `owner`, `receiver`, `subscript` |
+| [drift_dispatch](../modules/drift_dispatch.md) | 0 | `arguments`, `attrgetter`, `member`, `module`, `owner`, `receiver`, `subscript` |
 
 ### References
 

@@ -1,6 +1,6 @@
 # _MutationPaths
 
-**Location:** `src/llm_wiki_cli/services/drift_callables.py:305`
+**Location:** `src/llm_wiki_cli/services/drift_callables.py:395`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_callables](../modules/drift_callables.md)
@@ -34,6 +34,8 @@ _Auto-generated from `_MutationPaths` in `src/llm_wiki_cli/services/drift_callab
 | `formals` | `set` | *required* | — |
 | `read_only` | `set` | *required* | — |
 | `member_writes` | `set` | *required* | — |
+| `calls` | `dict` | *required* | — |
+| `forwarded` | `dict` | *required* | — |
 
 ## Methods
 
@@ -55,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_callables](../modules/drift_callables.md) | 0 | `aliases`, `arguments`, `bases`, `classes`, `conditional`, `escapes`, `formals`, `imports`, `indirect`, `local_functions`, `member_writes`, `mutators` |
+| [drift_callables](../modules/drift_callables.md) | 0 | `aliases`, `arguments`, `bases`, `calls`, `classes`, `conditional`, `escapes`, `formals`, `forwarded`, `imports`, `indirect`, `local_functions` |
 
 ### References
 

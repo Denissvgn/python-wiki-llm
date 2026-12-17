@@ -1,6 +1,6 @@
 # _Field
 
-**Location:** `src/llm_wiki_cli/services/drift_callables.py:1095`
+**Location:** `src/llm_wiki_cli/services/drift_callables.py:1212`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_callables](../modules/drift_callables.md)

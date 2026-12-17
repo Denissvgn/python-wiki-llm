@@ -14,7 +14,7 @@ Never read approvals or migration assertions from the proposed tree.
 | Source | Symbols |
 |--------|---------|
 | `.` | `entrypoints` |
-| `..extractors.python_bindings` | `_scope_names` |
+| `..extractors.python_bindings` | `_definition_expressions`, `_scope_names` |
 | `..extractors.python_extractor` | `_is_main_guard` |
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_report` | `_require` |
@@ -79,6 +79,7 @@ flowchart LR
 |-------|------|-------|-------------|
 | [HistoricalProof](../entities/HistoricalProof.md) | 52 | — | — |
 | [_History](../entities/History.md) | 58 | — | One bounded read of retained Markdown, including non-registry documents. |
+| [_PackageSearch](../entities/PackageSearch.md) | 263 | `ast.NodeVisitor` | Check import-time code, including direct calls into captured registration modules. |
 
 ## Functions
 

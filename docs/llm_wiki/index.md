@@ -6,7 +6,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 916 | [Open section](#entities) |
+| Entities | 917 | [Open section](#entities) |
 | Modules | 356 | [Open section](#modules) |
 | Workflows | 393 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
@@ -583,6 +583,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [P0CalibrationTransitionError](entities/P0CalibrationTransitionError.md)
 - [P0CalibrationVerificationReport](entities/P0CalibrationVerificationReport.md)
 - [PackageInfo](entities/PackageInfo.md)
+- [PackageSearch](entities/PackageSearch.md)
 - [PackedKnowledgeStoreReader](entities/PackedKnowledgeStoreReader.md)
 - [PacketWireContract](entities/PacketWireContract.md)
 - [PageComparison](entities/PageComparison.md)

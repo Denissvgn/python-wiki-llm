@@ -18,7 +18,7 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 916,
+      "entities": 917,
       "flows": 516,
       "guides": 11,
       "index": 1,
@@ -29,7 +29,7 @@
       "workflows": 393
     },
     "dependency_architecture": 2,
-    "total": 2202
+    "total": 2203
   },
   "dependency_pages": {
     "count": 2,
@@ -43834,6 +43834,7 @@
         "entities/pack_interfaces_DomainPack.md",
         "entities/pack_interfaces_StemPageNamer.md",
         "entities/PackageInfo.md",
+        "entities/PackageSearch.md",
         "entities/PackedKnowledgeStoreReader.md",
         "entities/PacketWireContract.md",
         "entities/PageComparison.md",
@@ -53254,6 +53255,18 @@
       "title": "PackageInfo"
     },
     {
+      "canonical_path": "entities/PackageSearch.md",
+      "id": "PackageSearch",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/PackageSearch",
+      "outgoing_internal_links": [
+        "modules/drift_history.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_history.py",
+      "title": "_PackageSearch"
+    },
+    {
       "canonical_path": "entities/PackedKnowledgeStoreReader.md",
       "id": "PackedKnowledgeStoreReader",
       "kind": "entities",
@@ -59061,6 +59074,7 @@
       "outgoing_internal_links": [
         "entities/HistoricalProof.md",
         "entities/History.md",
+        "entities/PackageSearch.md",
         "modules/drift_history.md"
       ],
       "role": "semantic",
@@ -82625,5 +82639,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:104915606ebcb9f878822655cf94709d47cd29bd854164140f14bda163711cd1"
+  "source_hash": "sha256:2a0633f244393b6fdac7e6e0d0eba1c27922ddf564b3be577be86a85c93db2a1"
 }

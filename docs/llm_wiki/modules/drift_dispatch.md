@@ -94,8 +94,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [Dispatch](../entities/Dispatch.md) | 30 | — | — |
-| [_AliasWalk](../entities/AliasWalk.md) | 386 | — | One bounded search across selected imports, re-exports and local aliases. |
-| [_PossibleAccess](../entities/PossibleAccess.md) | 592 | — | Only keep the facts needed after all selected aliases have been scanned. |
+| [_AliasWalk](../entities/AliasWalk.md) | 392 | — | One bounded search across selected imports, re-exports and local aliases. |
+| [_PossibleAccess](../entities/PossibleAccess.md) | 680 | — | Only keep the facts needed after all selected aliases have been scanned. |
 
 ## Functions
 
@@ -108,6 +108,7 @@ flowchart LR
 | `_accesses` | `(cls, path, properties, ordinary)` | — | Only direct, unshadowed instance accesses. Augmented assignment uses both. |
 | `_collect` | `(dispatch, tree, path, data, modules, seen, module, unrelated)` | — | — |
 | `_dotted` | `(expr)` | — | — |
+| `_value_references` | `(value)` | — | Possible values, retaining the difference between a function and its result. |
 | `_assignment_references` | `(target, value)` | — | Keep matching unpacked positions when known, all possibilities otherwise. |
 | `_reference_aliases` | `(tree, path, modules, origins)` | — | Possible aliases are only negative evidence, never authority for a call. |
 | `_aliases_for_reference` | `(aliases, symbol)` | — | Keep the unwritten suffix when following a receiver or module alias. |
@@ -117,7 +118,7 @@ flowchart LR
 | `_literal_name` | `(expr)` | — | — |
 | `_descriptor` | `(properties, member)` | — | — |
 | `_reflective_accesses` | `(walk, calls, properties, dispatch, mutations, candidates)` | — | Resolve possible operations after scanning, independent of file order. |
-| `_scan_references` | `(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls, exposed)` | — | Locate a missing edge at its lexical owner, including indirect accessors. |
+| `_scan_references` | `(tree, path, data, modules, properties, seen, dispatch, origins, mutations, module, calls, returns)` | — | Locate a missing edge at its lexical owner, including indirect accessors. |
 | `_invalidate` | `(dispatch, inventory, replaced)` | — | — |
 | `_missing_writer_targets` | `(source, inventory, missing, modules, ordinary)` | — | Retain every entry and internal target, including implicit console roots. |
 | `build_dispatch` | `(source: DriftSource, inventory: dict) -> Dispatch` | — | Narrow duplicate groups only against verified selected Python bytes. |
