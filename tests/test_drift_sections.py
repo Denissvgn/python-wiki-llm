@@ -744,3 +744,46 @@ def test_rejected_markdown_preserves_attempted_decode_work(repo):
         result = _discover(pair.head, recorded=owner)
         assert not result.evidence.complete and not result.completion and not result.missing
         assert result.work["decoded_bytes"] > owner._verified.budget.work["decoded_bytes"]
+
+
+def test_memory_limited_windows_split_and_preserve_the_retained_basis(repo):
+    paths = ["a.py", "b.py", "c.py"]
+    (repo / _SOURCE / _TARGET).unlink()
+    for i, path in enumerate(paths):
+        _write(repo, f"{_SOURCE}/{path}", f"class User{i}:\n    def fetch(self): pass\n\ndef worker{i}(): pass\n")
+    _commit(repo, "sources")
+    api.bootstrap_wiki(_SOURCE, _WIKI)
+    _commit(repo, "pages")
+    with _pair(repo) as pair:
+        wide = _discover(pair.head, paths)
+        assert wide.evidence.complete and wide.work["attempts"] == wide.work["partitions"] == 1
+        limits = LookupLimits(memory_bytes=wide.work["peak_bytes"] - 1)
+        result = _discover(pair.head, paths, limits=limits)
+        assert result.evidence.complete and result.completion
+        assert set(result.sections) == set(wide.sections) and not result.missing
+        assert result.work["peak_bytes"] <= limits.memory_bytes
+        assert result.work["attempts"] > result.work["partitions"] > 1
+        assert result.work["records_read"] > wide.work["records_read"]
+        assert result.work["recheck_bytes"] == wide.work["recheck_bytes"] > 0
+        paused = _discover(pair.head, paths, limits=limits, pause_after=1)
+        assert paused.continuation and paused.work["attempts"] > 1
+        resumed = _discover(pair.head, paths, limits=limits, continuation=paused.continuation)
+        assert resumed.completion == result.completion and resumed.work == result.work
+
+        owner = _discover(pair.head, [])
+        single = _discover(pair.head, paths[:1])
+        assert owner.evidence.complete and single.evidence.complete
+        assert single.work["peak_bytes"] > owner.work["peak_bytes"]
+        for selectors, peak, attempts in ((paths, owner.work["peak_bytes"], 0),
+                                         (paths[:1], single.work["peak_bytes"], 1)):
+            refused = _discover(pair.head, selectors, limits=LookupLimits(memory_bytes=peak - 1))
+            assert refused.exhausted == "memory_bytes" and refused.work["peak_bytes"] < peak
+            assert refused.work["attempts"] == attempts
+            assert not refused.evidence.complete and not refused.completion and not refused.missing
+        for field, measured in (("partitions", "attempts"), ("recheck_bytes", "recheck_bytes"),
+                                ("total_records", "records_read")):
+            short = replace(limits, **{field: result.work[measured] - 1})
+            failed = _discover(pair.head, paths, limits=short)
+            assert failed.exhausted == field and failed.work[measured] < result.work[measured]
+            assert failed.work["peak_bytes"] <= limits.memory_bytes
+            assert not failed.evidence.complete and not failed.completion and not failed.missing

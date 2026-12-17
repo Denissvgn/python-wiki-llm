@@ -610,9 +610,11 @@ class _SectionRun:
                 part = dict(exc.work)
                 self.fallback = exc.fallback
             dimension = budget.dimension(exc.field, limits)
+            # Only the working window is splittable. Retained evidence is
+            # admitted by begin() and rechecked by finish(), outside this retry.
             if not self.flat and end - self.offset > 1 and dimension in {
                 "records", "result_records", "bytes", "decoded_bytes",
-                "expanded_bytes", "slice_expanded_bytes", "result_bytes",
+                "expanded_bytes", "slice_expanded_bytes", "result_bytes", "memory_bytes",
             }:
                 # Retry only smaller, disjoint source windows. The failed
                 # attempt is still charged by finally, including any result
