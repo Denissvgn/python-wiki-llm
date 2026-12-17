@@ -1,0 +1,658 @@
+"""Private, source-bound evidence for Python calls without a function record.
+
+Construction is split into local synthetic operations and *required* delegates.
+A delegate is a graph edge, not evidence that the callee was evaluated. An
+unproven class or guard has no entry and must remain unknown at the use site.
+"""
+
+from __future__ import annotations
+
+import ast
+import builtins
+from collections import Counter, defaultdict
+from dataclasses import dataclass, replace
+from types import SimpleNamespace
+
+from ..extractors.python_bindings import _scope_names, import_bindings, valid_python_constructor_facts
+from ..extractors.python_extractor import (
+    _extract_data_effects, _extract_import_aliases, _extract_module_globals, _is_main_guard,
+)
+from .drift_snapshots import DriftEndpoint
+from .python_imports import PythonModuleIndex
+from .source_snapshot import _sha256_bytes
+
+Owner = tuple[str, str]
+
+
+@dataclass(frozen=True)
+class CallableProof:
+    kind: str
+    line: int
+    delegates: tuple[Owner, ...]
+    effects: dict[str, list[dict]]
+
+
+class _Unknown(ValueError):
+    """No static proof for this declaration."""
+
+
+def _require(condition):
+    if not condition:
+        raise _Unknown()
+
+
+def _record(rows, node):
+    matches = [row for row in rows if row["name"] == node.name]
+    _require(len(matches) == 1 and matches[0]["line"] == node.lineno)
+    return matches[0]
+
+
+def _plain_function(node):
+    return (isinstance(node, ast.FunctionDef) and not node.decorator_list
+            and not any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(node)))
+
+
+_EXCEPTIONS = {f"builtins.{name}" for name, value in vars(builtins).items()
+               if isinstance(value, type) and issubclass(value, BaseException)}
+_FACTORIES = {f"builtins.{name}" for name in
+              ("tuple", "dict", "list", "set", "frozenset", "int", "float", "bool", "str", "bytes", "object")}
+_STANDARD = {"enum", "dataclasses", "builtins", "typing", "collections", "collections.abc",
+             "types", "ast", "pathlib", "threading"}
+_DISPATCH = {"__new__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__",
+             "__init_subclass__", "__class__", "__bases__", "__annotations__", "__classcell__"}
+
+
+class _Module:
+    """Resolve direct bindings only, using the original declaration and captured facts."""
+
+    def __init__(self, path, tree, data, modules):
+        self.path = path
+        self.data = data
+        self.modules = modules
+        self.bindings = data["python_bindings"]
+        self.lines = {}
+        self.counts = Counter()
+        self.imports = {}
+        self.modified = set()
+        self.defaults = {}
+        self.namespace = []
+        for statement in tree.body:
+            bound = _scope_names([statement]).bound
+            self.counts.update(bound)
+            for name in bound:
+                self.lines[name] = statement.lineno
+            if isinstance(statement, (ast.ImportFrom, ast.Import)):
+                self.imports.update(import_bindings(statement))
+            if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+                target = statement.targets[0]
+                if isinstance(target, ast.Name):
+                    self.defaults[target.id] = statement.value
+            if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
+                self.defaults[statement.target.id] = statement.value
+        _require("*" not in self.bindings)
+        exposures = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                if isinstance(node.value, ast.Name):
+                    self.modified.add((node.value.id, node.attr))
+            if isinstance(node, ast.Name) and node.id == "globals":
+                exposures.append(node)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                _require(node.func.id != "exec")
+                if node.func.id in {"setattr", "delattr"} and node.args and isinstance(node.args[0], ast.Name):
+                    self.modified.add((node.args[0].id, "*"))
+        if exposures:
+            self._namespace_calls(tree, exposures)
+
+    def _namespace_calls(self, tree, exposures):
+        """Only direct calls to a verified metadata-only visitor may see globals()."""
+        _require("globals" not in self.bindings)
+        for index, statement in enumerate(tree.body):
+            if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):
+                continue
+            call = statement.value
+            if not (len(call.args) == 1 and isinstance(call.args[0], ast.Call)
+                    and call.args[0].func in exposures):
+                continue
+            if not isinstance(call.func, ast.Name):
+                raise _Unknown()
+            _require(all(isinstance(k.value, ast.Constant) for k in call.keywords))
+            name = call.func.id
+            binding = self.imports.get(name)
+            if not binding or not binding["name"]:
+                raise _Unknown()
+            # The imported name may be explicitly deleted after the call.
+            if self.bindings.get(name) != binding:
+                _require(self.counts[name] == 2 and any(
+                    isinstance(s, ast.Delete) and any(isinstance(t, ast.Name) and t.id == name for t in s.targets)
+                    for s in tree.body[index + 1:]))
+            else:
+                _require(self.counts[name] == 1)
+            _require(any(isinstance(s, ast.ImportFrom) and import_bindings(s).get(name) == binding
+                         for s in tree.body[:index]))
+            candidates = self.modules.candidates(binding["module"], self.path)
+            _require(len(candidates) == 1)
+            self.namespace.append((next(iter(candidates)), binding["name"]))
+            exposures.remove(call.args[0].func)
+        _require(not exposures)
+
+    def local(self, node):
+        return (self.counts[node.name] == 1 and self.bindings.get(node.name)
+                == {"kind": "local", "symbol": node.name})
+
+    def resolve(self, expr, shadow=()) -> str | Owner:
+        """Either a known standard-library symbol or one exact selected declaration."""
+        member = ""
+        if isinstance(expr, ast.Attribute):
+            member, expr = expr.attr, expr.value
+        if not isinstance(expr, ast.Name) or expr.id in shadow:
+            raise _Unknown()
+        name = expr.id
+        if name not in self.bindings and not self.counts[name] and not member:
+            return f"builtins.{name}"
+        _require(self.counts[name] == 1 and self.lines[name] < expr.lineno)
+        binding = self.bindings.get(name)
+        if binding == {"kind": "local", "symbol": name} and not member:
+            return self.path, name
+        _require(binding and binding == self.imports.get(name))
+        _require(not any(root == name and (not member or attr in {member, "*"})
+                         for root, attr in self.modified))
+        module, symbol = binding["module"], binding["name"]
+        if member:
+            if symbol:
+                module = module + ("" if module.endswith(".") else ".") + symbol
+            symbol = member
+        _require(symbol)
+        candidates = self.modules.candidates(module, self.path)
+        if module in _STANDARD and not candidates and not self.modules.candidates(module.split(".")[0], self.path):
+            return f"{module}.{symbol}"
+        _require(len(candidates) == 1)
+        return next(iter(candidates)), symbol
+
+
+def _metadata_visitor(module, function):
+    """Prove a helper walks a namespace without replacing dispatch or bindings."""
+    pure = {"id", "set", "tuple", "str", "getattr", "vars", "isinstance", "type"}
+    if pure & module.bindings.keys():
+        return False
+    nested = {s.name for s in function.body if isinstance(s, ast.FunctionDef) and not s.decorator_list}
+    for node in ast.walk(function):
+        if isinstance(node, (ast.Global, ast.Nonlocal, ast.ClassDef, ast.Import, ast.ImportFrom,
+                             ast.Lambda, ast.Delete, ast.AugAssign, ast.NamedExpr, ast.With)):
+            return False
+        if isinstance(node, ast.FunctionDef) and node.decorator_list:
+            return False
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id in pure | nested:
+            return False
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
+            return False
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and node.attr != "__module__":
+            return False
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in pure | nested:
+                continue
+            if isinstance(node.func, ast.Attribute) and node.func.attr in {"values", "add"}:
+                continue
+            return False
+    return True
+
+
+def _options(call, choices):
+    if not isinstance(call, ast.Call):
+        return {}
+    _require(not call.args)
+    result = {}
+    for kw in call.keywords:
+        _require(kw.arg in choices and kw.arg not in result)
+        result[kw.arg] = kw.value
+    return result
+
+
+def _flag(options, key, default: bool) -> bool:
+    if key not in options:
+        return default
+    value = options[key]
+    if not isinstance(value, ast.Constant) or type(value.value) is not bool:
+        raise _Unknown()
+    return value.value
+
+
+@dataclass(frozen=True)
+class _Field:
+    name: str
+    line: int
+    init: bool
+    write: bool
+    keyword: bool
+    factory: Owner | None
+    enum: Owner | None
+    imported_default: Owner | None
+
+
+def _factory(module, value, shadow):
+    if isinstance(value, ast.Lambda):
+        _require(not _scope_names([ast.Expr(value.body)]).bound
+                 and not (value.args.args or value.args.posonlyargs or value.args.kwonlyargs
+                          or value.args.vararg or value.args.kwarg))
+        call = value.body
+        if not isinstance(call, ast.Call):
+            raise _Unknown()
+        _require(all(k.arg and isinstance(k.value, ast.Constant) for k in call.keywords))
+        target = module.resolve(call.func)
+        if target == "collections.defaultdict" and len(call.args) == 1:
+            _require(module.resolve(call.args[0]) in _FACTORIES)
+            return None
+        if target == "types.MappingProxyType" and len(call.args) == 1:
+            _require(isinstance(call.args[0], ast.Dict) and not call.args[0].keys)
+            return None
+        _require(not call.args)
+    else:
+        target = module.resolve(value, shadow)
+    if target in _FACTORIES or target == "threading.get_ident":
+        return None
+    if not isinstance(target, tuple):
+        raise _Unknown()
+    return target
+
+
+def _fields(module, node, options, shadow):
+    fields = {}
+    keyword = _flag(options, "kw_only", False)
+    slots = _flag(options, "slots", False)
+    for stmt in node.body:
+        if not isinstance(stmt, ast.AnnAssign):
+            _require(isinstance(stmt, (ast.Expr, ast.Assign, ast.Pass, ast.FunctionDef, ast.AsyncFunctionDef)))
+            continue
+        if not isinstance(stmt.target, ast.Name) or not stmt.simple:
+            raise _Unknown()
+        name = stmt.target.id
+        _require(name not in fields and not name.startswith("__"))
+        annotation = stmt.annotation
+        if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+            annotation = ast.parse(annotation.value, mode="eval").body
+            ast.increment_lineno(annotation, stmt.lineno - 1)
+        head = annotation.value if isinstance(annotation, ast.Subscript) else annotation
+        special = None
+        if isinstance(head, (ast.Name, ast.Attribute)):
+            root = head.id if isinstance(head, ast.Name) else getattr(head.value, "id", None)
+            binding = module.imports.get(root, {})
+            if binding.get("module") in {"typing", "dataclasses"}:
+                special = module.resolve(head, shadow)
+        if special == "typing.ClassVar":
+            continue
+        if special == "dataclasses.KW_ONLY":
+            keyword = True
+            continue
+        opts = {}
+        default = stmt.value
+        if isinstance(default, ast.Call):
+            target = module.resolve(default.func, shadow)
+            if target == "dataclasses.field":
+                opts = _options(default, {"default", "default_factory", "init", "kw_only",
+                                          "repr", "compare", "hash", "metadata", "doc"})
+                default = opts.get("default")
+            else:
+                _require(target in _FACTORIES)
+        # Descriptor defaults may intercept the generated assignment.
+        enum = imported_default = None
+        if isinstance(default, ast.Name):
+            _require(default.id not in shadow and module.counts[default.id] == 1
+                     and module.lines[default.id] < stmt.lineno)
+            if default.id in module.defaults:
+                default = module.defaults[default.id]
+            else:
+                imported_default = module.resolve(default, shadow)
+                _require(isinstance(imported_default, tuple))
+                default = None
+        if isinstance(default, ast.Attribute):
+            enum = module.resolve(default.value, shadow)
+            _require(isinstance(enum, tuple))
+        elif isinstance(default, ast.Call):
+            _require(module.resolve(default.func, shadow) in _FACTORIES)
+        elif isinstance(default, (ast.BinOp, ast.UnaryOp)):
+            _require(all(isinstance(n, (ast.Constant, ast.BinOp, ast.UnaryOp, ast.operator, ast.unaryop))
+                         for n in ast.walk(default)))
+        else:
+            _require(default is None or isinstance(default, (ast.Constant, ast.Tuple)))
+        init = _flag(opts, "init", True)
+        factory = None
+        if "default_factory" in opts:
+            _require(default is None and special != "dataclasses.InitVar")
+            factory = _factory(module, opts["default_factory"], shadow)
+        write = special != "dataclasses.InitVar" and (
+            init or "default_factory" in opts or (slots and default is not None)
+        )
+        fields[name] = _Field(name, stmt.lineno, init, write, _flag(opts, "kw_only", keyword),
+                              factory, enum, imported_default)
+    return fields
+
+
+@dataclass(frozen=True)
+class _Declaration:
+    line: int
+    base: str | Owner
+    initializer: Owner | None
+    post: Owner | None
+    fields: dict[str, _Field] | None
+    generated: bool
+    members: set[str]
+    super_calls: set[str]
+    receiver_members: set[str]
+
+
+def _declaration(module, node):
+    _require(module.local(node) and not node.keywords and not getattr(node, "type_params", None))
+    record = _record(module.data["classes"], node)
+    dispatch = record["python_constructor_dispatch"]
+    # Re-qualify precisely these two exclusions below. All other barriers
+    # (including mutation, custom allocation and replacement) still apply.
+    _require(set(dispatch["reasons"]) <= {"decorated-class", "unsupported-inheritance"})
+    _require(not set(dispatch["blocked_members"]) & (_DISPATCH | {"__init__", "__post_init__", "_missing_"}))
+    members = _scope_names(node.body).bound
+    _require(not members & _DISPATCH)
+    methods = {}
+    receiver_members = set()
+    super_calls = set()
+    for name in ("__init__", "__post_init__"):
+        if name not in members:
+            continue
+        matches = [s for s in node.body if isinstance(s, ast.FunctionDef) and s.name == name]
+        _require(len(matches) == 1 and _plain_function(matches[0]))
+        method = matches[0]
+        _record(record["methods"], method)
+        args = method.args.posonlyargs + method.args.args
+        _require(args)
+        parents = {child: parent for parent in ast.walk(method) for child in ast.iter_child_nodes(parent)}
+        for expr in parents:
+            if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name) and expr.value.id == args[0].arg:
+                receiver_members.add(expr.attr)
+            if isinstance(expr, ast.Name) and expr.id == "super":
+                call = parents[expr]
+                _require("super" not in module.bindings and isinstance(call, ast.Call) and call.func is expr
+                         and not call.args and not call.keywords
+                         and not any(isinstance(n, ast.arg) and n.arg == "super" for n in parents))
+                attr = parents[call]
+                _require(isinstance(attr, ast.Attribute) and attr.attr == name
+                         and isinstance(parents[attr], ast.Call))
+                super_calls.add(name)
+        methods[name] = (module.path, f"{node.name}.{name}")
+    bases = []
+    for expr in node.bases:
+        if isinstance(expr, ast.Subscript):
+            target = module.resolve(expr.value)
+            _require(target in {"collections.abc.MutableMapping", "collections.abc.Mapping"})
+            bases.append(target)
+        else:
+            bases.append(module.resolve(expr))
+    enum = bases and bases[-1] in {"enum.Enum", "enum.IntEnum", "enum.StrEnum"}
+    if enum:
+        _require(bases[:-1] in ([], ["builtins.str"], ["builtins.int"]) and not node.decorator_list)
+        _require(not methods and "_missing_" not in members)
+        values = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
+        _require(values and all(isinstance(s.value, ast.Constant) for s in values))
+        base = "enum"
+    else:
+        _require(len(bases) <= 1)
+        base = bases[0] if bases else "builtins.object"
+    fields = None
+    generated = False
+    if node.decorator_list:
+        _require(len(node.decorator_list) == 1)
+        decorator = node.decorator_list[0]
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        _require(module.resolve(target) == "dataclasses.dataclass")
+        options = _options(decorator, {"init", "repr", "eq", "order", "unsafe_hash", "frozen",
+                                       "match_args", "kw_only", "slots", "weakref_slot"})
+        for key in options:
+            _flag(options, key, False)
+        generated = _flag(options, "init", True) and "__init__" not in methods
+        fields = _fields(module, node, options, members)
+        counts = Counter(name for stmt in node.body for name in _scope_names([stmt]).bound)
+        _require(all(counts[name] == 1 for name in fields))
+        _require(not any(root == node.name and (attr == "*" or attr in fields)
+                         for root, attr in module.modified))
+    return _Declaration(node.lineno, base, methods.get("__init__"), methods.get("__post_init__"),
+                        fields, generated, members, super_calls, receiver_members)
+
+
+def _guard_path(module, guard, node, call):
+    """Resolve direct pathlib writes, including (Path(...) / 'name').write_text(...)."""
+    _require(isinstance(node.func, ast.Attribute) and node.func.attr in {"write_bytes", "write_text"})
+    receiver = node.func.value
+    if isinstance(receiver, ast.Name):
+        bound = [s for s in ast.walk(guard) if isinstance(s, ast.Name) and s.id == receiver.id
+                 and isinstance(s.ctx, (ast.Store, ast.Del))]
+        _require(len(bound) == 1 and bound[0].lineno < node.lineno)
+        statements = [s for s in ast.walk(guard) if isinstance(s, ast.Assign) and s.targets == bound]
+        _require(len(statements) == 1)
+        receiver = statements[0].value
+    while isinstance(receiver, ast.BinOp) and isinstance(receiver.op, ast.Div):
+        _require(isinstance(receiver.right, ast.Constant) and isinstance(receiver.right.value, str))
+        receiver = receiver.left
+    _require(isinstance(receiver, ast.Call) and module.resolve(receiver.func) == "pathlib.Path")
+    return {"kind": "filesystem_write", "line": node.lineno,
+            "target": call["attr"] if isinstance(node.func.value, ast.Name) else "pathlib.Path." + node.func.attr}
+
+
+def _guard(module, tree):
+    guards = [s for s in ast.walk(tree) if isinstance(s, ast.If) and _is_main_guard(s.test)]
+    _require(len(guards) == 1 and guards[0] in tree.body)
+    guard = guards[0]
+    _require(isinstance(guard.test, ast.Compare) and isinstance(guard.test.ops[0], ast.Eq) and not guard.orelse)
+    _require(not {"__name__", "__main__"} & module.bindings.keys())
+    _require(not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda))
+                     for n in ast.walk(guard)))
+    delegates = []
+    calls = module.data.get("main_block_calls", [])
+    bindings = module.data.get("main_block_call_bindings", [])
+    locations = {(n.lineno, n.col_offset): n for n in ast.walk(guard) if isinstance(n, ast.Call)}
+    _require(len(calls) == len(bindings) == len(locations))
+    extra = []
+    for call, binding in zip(calls, bindings):
+        node = locations.pop((call["line"], call["column"]), None)
+        if node is None:
+            raise _Unknown()
+        if binding["kind"] == "local":
+            name = binding["symbol"]
+            _require(module.bindings.get(name) == binding and module.lines[name] < guard.lineno)
+            delegates.append((module.path, name))
+        if binding["kind"] == "import" and module.modules.candidates(binding["module"], module.path):
+            target = module.resolve(node.func)
+            _require(isinstance(target, tuple))
+            delegates.append(target)
+        if binding["kind"] == "unresolved":
+            extra.append(_guard_path(module, guard, node, call))
+    # Guard assignments are module globals. Reuse the ordinary effect collector
+    # with those declarations, including exception handlers and boundary calls.
+    names = _scope_names(guard.body).bound
+    body = [ast.Global(names=sorted(names)), *guard.body] if names else guard.body
+    wrapper = SimpleNamespace(body=body, args=ast.arguments(
+        posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[],
+    ))
+    effects = defaultdict(list)
+    _extract_data_effects(wrapper, [], _extract_module_globals(tree) | names, _extract_import_aliases(tree),
+                          "", observe=lambda kind, row: effects[kind].append(row))
+    for row in extra:
+        if row not in effects["boundary_effects"]:
+            effects["boundary_effects"].append(row)
+    return CallableProof("guard", guard.lineno, tuple(delegates), dict(effects))
+
+
+@dataclass(frozen=True)
+class _Construction:
+    proof: CallableProof
+    fields: dict[str, _Field]
+    post: tuple[Owner, ...]
+    members: set[str]
+    receiver_members: set[str]
+
+
+def _construct(declaration, parent):
+    line = declaration.line
+    fields = dict(parent.fields)
+    fields.update(declaration.fields or {})
+    post = parent.post
+    if declaration.post:
+        post = (declaration.post,)
+        if "__post_init__" in declaration.super_calls:
+            _require(parent.post)
+            post += parent.post
+    members = parent.members | declaration.members
+    # A parent's captured self.method() edge or assignment may dispatch to a
+    # different implementation or descriptor when called on the subclass.
+    _require(not parent.receiver_members & declaration.members)
+    if declaration.initializer:
+        delegates = (declaration.initializer,)
+        if "__init__" in declaration.super_calls and isinstance(declaration.base, tuple):
+            _require(parent.proof.kind != "dataclass" or not declaration.post)
+            delegates += (declaration.base,)
+        proof = CallableProof("initializer", line, delegates, {})
+    elif declaration.generated:
+        # A property or another descriptor inherited over a field could
+        # intercept assignment, even without a custom __setattr__.
+        _require(not (fields.keys() & (parent.members - parent.fields.keys())))
+        effects = defaultdict(list)
+        delegates = []
+        for field in fields.values():
+            if field.init:
+                effects["inputs"].append({"name": field.name, "kind": "param",
+                                          "parameter_kind": "keyword_only" if field.keyword
+                                          else "positional_or_keyword"})
+            if field.write:
+                effects["writes"].append({"name": f"self.{field.name}", "kind": "attribute", "line": field.line})
+            if field.factory:
+                delegates.append(field.factory)
+        delegates.extend(post)
+        proof = CallableProof("dataclass", line, tuple(delegates), dict(effects))
+    else:
+        proof = replace(parent.proof, line=line)
+        if proof.kind == "dataclass":
+            _require(not declaration.members & parent.fields.keys())
+            if parent.post and declaration.post:
+                proof = replace(proof, delegates=(*proof.delegates[:-len(parent.post)], *post))
+    return _Construction(proof, fields, post, members, parent.receiver_members | declaration.receiver_members)
+
+
+def _base(name):
+    if name == "enum":
+        kind, inputs = "enum", [{"kind": "param", "name": "value"}]
+    elif name in _EXCEPTIONS:
+        kind, inputs = "exception", [{"kind": "param", "name": "args", "parameter_kind": "var_positional"}]
+    elif name in {"builtins.dict", "builtins.list"}:
+        kind, inputs = "collection", [{"kind": "param", "name": "iterable"}]
+    else:
+        _require(name in {"builtins.object", "ast.NodeVisitor", "collections.abc.MutableMapping",
+                          "collections.abc.Mapping"})
+        kind, inputs = "object", []
+    return _Construction(CallableProof(kind, 0, (), {"inputs": inputs} if inputs else {}), {}, (), set(), set())
+
+
+def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owner, CallableProof]:
+    """Collect private proofs once per endpoint. Never execute selected code."""
+    accepted = endpoint.accepted
+    snapshot = accepted.snapshot
+    if accepted.inventory.source_snapshot is not snapshot:
+        return {}
+    paths = snapshot.language_paths("python")
+    modules = PythonModuleIndex.build({path: inventory.get(path, {}) for path in paths})
+    declarations = {}
+    functions = set()
+    guards = {}
+    metadata = set()
+    namespace_calls = {}
+    defaults = {}
+    remaining = 128 << 20
+    for path in sorted(paths):
+        data = inventory.get(path)
+        if (not data or data.get("language") != "python" or not valid_python_constructor_facts(data)
+                or data != accepted.inventory.inventory.get(path)
+                or path not in accepted.admission.paths or not accepted.admission.paths[path].complete):
+            continue
+        try:
+            limit = min(remaining, 4 << 20)
+            with (snapshot.root / path).open("rb") as stream:
+                content = stream.read(limit + 1)
+            remaining -= min(limit, len(content))
+            _require(len(content) <= limit)
+            _require(_sha256_bytes(content) == snapshot.captured_content_hashes.get(path))
+            try:
+                source = content.decode("utf-8")
+            except UnicodeDecodeError:
+                source = content.decode("cp1252")
+            tree = ast.parse(source)
+            module = _Module(path, tree, data, modules)
+            if module.namespace:
+                namespace_calls[path] = module.namespace
+            for name, value in module.defaults.items():
+                if module.counts[name] != 1:
+                    continue
+                if isinstance(value, (ast.Constant, ast.Tuple)):
+                    defaults[path, name] = None
+                elif isinstance(value, ast.Call):
+                    try:
+                        target = module.resolve(value.func)
+                    except _Unknown:
+                        continue
+                    if isinstance(target, tuple):
+                        defaults[path, name] = target
+        except (OSError, ValueError, SyntaxError, RecursionError):
+            continue
+        for node in tree.body:
+            try:
+                if isinstance(node, ast.ClassDef):
+                    declarations[path, node.name] = _declaration(module, node)
+                elif isinstance(node, ast.FunctionDef) and module.local(node) and _plain_function(node):
+                    _record(data["functions"], node)
+                    functions.add((path, node.name))
+                    if not module.namespace and _metadata_visitor(module, node):
+                        metadata.add((path, node.name))
+            except (_Unknown, SyntaxError, RecursionError):
+                continue
+        if data.get("main_block"):
+            try:
+                guards[path, "__main__"] = _guard(module, tree)
+            except (_Unknown, RecursionError):
+                continue
+
+    unsafe = {path for path, helpers in namespace_calls.items() if not metadata.issuperset(helpers)}
+    functions = {owner for owner in functions if owner[0] not in unsafe}
+    resolved = {}
+    active = set()
+
+    def resolve(owner):
+        if owner in resolved:
+            return resolved[owner]
+        _require(owner in declarations and owner[0] not in unsafe and owner not in active and len(active) < 100)
+        active.add(owner)
+        try:
+            declaration = declarations[owner]
+            base = declaration.base
+            parent = resolve(base) if isinstance(base, tuple) else _base(base)
+            _require(not isinstance(base, tuple) or parent.proof.kind != "enum")
+            result = _construct(declaration, parent)
+            for field in result.fields.values():
+                if field.enum:
+                    enum = resolve(field.enum)
+                    _require(enum.proof.kind == "enum" and "__set__" not in enum.members)
+                if field.imported_default:
+                    _require(field.imported_default in defaults and field.imported_default[0] not in unsafe)
+                    target = defaults[field.imported_default]
+                    if target:
+                        _require(not {"__set__", "__delete__"} & resolve(target).members)
+                if field.factory and field.factory not in functions:
+                    resolve(field.factory)
+            resolved[owner] = result
+            return result
+        finally:
+            active.remove(owner)
+
+    for owner in declarations:
+        try:
+            resolve(owner)
+        except _Unknown:
+            continue
+    proofs = {owner: entry.proof for owner, entry in resolved.items()}
+    for owner, guard in guards.items():
+        if owner[0] not in unsafe and all(target in functions or target in proofs for target in guard.delegates):
+            proofs[owner] = guard
+    return proofs

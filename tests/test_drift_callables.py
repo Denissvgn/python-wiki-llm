@@ -1,0 +1,298 @@
+"""Static class and module-guard owners over accepted Python source bytes."""
+
+from textwrap import dedent
+from types import SimpleNamespace
+
+import pytest
+
+from llm_wiki_cli.extractors.python_extractor import _scan_python_files
+from llm_wiki_cli.services.drift_callables import build_callable_owners
+from llm_wiki_cli.services.source_snapshot import build_source_snapshot
+
+
+def _capture(root, text, others=None):
+    for path, source in {"a.py": text, **(others or {})}.items():
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(dedent(source), encoding="utf-8")
+    snapshot = build_source_snapshot(root)
+    inventory = _scan_python_files(str(root), deep=True, include_empty=True)
+    for data in inventory.values():
+        data["language"] = "python"
+    accepted = SimpleNamespace(
+        snapshot=snapshot,
+        inventory=SimpleNamespace(inventory=inventory, source_snapshot=snapshot),
+        admission=SimpleNamespace(paths={p: SimpleNamespace(complete=True) for p in inventory}),
+    )
+    return SimpleNamespace(accepted=accepted), inventory
+
+
+def _owners(root, text, others=None):
+    return build_callable_owners(*_capture(root, text, others))
+
+
+def test_exception_and_explicit_or_inherited_initializer(tmp_path):
+    owners = _owners(tmp_path, """
+        from builtins import ValueError as Bad
+        from lib import Parent as Base
+        class Simple(Bad): pass
+        class Specific(Simple): pass
+        class Custom(Specific):
+            def __init__(self): open("x", "w")
+        class Child(Custom): pass
+        class Other(Base): pass
+        class Plain: pass
+    """, {"lib.py": """
+        class Parent(RuntimeError):
+            def __init__(self): open("y")
+    """})
+    assert owners["a.py", "Simple"].kind == "exception"
+    assert owners["a.py", "Specific"].kind == "exception"
+    for name in ("Custom", "Child"):
+        assert owners["a.py", name].delegates == (("a.py", "Custom.__init__"),)
+    assert owners["a.py", "Other"].delegates == (("lib.py", "Parent.__init__"),)
+    assert owners["a.py", "Plain"].kind == "object"
+
+
+def test_dataclass_input_write_and_delegated_effects(tmp_path):
+    owners = _owners(tmp_path, """
+        import dataclasses as dc
+        from typing import ClassVar
+        def make(): return open("file")
+        @dc.dataclass(frozen=True, slots=True)
+        class Record:
+            item: str
+            entries: list = dc.field(default_factory=list)
+            source: object = dc.field(init=False, default_factory=make)
+            ignored: ClassVar[int] = 3
+            def __post_init__(self): open("also")
+    """)
+    proof = owners["a.py", "Record"]
+    assert proof.kind == "dataclass"
+    assert proof.delegates == (("a.py", "make"), ("a.py", "Record.__post_init__"))
+    assert [row["name"] for row in proof.effects["inputs"]] == ["item", "entries"]
+    assert [row["name"] for row in proof.effects["writes"]] == [
+        "self.item", "self.entries", "self.source",
+    ]
+
+
+def test_dataclass_delegation_follows_static_dispatch(tmp_path):
+    owners = _owners(tmp_path, """
+        from dataclasses import dataclass, field
+        class Factory: pass
+        @dataclass
+        class Parent:
+            items: object = field(default_factory=Factory)
+            def __post_init__(self): open("parent")
+        @dataclass
+        class Child(Parent):
+            count: int = 0
+            def __post_init__(self): open("child")
+        @dataclass
+        class Custom:
+            def __init__(self): open("custom")
+            def __post_init__(self): open("unreachable")
+    """)
+    assert owners["a.py", "Child"].delegates == (("a.py", "Factory"), ("a.py", "Child.__post_init__"))
+    assert owners["a.py", "Custom"].delegates == (("a.py", "Custom.__init__"),)
+
+
+def test_enum_and_guard_record_actual_effects(tmp_path):
+    owners = _owners(tmp_path, """
+        import enum as e
+        class Mode(str, e.Enum):
+            FAST = "fast"
+            SAFE = "safe"
+        def run(): pass
+        if __name__ == "__main__":
+            value = open("here", "w")
+            run()
+    """)
+    mode = owners["a.py", "Mode"]
+    assert mode.kind == "enum" and mode.effects["inputs"][0]["name"] == "value"
+    guard = owners["a.py", "__main__"]
+    assert guard.delegates == (("a.py", "run"),)
+    assert guard.effects["boundary_effects"][0]["line"] == 8
+    assert guard.effects["writes"][0]["name"] == "value"
+
+
+@pytest.mark.parametrize("source", [
+    "ValueError = external\nclass C(ValueError): pass",
+    "class C(ValueError): pass\nC = external",
+    "class C(ValueError): pass\nclass C(Exception): pass",
+    "class C(ValueError): pass\nC.__init__ = external",
+    "class C: pass\nsetattr(C, name, external)",
+    "class C: pass\nclass T(C): pass\nC.__new__ = external",
+    "class C(Exception, mixin): pass",
+    "class C(metaclass=Unknown): pass",
+    "class C:\n def __new__(cls): pass",
+    "class C:\n @unknown\n def __init__(self): pass",
+    "class C:\n if flag:\n  def __init__(self): pass",
+    "class C:\n async def __init__(self): pass",
+    "class C:\n def __init__(self): yield 1",
+    "class C:\n def __init__(self): pass\n def __init__(self): pass",
+    "class C:\n def __getattribute__(self, attr): pass",
+    "class Base:\n def __init_subclass__(cls): pass\nclass C(Base): pass",
+    "@unknown\nclass C(ValueError): pass",
+    "from dataclasses import dataclass\ndataclass = foreign\n@dataclass\nclass C: pass",
+    "from dataclasses import dataclass\n@dataclass(init=flag)\nclass C: pass",
+    "from dataclasses import dataclass, field\n@dataclass\nclass C:\n x: int = field(default_factory=foreign)",
+    "from dataclasses import dataclass, field\n@dataclass\nclass C:\n field = unknown\n x: int = field(default_factory=list)",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n @unknown\n def __post_init__(self): pass",
+    "from enum import Enum\nclass C(Enum):\n X = 1\n @classmethod\n def _missing_(cls, value): pass",
+    "from enum import Enum\nclass C(Enum):\n X = 1\n def __new__(cls): pass",
+    "from module import *\nclass C(ValueError): pass",
+])
+def test_unproven_declarations_and_dispatch_remain_unknown(tmp_path, source):
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+@pytest.mark.parametrize("source", [
+    "if __name__ != '__main__': run()",
+    "__name__ = '__main__'\nif __name__ == '__main__': run()",
+    "if __name__ == '__main__': run()\nif __name__ == '__main__': twice()",
+    "def __main__(): pass\nif __name__ == '__main__': run()",
+    "if flag:\n if __name__ == '__main__': run()",
+    "run = get_target()\nif __name__ == '__main__': run()",
+])
+def test_ambiguous_guard(tmp_path, source):
+    assert ("a.py", "__main__") not in _owners(tmp_path, source)
+
+
+def test_source_shadowing_stdlib_precludes_generated_proof(tmp_path):
+    source = "from dataclasses import dataclass\n@dataclass\nclass C: pass"
+    assert ("a.py", "C") not in _owners(tmp_path, source, {"dataclasses.py": "def dataclass(cls): pass"})
+
+
+def test_class_and_method_line_must_match_accepted_source(tmp_path):
+    source = "class C:\n def __init__(self): pass"
+    endpoint, inventory = _capture(tmp_path, source)
+    cls = inventory["a.py"]["classes"][0]
+    for declaration in (cls, cls["methods"][0]):
+        declaration["line"] += 1
+        assert ("a.py", "C") not in build_callable_owners(endpoint, inventory)
+        declaration["line"] -= 1
+    (tmp_path / "a.py").write_text(source + "\nC.__init__ = unknown", encoding="utf-8")
+    assert ("a.py", "C") not in build_callable_owners(endpoint, inventory)
+
+
+def test_guard_collects_beyond_display_and_keeps_exception_handlers(tmp_path):
+    source = "def run(): pass\nif __name__ == '__main__':\n    try:\n        run()\n    except Exception:\n"
+    source += "".join(f"        open('log{i}', 'w')\n" for i in range(20))
+    proof = _owners(tmp_path, source)["a.py", "__main__"]
+    assert len(proof.effects["boundary_effects"]) == 20
+    assert proof.effects["boundary_effects"][-1]["line"] == 25
+
+
+@pytest.mark.parametrize("source", [
+    "globals()['Exception'] = custom\nclass C(Exception): pass",
+    "class C(Parent): pass\nclass Parent: pass",
+    "from lib import Parent\nParent.__init__ = foreign\nclass C(Parent): pass",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n x: int = Descriptor()",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n x: int = descriptor",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n x: int\nC.x = descriptor",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n if flag:\n  x: int",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n x: int\n @property\n def x(self): pass",
+    "from dataclasses import dataclass, field\n@dataclass\nclass C:\n x: int = field(default_factory=lambda: unknown())",
+    "from enum import Enum\nclass C(Enum):\n X = 1\nC._missing_ = external",
+    "from enum import Enum\nclass C(Enum):\n X = 1\n _missing_ = external",
+])
+def test_dynamic_dispatch_and_namespace_mutations_are_incomplete(tmp_path, source):
+    others = {"lib.py": "class Parent: pass"}
+    assert ("a.py", "C") not in _owners(tmp_path, source, others)
+
+
+def test_guard_filesystem_targets_are_static_and_rebound_targets_stay_unknown(tmp_path):
+    source = """
+        from pathlib import Path
+        import os
+        def run(): pass
+        if __name__ == "__main__":
+            try:
+                run()
+            except Exception:
+                path = Path(os.environ["OUTPUT"]) / "log"
+                path.write_text("here")
+                (Path(os.environ["OUTPUT"]) / "other").write_text("there")
+    """
+    proof = _owners(tmp_path, source)["a.py", "__main__"]
+    assert proof.delegates == (("a.py", "run"),)
+    assert [row["line"] for row in proof.effects["boundary_effects"] if row["kind"] == "filesystem_write"] == [10, 11]
+    assert ("a.py", "__main__") not in _owners(tmp_path, source.replace("Path(os.environ", "foreign(os.environ"))
+
+
+def test_transparent_module_metadata_change_and_dynamic_replacement(tmp_path):
+    source = """
+        from lib import stamp
+        class C(RuntimeError): pass
+        stamp(globals())
+    """
+    stamp = """
+        def stamp(namespace):
+            for member in tuple(namespace.values()):
+                if isinstance(member, type):
+                    member.__module__ = "old_name"
+    """
+    assert ("a.py", "C") in _owners(tmp_path, source, {"lib.py": stamp})
+    for replacement in ('member.__init__ = foreign', 'setattr(member, name, value)', 'namespace.update(values)'):
+        unsafe = stamp.replace('member.__module__ = "old_name"', replacement)
+        assert ("a.py", "C") not in _owners(tmp_path, source, {"lib.py": unsafe})
+
+
+def test_unbound_admission_or_snapshot(tmp_path):
+    endpoint, inventory = _capture(tmp_path, "class C: pass")
+    endpoint.accepted.admission.paths["a.py"].complete = False
+    assert build_callable_owners(endpoint, inventory) == {}
+    endpoint.accepted.admission.paths["a.py"].complete = True
+    endpoint.accepted.inventory.source_snapshot = None
+    assert build_callable_owners(endpoint, inventory) == {}
+
+
+@pytest.mark.parametrize("source", [
+    "class Base:\n def __init__(self): self.hook()\n def hook(self): pass\n"
+    "class C(Base):\n def hook(self): open('effect')",
+    "class Base:\n def __init__(self): self.value = 1\n"
+    "class C(Base):\n @property\n def value(self): return 1",
+    "class Base:\n def __init__(self): pass\nclass C(Base):\n"
+    " def __init__(self): super = unknown\n",
+    "from dataclasses import dataclass\nclass Descriptor:\n def __set__(self, obj, val): pass\n"
+    "d = Descriptor()\n@dataclass\nclass C:\n x: int = d",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n x: int = provider.unknown",
+    "from dataclasses import dataclass\n@dataclass\nclass C:\n"
+    " x: int = 0\n def __post_init__(self): pass\nC.__post_init__ = foreign",
+    "from enum import Enum\nclass C(Enum):\n X = 1\n Y = dynamic()",
+])
+def test_unverified_inherited_or_generated_dispatch(tmp_path, source):
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+def test_imported_guard_target_requires_exact_declaration(tmp_path):
+    source = "from lib import run\nif __name__ == '__main__': run()"
+    owners = _owners(tmp_path, source, {"lib.py": "def run(): pass"})
+    assert owners["a.py", "__main__"].delegates == (("lib.py", "run"),)
+    assert ("a.py", "__main__") not in _owners(tmp_path, source, {"lib.py": "run = get_callable()"})
+
+
+def test_descriptor_in_imported_field_default(tmp_path):
+    source = "from dataclasses import dataclass\nfrom lib import val\n@dataclass\nclass C:\n x: int = val"
+    descriptor = "class D:\n def __set__(self, obj, val): pass\nval = D()"
+    assert ("a.py", "C") not in _owners(tmp_path, source, {"lib.py": descriptor})
+    assert ("a.py", "C") in _owners(tmp_path, source, {"lib.py": "val = 42"})
+
+
+def test_explicit_super_delegates_both_constructor_and_post_init(tmp_path):
+    owners = _owners(tmp_path, """
+        from dataclasses import dataclass
+        class Parent:
+            def __init__(self): open("base")
+        class Child(Parent):
+            def __init__(self): super().__init__()
+        @dataclass
+        class Record:
+            def __post_init__(self): open("post")
+        @dataclass
+        class More(Record):
+            def __post_init__(self): super().__post_init__()
+    """)
+    assert owners["a.py", "Child"].delegates == (("a.py", "Child.__init__"), ("a.py", "Parent"))
+    assert owners["a.py", "More"].delegates == (("a.py", "More.__post_init__"), ("a.py", "Record.__post_init__"))
