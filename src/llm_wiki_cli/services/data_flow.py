@@ -106,7 +106,7 @@ def _initializer_targets(inventory: dict, observations: Mapping | None) -> dict[
                     or data["python_bindings"].get(name) != {"kind": "local", "symbol": name}):
                 continue
             methods = [method for method in cls.get("methods", []) if method["name"] == "__init__"]
-            if len(methods) != 1 or methods[0].get("is_async") or not positive_int_or_none(methods[0].get("line")):
+            if len(methods) != 1 or methods[0].get("is_async") or not _positive_source_line(methods[0].get("line")):
                 continue
             target = f"{name}.__init__"
             captured = lines.get((path, target))
