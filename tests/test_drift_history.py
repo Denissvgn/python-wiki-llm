@@ -387,6 +387,21 @@ def test_package_discovery_checks_every_parent_in_each_git_tree(
 @pytest.mark.parametrize("endpoint,package,initializer,expected", [
     ("base", "pkg", '"""Package documentation about __path__."""\n__all__ = ["sub"]\n', True),
     ("head", "pkg/sub", '__version__ = "1"\n', True),
+    ("base", "pkg", 'names = sorted(["sub", "cli"], key=None)\n', True),
+    ("base", "pkg", 'names = sorted(["sub", "cli"], key=str)\n', False),
+    ("head", "pkg/sub", 'class Names:\n'
+                        '    def _key(self, name): return name.lower()\n'
+                        '    def __init__(self): sorted(["sub", "cli"], key=self._key)\n'
+                        'Names()\n', False),
+    ("base", "pkg", 'class Names:\n'
+                    '    if True:\n'
+                    '        @property\n'
+                    '        def _order(self): return "cli".lower()\n'
+                    '    def __init__(self): order = self._order\n'
+                    'Names()\n', False),
+    ("head", "pkg", 'class Names:\n'
+                    '    def __init__(self): sorted(["sub", "cli"], **{"key": str})\n'
+                    'Names()\n', False),
     ("base", "pkg", '__path__ = [__path__[0] + "/alternatives"]\n', False),
     ("head", "pkg/sub", '__path__.insert(0, __path__[0] + "/alternatives")\n', False),
     ("base", "pkg/sub", 'search = __path__\nsearch[:] = ["elsewhere"]\n', False),

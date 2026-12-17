@@ -357,9 +357,6 @@ class _PackageSearch(ast.NodeVisitor):
         self.in_class = True
         for item in node.body:
             self.visit(item)
-            if isinstance(item, ast.FunctionDef) and (item.name.startswith("__") or item.name in _MEMBERS):
-                for statement in item.body:
-                    self.visit(statement)
         self.in_class = False
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -372,6 +369,11 @@ class _PackageSearch(ast.NodeVisitor):
                      for d in node.decorator_list), "dynamic package decorator")
         for expression in _definition_expressions(node):
             self.visit(expression)
+        # A private read can invoke a property or expose a bound method,
+        # even when the class declares the method inside a conditional.
+        if self.in_class and (node.name.startswith("_") or node.name in _MEMBERS):
+            for statement in node.body:
+                self.visit(statement)
 
     def _call(self, name: str) -> None:
         self.side.check_time()
@@ -386,6 +388,13 @@ class _PackageSearch(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         target = node.func
         if isinstance(target, ast.Name):
+            if target.id == "sorted":
+                # The key is called implicitly. Unpacked keywords can hide it.
+                for keyword in node.keywords:
+                    _require(keyword.arg == "reverse" or (
+                        keyword.arg == "key" and isinstance(keyword.value, ast.Constant)
+                        and keyword.value.value is None
+                    ), "unverified package sort callback")
             if target.id in self.functions:
                 self._call(target.id)
             else:
