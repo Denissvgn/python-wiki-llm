@@ -1191,6 +1191,9 @@ def test_return_proven_class_free_at_opaque_sink(tmp_path):
 
 @pytest.mark.parametrize(("producer", "value"), [
     ("def choices(): yield C", "next(choices())"),
+    ("def choices(): yield C", "next(next(x for x in (x,)) for x in choices())"),
+    ("def choices(): yield (C,)", "next(y for x in choices() for y in x)"),
+    ("def choices(): yield C", "{i: x for i in (0,) for x in choices()}[0]"),
     ("choices = lambda: (yield C)", "next(choices())"),
     ("", "next((lambda: (yield C))())"),
     ("def choices(): yield from (C,)", "next(choices())"),
@@ -1263,3 +1266,30 @@ def test_consumed_producer_ignores_nested_declarations_and_instance_values(tmp_p
             sink(next(choices()))
     """
     assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+def test_comprehension_binding_cannot_leak_into_unrelated_consumer(tmp_path):
+    source = """
+        from model import C
+        from external import sink
+        def values():
+            return [item for item in (C,)]
+        def harmless():
+            item = 42
+            sink(item)
+    """
+    assert ("model.py", "C") in _owners(tmp_path, source, {"model.py": "class C: pass"})
+
+
+def test_inherited_protocol_preserves_yielded_values(tmp_path):
+    source = """
+        from provider import Source
+        from external import sink
+        class Derived(Source): pass
+        sink(next(iter(Derived())))
+    """
+    extras = {
+        "model.py": "class C: pass",
+        "provider.py": "from model import C\nclass Source:\n def __iter__(self): yield C",
+    }
+    assert ("model.py", "C") not in _owners(tmp_path, source, extras)

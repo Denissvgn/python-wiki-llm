@@ -97,6 +97,36 @@ def _arguments(expr):
             yield from _arguments(value)
 
 
+class _ValueScope(set[str]):
+    """Potentially shadowed names, with separate identities for comprehension targets."""
+
+    def __init__(self, tree):
+        super().__init__()
+        self.locals = {}
+        # Outer expressions are visited before inner ones. Nested bindings
+        # replace only their own uses, never the outer iterable expression.
+        for expr in ast.walk(tree):
+            if not isinstance(expr, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                continue
+            bound = {}
+            for generator in expr.generators:
+                self._bind(generator.iter, bound)
+                for target in _unpacked(generator.target):
+                    if isinstance(target, ast.Name):
+                        bound[target.id] = f"<{target.lineno},{target.col_offset}>{target.id}"
+                        self.locals[target] = bound[target.id]
+                for condition in generator.ifs:
+                    self._bind(condition, bound)
+            for value in (expr.key, expr.value) if isinstance(expr, ast.DictComp) else (expr.elt,):
+                self._bind(value, bound)
+
+    def _bind(self, value, bound):
+        if bound:
+            for node in ast.walk(value):
+                if isinstance(node, ast.Name) and node.id in bound:
+                    self.locals[node] = bound[node.id]
+
+
 def _values(expr, module, shadow):
     """Possible class-bearing value paths, including inputs to opaque operations.
 
@@ -116,7 +146,7 @@ def _values(expr, module, shadow):
         yield from _values(expr.value, module, shadow)
         return
     if isinstance(expr, ast.Name):
-        yield (expr.id,)
+        yield (shadow.locals.get(expr, expr.id),)
         return
     if isinstance(expr, ast.Attribute):
         for ref in _values(expr.value, module, shadow):
@@ -423,7 +453,7 @@ def _mutation_paths(tree, module):
     pending = []
     escapes = set()
     member_writes = set()
-    shadow = set()
+    shadow = _ValueScope(tree)
     formals = set()
     calls = []
     receivers = set()
@@ -592,7 +622,7 @@ def _mutation_paths(tree, module):
                 binding, source = node.target, node.iter
             values = set(_values(source, module, shadow))
             for target in _unpacked(binding):
-                key = _reference(target)
+                key = (shadow.locals[target],) if target in shadow.locals else _reference(target)
                 if key:
                     results[key].update(values)
         elif isinstance(node, ast.ClassDef):
@@ -695,10 +725,8 @@ def _exposed_classes(paths, modules, sinks):
             # Only selected protocols add values, never the class itself.
             for member in _PROTOCOLS:
                 method = (*ref, member, _RESULT)
-                if method in facts.results:
+                if method in facts.results or facts.bases.get(root) and member in methods:
                     found.update(read(path, method))
-            for base in facts.bases.get(root, ()):
-                found.update(read(path, (*base, _RESULT)))
         if root in facts.classes and rest == [_RESULT, _RESULT]:
             found.update(read(path, (root, _RESULT, "__call__", _RESULT)))
         if ref[-1] == "*":
