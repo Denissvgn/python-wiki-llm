@@ -4881,7 +4881,7 @@
             "src/llm_wiki_engine/packet_field_policy.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 3642,
+          "step_count": 3641,
           "truncated": true
         }
       },
@@ -5031,7 +5031,7 @@
             "src/llm_wiki_cli/services/change_selection.py",
             "src/llm_wiki_engine/source_metadata.py"
           ],
-          "step_count": 5220,
+          "step_count": 5221,
           "truncated": true
         }
       },
@@ -6097,7 +6097,7 @@
             "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_cli/services/dependency_versions.py"
           ],
-          "step_count": 5179,
+          "step_count": 5180,
           "truncated": true
         }
       },
@@ -13419,7 +13419,7 @@
             "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_cli/services/dependency_versions.py"
           ],
-          "step_count": 4054,
+          "step_count": 4055,
           "truncated": true
         }
       },
@@ -15149,7 +15149,7 @@
             "src/llm_wiki_cli/services/documentation_query_builder.py",
             "src/llm_wiki_engine/knowledge_coverage.py"
           ],
-          "step_count": 2690,
+          "step_count": 2689,
           "truncated": true
         }
       },
@@ -23099,7 +23099,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 4021,
+          "step_count": 4020,
           "truncated": true
         }
       },
@@ -39192,7 +39192,7 @@
             "src/llm_wiki_engine/section_ownership.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 4510,
+          "step_count": 4509,
           "truncated": true
         }
       },
@@ -81630,5 +81630,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:2a0adabfa6b354f45934bd7491d5c8e6406b80f2a92e1ed14a04b1384c9774aa"
+  "source_hash": "sha256:ebb695c966f1618a16807555477663435ab336ee94296ca6c6580332febbd87d"
 }
