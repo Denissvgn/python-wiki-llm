@@ -64,6 +64,7 @@ _DISPATCH = {"__new__", "__getattr__", "__getattribute__", "__setattr__", "__del
 _CONSTRUCTOR_WRITES = (_DISPATCH - {"__class__", "__annotations__"}) | {
     "__init__", "__post_init__", "__call__", "_missing_",
 }
+_SETTERS = {"setattr", "delattr", "__setattr__", "__delattr__"}
 
 
 def _reference(expr):
@@ -148,6 +149,8 @@ class _MutationPaths:
     arguments: dict
     indirect: set
     queries: set
+    mutators: set
+    local_functions: set
 
 
 def _receiver_arguments(expr):
@@ -221,6 +224,58 @@ def _compared_name(module, functions, shadow, callee, index, active=()):
     return checked
 
 
+def _mutator_names(imports, assignments):
+    """Possible setter aliases. A competing binding cannot rule out a write."""
+    names = set(_SETTERS)
+    names.update(name for name, bindings in imports.items()
+                 if any(symbol in names for _, symbol in bindings))
+    dependents = defaultdict(set)
+    for binding, value in assignments:
+        if not isinstance(binding, ast.Name):
+            continue
+        for ref in _arguments(value):
+            dependents[ref[-1]].add(binding.id)
+        if (isinstance(value, ast.Call) and len(value.args) == 2
+                and isinstance(value.args[1], ast.Constant) and value.args[1].value in names):
+            names.add(binding.id)
+    pending = list(names)
+    while pending:
+        new = dependents[pending.pop()] - names
+        names.update(new)
+        pending.extend(new)
+    return names
+
+
+def _receiver_ref(value, module, functions, shadow, queries):
+    ref = _reference(value) or _literal_member(value, module, shadow)
+    if ref or not module or not isinstance(value, ast.Call) or not isinstance(value.func, ast.Name):
+        return ref
+    fn = functions.get(value.func.id)
+    if (fn and fn.name not in shadow and module.local(fn) and _plain_function(fn)
+            and len(fn.body) == 1 and isinstance(fn.body[0], ast.Return)
+            and not (fn.args.args or fn.args.posonlyargs or fn.args.kwonlyargs or fn.args.kwarg or fn.args.vararg)):
+        queries.add(fn.name)
+        return _reference(fn.body[0].value)
+    return ()
+
+
+def _constant_loop_members(tree):
+    """Exclude direct loop uses only when every iteration supplies an inert name."""
+    safe = set()
+    for loop in ast.walk(tree):
+        if (not isinstance(loop, ast.For) or not isinstance(loop.target, ast.Name)
+                or not isinstance(loop.iter, (ast.List, ast.Tuple))
+                or not all(isinstance(v, ast.Constant) and isinstance(v.value, str)
+                           and v.value not in _CONSTRUCTOR_WRITES for v in loop.iter.elts)
+                or loop.target.id in _scope_names(loop.body).bound):
+            continue
+        for stmt in loop.body:
+            if not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
+                                      ast.comprehension)) for n in ast.walk(stmt)):
+                safe.update(n for n in ast.walk(stmt) if isinstance(n, ast.Name) and n.id == loop.target.id)
+    return safe
+
+
 def _mutation_paths(tree, module):
     """Keep possible bindings, including alternatives that cannot prove identity."""
     imports = defaultdict(set)
@@ -288,11 +343,25 @@ def _mutation_paths(tree, module):
     conditional = defaultdict(set)
     functions = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
     queries = set()
+    mutators = _mutator_names(imports, assignments)
+    inert = _constant_loop_members(tree)
+    callback_scope = False
     for node in calls:
         name = _reference(node.func)
         if name:
-            for value in (*node.args, *(kw.value for kw in node.keywords)):
-                arguments[name[-1]].update(_receiver_arguments(value))
+            # Keep argument positions. A member name and replacement value
+            # are not additional mutation receivers.
+            unpacked = False
+            for i, value in enumerate(node.args):
+                unpacked |= isinstance(value, ast.Starred)
+                key = (name[-1], None if unpacked else i)
+                ref = _receiver_ref(value, module, functions, shadow, queries)
+                if ref:
+                    arguments[key].add(ref)
+                else:
+                    arguments[key].update(_receiver_arguments(value))
+            for kw in node.keywords:
+                arguments[name[-1], kw.arg].update(_receiver_arguments(kw.value))
         target = None
         if module:
             try:
@@ -304,19 +373,36 @@ def _mutation_paths(tree, module):
         if target in {"builtins.isinstance", "builtins.issubclass", "builtins.getattr",
                       "builtins.tuple", "builtins.vars", "dataclasses.field"}:
             continue
-        if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and node.args[1].value in _CONSTRUCTOR_WRITES:
+        mutator = (target in {"builtins.setattr", "builtins.delattr"}
+                   or name and name[-1] in mutators)
+        if target == "functools.partial" and len(node.args) > 1:
+            wrapped = _reference(node.args[0])
+            if wrapped and wrapped[-1] in mutators:
+                receivers.add(_receiver_ref(node.args[1], module, functions, shadow, queries))
+        member = node.args[1] if len(node.args) > 1 else None
+        attr = member.value if isinstance(member, ast.Constant) and isinstance(member.value, str) else "*"
+        if attr in _CONSTRUCTOR_WRITES:
             try:
                 queries.update(_compared_name(module, functions, shadow, node.func, 1))
             except _Unknown:
                 # An unknown callable may itself be an alias of setattr/delattr.
-                receivers.add(_reference(node.args[0]))
-        if node.args and (target in {"builtins.setattr", "builtins.delattr"}
-                          or isinstance(node.func, ast.Attribute)
-                          and node.func.attr in {"setattr", "delattr", "__setattr__", "__delattr__"}):
-            ref = _reference(node.args[0])
+                receivers.add(_receiver_ref(node.args[0], module, functions, shadow, queries))
+        if node.args and mutator:
+            ref = _receiver_ref(node.args[0], module, functions, shadow, queries)
+            if attr == "*" and member not in inert:
+                # Dynamic names can target any dispatch slot. A method-local
+                # parameter or loop variable can also carry a selected class
+                # from the surrounding namespace or an incoming argument.
+                if isinstance(node.args[0], ast.Name) and any(
+                        node.args[0].id in _scope_names(method.body).bound
+                        or any(a.arg == node.args[0].id for a in method.args.args)
+                        for cls in tree.body if isinstance(cls, ast.ClassDef)
+                        for method in cls.body if isinstance(method, ast.FunctionDef)
+                        and any(n is node for n in ast.walk(method))):
+                    callback_scope = True
+                else:
+                    receivers.add(ref)
             if ref:
-                member = node.args[1] if len(node.args) > 1 else None
-                attr = member.value if isinstance(member, ast.Constant) and isinstance(member.value, str) else "*"
                 pending.append((*ref, attr))
         # A class given to an unverified callee may be modified through a
         # parameter, regardless of the callee's spelling or import alias.
@@ -340,15 +426,21 @@ def _mutation_paths(tree, module):
     if receivers:
         for fn in tree.body:
             if isinstance(fn, ast.FunctionDef):
-                for arg in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs):
-                    parameters[arg.arg].add(fn.name)
-                for default in (*fn.args.defaults, *fn.args.kw_defaults):
+                positional = [*fn.args.posonlyargs, *fn.args.args]
+                for i, arg in enumerate([*positional, *fn.args.kwonlyargs]):
+                    parameters[arg.arg].add((fn.name, i))
+                defaults = [None] * (len(positional) - len(fn.args.defaults)) + list(fn.args.defaults)
+                for i, default in enumerate([*defaults, *fn.args.kw_defaults]):
                     if default:
-                        arguments[fn.name].update(_receiver_arguments(default))
+                        arguments[fn.name, i].update(_receiver_arguments(default))
     classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+    if callback_scope:
+        escapes.update((name,) for name in classes | imports.keys())
     roots = classes | imports.keys() | aliases.keys()
     return _MutationPaths(imports, aliases, pending, {r for r in escapes if r[0] in roots or "*" in imports},
-                          classes, conditional, receivers, opaque, parameters, arguments, indirect, queries)
+                          classes, conditional, receivers, opaque, parameters, arguments, indirect, queries,
+                          mutators - _SETTERS,
+                          {fn for fn, node in functions.items() if module and module.local(node) and fn not in shadow})
 
 
 def _modified_imports(paths, modules):
@@ -356,6 +448,28 @@ def _modified_imports(paths, modules):
     pending = [(path, ref, "write", frozenset()) for path, facts in paths.items() for ref in facts.writes if ref]
     pending.extend((path, ref, "escape", frozenset()) for path, facts in paths.items() for ref in facts.escapes)
     pending.extend((path, ref, "receiver", frozenset()) for path, facts in paths.items() for ref in facts.receivers)
+    # Track possible re-exports before resolving consumers. These names can
+    # disqualify an owner, never establish one.
+    setters = set().union(*(facts.mutators for facts in paths.values()))
+    if setters:
+        downstream = defaultdict(set)
+        for facts in paths.values():
+            for local, imports in facts.imports.items():
+                for _, symbol in imports:
+                    if symbol:
+                        downstream[symbol].add(local)
+            for local, refs in facts.aliases.items():
+                for ref in refs:
+                    downstream[ref[-1]].add(local)
+        names = list(setters)
+        while names:
+            new = downstream[names.pop()] - setters
+            setters.update(new)
+            names.extend(new)
+        for path, facts in paths.items():
+            for (name, index), args in facts.arguments.items():
+                if index == 0 and name in setters:
+                    pending.extend((path, arg, "receiver", frozenset()) for arg in args)
     seen = set()
     while pending:
         path, ref, mode, via = pending.pop()
@@ -376,14 +490,17 @@ def _modified_imports(paths, modules):
                 _require(not rest)
                 yield path, root
             elif root in facts.parameters:
-                for function in facts.parameters[root]:
+                for function, index in facts.parameters[root]:
                     for caller, other in paths.items():
+                        if caller != path and function in other.local_functions:
+                            continue
                         # A passed-around mutator no longer has a closed set
                         # of direct calls whose arguments can be inspected.
                         _require(function not in other.indirect)
-                        for value in other.arguments.get(function, ()):
-                            _require(value)
-                            pending.append((caller, (*value, *rest), mode, via))
+                        for key in (index, root, None):
+                            for value in other.arguments.get((function, key), ()):
+                                _require(value)
+                                pending.append((caller, (*value, *rest), mode, via))
             else:
                 _require(root in facts.aliases or root in facts.imports or "*" in facts.imports)
         elif mode != "escape":
@@ -683,11 +800,45 @@ def _ordinary_member(module, name, member, annotation, modified):
     _require(_ordinary_alias(module, assignment.value))
 
 
-def _field_control(module, annotation, shadow, providers, modified, quoted):
+def _union_dispatch(target, providers, modified):
+    """Prove type.__or__ and type.__ror__ without invoking a selected metaclass."""
+    seen = set()
+    pending = [target]
+    while pending:
+        owner = pending.pop()
+        if isinstance(owner, str):
+            _require(owner in _FACTORIES | _EXCEPTIONS | {"builtins.type", "builtins.complex"})
+            continue
+        path, symbol = owner
+        _require(path in providers and owner not in modified and (path, "*") not in modified
+                 and owner not in seen and len(seen) < 64)
+        seen.add(owner)
+        provider = providers[path]
+        if symbol in provider.imports:
+            _require(provider.counts[symbol] == 1)
+            pending.append(provider.import_target(symbol))
+            continue
+        cls = provider.classes.get(symbol)
+        _require(cls and provider.local(cls) and not cls.keywords and not getattr(cls, "type_params", None))
+        # A decorator may substitute an unrelated object. Permit only the
+        # standard dataclass transform on an otherwise ordinary type.
+        if cls.decorator_list:
+            _require(len(cls.decorator_list) == 1)
+            decorator = cls.decorator_list[0]
+            head = decorator.func if isinstance(decorator, ast.Call) else decorator
+            _require(provider.resolve(head) == "dataclasses.dataclass")
+        for base in cls.bases:
+            pending.append(provider.resolve(base))
+
+
+def _field_control(module, annotation, shadow, providers, modified, quoted, *, operand=False):
     """Only proven type names, subscriptions and ordinary unions can be fields."""
     if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        # String annotations are classified by spelling. Runtime annotations
+        # instead execute the operator, including reflected dispatch.
+        evaluated = not (module.postponed or quoted)
         for side in (annotation.left, annotation.right):
-            control = _field_control(module, side, shadow, providers, modified, quoted)
+            control = _field_control(module, side, shadow, providers, modified, quoted, operand=evaluated)
             _require(control not in {"typing.ClassVar", "dataclasses.InitVar", "dataclasses.KW_ONLY"})
         return None
     if isinstance(annotation, ast.Constant) and annotation.value is None:
@@ -714,10 +865,14 @@ def _field_control(module, annotation, shadow, providers, modified, quoted):
         elif module.counts[name]:
             _require(module.counts[name] == 1 and (name in module.type_only
                      or module.bindings.get(name) == {"kind": "local", "symbol": name}))
+            if operand:
+                _union_dispatch(module.resolve(head, shadow), providers, modified)
+        elif operand:
+            _union_dispatch(module.resolve(head, shadow), providers, modified)
         return None
     source = binding["module"]
     if source not in _STANDARD and not module.modules.candidates(source, module.path):
-        _require(source.split(".")[0] in python_stdlib_module_names())
+        _require(not operand and source.split(".")[0] in python_stdlib_module_names())
         return None
     target = module.resolve(head, shadow)
     seen = set()
@@ -733,12 +888,16 @@ def _field_control(module, annotation, shadow, providers, modified, quoted):
             return None
         if provider.bindings.get(symbol) == {"kind": "local", "symbol": symbol}:
             _require(not subscribed)
+            if operand:
+                _union_dispatch(target, providers, modified)
             return None
         target = provider.import_target(symbol)
     if seen and isinstance(head, ast.Attribute) and (module.postponed or quoted):
         # Dataclasses inspect string annotations through the named module.
         # A facade is not the standard module even if it exports the same object.
         _require(target not in {"typing.ClassVar", "dataclasses.InitVar", "dataclasses.KW_ONLY"})
+    if operand:
+        _require(target.startswith(("typing.", "collections.abc.")) or target in _FACTORIES | _EXCEPTIONS)
     return target
 
 

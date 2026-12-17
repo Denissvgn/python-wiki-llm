@@ -933,3 +933,80 @@ def test_identifiable_dispatch_receiver_preserves_unrelated_class(tmp_path, look
     owners = _owners(tmp_path, source, {"model.py": "class C: pass\nclass Other: pass"})
     assert ("model.py", "C") not in owners
     assert owners["model.py", "Other"].kind == "object"
+
+
+@pytest.mark.parametrize("operation", [
+    "setattr(choose(), member, replacement)",
+    "type.__setattr__(choose(), member, replacement)",
+    "from builtins import setattr as apply\napply(choose(), member, replacement)",
+    "import builtins as b\napply = b.setattr\napply(choose(), member, replacement)",
+    "import builtins\nbuiltins.setattr(getattr(model, 'C'), member, replacement)",
+    "def patch(target, name, repl): setattr(target, name, repl)\npatch(choose(), member, replacement)",
+    "from helpers import patch\npatch(choose(), member, replacement)",
+    "delattr(choose(), member)",
+    "type.__delattr__(choose(), member)",
+])
+@pytest.mark.parametrize("member", ["'__init__'", "'__' + 'init__'", "get_name()"])
+def test_mutator_requires_dispatch_receiver_with_computed_member(tmp_path, operation, member):
+    source = "import model\nfrom model import C\ndef choose(): return C\ndef replacement(self): print(1)\n"
+    source += "def get_name(): return '__init__'\nmember = " + member + "\n" + operation
+    extras = {
+        "model.py": "class C:\n def __init__(self): pass",
+        "helpers.py": "def patch(target, name, repl): setattr(target, name, repl)",
+    }
+    assert ("model.py", "C") not in _owners(tmp_path, source, extras)
+
+
+@pytest.mark.parametrize("source", [
+    "class Marker(metaclass=Meta): pass",
+    "class Parent(metaclass=Meta): pass\nclass Marker(Parent): pass",
+    "class Parent(metaclass=Meta): pass\nclass Other: pass\nclass Marker(Other, Parent): pass",
+    "class Replacement(metaclass=Meta): pass\ndef replace(cls): return Replacement\n@replace\nclass Marker: pass",
+])
+@pytest.mark.parametrize("imported", [False, True])
+@pytest.mark.parametrize(("op", "expr"), [("__or__", "Marker | int"), ("__ror__", "int | Marker")])
+def test_union_needs_known_type_dispatch_on_both_sides(tmp_path, source, imported, op, expr):
+    declaration = f"from typing import ClassVar as CV\nclass Meta(type):\n def {op}(cls, other): return CV[int]\n"
+    declaration += source
+    extras = {"marker.py": declaration, "facade.py": "from marker import Marker as Public"} if imported else {}
+    prefix = "from facade import Public as Marker" if imported else declaration
+    text = "from dataclasses import dataclass\n" + prefix + "\n@dataclass\nclass C:\n x: " + expr + " = 0"
+    assert ("a.py", "C") not in _owners(tmp_path, text, extras)
+
+
+def test_imported_plain_union_provider_and_read_only_member_query(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        import model
+        from model import Marker as Other
+        MEMBER = '__init__'
+        def inspect(): return getattr(model.Marker, MEMBER)
+        @dataclass
+        class C:
+            x: list[str] | Other | None
+    """
+    extras = {"model.py": "class Base: pass\nclass Marker(Base): pass"}
+    owners = _owners(tmp_path, source, extras)
+    assert ("model.py", "Marker") in owners
+    assert [row["name"] for row in owners["a.py", "C"].effects["writes"]] == ["self.x"]
+
+
+@pytest.mark.parametrize("operation", [
+    "def patch(target, name, repl): setattr(target, name, repl)\npatch(C, member, replacement)",
+    "def patch(name, target): setattr(target, name, replacement)\npatch(member, target=C)",
+    "from helpers import patch\npatch(C, member, replacement)",
+    "from facade import apply\napply(choose(), member, replacement)",
+    "import facade\nfacade.apply(choose(), member, replacement)",
+    "from functools import partial\nassign = partial(setattr, choose())\nassign(member, replacement)",
+])
+def test_dynamic_setter_confined_to_identified_class(tmp_path, operation):
+    source = "from model import C\ndef choose(): return C\ndef replacement(self): print(1)\n"
+    source += "member = '__init__'\n" + operation
+    extras = {
+        "model.py": "class C: pass\nclass Other: pass",
+        "helpers.py": "def patch(target, name, repl): setattr(target, name, repl)",
+        "facade.py": "from builtins import setattr as apply",
+    }
+    owners = _owners(tmp_path, source, extras)
+    assert ("model.py", "C") not in owners
+    assert owners["model.py", "Other"].kind == "object"
