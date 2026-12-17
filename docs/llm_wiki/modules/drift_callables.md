@@ -85,12 +85,12 @@ flowchart LR
 |-------|------|-------|-------------|
 | [CallableProof](../entities/CallableProof.md) | 29 | — | — |
 | [_Unknown](../entities/Unknown.md) | 36 | `ValueError` | No static proof for this declaration. |
-| [_ValueScope](../entities/ValueScope.md) | 103 | `set[str]` | Potentially shadowed names, with separate identities for comprehension targets. |
-| [_MutationPaths](../entities/MutationPaths.md) | 480 | — | — |
-| [_CallableModule](../entities/CallableModule.md) | 1174 | — | Resolve direct bindings only, using the original declaration and captured facts. |
-| [_Field](../entities/Field.md) | 1371 | — | — |
-| [_Declaration](../entities/Declaration.md) | 1606 | — | — |
-| [_Construction](../entities/Construction.md) | 1802 | — | — |
+| [_ValueScope](../entities/ValueScope.md) | 137 | `set[str]` | Potentially shadowed names, with separate identities for comprehension targets. |
+| [_MutationPaths](../entities/MutationPaths.md) | 523 | — | — |
+| [_CallableModule](../entities/CallableModule.md) | 1221 | — | Resolve direct bindings only, using the original declaration and captured facts. |
+| [_Field](../entities/Field.md) | 1418 | — | — |
+| [_Declaration](../entities/Declaration.md) | 1653 | — | — |
+| [_Construction](../entities/Construction.md) | 1849 | — | — |
 
 ## Functions
 
@@ -101,6 +101,8 @@ flowchart LR
 | `_plain_function` | `(node)` | — | — |
 | `_reference` | `(expr)` | — | — |
 | `_arguments` | `(expr)` | — | Ordinary names used to track potentially aliased call targets. |
+| `_parameter_slots` | `(args)` | — | Yield each formal once, its accepted call slots and its possible default. |
+| `_candidate_slots` | `(bindings, fn, slot)` | — | An unpacked positional argument can fill any remaining positional slot. |
 | `_lambda_name` | `(node)` | — | — |
 | `_values` | `(expr, module, shadow)` | — | Possible class-bearing value paths, including inputs to opaque operations. |
 | `_produced_values` | `(fn, module, shadow)` | — | Include every value a caller could obtain by calling, iterating or awaiting. |

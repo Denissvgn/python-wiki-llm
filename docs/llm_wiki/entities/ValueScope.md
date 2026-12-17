@@ -1,6 +1,6 @@
 # _ValueScope
 
-**Location:** `src/llm_wiki_cli/services/drift_callables.py:103`
+**Location:** `src/llm_wiki_cli/services/drift_callables.py:137`
 **Kind:** Class
 **Bases:** `set[str]`
 **Module:** [drift_callables](../modules/drift_callables.md)
