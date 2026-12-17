@@ -468,3 +468,187 @@ def test_replaced_imported_factory_does_not_authorize_dataclass(tmp_path):
     assert ("a.py", "Factory") not in owners
     assert ("a.py", "C") not in owners
     assert ("a.py", "Other") in owners
+
+
+@pytest.mark.parametrize("export", [
+    "from model import C as Target",
+    "from model import C\nTarget = C",
+    "import model\nTarget = model.C",
+    "if unknown:\n from model import C as Target\nelse:\n from other import C as Target",
+    "from model import *\nTarget = C",
+])
+def test_mutation_through_selected_reexports_invalidates_original_and_child(tmp_path, export):
+    source = """
+        from model import C
+        import public
+        def replacement(self): print("replacement")
+        Alias = public.Target
+        Alias.__init__ = replacement
+        def run(): return C()
+    """
+    extras = {
+        "model.py": "class C: pass\nclass Child(C): pass\nclass Unrelated: pass",
+        "public.py": "from facade import Target",
+        "facade.py": export,
+        "other.py": "class C: pass",
+    }
+    owners = _owners(tmp_path, source, extras)
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Child") not in owners
+    assert ("model.py", "Unrelated") in owners
+    if "other" in export:
+        assert ("other.py", "C") not in owners
+
+
+def test_reexported_field_controls_have_standard_semantics(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        from facade import CV, IV, KW
+        @dataclass
+        class Record:
+            ignored: CV[int] = 9
+            value: IV[int]
+            _: KW
+            item: int
+    """
+    extras = {
+        "facade.py": "from kinds import CV, IV, KW",
+        "kinds.py": "from typing import ClassVar as CV\nfrom dataclasses import InitVar as IV, KW_ONLY as KW",
+    }
+    proof = _owners(tmp_path, source, extras)["a.py", "Record"]
+    assert [(row["name"], row["parameter_kind"]) for row in proof.effects["inputs"]] == [
+        ("value", "positional_or_keyword"), ("item", "keyword_only"),
+    ]
+    assert [row["name"] for row in proof.effects["writes"]] == ["self.item"]
+
+
+@pytest.mark.parametrize("export", [
+    "from kinds import CV",
+    "from typing import ClassVar as CV\nCV = choose()",
+    "from typing import ClassVar\nCV = ClassVar[int]",
+    "if flag:\n from typing import ClassVar as CV\nelse:\n CV = list",
+    "from typing import ClassVar as CV\nexec(code)",
+])
+def test_uncertain_selected_field_control_cannot_authorize_instance_effects(tmp_path, export):
+    source = """
+        from dataclasses import dataclass
+        from kinds import CV
+        @dataclass
+        class Record:
+            value: CV = 9
+    """
+    assert ("a.py", "Record") not in _owners(tmp_path, source, {"kinds.py": export})
+
+
+@pytest.mark.parametrize("slotted", [False, True])
+def test_imported_constant_preserves_slot_write_and_absent_default(tmp_path, slotted):
+    source = f"""
+        from dataclasses import dataclass, field
+        from constants import DEFAULT
+        @dataclass(slots={slotted})
+        class Record:
+            x: int = field(init=False, default=DEFAULT)
+            y: int = field(init=False)
+    """
+    extras = {"constants.py": "DEFAULT = 13"}
+    proof = _owners(tmp_path, source, extras)["a.py", "Record"]
+    inline = _owners(tmp_path, source.replace("default=DEFAULT", "default=13"), extras)["a.py", "Record"]
+    assert proof == inline
+    assert [row["name"] for row in proof.effects.get("writes", [])] == (["self.x"] if slotted else [])
+
+
+@pytest.mark.parametrize("base_slots", [True, False])
+def test_inherited_default_uses_generating_class_slots(tmp_path, base_slots):
+    source = f"""
+        from dataclasses import dataclass, field
+        @dataclass(slots={base_slots})
+        class Parent:
+            x: int = field(init=False, default=13)
+        @dataclass(slots={not base_slots})
+        class Child(Parent): pass
+    """
+    owners = _owners(tmp_path, source)
+    for name, slotted in (("Parent", base_slots), ("Child", not base_slots)):
+        writes = owners["a.py", name].effects.get("writes", [])
+        assert [row["name"] for row in writes] == (["self.x"] if slotted else [])
+
+
+def test_reexport_over_module_alias_does_not_hide_mutation(tmp_path):
+    extras = {
+        "model.py": "class C: pass\nclass Unrelated: pass",
+        "public.py": "import model as Target\nTarget = Target.C",
+    }
+    owners = _owners(tmp_path, "from public import Target\nTarget.__init__ = replacement", extras)
+    assert ("model.py", "C") not in owners
+    assert ("model.py", "Unrelated") in owners
+
+
+def test_conditional_field_control_import_remains_unproven(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        if maybe:
+            from typing import ClassVar as CV
+        else:
+            CV = list
+        @dataclass
+        class Record:
+            item: CV[int] = 3
+    """
+    assert ("a.py", "Record") not in _owners(tmp_path, source)
+
+
+def test_postponed_qualified_annotation_via_facade_is_not_a_proven_classvar(tmp_path):
+    source = """
+        from __future__ import annotations
+        from dataclasses import dataclass
+        import kinds
+        @dataclass
+        class Record:
+            item: kinds.CV[int] = 3
+    """
+    extras = {"kinds.py": "from typing import ClassVar as CV"}
+    assert ("a.py", "Record") not in _owners(tmp_path, source, extras)
+
+
+def test_postponed_field_type_available_only_to_type_checker(tmp_path):
+    source = """
+        from __future__ import annotations
+        from dataclasses import dataclass
+        from typing import TYPE_CHECKING
+        if TYPE_CHECKING:
+            from kinds import Value
+        @dataclass
+        class Record:
+            item: Value
+    """
+    extras = {"kinds.py": "class Value: pass"}
+    proof = _owners(tmp_path, source, extras)["a.py", "Record"]
+    assert [row["name"] for row in proof.effects["writes"]] == ["self.item"]
+    extras["typing.py"] = "TYPE_CHECKING = True"
+    assert ("a.py", "Record") not in _owners(tmp_path, source, extras)
+
+
+def test_unavailable_annotation_provider_cannot_prove_field_control(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        from unavailable import CV
+        @dataclass
+        class Record:
+            item: CV[int] = 3
+    """
+    assert ("a.py", "Record") not in _owners(tmp_path, source)
+
+
+@pytest.mark.parametrize("gap", ["missing", "changed", "oversize", "no_record"])
+def test_unchecked_consumer_cannot_hide_cross_module_replacement(tmp_path, gap):
+    consumer = "from a import C\nC.__init__ = replacement"
+    if gap == "oversize":
+        consumer += "\n#" + " " * (4 << 20)
+    endpoint, inventory = _capture(tmp_path, "class C: pass", {"consumer.py": consumer})
+    if gap == "missing":
+        (tmp_path / "consumer.py").unlink()
+    if gap == "changed":
+        (tmp_path / "consumer.py").write_text("pass", encoding="utf-8")
+    if gap == "no_record":
+        inventory.pop("consumer.py")
+    assert ("a.py", "C") not in build_callable_owners(endpoint, inventory)

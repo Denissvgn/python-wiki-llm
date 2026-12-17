@@ -19,6 +19,7 @@ from ..extractors.python_extractor import (
 )
 from .drift_snapshots import DriftEndpoint
 from .python_imports import PythonModuleIndex
+from .python_stdlib import python_stdlib_module_names
 from .source_snapshot import _sha256_bytes
 
 Owner = tuple[str, str]
@@ -83,8 +84,8 @@ def _aliases(tree):
     return aliases
 
 
-def _modified_imports(tree, path, modules):
-    """Disqualify the defining declaration even when the write is in a consumer."""
+def _mutation_paths(tree):
+    """Keep possible bindings, including alternatives that cannot prove identity."""
     imports = defaultdict(set)
     pending = []
     for node in ast.walk(tree):
@@ -101,26 +102,35 @@ def _modified_imports(tree, path, modules):
                 member = node.args[1] if len(node.args) > 1 else None
                 attr = member.value if isinstance(member, ast.Constant) and isinstance(member.value, str) else "*"
                 pending.append((*ref, attr))
-    if not pending or not imports:
-        return
-    aliases = _aliases(tree)
+    return imports, _aliases(tree), pending
+
+
+def _modified_imports(paths, modules):
+    """Follow writes across modules, including chained re-exports and aliases."""
+    pending = [(path, ref, False, frozenset()) for path, (_, _, refs) in paths.items() for ref in refs if ref]
     seen = set()
-    pending = [(ref, frozenset()) for ref in pending]
     while pending:
-        ref, via = pending.pop()
-        if not ref or ref in seen:
+        path, ref, exported, via = pending.pop()
+        if (path, ref, exported) in seen:
             continue
-        _require(len(ref) <= 64 and len(seen) < 100_000)
-        seen.add(ref)
+        _require(len(ref) <= 64 and len(via) <= 64 and len(seen) < 100_000)
+        seen.add((path, ref, exported))
         root, *rest = ref
-        if root not in via:
+        if exported:
+            yield path, root
+        if path not in paths:
+            continue
+        imports, aliases, _ = paths[path]
+        # Stop expanding assignment cycles, but still inspect the original
+        # import in a binding such as "import model as T; T = T.C".
+        if (path, root) not in via:
             for alias in aliases.get(root, ()):
-                pending.append(((*alias, *rest), via | {root}))
-        for module, symbol in imports.get(root, ()):
-            parts = [symbol, *rest] if symbol else rest
-            for part in parts:
+                pending.append((path, (*alias, *rest), exported, via | {(path, root)}))
+        for module, symbol in (*imports.get(root, ()), *imports.get("*", ())):
+            parts = ref if symbol == "*" else (symbol, *rest) if symbol else tuple(rest)
+            for index, part in enumerate(parts):
                 for provider in modules.candidates(module, path):
-                    yield provider, part
+                    pending.append((provider, parts[index:], True, via))
                 module += ("" if module.endswith(".") else ".") + part
 
 
@@ -138,6 +148,8 @@ class _CallableModule:
         self.modified = set()
         self.defaults = {}
         self.namespace = []
+        self.postponed = any(isinstance(s, ast.ImportFrom) and s.module == "__future__"
+                             and any(alias.name == "annotations" for alias in s.names) for s in tree.body)
         for statement in tree.body:
             bound = _scope_names([statement]).bound
             self.counts.update(bound)
@@ -165,6 +177,15 @@ class _CallableModule:
                     self.modified.add((node.args[0].id, "*"))
         if exposures:
             self._namespace_calls(tree, exposures)
+        self.type_only = set()
+        if self.postponed:
+            for statement in tree.body:
+                if isinstance(statement, ast.If) and not statement.orelse:
+                    try:
+                        if self.resolve(statement.test) == "typing.TYPE_CHECKING":
+                            self.type_only.update(_scope_names(statement.body).bound)
+                    except _Unknown:
+                        continue
 
     def _namespace_calls(self, tree, exposures):
         """Only direct calls to a verified metadata-only visitor may see globals()."""
@@ -216,6 +237,10 @@ class _CallableModule:
         binding = self.bindings.get(name)
         if binding == {"kind": "local", "symbol": name} and not member:
             return self.path, name
+        return self.import_target(name, member)
+
+    def import_target(self, name, member="") -> str | Owner:
+        binding = self.bindings.get(name)
         _require(binding and binding == self.imports.get(name))
         _require(not any(root == name and (not member or attr in {member, "*"})
                          for root, attr in self.modified))
@@ -309,7 +334,9 @@ class _Field:
     name: str
     line: int
     init: bool
-    write: bool
+    instance: bool
+    has_default: bool
+    has_factory: bool
     keyword: bool
     factory: Owner | None
     enum: Owner | None
@@ -353,10 +380,49 @@ def _ordinary_alias(module, expr):
             and (target.startswith(("typing.", "collections.abc.")) or target in _FACTORIES))
 
 
-def _fields(module, node, options, shadow):
+def _field_control(module, head, shadow, providers, modified, quoted):
+    """Distinguish field-control annotations from ordinary selected types."""
+    root = _reference(head)
+    if not root:
+        raise _Unknown()
+    name = root[0]
+    binding = module.imports.get(name)
+    if not binding:
+        if name in module.defaults:
+            _require(module.counts[name] == 1 and _ordinary_alias(module, module.defaults[name]))
+        elif module.counts[name]:
+            _require(module.counts[name] == 1 and (name in module.type_only
+                     or module.bindings.get(name) == {"kind": "local", "symbol": name}))
+        return None
+    source = binding["module"]
+    if source not in _STANDARD and not module.modules.candidates(source, module.path):
+        _require(source.split(".")[0] in python_stdlib_module_names())
+        return None
+    target = module.resolve(head, shadow)
+    seen = set()
+    while isinstance(target, tuple):
+        path, symbol = target
+        _require(path in providers and target not in seen and len(seen) < 64
+                 and target not in modified and (path, "*") not in modified)
+        seen.add(target)
+        provider = providers[path]
+        _require(provider.counts[symbol] == 1)
+        if symbol in provider.defaults:
+            _require(_ordinary_alias(provider, provider.defaults[symbol]))
+            return None
+        if provider.bindings.get(symbol) == {"kind": "local", "symbol": symbol}:
+            return None
+        target = provider.import_target(symbol)
+    if seen and isinstance(head, ast.Attribute) and (module.postponed or quoted):
+        # Dataclasses inspect string annotations through the named module.
+        # A facade is not the standard module even if it exports the same object.
+        _require(target not in {"typing.ClassVar", "dataclasses.InitVar", "dataclasses.KW_ONLY"})
+    return target
+
+
+def _fields(module, node, options, shadow, providers, modified):
     fields = {}
     keyword = _flag(options, "kw_only", False)
-    slots = _flag(options, "slots", False)
     for stmt in node.body:
         if not isinstance(stmt, ast.AnnAssign):
             _require(isinstance(stmt, (ast.Expr, ast.Assign, ast.Pass, ast.FunctionDef, ast.AsyncFunctionDef)))
@@ -366,7 +432,9 @@ def _fields(module, node, options, shadow):
         name = stmt.target.id
         _require(name not in fields and not name.startswith("__"))
         annotation = stmt.annotation
+        quoted = False
         if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+            quoted = True
             annotation = ast.parse(annotation.value, mode="eval").body
             ast.increment_lineno(annotation, stmt.lineno - 1)
         head = annotation.value if isinstance(annotation, ast.Subscript) else annotation
@@ -374,13 +442,7 @@ def _fields(module, node, options, shadow):
         special = None
         if isinstance(head, (ast.Name, ast.Attribute)):
             root = head.id if isinstance(head, ast.Name) else getattr(head.value, "id", None)
-            binding = module.imports.get(root, {})
-            if binding.get("module") in {"typing", "dataclasses"}:
-                special = module.resolve(head, shadow)
-            # Aliases assigned in the module or class can hide ClassVar,
-            # InitVar or KW_ONLY. They cannot establish a generated input.
-            if root in module.defaults:
-                _require(_ordinary_alias(module, module.defaults[root]))
+            special = _field_control(module, head, shadow, providers, modified, quoted)
             _require(root not in shadow or not any(
                 isinstance(s, ast.Assign) and root in _scope_names([s]).bound for s in node.body))
         if special == "typing.ClassVar":
@@ -399,6 +461,7 @@ def _fields(module, node, options, shadow):
             else:
                 _require(target in _FACTORIES)
         # Descriptor defaults may intercept the generated assignment.
+        has_default = default is not None
         enum = imported_default = None
         if isinstance(default, ast.Name):
             _require(default.id not in shadow and module.counts[default.id] == 1
@@ -422,12 +485,10 @@ def _fields(module, node, options, shadow):
         init = _flag(opts, "init", True)
         factory = None
         if "default_factory" in opts:
-            _require(default is None and special != "dataclasses.InitVar")
+            _require(not has_default and special != "dataclasses.InitVar")
             factory = _factory(module, opts["default_factory"], shadow)
-        write = special != "dataclasses.InitVar" and (
-            init or "default_factory" in opts or (slots and default is not None)
-        )
-        fields[name] = _Field(name, stmt.lineno, init, write, _flag(opts, "kw_only", keyword),
+        fields[name] = _Field(name, stmt.lineno, init, special != "dataclasses.InitVar",
+                              has_default, "default_factory" in opts, _flag(opts, "kw_only", keyword),
                               factory, enum, imported_default)
     return fields
 
@@ -440,6 +501,7 @@ class _Declaration:
     post: Owner | None
     fields: dict[str, _Field] | None
     generated: bool
+    slots: bool
     members: set[str]
     super_calls: set[str]
     receiver_members: set[str]
@@ -485,7 +547,7 @@ def _receiver_dispatch(node, roots):
     return members
 
 
-def _declaration(module, node):
+def _declaration(module, node, providers, modified):
     _require(module.local(node) and not node.keywords and not getattr(node, "type_params", None))
     record = _record(module.data["classes"], node)
     dispatch = record["python_constructor_dispatch"]
@@ -538,6 +600,7 @@ def _declaration(module, node):
         base = bases[0] if bases else "builtins.object"
     fields = None
     generated = False
+    slots = False
     if node.decorator_list:
         _require(len(node.decorator_list) == 1)
         decorator = node.decorator_list[0]
@@ -548,13 +611,14 @@ def _declaration(module, node):
         for key in options:
             _flag(options, key, False)
         generated = _flag(options, "init", True) and "__init__" not in methods
-        fields = _fields(module, node, options, members)
+        slots = _flag(options, "slots", False)
+        fields = _fields(module, node, options, members, providers, modified)
         counts = Counter(name for stmt in node.body for name in _scope_names([stmt]).bound)
         _require(all(counts[name] == 1 for name in fields))
         _require(not any(root == node.name and (attr == "*" or attr in fields)
                          for root, attr in module.modified))
     return _Declaration(node.lineno, base, methods.get("__init__"), methods.get("__post_init__"),
-                        fields, generated, members, super_calls, _receiver_dispatch(node, methods))
+                        fields, generated, slots, members, super_calls, _receiver_dispatch(node, methods))
 
 
 def _guard_path(module, guard, node, call):
@@ -666,7 +730,7 @@ def _construct(declaration, parent):
                 effects["inputs"].append({"name": field.name, "kind": "param",
                                           "parameter_kind": "keyword_only" if field.keyword
                                           else "positional_or_keyword"})
-            if field.write:
+            if field.instance and (field.init or field.has_factory or (declaration.slots and field.has_default)):
                 effects["writes"].append({"name": f"self.{field.name}", "kind": "attribute", "line": field.line})
             if field.factory:
                 delegates.append(field.factory)
@@ -702,21 +766,19 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
     if accepted.inventory.source_snapshot is not snapshot:
         return {}
     paths = snapshot.language_paths("python")
-    modules = PythonModuleIndex.build({path: inventory.get(path, {}) for path in paths})
-    declarations = {}
+    modules = PythonModuleIndex.build({path: accepted.inventory.inventory.get(path, {}) for path in paths})
+    providers = {}
+    classes = []
     functions = set()
     guards = {}
     metadata = set()
-    modified = set()
+    mutations = {}
     namespace_calls = {}
     defaults = {}
     remaining = 128 << 20
     for path in sorted(paths):
-        data = inventory.get(path)
-        if (not data or data.get("language") != "python" or not valid_python_constructor_facts(data)
-                or data != accepted.inventory.inventory.get(path)
-                or path not in accepted.admission.paths or not accepted.admission.paths[path].complete):
-            continue
+        # A selected file with no declaration record can still change another
+        # module's class. Require complete, source-bound mutation coverage.
         try:
             limit = min(remaining, 4 << 20)
             with (snapshot.root / path).open("rb") as stream:
@@ -729,11 +791,17 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
             except UnicodeDecodeError:
                 source = content.decode("cp1252")
             tree = ast.parse(source)
-            try:
-                modified.update(_modified_imports(tree, path, modules))
-            except _Unknown:
-                return {}
+            mutations[path] = _mutation_paths(tree)
+        except (OSError, ValueError, SyntaxError, RecursionError):
+            return {}
+        data = inventory.get(path)
+        if (not data or data.get("language") != "python" or not valid_python_constructor_facts(data)
+                or data != accepted.inventory.inventory.get(path)
+                or path not in accepted.admission.paths or not accepted.admission.paths[path].complete):
+            continue
+        try:
             module = _CallableModule(path, tree, data, modules)
+            providers[path] = module
             if module.namespace:
                 namespace_calls[path] = module.namespace
             for name, value in module.defaults.items():
@@ -753,7 +821,7 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
         for node in tree.body:
             try:
                 if isinstance(node, ast.ClassDef):
-                    declarations[path, node.name] = _declaration(module, node)
+                    classes.append((module, node))
                 elif isinstance(node, ast.FunctionDef) and module.local(node) and _plain_function(node):
                     _record(data["functions"], node)
                     functions.add((path, node.name))
@@ -767,8 +835,20 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
             except (_Unknown, RecursionError):
                 continue
 
+    try:
+        modified = set(_modified_imports(mutations, modules))
+    except _Unknown:
+        return {}
     metadata.difference_update(modified)
     unsafe = {path for path, helpers in namespace_calls.items() if not metadata.issuperset(helpers)}
+    for path in unsafe:
+        del providers[path]
+    declarations = {}
+    for module, node in classes:
+        try:
+            declarations[module.path, node.name] = _declaration(module, node, providers, modified)
+        except (_Unknown, SyntaxError, RecursionError):
+            continue
     functions = {owner for owner in functions if owner[0] not in unsafe and owner not in modified}
     resolved = {}
     active = set()
