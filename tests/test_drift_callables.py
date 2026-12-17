@@ -1,12 +1,15 @@
 """Static class and module-guard owners over accepted Python source bytes."""
 
+from dataclasses import replace
 from textwrap import dedent
-from types import SimpleNamespace
 
 import pytest
 
 from llm_wiki_cli.extractors.python_extractor import _scan_python_files
+from llm_wiki_cli.services.drift_admission import Admission, PathOutcome
 from llm_wiki_cli.services.drift_callables import build_callable_owners
+from llm_wiki_cli.services.drift_snapshots import DriftEndpoint, DriftSource
+from llm_wiki_cli.services.extraction_service import InventoryResult
 from llm_wiki_cli.services.source_snapshot import build_source_snapshot
 
 
@@ -19,12 +22,10 @@ def _capture(root, text, others=None):
     inventory = _scan_python_files(str(root), deep=True, include_empty=True)
     for data in inventory.values():
         data["language"] = "python"
-    accepted = SimpleNamespace(
-        snapshot=snapshot,
-        inventory=SimpleNamespace(inventory=inventory, source_snapshot=snapshot),
-        admission=SimpleNamespace(paths={p: SimpleNamespace(complete=True) for p in inventory}),
-    )
-    return SimpleNamespace(accepted=accepted), inventory
+    result = InventoryResult(inventory, {}, source_snapshot=snapshot)
+    admission = Admission({p: PathOutcome("python", "extracted") for p in inventory})
+    accepted = DriftSource(snapshot, result, admission)
+    return DriftEndpoint("a" * 40, root, True, accepted, accepted, (), {}, "standard", {}), inventory
 
 
 def _owners(root, text, others=None):
@@ -241,11 +242,12 @@ def test_transparent_module_metadata_change_and_dynamic_replacement(tmp_path):
 
 def test_unbound_admission_or_snapshot(tmp_path):
     endpoint, inventory = _capture(tmp_path, "class C: pass")
-    endpoint.accepted.admission.paths["a.py"].complete = False
-    assert build_callable_owners(endpoint, inventory) == {}
-    endpoint.accepted.admission.paths["a.py"].complete = True
-    endpoint.accepted.inventory.source_snapshot = None
-    assert build_callable_owners(endpoint, inventory) == {}
+    failed = Admission({"a.py": PathOutcome("python", "failed")})
+    source = replace(endpoint.accepted, admission=failed)
+    assert build_callable_owners(replace(endpoint, accepted=source), inventory) == {}
+    unbound = replace(endpoint.accepted.inventory, source_snapshot=None)
+    source = replace(endpoint.accepted, inventory=unbound)
+    assert build_callable_owners(replace(endpoint, accepted=source), inventory) == {}
 
 
 @pytest.mark.parametrize("source", [
@@ -296,3 +298,173 @@ def test_explicit_super_delegates_both_constructor_and_post_init(tmp_path):
     """)
     assert owners["a.py", "Child"].delegates == (("a.py", "Child.__init__"), ("a.py", "Parent"))
     assert owners["a.py", "More"].delegates == (("a.py", "More.__post_init__"), ("a.py", "Record.__post_init__"))
+
+
+@pytest.mark.parametrize("mutation", [
+    "from a import C\nC.__init__ = changed",
+    "import a\na.C.__init__ = changed",
+    "import a as app\nAlias = app.C\nAlias.__new__ = changed",
+    "from a import C as Target\nsetattr(Target, '__init__', changed)",
+    "def patch():\n import a as app\n app.C.__init__ = changed",
+    "from a import C as Target\nT = Target\nT.__post_init__ = changed",
+    "import a\nsetattr(a.C, '__init__', changed)",
+    "import a\na.C = changed",
+])
+def test_imported_mutation_blocks_only_affected_owners(tmp_path, mutation):
+    source = """
+        class C: pass
+        class Child(C): pass
+        class Other(ValueError): pass
+    """
+    extras = {"consumer.py": "def changed(self): open('effect')\n" + mutation}
+    owners = _owners(tmp_path, source, extras)
+    assert ("a.py", "C") not in owners
+    assert ("a.py", "Child") not in owners
+    assert ("a.py", "Other") in owners
+
+
+@pytest.mark.parametrize("source", [
+    """
+        class Base:
+            def __init__(self): self.first()
+            def first(self): self.second()
+            def second(self): pass
+        class C(Base):
+            def second(self): open('effect')
+    """,
+    """
+        class Base:
+            def __init__(self):
+                alias = self
+                alias.run()
+            def run(self): pass
+        class C(Base):
+            def run(self): open('effect')
+    """,
+    """
+        class C:
+            def __init__(self): self.value = 2
+            @property
+            def value(self): return 1
+            @value.setter
+            def value(self, new): open('effect')
+    """,
+    """
+        from dataclasses import dataclass, field
+        from typing import ClassVar
+        def create(): return open('effect')
+        @dataclass
+        class Base:
+            value: object = field(default_factory=create)
+        @dataclass
+        class C(Base):
+            value: ClassVar[int] = 3
+    """,
+    """
+        from dataclasses import dataclass
+        from typing import ClassVar as CV
+        CVar = CV
+        @dataclass
+        class C:
+            value: CVar[int] = 12
+    """,
+    """
+        from dataclasses import dataclass
+        @dataclass
+        class Base:
+            value: int = 0
+        @dataclass
+        class C(Base):
+            @property
+            def value(self): return 1
+            @value.setter
+            def value(self, new): open('effect')
+    """,
+])
+def test_indirect_dispatch_and_generated_field_overrides(tmp_path, source):
+    owners = _owners(tmp_path, source + "\n        class Other: pass\n")
+    assert ("a.py", "C") not in owners
+    assert ("a.py", "Other") in owners
+
+
+def test_guard_path_assignment_must_dominate_access(tmp_path):
+    source = """
+        from pathlib import Path
+        from lib import oldpath as path
+        if __name__ == "__main__":
+            if False: path = Path('good')
+            path.write_text('foo')
+    """
+    assert ("a.py", "__main__") not in _owners(tmp_path, source, {"lib.py": "oldpath = create()"})
+
+
+@pytest.mark.parametrize("visit", ["ns['visitor'].values(ns['C'])", "ns['visitor'].add(ns['C'])"])
+def test_arbitrary_visitor_cannot_establish_metadata_only_change(tmp_path, visit):
+    source = """
+        from lib import stamp, Trap
+        class C: pass
+        visitor = Trap()
+        stamp(globals())
+    """
+    lib = """
+        def changed(self): open('effect')
+        class Trap:
+            def values(self, cls): cls.__init__ = changed
+            def add(self, cls): cls.__init__ = changed
+    """
+    assert ("a.py", "C") not in _owners(tmp_path, source, {"lib.py": dedent(lib) + f"def stamp(ns): {visit}\n"})
+
+
+def test_subscripted_classvar_alias_is_not_a_field(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        from typing import ClassVar
+        Alias = ClassVar[int]
+        @dataclass
+        class C:
+            x: Alias = 1
+    """
+    assert ("a.py", "C") not in _owners(tmp_path, source)
+
+
+@pytest.mark.parametrize("body", [
+    "seen: set[int] = set()\nseen = ns['visitor']\nseen.add(ns['C'])",
+    "ns = ns['visitor']\nns.values()",
+])
+def test_metadata_receiver_rebinding(tmp_path, body):
+    source = "from lib import stamp\nclass C: pass\nstamp(globals())"
+    lib = "def stamp(ns):\n    " + body.replace("\n", "\n    ")
+    assert ("a.py", "C") not in _owners(tmp_path, source, {"lib.py": lib})
+
+
+def test_ordinary_generic_alias_retains_its_generated_input(tmp_path):
+    source = """
+        from dataclasses import dataclass
+        from typing import Mapping, Any
+        Extensions = Mapping[str, Any]
+        @dataclass
+        class Record:
+            extensions: Extensions
+    """
+    proof = _owners(tmp_path, source)["a.py", "Record"]
+    assert [row["name"] for row in proof.effects["inputs"]] == ["extensions"]
+
+
+def test_replaced_imported_factory_does_not_authorize_dataclass(tmp_path):
+    source = """
+        from dataclasses import dataclass, field
+        from typing import Literal
+        Choice = int | Literal['auto']
+        class Factory: pass
+        @dataclass
+        class C:
+            x: object = field(default_factory=Factory)
+        @dataclass
+        class Other:
+            value: Choice
+    """
+    extras = {"consumer.py": "import a\na.Factory.__init__ = changed"}
+    owners = _owners(tmp_path, source, extras)
+    assert ("a.py", "Factory") not in owners
+    assert ("a.py", "C") not in owners
+    assert ("a.py", "Other") in owners

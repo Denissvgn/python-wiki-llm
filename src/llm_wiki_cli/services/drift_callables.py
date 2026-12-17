@@ -62,6 +62,68 @@ _DISPATCH = {"__new__", "__getattr__", "__getattribute__", "__setattr__", "__del
              "__init_subclass__", "__class__", "__bases__", "__annotations__", "__classcell__"}
 
 
+def _reference(expr):
+    parts = []
+    while isinstance(expr, ast.Attribute):
+        parts.append(expr.attr)
+        expr = expr.value
+    return (expr.id, *reversed(parts)) if isinstance(expr, ast.Name) else ()
+
+
+def _aliases(tree):
+    """Possible aliases only. Never use these flow-insensitive edges as proof of identity."""
+    aliases = defaultdict(set)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+            ref = _reference(node.value)
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if ref and isinstance(target, ast.Name):
+                    aliases[target.id].add(ref)
+    return aliases
+
+
+def _modified_imports(tree, path, modules):
+    """Disqualify the defining declaration even when the write is in a consumer."""
+    imports = defaultdict(set)
+    pending = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for name, binding in import_bindings(node).items():
+                imports[name].add((binding["module"], binding["name"]))
+        elif isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            pending.append(_reference(node))
+        elif (isinstance(node, ast.Call) and node.args
+              and (isinstance(node.func, ast.Name) and node.func.id in {"setattr", "delattr"}
+                   or isinstance(node.func, ast.Attribute) and node.func.attr in {"__setattr__", "__delattr__"})):
+            ref = _reference(node.args[0])
+            if ref:
+                member = node.args[1] if len(node.args) > 1 else None
+                attr = member.value if isinstance(member, ast.Constant) and isinstance(member.value, str) else "*"
+                pending.append((*ref, attr))
+    if not pending or not imports:
+        return
+    aliases = _aliases(tree)
+    seen = set()
+    pending = [(ref, frozenset()) for ref in pending]
+    while pending:
+        ref, via = pending.pop()
+        if not ref or ref in seen:
+            continue
+        _require(len(ref) <= 64 and len(seen) < 100_000)
+        seen.add(ref)
+        root, *rest = ref
+        if root not in via:
+            for alias in aliases.get(root, ()):
+                pending.append(((*alias, *rest), via | {root}))
+        for module, symbol in imports.get(root, ()):
+            parts = [symbol, *rest] if symbol else rest
+            for part in parts:
+                for provider in modules.candidates(module, path):
+                    yield provider, part
+                module += ("" if module.endswith(".") else ".") + part
+
+
 class _Module:
     """Resolve direct bindings only, using the original declaration and captured facts."""
 
@@ -176,13 +238,24 @@ def _metadata_visitor(module, function):
     if pure & module.bindings.keys():
         return False
     nested = {s.name for s in function.body if isinstance(s, ast.FunctionDef) and not s.decorator_list}
+    args = function.args.posonlyargs + function.args.args
+    if not args:
+        return False
+    namespace = args[0].arg
+    sets = {s.target.id: s.target for s in function.body if isinstance(s, ast.AnnAssign)
+            and isinstance(s.target, ast.Name) and isinstance(s.value, ast.Call)
+            and isinstance(s.value.func, ast.Name) and s.value.func.id == "set"
+            and not s.value.args and not s.value.keywords}
     for node in ast.walk(function):
         if isinstance(node, (ast.Global, ast.Nonlocal, ast.ClassDef, ast.Import, ast.ImportFrom,
                              ast.Lambda, ast.Delete, ast.AugAssign, ast.NamedExpr, ast.With)):
             return False
         if isinstance(node, ast.FunctionDef) and node.decorator_list:
             return False
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id in pure | nested:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            if node.id in pure | nested | {namespace} or (node.id in sets and node is not sets[node.id]):
+                return False
+        if isinstance(node, ast.arg) and node is not args[0] and node.arg in pure | nested | {namespace} | sets.keys():
             return False
         if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
             return False
@@ -191,8 +264,22 @@ def _metadata_visitor(module, function):
         if isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in pure | nested:
                 continue
-            if isinstance(node.func, ast.Attribute) and node.func.attr in {"values", "add"}:
-                continue
+            if isinstance(node.func, ast.Attribute) and not node.keywords:
+                receiver = node.func.value
+                if node.func.attr == "add" and len(node.args) == 1 and isinstance(receiver, ast.Name):
+                    if receiver.id in sets and receiver.lineno > sets[receiver.id].lineno:
+                        continue
+                if node.func.attr == "values" and not node.args:
+                    if isinstance(receiver, ast.Name) and receiver.id == namespace:
+                        continue
+                    if isinstance(receiver, ast.Call) and isinstance(receiver.func, ast.Name):
+                        if receiver.func.id == "vars" and len(receiver.args) == 1:
+                            continue
+                        if (receiver.func.id == "getattr" and len(receiver.args) == 3
+                                and isinstance(receiver.args[1], ast.Constant)
+                                and receiver.args[1].value == "__dataclass_fields__"
+                                and isinstance(receiver.args[2], ast.Dict)):
+                            continue
             return False
     return True
 
@@ -255,6 +342,17 @@ def _factory(module, value, shadow):
     return target
 
 
+def _ordinary_alias(module, expr):
+    """Keep ordinary generic and union aliases distinct from field-control annotations."""
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        return _ordinary_alias(module, expr.left) and _ordinary_alias(module, expr.right)
+    if isinstance(expr, ast.Constant):
+        return expr.value is None
+    target = module.resolve(expr.value if isinstance(expr, ast.Subscript) else expr)
+    return (isinstance(target, str) and target != "typing.ClassVar"
+            and (target.startswith(("typing.", "collections.abc.")) or target in _FACTORIES))
+
+
 def _fields(module, node, options, shadow):
     fields = {}
     keyword = _flag(options, "kw_only", False)
@@ -272,12 +370,19 @@ def _fields(module, node, options, shadow):
             annotation = ast.parse(annotation.value, mode="eval").body
             ast.increment_lineno(annotation, stmt.lineno - 1)
         head = annotation.value if isinstance(annotation, ast.Subscript) else annotation
+        _require(not isinstance(head, ast.Call))
         special = None
         if isinstance(head, (ast.Name, ast.Attribute)):
             root = head.id if isinstance(head, ast.Name) else getattr(head.value, "id", None)
             binding = module.imports.get(root, {})
             if binding.get("module") in {"typing", "dataclasses"}:
                 special = module.resolve(head, shadow)
+            # Aliases assigned in the module or class can hide ClassVar,
+            # InitVar or KW_ONLY. They cannot establish a generated input.
+            if root in module.defaults:
+                _require(_ordinary_alias(module, module.defaults[root]))
+            _require(root not in shadow or not any(
+                isinstance(s, ast.Assign) and root in _scope_names([s]).bound for s in node.body))
         if special == "typing.ClassVar":
             continue
         if special == "dataclasses.KW_ONLY":
@@ -340,6 +445,46 @@ class _Declaration:
     receiver_members: set[str]
 
 
+def _receiver_dispatch(node, roots):
+    """Track members reached via this instance, independent of static edge ownership."""
+    methods = defaultdict(list)
+    for member in node.body:
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            methods[member.name].append(member)
+    pending = list(roots)
+    visited = set()
+    members = set()
+    while pending:
+        name = pending.pop()
+        if name in visited or name not in methods:
+            continue
+        visited.add(name)
+        _require(len(methods[name]) == 1)
+        method = methods[name][0]
+        args = method.args.posonlyargs + method.args.args
+        _require(args and not method.decorator_list)
+        # A local alias is not guaranteed to have a captured self.method
+        # edge. Include its members as possible override points too.
+        aliases = _aliases(method)
+        receivers = {args[0].arg}
+        dependents = defaultdict(set)
+        for alias, refs in aliases.items():
+            for ref in refs:
+                if len(ref) == 1:
+                    dependents[ref[0]].add(alias)
+        work = list(receivers)
+        while work:
+            fresh = dependents[work.pop()] - receivers
+            receivers.update(fresh)
+            work.extend(fresh)
+        for expr in ast.walk(method):
+            if (isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name)
+                    and expr.value.id in receivers):
+                members.add(expr.attr)
+                pending.append(expr.attr)
+    return members
+
+
 def _declaration(module, node):
     _require(module.local(node) and not node.keywords and not getattr(node, "type_params", None))
     record = _record(module.data["classes"], node)
@@ -351,7 +496,6 @@ def _declaration(module, node):
     members = _scope_names(node.body).bound
     _require(not members & _DISPATCH)
     methods = {}
-    receiver_members = set()
     super_calls = set()
     for name in ("__init__", "__post_init__"):
         if name not in members:
@@ -364,8 +508,6 @@ def _declaration(module, node):
         _require(args)
         parents = {child: parent for parent in ast.walk(method) for child in ast.iter_child_nodes(parent)}
         for expr in parents:
-            if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name) and expr.value.id == args[0].arg:
-                receiver_members.add(expr.attr)
             if isinstance(expr, ast.Name) and expr.id == "super":
                 call = parents[expr]
                 _require("super" not in module.bindings and isinstance(call, ast.Call) and call.func is expr
@@ -412,7 +554,7 @@ def _declaration(module, node):
         _require(not any(root == node.name and (attr == "*" or attr in fields)
                          for root, attr in module.modified))
     return _Declaration(node.lineno, base, methods.get("__init__"), methods.get("__post_init__"),
-                        fields, generated, members, super_calls, receiver_members)
+                        fields, generated, members, super_calls, _receiver_dispatch(node, methods))
 
 
 def _guard_path(module, guard, node, call):
@@ -425,6 +567,11 @@ def _guard_path(module, guard, node, call):
         _require(len(bound) == 1 and bound[0].lineno < node.lineno)
         statements = [s for s in ast.walk(guard) if isinstance(s, ast.Assign) and s.targets == bound]
         _require(len(statements) == 1)
+        # A non-dominating assignment in a conditional cannot establish
+        # the receiver. Require the same straight-line suite before use.
+        _require(any(isinstance(suite, list) and statements[0] in suite and any(
+            isinstance(s, ast.Expr) and s.value is node for s in suite[suite.index(statements[0]) + 1:]
+        ) for parent in ast.walk(guard) for _, suite in ast.iter_fields(parent)))
         receiver = statements[0].value
     while isinstance(receiver, ast.BinOp) and isinstance(receiver.op, ast.Div):
         _require(isinstance(receiver.right, ast.Constant) and isinstance(receiver.right.value, str))
@@ -511,6 +658,7 @@ def _construct(declaration, parent):
         # A property or another descriptor inherited over a field could
         # intercept assignment, even without a custom __setattr__.
         _require(not (fields.keys() & (parent.members - parent.fields.keys())))
+        _require(not (parent.fields.keys() & declaration.members - (declaration.fields or {}).keys()))
         effects = defaultdict(list)
         delegates = []
         for field in fields.values():
@@ -559,6 +707,7 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
     functions = set()
     guards = {}
     metadata = set()
+    modified = set()
     namespace_calls = {}
     defaults = {}
     remaining = 128 << 20
@@ -580,6 +729,10 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
             except UnicodeDecodeError:
                 source = content.decode("cp1252")
             tree = ast.parse(source)
+            try:
+                modified.update(_modified_imports(tree, path, modules))
+            except _Unknown:
+                return {}
             module = _Module(path, tree, data, modules)
             if module.namespace:
                 namespace_calls[path] = module.namespace
@@ -614,15 +767,17 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
             except (_Unknown, RecursionError):
                 continue
 
+    metadata.difference_update(modified)
     unsafe = {path for path, helpers in namespace_calls.items() if not metadata.issuperset(helpers)}
-    functions = {owner for owner in functions if owner[0] not in unsafe}
+    functions = {owner for owner in functions if owner[0] not in unsafe and owner not in modified}
     resolved = {}
     active = set()
 
     def resolve(owner):
         if owner in resolved:
             return resolved[owner]
-        _require(owner in declarations and owner[0] not in unsafe and owner not in active and len(active) < 100)
+        _require(owner in declarations and owner[0] not in unsafe and owner not in active and len(active) < 100
+                 and owner not in modified and (owner[0], "*") not in modified)
         active.add(owner)
         try:
             declaration = declarations[owner]
@@ -636,6 +791,7 @@ def build_callable_owners(endpoint: DriftEndpoint, inventory: dict) -> dict[Owne
                     _require(enum.proof.kind == "enum" and "__set__" not in enum.members)
                 if field.imported_default:
                     _require(field.imported_default in defaults and field.imported_default[0] not in unsafe)
+                    _require(field.imported_default not in modified)
                     target = defaults[field.imported_default]
                     if target:
                         _require(not {"__set__", "__delete__"} & resolve(target).members)
