@@ -21,9 +21,10 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_mapping` | `EndpointMapping` |
 | `.drift_owners` | `_generator_inventory` |
-| `.drift_reachability` | `_declarations`, `_scripts` |
+| `.drift_reachability` | `Owner`, `_declarations`, `_scripts` |
 | `.drift_sections` | `_wiki_root` |
 | `.drift_snapshots` | `DriftEndpoint` |
+| `.drift_traversal` | `FlowVerification`, `TraversalBudgetError`, `build_flow_verifier` |
 | `.drift_views` | `ViewPage`, `_workflows` |
 | `.entrypoints` | `build_flow_context` |
 | `.extraction_service` | `AmbiguousWorkflowOwner`, `_allocated_workflows` |
@@ -65,15 +66,15 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (1) |
-| Outbound | `src` (26) |
+| Outbound | `src` (27) |
 
-> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewProjection](../entities/ViewProjection.md) | 48 | — | — |
+| [ViewProjection](../entities/ViewProjection.md) | 49 | — | — |
 
 ## Functions
 
@@ -84,8 +85,9 @@ flowchart LR
 | `_view_entries` | `(endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path \| None, *, uncertain: set[str]) -> tuple[list[dict], dict[str, dict]]` | — | — |
 | `_view_workflows` | `(inventory: dict, *, uncertain: set[str] \| None = None) -> tuple[dict[str, dict], set[str]]` | — | — |
 | `_view_architecture` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path \| None, enabled: frozenset[PageKind], detail: str) -> dict[PageKind, str]` | — | — |
-| `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool)` | — | Share one graph across the affected entries without limiting the input roster. |
-| `_view_effect_coverage` | `(rule: str, request: Collector, summary: Mapping, unbound: int) -> dict` | — | Count captured observations across all steps before shortening the display. |
+| `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool, uncertain_providers: frozenset[Owner])` | — | Share one graph across the affected entries without limiting the input roster. |
+| `_flow_requests` | `(paths, data_flow: bool) -> dict[str, tuple[Collector, ...]]` | — | — |
+| `_flow_coverage` | `(rule: str, requests: tuple[Collector, ...], proof: FlowVerification \| None, failure: str)` | — | — |
 | `_view_guide_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]` | — | Only authored guide titles and names feed sync's generated guide list. |
 | `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str]) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
 | `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, log_present: bool) -> str` | — | — |

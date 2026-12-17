@@ -30,6 +30,8 @@ Lexical imports are collected inside class bodies, methods and nested scopes wit
 | `__future__` | `annotations` |
 | `ast` | `ast` |
 | `collections` | `Counter` |
+| `collections.abc` | `Callable` |
+| `functools` | `partial` |
 | `llm_wiki_engine.gitignore` | `build_gitignore_matcher` |
 | `pathlib` | `Path` |
 | `symtable` | `symtable` |
@@ -53,19 +55,19 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (3) |
+| Inbound | `src` (6) |
 | Outbound | `src` (9) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_DataEffectVisitor](../entities/DataEffectVisitor.md) | 523 | `ast.NodeVisitor` | — |
-| [ComponentVisitor](../entities/ComponentVisitor.md) | 1178 | `ast.NodeVisitor` | — |
-| [_LexicalBody](../entities/LexicalBody.md) | 1562 | `ast.NodeVisitor` | Current-body writes/calls, without entering deferred definitions. |
-| [PythonExtractor](../entities/PythonExtractor.md) | 1936 | — | Extractor for Python source files using the built-in :mod:`ast` module. |
+| [_DataEffectVisitor](../entities/DataEffectVisitor.md) | 525 | `ast.NodeVisitor` | — |
+| [ComponentVisitor](../entities/ComponentVisitor.md) | 1193 | `ast.NodeVisitor` | — |
+| [_LexicalBody](../entities/LexicalBody.md) | 1586 | `ast.NodeVisitor` | Current-body writes/calls, without entering deferred definitions. |
+| [PythonExtractor](../entities/PythonExtractor.md) | 1960 | — | Extractor for Python source files using the built-in :mod:`ast` module. |
 
 ## Functions
 
@@ -97,7 +99,7 @@ flowchart LR
 | `_collect_function_scope` | `(node) -> tuple[set[str], set[str], dict[str, str]]` | — | — |
 | `_attribute_read_name` | `(node: ast.Attribute) -> str` | — | — |
 | `_write_record` | `(target, global_declarations: set[str]) -> dict \| None` | — | — |
-| `_extract_data_effects` | `(node, params: list[dict], module_globals: set[str], module_import_aliases: dict[str, str], return_annotation: str, *, coverage: dict[str, dict] \| None = None) -> dict` | — | — |
+| `_extract_data_effects` | `(node, params: list[dict], module_globals: set[str], module_import_aliases: dict[str, str], return_annotation: str, *, coverage: dict[str, dict] \| None = None, observe: Callable[[str, dict], None] \| None = None) -> dict` | — | Stream distinct observations before applying the inventory display bound. |
 | `_assign_target_name` | `(targets) -> str` | — | Name an assignment's target: ``app`` in ``app = Flask(...)``. |
 | `_module_call_record` | `(call: ast.Call, target: str = '') -> dict \| None` | — | Build a module-level side-effect record, optionally with its bound name. |
 | `_module_mutation_record` | `(statement: ast.Assign) -> dict \| None` | — | Record an import-time assignment that mutates state outside the module. |
@@ -109,7 +111,7 @@ flowchart LR
 | `_import_time_body` | `(statement, type_checking_names: set[str]) -> list` | — | Return the nested statements of *statement* that run at import time. |
 | `_collect_module_calls` | `(body, calls: list[dict], type_checking_names: set[str]) -> None` | — | — |
 | `_extract_module_calls` | `(tree: ast.Module) -> list[dict]` | — | Collect module-scope executable side effects (import-time work). |
-| `_extract_function_info` | `(node, deep: bool = False, module_globals: set[str] \| None = None, module_import_aliases: dict[str, str] \| None = None, *, omit_method_receiver: bool = False, data_effect_observations: list[dict] \| None = None, observation_symbol: str \| None = None, call_binding_facts: dict[int, dict] \| None = None) -> dict` | — | Extract full function/method info from a FunctionDef or AsyncFunctionDef. |
+| `_extract_function_info` | `(node, deep: bool = False, module_globals: set[str] \| None = None, module_import_aliases: dict[str, str] \| None = None, *, omit_method_receiver: bool = False, data_effect_observations: list[dict] \| None = None, observation_symbol: str \| None = None, observe_effect: Callable[[str, int, str, dict], None] \| None = None, call_binding_facts: dict[int, dict] \| None = None) -> dict` | — | Extract full function/method info from a FunctionDef or AsyncFunctionDef. |
 | `_extract_class_attributes` | `(node, module_import_aliases: dict[str, str] \| None = None) -> list[dict]` | — | Extract annotated attributes from a class body (Pydantic fields, dataclass fields, etc.). |
 | `_string_list` | `(node) -> list[str]` | — | Return the string constants of a ``List``/``Tuple`` literal (else empty). |
 | `_safe_name_or_attribute` | `(node) -> dict \| None` | — | — |

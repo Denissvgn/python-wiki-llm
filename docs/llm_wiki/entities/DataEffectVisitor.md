@@ -1,6 +1,6 @@
 # _DataEffectVisitor
 
-**Location:** `src/llm_wiki_cli/extractors/python_extractor.py:523`
+**Location:** `src/llm_wiki_cli/extractors/python_extractor.py:525`
 **Kind:** Class
 **Bases:** `ast.NodeVisitor`
 **Module:** [python_extractor](../modules/python_extractor.md)
@@ -17,7 +17,7 @@ _Auto-generated from `_DataEffectVisitor` in `src/llm_wiki_cli/extractors/python
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(module_globals: set[str], local_bindings: set[str], global_declarations: set[str], import_aliases: dict[str, str], return_annotation: str)` | — | — |
+| `__init__` | `(module_globals: set[str], local_bindings: set[str], global_declarations: set[str], import_aliases: dict[str, str], return_annotation: str, observe: Callable[[str, dict], None] \| None = None)` | — | — |
 | `_add` | `(category: str, record: dict) -> None` | — | — |
 | `_add_write_targets` | `(target) -> None` | — | — |
 | `visit_FunctionDef` | `(node) -> None` | — | — |

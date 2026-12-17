@@ -1,7 +1,7 @@
 # capture_slice
 
 **Entry point:** `knowledge_storage_access._capture_slice`
-**Modules involved:** [canonical_json](../modules/canonical_json.md), [concept_identity](../modules/concept_identity.md), [integrations](../modules/integrations.md), [io](../modules/io.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_envelope](../modules/knowledge_envelope.md), [knowledge_governance](../modules/knowledge_governance.md), [knowledge_model](../modules/knowledge_model.md), [knowledge_packs](../modules/knowledge_packs.md), [knowledge_storage](../modules/knowledge_storage.md), [knowledge_storage_access](../modules/knowledge_storage_access.md), [maintenance_projection](../modules/maintenance_projection.md), [manifest_storage](../modules/manifest_storage.md)
+**Modules involved:** [canonical_json](../modules/canonical_json.md), [concept_identity](../modules/concept_identity.md), [integrations](../modules/integrations.md), [io](../modules/io.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_governance](../modules/knowledge_governance.md), [knowledge_model](../modules/knowledge_model.md), [knowledge_packs](../modules/knowledge_packs.md), [knowledge_storage](../modules/knowledge_storage.md), [knowledge_storage_access](../modules/knowledge_storage_access.md), [maintenance_projection](../modules/maintenance_projection.md), [manifest_storage](../modules/manifest_storage.md)
 
 ## Sequence
 
@@ -10,13 +10,13 @@
 2. `knowledge_model.parse_knowledge_index`
 3. `knowledge_artifacts._decode_json_object`
 4. `knowledge_storage.KnowledgeStorageError`
-5. `knowledge_packs.open_knowledge_store`
+5. `knowledge_storage.canonical_bytes`
 6. `knowledge_storage.KnowledgeStorageError`
-7. `manifest_storage.read_manifest_header`
-8. `knowledge_model._parse_bundle`
+7. `knowledge_packs.open_knowledge_store`
+8. `knowledge_storage.KnowledgeStorageError`
 9. `knowledge_storage.KnowledgeStorageError`
-10. `canonical_json.sha256_digest`
-11. `knowledge_envelope.EvaluatedEnvelope`
+10. `manifest_storage.read_manifest_header`
+11. `knowledge_model._parse_bundle`
 12. `knowledge_storage.KnowledgeStorageError`
 13. `knowledge_storage.KnowledgeStorageError`
 14. `canonical_json.sha256_digest`
@@ -70,7 +70,6 @@
 - [integrations](../modules/integrations.md)
 - [io](../modules/io.md)
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
-- [knowledge_envelope](../modules/knowledge_envelope.md)
 - [knowledge_governance](../modules/knowledge_governance.md)
 - [knowledge_model](../modules/knowledge_model.md)
 - [knowledge_packs](../modules/knowledge_packs.md)

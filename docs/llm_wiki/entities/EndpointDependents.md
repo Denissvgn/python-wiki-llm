@@ -1,6 +1,6 @@
 # EndpointDependents
 
-**Location:** `src/llm_wiki_cli/services/drift_dependents.py:29`
+**Location:** `src/llm_wiki_cli/services/drift_dependents.py:30`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_dependents](../modules/drift_dependents.md)
@@ -18,6 +18,7 @@ _Auto-generated from `EndpointDependents` in `src/llm_wiki_cli/services/drift_de
 | `paths` | `frozenset[str]` | *required* | — |
 | `flows` | `tuple[FlowRoot, ...]` | *required* | — |
 | `entries` | `tuple[FlowRoot, ...]` | *required* | — |
+| `uncertain_providers` | `frozenset[reach.Owner]` | `frozenset()` | — |
 
 ## Methods
 
@@ -48,7 +49,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_dependents](../modules/drift_dependents.md) | 0 | `entries`, `flows`, `paths` |
+| [drift_dependents](../modules/drift_dependents.md) | 0 | `entries`, `flows`, `paths`, `uncertain_providers` |
 
 ### References
 

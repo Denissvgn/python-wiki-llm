@@ -1,6 +1,6 @@
 # GeneratedSurfacePruneError
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:359`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:358`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -30,6 +30,7 @@ flowchart LR
     n5["_regenerate_flow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
     n6["_regenerate_workflow_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
     n7["_workflow_link_updates (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_workflow_link_updates.#60;locals#62;.checked_targets (src/llm_wiki_cli/services/sync_runtime.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -37,6 +38,7 @@ flowchart LR
     n5 --> n0
     n6 --> n0
     n7 --> n0
+    n8 --> n0
     click n0 "../modules/sync_runtime.md"
     click n2 "../modules/sync_runtime.md"
     click n3 "../modules/sync_runtime.md"
@@ -44,6 +46,7 @@ flowchart LR
     click n5 "../modules/sync_runtime.md"
     click n6 "../modules/sync_runtime.md"
     click n7 "../modules/sync_runtime.md"
+    click n8 "../modules/sync_runtime.md"
 ```
 
 ### Summary
@@ -67,4 +70,5 @@ flowchart LR
 | `_planned_workflow_moves` | call | [sync_runtime](../modules/sync_runtime.md) | 4 |
 | `_regenerate_flow_pages` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_regenerate_workflow_pages` | call | [sync_runtime](../modules/sync_runtime.md) | 3 |
-| `_workflow_link_updates` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
+| `_workflow_link_updates` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |
+| `_workflow_link_updates.<locals>.checked_targets` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |

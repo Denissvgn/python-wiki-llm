@@ -27,10 +27,13 @@ flowchart LR
     n0["FrozenList (src/llm_wiki_engine/immutable.py)"]
     n1["list"]
     n2["freeze (src/llm_wiki_engine/immutable.py)"]
+    n3["src/llm_wiki_engine/implementation_summary.py"]
     n0 --> n1
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/immutable.md"
     click n2 "../modules/immutable.md"
+    click n3 "../modules/implementation_summary.md"
 ```
 
 ### Summary
@@ -50,3 +53,4 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `freeze` | call | [immutable](../modules/immutable.md) | 1 |
+| `implementation_summary` | import | [implementation_summary](../modules/implementation_summary.md) | — |

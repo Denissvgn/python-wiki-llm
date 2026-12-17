@@ -1,7 +1,7 @@
 # workflow_link_updates
 
 **Entry point:** `sync_runtime._workflow_link_updates`
-**Modules involved:** [io](../modules/io.md), [knowledge_links](../modules/knowledge_links.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [module_retirement](../modules/module_retirement.md), [sync_retained_links](../modules/sync_retained_links.md), [sync_runtime](../modules/sync_runtime.md), [validation](../modules/validation.md), [wiki_surface](../modules/wiki_surface.md)
+**Modules involved:** [io](../modules/io.md), [knowledge_links](../modules/knowledge_links.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [module_retirement](../modules/module_retirement.md), [sync_runtime](../modules/sync_runtime.md), [validation](../modules/validation.md), [wiki_surface](../modules/wiki_surface.md), [workflow_migration](../modules/workflow_migration.md)
 
 > Rewrite only parsed workflow destinations. Keep ambiguous references for review.
 
@@ -11,7 +11,7 @@
 1. `wiki_surface.collect_wiki_pages`
 2. `validation.portable_path_key`
 3. `io.read_md`
-4. `sync_retained_links._rewrite_region`
+4. `workflow_migration.rewrite_workflow_links`
 5. `knowledge_storage_io.StorageReadSession`
 6. `module_retirement.retained_documents`
 7. `knowledge_links.iter_resolved_page_links`
@@ -25,10 +25,10 @@
 - [knowledge_links](../modules/knowledge_links.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [module_retirement](../modules/module_retirement.md)
-- [sync_retained_links](../modules/sync_retained_links.md)
 - [sync_runtime](../modules/sync_runtime.md)
 - [validation](../modules/validation.md)
 - [wiki_surface](../modules/wiki_surface.md)
+- [workflow_migration](../modules/workflow_migration.md)
 
 ## Behavior
 

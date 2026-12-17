@@ -1,6 +1,6 @@
 # ImpactLookup
 
-**Location:** `src/llm_wiki_cli/services/drift_lookups.py:150`
+**Location:** `src/llm_wiki_cli/services/drift_lookups.py:188`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_lookups](../modules/drift_lookups.md)

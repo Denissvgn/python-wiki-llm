@@ -29,16 +29,13 @@ A detached canonical view of selected committed records. Its scope and unverifie
 ```mermaid
 flowchart LR
     n0["KnowledgeSlice (src/llm_wiki_engine/knowledge_storage.py)"]
-    n1["PackedKnowledgeStoreReader.select (src/llm_wiki_engine/knowledge_packs.py)"]
-    n2["KnowledgeStoreReader.select (src/llm_wiki_engine/knowledge_storage.py)"]
-    n3["_capture_slice (src/llm_wiki_engine/knowledge_storage_access.py)"]
+    n1["KnowledgeStoreReader.select (src/llm_wiki_engine/knowledge_storage.py)"]
+    n2["_capture_slice (src/llm_wiki_engine/knowledge_storage_access.py)"]
     n1 --> n0
     n2 --> n0
-    n3 --> n0
     click n0 "../modules/knowledge_storage.md"
-    click n1 "../modules/knowledge_packs.md"
-    click n2 "../modules/knowledge_storage.md"
-    click n3 "../modules/knowledge_storage_access.md"
+    click n1 "../modules/knowledge_storage.md"
+    click n2 "../modules/knowledge_storage_access.md"
 ```
 
 ### Summary
@@ -51,8 +48,6 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `PackedKnowledgeStoreReader.select` | call | [knowledge_packs](../modules/knowledge_packs.md) | 1 |
-| `PackedKnowledgeStoreReader.select` | type_reference | [knowledge_packs](../modules/knowledge_packs.md) | — |
 | `KnowledgeStoreReader.select` | call | [knowledge_storage](../modules/knowledge_storage.md) | 1 |
 | `KnowledgeStoreReader.select` | type_reference | [knowledge_storage](../modules/knowledge_storage.md) | — |
 | `_capture_slice` | call | [knowledge_storage_access](../modules/knowledge_storage_access.md) | 1 |

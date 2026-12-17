@@ -1,6 +1,6 @@
 # ContentVerification
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:57`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:59`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)
@@ -21,6 +21,8 @@ Carry identical mismatches or proven subsets for the same owner.
 | `unclassified` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `resolved` | `tuple[ContentMismatch, ...]` | *required* | — |
 | `rules` | `tuple[RuleFacts, ...]` | *required* | — |
+| `base_flows` | `Mapping[str, FlowVerification]` | *required* | — |
+| `head_flows` | `Mapping[str, FlowVerification]` | *required* | — |
 
 ## Methods
 
@@ -44,7 +46,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_content](../modules/drift_content.md) | 1 | `base_debt`, `introduced`, `mapping`, `resolved`, `rules`, `unclassified` |
+| [drift_content](../modules/drift_content.md) | 1 | `base_debt`, `base_flows`, `head_flows`, `introduced`, `mapping`, `resolved`, `rules`, `unclassified` |
 
 ### References
 

@@ -23,8 +23,9 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `.drift_projection` | `accepted_source_depth`, `project_sources` |
 | `.drift_python` | `PythonExport` |
 | `.drift_reachability` | `GraphLimits` |
-| `.drift_sections` | `_owners`, `_wiki_root` |
+| `.drift_sections` | `_wiki_root` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
+| `.drift_traversal` | `FlowVerification` |
 | `.drift_view_projection` | `ViewProjection`, `project_views` |
 | `.drift_views` | `ViewPage` |
 | `.knowledge_orchestration` | `runtime_generation_options` |
@@ -37,6 +38,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
+| `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `collect_wiki_pages` |
 | `pathlib` | `Path` |
 
@@ -57,25 +59,26 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Outbound | `src` (22) |
+| Outbound | `src` (24) |
 
-> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ContentMismatch](../entities/ContentMismatch.md) | 44 | — | An owned obligation. Human prose is absent from both comparison hashes. |
-| [ContentVerification](../entities/ContentVerification.md) | 57 | — | Carry identical mismatches or proven subsets for the same owner. |
-| [_Wiki](../entities/Wiki.md) | 73 | — | — |
-| [_Expected](../entities/Expected.md) | 122 | — | — |
-| [_Inspection](../entities/Inspection.md) | 212 | — | — |
+| [ContentMismatch](../entities/ContentMismatch.md) | 46 | — | An owned obligation. Human prose is absent from both comparison hashes. |
+| [ContentVerification](../entities/ContentVerification.md) | 59 | — | Carry identical mismatches or proven subsets for the same owner. |
+| [_Wiki](../entities/Wiki.md) | 79 | — | — |
+| [_Expected](../entities/Expected.md) | 134 | — | — |
+| [_Inspection](../entities/Inspection.md) | 224 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `_committed_wiki` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> _Wiki` | — | — |
+| `_committed_wiki` | `(endpoint: DriftEndpoint, wiki_dir: str) -> _Wiki` | — | — |
+| `_with_ownership` | `(wiki: _Wiki, mapping: EndpointMapping) -> _Wiki` | — | — |
 | `_enabled_views` | `(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]` | — | — |
 | `_expected_content` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, scope: str, retained: frozenset[str], *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits) -> _Expected` | — | — |
 | `_retired_content` | `(path: str, text: str, owner: OwnedPage \| ViewPage, prior: _Wiki, wiki: _Wiki) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |

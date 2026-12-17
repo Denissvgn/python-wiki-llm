@@ -13,6 +13,7 @@
 5. `implementation_summary._bool`
 6. `implementation_summary._bool`
 7. `canonical_json.compact_line_bytes`
+8. `implementation_summary._copy`
 
 ## Touches
 

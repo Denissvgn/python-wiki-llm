@@ -1,7 +1,7 @@
 # owners
 
 **Entry point:** `drift_sections._owners`
-**Modules involved:** [canonical_json](../modules/canonical_json.md), [documentation_queries](../modules/documentation_queries.md), [drift_lookups](../modules/drift_lookups.md), [drift_sections](../modules/drift_sections.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_governance](../modules/knowledge_governance.md), [knowledge_storage](../modules/knowledge_storage.md), [sync_manifest](../modules/sync_manifest.md), [validation](../modules/validation.md)
+**Modules involved:** [canonical_json](../modules/canonical_json.md), [documentation_queries](../modules/documentation_queries.md), [drift_lookups](../modules/drift_lookups.md), [drift_sections](../modules/drift_sections.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [knowledge_governance](../modules/knowledge_governance.md), [knowledge_storage](../modules/knowledge_storage.md), [manifest_storage](../modules/manifest_storage.md), [sync_manifest](../modules/sync_manifest.md), [validation](../modules/validation.md)
 
 > Bind the independent owner roster to the generation paged by the lookup.
 
@@ -10,14 +10,21 @@
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `canonical_json.sha256_digest`
 2. `knowledge_artifacts._decode_json_object`
-3. `sync_manifest.SyncManifest.from_payload`
-4. `drift_lookups.LookupSnapshot`
-5. `knowledge_storage.KnowledgeStorageError`
-6. `knowledge_artifacts.validate_surface_index_bytes`
-7. `documentation_queries.surface_page_records`
-8. `knowledge_governance.parse_governance_ledger`
-9. `knowledge_artifacts._decode_json_object`
-10. `validation.portable_path_key`
+3. `manifest_storage.ManifestStoreReader`
+4. `sync_manifest.SyncManifest.from_payload`
+5. `manifest_storage.ManifestStoreReader.materialize`
+6. `sync_manifest.SyncManifest.from_payload`
+7. `knowledge_storage.KnowledgeStorageError`
+8. `drift_lookups.LookupSnapshot`
+9. `canonical_json.sha256_digest`
+10. `knowledge_storage.KnowledgeStorageError`
+11. `knowledge_artifacts._decode_json_object`
+12. `knowledge_artifacts.validate_surface_index_bytes`
+13. `documentation_queries.surface_page_records`
+14. `knowledge_governance.parse_governance_ledger`
+15. `knowledge_artifacts._decode_json_object`
+16. `drift_lookups.check_absent_authorities`
+17. `validation.portable_path_key`
 
 ## Touches
 
@@ -28,6 +35,7 @@
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
 - [knowledge_governance](../modules/knowledge_governance.md)
 - [knowledge_storage](../modules/knowledge_storage.md)
+- [manifest_storage](../modules/manifest_storage.md)
 - [sync_manifest](../modules/sync_manifest.md)
 - [validation](../modules/validation.md)
 

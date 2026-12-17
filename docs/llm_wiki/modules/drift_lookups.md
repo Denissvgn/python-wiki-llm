@@ -14,7 +14,7 @@ Bound documentation impact lookups to one committed wiki generation.
 | `.drift_evidence` | `Collector`, `lookup_evidence` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Callable`, `Iterable`, `Mapping`, `Sequence` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine` | `knowledge_storage_access` |
 | `llm_wiki_engine.canonical_json` | `compact_bytes` |
 | `llm_wiki_engine.contracts` | `SECTION_OWNERSHIP_EXTENSION_KEY` |
@@ -55,22 +55,23 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (6) |
+| Inbound | `src` (8) |
 | Outbound | `src` (21) |
 
-> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 29 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [LookupBudgetError](../entities/LookupBudgetError.md) | 82 | `KnowledgeStorageError` | Keep actual spent work separate from rejected reservations. |
-| [LookupLimits](../entities/LookupLimits.md) | 108 | — | Maximum cumulative work for a lookup and its single possible fallback. |
-| [LookupSnapshot](../entities/LookupSnapshot.md) | 125 | — | — |
-| [LookupPage](../entities/LookupPage.md) | 132 | — | — |
-| [DriftLookups](../entities/DriftLookups.md) | 141 | — | — |
-| [ImpactLookup](../entities/ImpactLookup.md) | 150 | — | — |
-| [_Capture](../entities/Capture.md) | 169 | — | — |
+| [LookupLimits](../entities/LookupLimits.md) | 119 | — | Bounds for one capture and, separately, a complete source/section join. |
+| [LookupSnapshot](../entities/LookupSnapshot.md) | 148 | — | — |
+| [LookupPartition](../entities/LookupPartition.md) | 155 | — | A bounded selection inside one still-provisional section read. |
+| [LookupPage](../entities/LookupPage.md) | 169 | — | — |
+| [DriftLookups](../entities/DriftLookups.md) | 178 | — | — |
+| [ImpactLookup](../entities/ImpactLookup.md) | 188 | — | — |
+| [_Capture](../entities/Capture.md) | 207 | — | — |
 
 ## Functions
 
@@ -78,13 +79,14 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_budget` | `(field: str) -> LookupBudgetError` | — | — |
 | `_invalid_page` | `(message: str) -> KnowledgeStorageError` | — | — |
+| `check_absent_authorities` | `(session: StorageReadSession) -> None` | — | Recheck absence as well as the bytes pinned by the storage session. |
 | `_verify_markdown` | `(content: bytes, path: str, expected_hash: str) -> str` | — | — |
 | `_source_rows` | `(paths: Sequence[str]) -> Iterable[Row]` | — | — |
 | `_ordered_rows` | `(rows: Iterable[Row]) -> tuple[Row, ...]` | — | — |
 | `_full_records` | `(capture: _Capture, artifacts: ValidatedKnowledgeArtifacts, manifest: SyncManifest, paths: Sequence[str], *, include_sections: bool, compact: bool) -> tuple[dict[str, Iterable[Row]], Row]` | — | — |
-| `capture_impact_lookup` | `(wiki_root: Path, paths: Sequence[str], *, limits: LookupLimits = LookupLimits(), include_sections: bool = False, compact_fallback: bool = False) -> ImpactLookup` | — | Read the source selectors and all attributed rows on one committed basis. |
+| `capture_impact_lookup` | `(wiki_root: Path, paths: Sequence[str], *, limits: LookupLimits = LookupLimits(), include_sections: bool = False, compact_fallback: bool = False, partition: LookupPartition \| None = None) -> ImpactLookup` | — | Read the source selectors and all attributed rows on one committed basis. |
 | `_capture_impact` | `(capture: _Capture, paths: Sequence[str], include_sections: bool, compact_fallback: bool) -> ImpactLookup` | — | — |
 | `exhaust_lookup_pages` | `(read: Callable[[int, int], LookupPage], *, snapshot: LookupSnapshot, expected_records: Mapping[str, Sequence[Row]], paths: Sequence[str], page_size: int, limits: LookupLimits, progress: dict[str, int] \| None = None) -> tuple[dict[str, tuple[Row, ...]], dict[str, int]]` | — | Reconcile every result page with the capture that owns its snapshot. |
 | `_match_row_bytes` | `(row: Row, expected: Row) -> int` | — | — |
-| `collect_drift_lookups` | `(wiki_root: Path, paths: Iterable[str], *, rule: str, request: Collector, scope: str, page_size: int = 100, limits: LookupLimits = LookupLimits()) -> DriftLookups` | — | Collect required path and section evidence for the entire supplied scope. |
+| `collect_drift_lookups` | `(wiki_root: Path, paths: Iterable[str], *, rule: str, request: Collector, scope: str, page_size: int = 100, limits: LookupLimits = LookupLimits(), partition: LookupPartition \| None = None) -> DriftLookups` | — | Collect required path and section evidence for the entire supplied scope. |
 | `lookup_gap` | `(rule: str, request: Collector, error: KnowledgeStorageError \| KnowledgeArtifactError \| SyncManifestError) -> Row` | — | Translate a typed lookup failure into an explicit F01 coverage gap. |

@@ -1,6 +1,6 @@
 # SectionImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_mapping.py:84`
+**Location:** `src/llm_wiki_cli/services/drift_mapping.py:89`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_mapping](../modules/drift_mapping.md)
@@ -20,6 +20,7 @@ _Auto-generated from `SectionImpact` in `src/llm_wiki_cli/services/drift_mapping
 | `changes` | `tuple[FactImpact, ...]` | *required* | — |
 | `identities` | `tuple[tuple[PageTarget, PageTarget], ...]` | *required* | — |
 | `rules` | `tuple[RuleFacts, ...]` | *required* | — |
+| `history` | `HistoricalProof` | *required* | — |
 
 ## Methods
 
@@ -46,7 +47,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_mapping](../modules/drift_mapping.md) | 1 | `base`, `changes`, `head`, `identities`, `rules` |
+| [drift_mapping](../modules/drift_mapping.md) | 1 | `base`, `changes`, `head`, `history`, `identities`, `rules` |
 
 ### References
 

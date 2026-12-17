@@ -1,6 +1,6 @@
 # Dependents
 
-**Location:** `src/llm_wiki_cli/services/drift_dependents.py:36`
+**Location:** `src/llm_wiki_cli/services/drift_dependents.py:38`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_dependents](../modules/drift_dependents.md)

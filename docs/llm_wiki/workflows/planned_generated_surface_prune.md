@@ -1,7 +1,7 @@
 # planned_generated_surface_prune
 
 **Entry point:** `sync_runtime._planned_generated_surface_prune`
-**Modules involved:** [extraction_service](../modules/extraction_service.md), [io](../modules/io.md), [sync_runtime](../modules/sync_runtime.md), [wiki_surface](../modules/wiki_surface.md)
+**Modules involved:** [extraction_service](../modules/extraction_service.md), [io](../modules/io.md), [sync_runtime](../modules/sync_runtime.md), [wiki_surface](../modules/wiki_surface.md), [workflow_migration](../modules/workflow_migration.md)
 
 > Prove managed live workflows and generated pages absent from the live set.
 
@@ -15,6 +15,7 @@
 5. `wiki_surface.PageKind`
 6. `io.read_md`
 7. `wiki_surface.PageKind`
+8. `workflow_migration.has_generated_surface_shape`
 
 ## Touches
 
@@ -22,6 +23,7 @@
 - [io](../modules/io.md)
 - [sync_runtime](../modules/sync_runtime.md)
 - [wiki_surface](../modules/wiki_surface.md)
+- [workflow_migration](../modules/workflow_migration.md)
 
 ## Behavior
 

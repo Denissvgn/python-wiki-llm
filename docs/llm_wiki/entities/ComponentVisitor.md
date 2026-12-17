@@ -1,6 +1,6 @@
 # ComponentVisitor
 
-**Location:** `src/llm_wiki_cli/extractors/python_extractor.py:1178`
+**Location:** `src/llm_wiki_cli/extractors/python_extractor.py:1193`
 **Kind:** Class
 **Bases:** `ast.NodeVisitor`
 **Module:** [python_extractor](../modules/python_extractor.md)
@@ -17,7 +17,7 @@ Collects Python declaration metadata and scoped import observations without exec
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(deep: bool = False, module_globals: set[str] \| None = None, module_import_aliases: dict[str, str] \| None = None, data_effect_observations: list[dict] \| None = None, import_location_observations: list[dict] \| None = None, call_binding_facts: dict[int, dict] \| None = None, constructor_dispatch: dict[int, dict] \| None = None)` | — | — |
+| `__init__` | `(deep: bool = False, module_globals: set[str] \| None = None, module_import_aliases: dict[str, str] \| None = None, data_effect_observations: list[dict] \| None = None, import_location_observations: list[dict] \| None = None, call_binding_facts: dict[int, dict] \| None = None, constructor_dispatch: dict[int, dict] \| None = None, observe_effect: Callable[[str, int, str, dict], None] \| None = None)` | — | — |
 | `_import_scope` | `() -> str` | — | Classify where an import sits, or ``""`` when it runs at import time. |
 | `_record_import` | `(record: dict, node: ast.Import \| ast.ImportFrom) -> None` | — | Retain the legacy import shape and optional source-location sidecar. |
 | `visit_Import` | `(node)` | — | — |
@@ -40,13 +40,16 @@ flowchart LR
     n0["ComponentVisitor (src/llm_wiki_cli/extractors/python_extractor.py)"]
     n1["ast.NodeVisitor"]
     n2["_scan_python_files (src/llm_wiki_cli/extractors/python_extractor.py)"]
-    n3["src/llm_wiki_cli/services/extraction_service.py"]
+    n3["_collect (src/llm_wiki_cli/services/drift_effects.py)"]
+    n4["src/llm_wiki_cli/services/extraction_service.py"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
+    n4 --> n0
     click n0 "../modules/python_extractor.md"
     click n2 "../modules/python_extractor.md"
-    click n3 "../modules/extraction_service.md"
+    click n3 "../modules/drift_effects.md"
+    click n4 "../modules/extraction_service.md"
 ```
 
 ### Summary
@@ -66,4 +69,5 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_scan_python_files` | call | [python_extractor](../modules/python_extractor.md) | 1 |
+| `_collect` | call | [drift_effects](../modules/drift_effects.md) | 1 |
 | `extraction_service` | import | [extraction_service](../modules/extraction_service.md) | — |

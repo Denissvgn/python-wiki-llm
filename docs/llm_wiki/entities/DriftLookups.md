@@ -1,6 +1,6 @@
 # DriftLookups
 
-**Location:** `src/llm_wiki_cli/services/drift_lookups.py:141`
+**Location:** `src/llm_wiki_cli/services/drift_lookups.py:178`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_lookups](../modules/drift_lookups.md)
@@ -20,6 +20,7 @@ _Auto-generated from `DriftLookups` in `src/llm_wiki_cli/services/drift_lookups.
 | `evidence` | `Row` | *required* | — |
 | `work` | `Mapping[str, int]` | *required* | — |
 | `fallback` | `str \| None` | *required* | — |
+| `partition` | `str \| None` | `None` | — |
 
 ## Methods
 
@@ -44,7 +45,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_lookups](../modules/drift_lookups.md) | 0 | `evidence`, `fallback`, `records`, `snapshot`, `work` |
+| [drift_lookups](../modules/drift_lookups.md) | 0 | `evidence`, `fallback`, `partition`, `records`, `snapshot`, `work` |
 
 ### References
 

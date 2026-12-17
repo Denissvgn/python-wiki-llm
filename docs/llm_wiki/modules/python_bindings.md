@@ -27,25 +27,38 @@ flowchart LR
     n0["src/llm_wiki_cli/extractors/python_bindings.py"]
     n1["src/llm_wiki_cli/extractors/python_extractor.py"]
     n2["src/llm_wiki_cli/services/data_flow.py"]
-    n3["src/llm_wiki_cli/services/drift_python.py"]
-    n4["src/llm_wiki_cli/services/extraction_service.py"]
-    n5["src/llm_wiki_cli/services/python_calls.py"]
+    n3["src/llm_wiki_cli/services/drift_callables.py"]
+    n4["src/llm_wiki_cli/services/drift_dispatch.py"]
+    n5["src/llm_wiki_cli/services/drift_history.py"]
+    n6["src/llm_wiki_cli/services/drift_python.py"]
+    n7["src/llm_wiki_cli/services/extraction_service.py"]
+    n8["src/llm_wiki_cli/services/python_calls.py"]
     n1 --> n0
-    n1 --> n5
+    n1 --> n8
     n2 --> n0
     n3 --> n0
     n3 --> n1
     n4 --> n0
-    n4 --> n1
-    n4 --> n2
-    n4 --> n5
+    n4 --> n7
     n5 --> n0
+    n5 --> n1
+    n5 --> n7
+    n6 --> n0
+    n6 --> n1
+    n7 --> n0
+    n7 --> n1
+    n7 --> n2
+    n7 --> n8
+    n8 --> n0
     click n0 "../modules/python_bindings.md"
     click n1 "../modules/python_extractor.md"
     click n2 "../modules/data_flow.md"
-    click n3 "../modules/drift_python.md"
-    click n4 "../modules/extraction_service.md"
-    click n5 "../modules/python_calls.md"
+    click n3 "../modules/drift_callables.md"
+    click n4 "../modules/drift_dispatch.md"
+    click n5 "../modules/drift_history.md"
+    click n6 "../modules/drift_python.md"
+    click n7 "../modules/extraction_service.md"
+    click n8 "../modules/python_calls.md"
 ```
 
 ### Internal neighbors
@@ -54,6 +67,9 @@ flowchart LR
 |---|---|
 | Inbound | [python_extractor](../modules/python_extractor.md) |
 | Inbound | [data_flow](../modules/data_flow.md) |
+| Inbound | [drift_callables](../modules/drift_callables.md) |
+| Inbound | [drift_dispatch](../modules/drift_dispatch.md) |
+| Inbound | [drift_history](../modules/drift_history.md) |
 | Inbound | [drift_python](../modules/drift_python.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Inbound | [python_calls](../modules/python_calls.md) |

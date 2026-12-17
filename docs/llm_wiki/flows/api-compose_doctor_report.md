@@ -87,9 +87,9 @@ sequenceDiagram
     p7-->>p30: unhealthy.append('source-selection-mismatch')
 ```
 
-> Call sequence diagram shows 30 of 315 interactions; 285 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 318 interactions; 288 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 90 (89 omitted); unresolved 1 of 69 (68 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 91 (90 omitted); unresolved 1 of 69 (68 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -102,7 +102,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/sync_manifest.py:SyncManifest.load` | 11 | [src/llm_wiki_engine/knowledge_storage_io.py](../modules/knowledge_storage_io.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_require_relative_name` | 20 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_require_relative_name` | 20 | [src/llm_wiki_engine/knowledge_storage.py](../modules/knowledge_storage.md) | internal | 1 |
-| `src/llm_wiki_engine/knowledge_storage_io.py:StorageReadSession.read` | 19 | [src/llm_wiki_engine/knowledge_storage.py](../modules/knowledge_storage.md) | internal | 3 |
+| `src/llm_wiki_engine/knowledge_storage_io.py:StorageReadSession.read` | 19 | [src/llm_wiki_engine/knowledge_storage_io.py](../modules/knowledge_storage_io.md) | internal | 2 |
 > Omission summary shows 8 of 84 groups; 76 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
@@ -116,9 +116,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 157; effect analysis evaluated: 95, partial: 7, unavailable: 55. Counts include steps omitted from the displayed trace.
+Source steps: 159; effect analysis evaluated: 97, partial: 7, unavailable: 55. Counts include steps omitted from the displayed trace.
 
-Collector observations for 102 source steps with known totals: observed: 580, emitted: 563, omitted: 17. Unavailable totals are excluded.
+Collector observations for 104 source steps with known totals: observed: 606, emitted: 588, omitted: 18. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

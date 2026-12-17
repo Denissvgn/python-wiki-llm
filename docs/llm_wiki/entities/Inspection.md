@@ -1,6 +1,6 @@
 # _Inspection
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:212`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:224`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)

@@ -31,14 +31,15 @@ flowchart LR
     n0["DriftSource (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1["_links (src/llm_wiki_cli/services/drift_dependents.py)"]
     n2["_python_gap (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n3["_capture_page_owners (src/llm_wiki_cli/services/drift_owners.py)"]
-    n4["_generator_inventory (src/llm_wiki_cli/services/drift_owners.py)"]
-    n5["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
-    n6["_Module.capture (src/llm_wiki_cli/services/drift_python.py)"]
-    n7["_module_changes (src/llm_wiki_cli/services/drift_python.py)"]
-    n8["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n3["build_dispatch (src/llm_wiki_cli/services/drift_dispatch.py)"]
+    n4["_capture_page_owners (src/llm_wiki_cli/services/drift_owners.py)"]
+    n5["_generator_inventory (src/llm_wiki_cli/services/drift_owners.py)"]
+    n6["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
+    n7["_Module.capture (src/llm_wiki_cli/services/drift_python.py)"]
+    n8["_module_changes (src/llm_wiki_cli/services/drift_python.py)"]
     n9["_scripts (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n10["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n10["_selected_entry_owners (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n11["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -49,17 +50,19 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_dependents.md"
     click n2 "../modules/drift_dependents.md"
-    click n3 "../modules/drift_owners.md"
+    click n3 "../modules/drift_dispatch.md"
     click n4 "../modules/drift_owners.md"
-    click n5 "../modules/drift_python.md"
+    click n5 "../modules/drift_owners.md"
     click n6 "../modules/drift_python.md"
     click n7 "../modules/drift_python.md"
-    click n8 "../modules/drift_reachability.md"
+    click n8 "../modules/drift_python.md"
     click n9 "../modules/drift_reachability.md"
-    click n10 "../modules/drift_snapshots.md"
+    click n10 "../modules/drift_reachability.md"
+    click n11 "../modules/drift_snapshots.md"
 ```
 
 ### Summary
@@ -74,12 +77,13 @@ flowchart LR
 |---|---|---|---:|
 | `_links` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
 | `_python_gap` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
+| `build_dispatch` | type_reference | [drift_dispatch](../modules/drift_dispatch.md) | — |
 | `_capture_page_owners` | type_reference | [drift_owners](../modules/drift_owners.md) | — |
 | `_generator_inventory` | type_reference | [drift_owners](../modules/drift_owners.md) | — |
 | `_extract_symbol` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `_Module.capture` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `_module_changes` | type_reference | [drift_python](../modules/drift_python.md) | — |
-| `_capture` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_scripts` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
+| `_selected_entry_owners` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_inventory` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_inventory` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |

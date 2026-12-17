@@ -62,10 +62,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (12) |
+| Inbound | `src` (17) |
 | Outbound | `src` (16) |
 
-> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -74,12 +74,12 @@ flowchart LR
 | [DriftSnapshotError](../entities/DriftSnapshotError.md) | 52 | `ValueError` | Missing, unsafe or unverifiable input. No comparison can be certified. |
 | [DriftSource](../entities/DriftSource.md) | 59 | — | — |
 | [DriftEndpoint](../entities/DriftEndpoint.md) | 66 | — | — |
-| [DriftSnapshots](../entities/DriftSnapshots.md) | 77 | — | — |
-| [_Objects](../entities/Objects.md) | 109 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 293 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 393 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 414 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 428 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [DriftSnapshots](../entities/DriftSnapshots.md) | 79 | — | — |
+| [_Objects](../entities/Objects.md) | 111 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 295 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 395 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 416 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 430 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 

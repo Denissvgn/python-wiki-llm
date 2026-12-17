@@ -30,52 +30,56 @@ flowchart LR
     n1["src/llm_wiki_cli/services/bootstrap_runtime.py"]
     n2["src/llm_wiki_cli/services/data_flow.py"]
     n3["src/llm_wiki_cli/services/documentation_native.py"]
-    n4["src/llm_wiki_cli/services/drift_evidence.py"]
-    n5["src/llm_wiki_cli/services/extraction_service.py"]
-    n6["src/llm_wiki_cli/services/flow_followup.py"]
-    n7["src/llm_wiki_cli/services/lint_service.py"]
-    n8["src/llm_wiki_cli/services/python_observations.py"]
-    n9["src/llm_wiki_cli/services/sync_runtime.py"]
-    n10["src/llm_wiki_engine/validation.py"]
+    n4["src/llm_wiki_cli/services/drift_effects.py"]
+    n5["src/llm_wiki_cli/services/drift_evidence.py"]
+    n6["src/llm_wiki_cli/services/extraction_service.py"]
+    n7["src/llm_wiki_cli/services/flow_followup.py"]
+    n8["src/llm_wiki_cli/services/lint_service.py"]
+    n9["src/llm_wiki_cli/services/python_observations.py"]
+    n10["src/llm_wiki_cli/services/sync_runtime.py"]
+    n11["src/llm_wiki_engine/validation.py"]
     n1 --> n2
-    n1 --> n5
-    n1 --> n10
+    n1 --> n6
+    n1 --> n11
     n2 --> n0
-    n2 --> n10
+    n2 --> n11
     n3 --> n1
     n3 --> n2
-    n3 --> n5
-    n3 --> n10
+    n3 --> n6
+    n3 --> n11
     n4 --> n2
-    n4 --> n8
-    n5 --> n0
+    n4 --> n9
     n5 --> n2
-    n5 --> n8
-    n5 --> n10
+    n5 --> n9
+    n6 --> n0
     n6 --> n2
-    n6 --> n10
-    n7 --> n1
+    n6 --> n9
+    n6 --> n11
     n7 --> n2
-    n7 --> n5
-    n7 --> n6
-    n7 --> n10
+    n7 --> n11
+    n8 --> n1
     n8 --> n2
-    n9 --> n1
+    n8 --> n6
+    n8 --> n7
+    n8 --> n11
     n9 --> n2
-    n9 --> n5
-    n9 --> n7
-    n9 --> n10
+    n10 --> n1
+    n10 --> n2
+    n10 --> n6
+    n10 --> n8
+    n10 --> n11
     click n0 "../modules/python_bindings.md"
     click n1 "../modules/bootstrap_runtime.md"
     click n2 "../modules/data_flow.md"
     click n3 "../modules/documentation_native.md"
-    click n4 "../modules/drift_evidence.md"
-    click n5 "../modules/extraction_service.md"
-    click n6 "../modules/flow_followup.md"
-    click n7 "../modules/lint_service.md"
-    click n8 "../modules/python_observations.md"
-    click n9 "../modules/sync_runtime.md"
-    click n10 "../modules/validation.md"
+    click n4 "../modules/drift_effects.md"
+    click n5 "../modules/drift_evidence.md"
+    click n6 "../modules/extraction_service.md"
+    click n7 "../modules/flow_followup.md"
+    click n8 "../modules/lint_service.md"
+    click n9 "../modules/python_observations.md"
+    click n10 "../modules/sync_runtime.md"
+    click n11 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -84,6 +88,7 @@ flowchart LR
 |---|---|
 | Inbound | [bootstrap_runtime](../modules/bootstrap_runtime.md) |
 | Inbound | [documentation_native](../modules/documentation_native.md) |
+| Inbound | [drift_effects](../modules/drift_effects.md) |
 | Inbound | [drift_evidence](../modules/drift_evidence.md) |
 | Inbound | [extraction_service](../modules/extraction_service.md) |
 | Inbound | [flow_followup](../modules/flow_followup.md) |

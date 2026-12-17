@@ -34,64 +34,69 @@ index builder.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/historical_release.py"]
-    n1["src/llm_wiki_cli/services/knowledge_generation.py"]
-    n2["src/llm_wiki_cli/services/module_retirement.py"]
-    n3["src/llm_wiki_cli/services/sync_runtime.py"]
-    n4["src/llm_wiki_engine/knowledge_index.py"]
-    n5["src/llm_wiki_engine/knowledge_links.py"]
-    n6["src/llm_wiki_engine/knowledge_model.py"]
-    n7["src/llm_wiki_engine/validation.py"]
-    n8["src/llm_wiki_engine/wiki_media.py"]
-    n9["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n4
-    n0 --> n5
+    n0["src/llm_wiki_cli/services/drift_history.py"]
+    n1["src/llm_wiki_cli/services/historical_release.py"]
+    n2["src/llm_wiki_cli/services/knowledge_generation.py"]
+    n3["src/llm_wiki_cli/services/module_retirement.py"]
+    n4["src/llm_wiki_cli/services/sync_runtime.py"]
+    n5["src/llm_wiki_engine/knowledge_index.py"]
+    n6["src/llm_wiki_engine/knowledge_links.py"]
+    n7["src/llm_wiki_engine/knowledge_model.py"]
+    n8["src/llm_wiki_engine/validation.py"]
+    n9["src/llm_wiki_engine/wiki_media.py"]
+    n10["src/llm_wiki_engine/wiki_surface.py"]
     n0 --> n6
     n0 --> n8
-    n0 --> n9
-    n1 --> n2
-    n1 --> n4
+    n0 --> n10
     n1 --> n5
     n1 --> n6
+    n1 --> n7
     n1 --> n9
+    n1 --> n10
+    n2 --> n3
     n2 --> n5
+    n2 --> n6
     n2 --> n7
-    n3 --> n0
-    n3 --> n2
-    n3 --> n5
+    n2 --> n10
     n3 --> n6
-    n3 --> n7
     n3 --> n8
-    n3 --> n9
-    n4 --> n5
+    n4 --> n1
+    n4 --> n3
     n4 --> n6
     n4 --> n7
     n4 --> n8
-    n4 --> n9
+    n4 --> n10
     n5 --> n6
     n5 --> n7
     n5 --> n8
     n5 --> n9
+    n5 --> n10
     n6 --> n7
     n6 --> n8
     n6 --> n9
-    n9 --> n7
-    click n0 "../modules/historical_release.md"
-    click n1 "../modules/knowledge_generation.md"
-    click n2 "../modules/module_retirement.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/knowledge_index.md"
-    click n5 "../modules/knowledge_links.md"
-    click n6 "../modules/knowledge_model.md"
-    click n7 "../modules/validation.md"
-    click n8 "../modules/wiki_media.md"
-    click n9 "../modules/wiki_surface.md"
+    n6 --> n10
+    n7 --> n8
+    n7 --> n9
+    n7 --> n10
+    n10 --> n8
+    click n0 "../modules/drift_history.md"
+    click n1 "../modules/historical_release.md"
+    click n2 "../modules/knowledge_generation.md"
+    click n3 "../modules/module_retirement.md"
+    click n4 "../modules/sync_runtime.md"
+    click n5 "../modules/knowledge_index.md"
+    click n6 "../modules/knowledge_links.md"
+    click n7 "../modules/knowledge_model.md"
+    click n8 "../modules/validation.md"
+    click n9 "../modules/wiki_media.md"
+    click n10 "../modules/wiki_surface.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_history](../modules/drift_history.md) |
 | Inbound | [historical_release](../modules/historical_release.md) |
 | Inbound | [knowledge_generation](../modules/knowledge_generation.md) |
 | Inbound | [module_retirement](../modules/module_retirement.md) |

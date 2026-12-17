@@ -111,4 +111,4 @@ flowchart LR
 | `context_service` | import | [context_service](../modules/context_service.md) | — |
 | `doctor_service` | import | [doctor_service](../modules/doctor_service.md) | — |
 
-> References: showing 12 of 131 logical references; 119 omitted by the 12-row generated summary limit.
+> References: showing 12 of 134 logical references; 122 omitted by the 12-row generated summary limit.

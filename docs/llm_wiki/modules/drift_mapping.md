@@ -19,20 +19,23 @@ the contents of the section.
 | `.drift_dependents` | `EndpointDependents`, `discover_dependents` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `FactChange`, `RuleFacts`, `SourceFact` |
+| `.drift_history` | `HistoricalProof`, `prove_history` |
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_openapi` | `compare_openapi` |
 | `.drift_owners` | `EndpointOwnership`, `OwnedPage`, `OwnedSection`, `build_page_ownership` |
 | `.drift_python` | `PythonExport`, `compare_python` |
-| `.drift_reachability` | `GraphLimits` |
-| `.drift_sections` | `ObservedSection`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
+| `.drift_reachability` | `GraphLimits`, `Owner` |
+| `.drift_sections` | `ObservedSection`, `OwnerFailure`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
 | `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views`, `paired_workflow_rosters` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
 | `collections.abc` | `Iterable`, `Mapping` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `replace` |
 | `json` | `json` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.sync_manifest` | `SyncManifest` |
+| `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 
 ## Local dependency map
@@ -54,18 +57,18 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (3) |
-| Outbound | `src` (15) |
+| Outbound | `src` (18) |
 
-> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PageTarget](../entities/PageTarget.md) | 39 | — | A missing projection or observation is meaningful only with its coverage. |
-| [EndpointMapping](../entities/EndpointMapping.md) | 65 | — | — |
-| [FactImpact](../entities/FactImpact.md) | 74 | — | Direct destinations. The endpoint also carries the shared indirect work. |
-| [SectionImpact](../entities/SectionImpact.md) | 84 | — | — |
+| [PageTarget](../entities/PageTarget.md) | 42 | — | A missing projection or observation is meaningful only with its coverage. |
+| [EndpointMapping](../entities/EndpointMapping.md) | 68 | — | — |
+| [FactImpact](../entities/FactImpact.md) | 79 | — | Direct destinations. The endpoint also carries the shared indirect work. |
+| [SectionImpact](../entities/SectionImpact.md) | 89 | — | — |
 
 ## Functions
 

@@ -43,7 +43,7 @@ flowchart LR
     n8["hash_evaluated_envelope (src/llm_wiki_engine/knowledge_envelope.py)"]
     n9["serialize_evaluated_envelope (src/llm_wiki_engine/knowledge_envelope.py)"]
     n10["src/llm_wiki_engine/knowledge_index.py"]
-    n11["_capture_slice (src/llm_wiki_engine/knowledge_storage_access.py)"]
+    n11["verify_bundle_commitments (src/llm_wiki_engine/knowledge_storage_access.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -90,6 +90,6 @@ flowchart LR
 | `hash_evaluated_envelope` | type_reference | [knowledge_envelope](../modules/knowledge_envelope.md) | — |
 | `serialize_evaluated_envelope` | type_reference | [knowledge_envelope](../modules/knowledge_envelope.md) | — |
 | `knowledge_index` | import | [knowledge_index](../modules/knowledge_index.md) | — |
-| `_capture_slice` | call | [knowledge_storage_access](../modules/knowledge_storage_access.md) | 1 |
+| `verify_bundle_commitments` | call | [knowledge_storage_access](../modules/knowledge_storage_access.md) | 1 |
 
 > References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.

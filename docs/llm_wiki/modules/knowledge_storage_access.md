@@ -15,7 +15,7 @@ Graph expansion resolves anchor concepts as internal dependencies even when the 
 | `.knowledge_artifacts` | `_decode_json_object`, `_decode_json_object`, `_decode_json_object` |
 | `.knowledge_envelope` | `EvaluatedEnvelope` |
 | `.knowledge_governance` | `GOVERNANCE_FILENAME`, `parse_governance_ledger`, `lifecycle_state_by_uid`, `_validate_selected_supersession_edges` |
-| `.knowledge_model` | `_parse_bundle`, `parse_knowledge_index` |
+| `.knowledge_model` | `BundleRecord`, `_parse_bundle`, `parse_knowledge_index` |
 | `.knowledge_packs` | `PACKED_SCHEMAS`, `open_knowledge_store` |
 | `.knowledge_storage` | `LOGICAL_SCHEMA`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_ROOT_BYTES`, `ROOT_FILENAME`, `STORE_SCHEMA`, `KnowledgeSlice`, `KnowledgeStorageError`, `KnowledgeStoreReader`, `canonical_bytes`, `digest`, `_selected_collections` |
 | `.knowledge_storage_io` | `StorageReadSession`, `_absolute_path` |
@@ -23,13 +23,13 @@ Graph expansion resolves anchor concepts as internal dependencies even when the 
 | `.maintenance_protocol` | `ADOPTION_FILENAME` |
 | `.maintenance_state` | `validate_maintenance_adoption` |
 | `.manifest_storage` | `ValidatedManifestHeader`, `read_manifest_header`, `ManifestStoreReader` |
-| `.sync_manifest` | `MANIFEST_FILENAME` |
+| `.sync_manifest` | `MANIFEST_FILENAME`, `ManifestArtifactHashes` |
 | `__future__` | `annotations` |
-| `collections.abc` | `Iterable`, `Mapping` |
+| `collections.abc` | `Callable`, `Iterable`, `Mapping` |
 | `dataclasses` | `dataclass`, `field` |
 | `json` | `json` |
 | `llm_wiki_engine.concept_identity` | `natural_key_for` |
-| `llm_wiki_engine.contracts` | `GOVERNANCE_EXTENSION_KEY` |
+| `llm_wiki_engine.contracts` | `GOVERNANCE_EXTENSION_KEY`, `GOVERNANCE_HASH_EXTENSION_KEY` |
 | `llm_wiki_engine.integrations` | `attributes` |
 | `llm_wiki_engine.io` | `decode_markdown_bytes` |
 | `llm_wiki_engine.knowledge_evidence` | `IMPLEMENTATION_KEY`, `DECLARATIONS_KEY` |
@@ -54,10 +54,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (4) |
+| Inbound | `src` (5) |
 | Outbound | `src` (17) |
 
-> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -69,6 +69,7 @@ flowchart LR
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None, session: StorageReadSession \| None = None, observe_reader = None, max_selected_records: int \| None = None, max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES, previous: ScopedKnowledgeRead \| None = None, selector_collections: Mapping[str, str] \| None = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
-| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections, observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections)` | — | — |
-| `_captured_adoption_marker` | `(session) -> dict[str, Any] \| None` | — | — |
+| `capture_knowledge_slice` | `(wiki_dir: str \| Path, selectors: Iterable[str], *, max_bytes: int = 8388608, max_records: int = 1000, max_expanded_bytes: int = 16777216, include_graph: bool = False, collections: Iterable[str] \| None = None, coalesce_rechecks: bool = False, cancelled = None, session: StorageReadSession \| None = None, observe_reader = None, max_selected_records: int \| None = None, max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES, previous: ScopedKnowledgeRead \| None = None, selector_collections: Mapping[str, str] \| None = None, charge_metadata: Callable[[str, int], None] \| None = None) -> ScopedKnowledgeRead` | — | Capture selected stored observations without enumerating the wiki tree. |
+| `verify_bundle_commitments` | `(raw: bytes, bundle: BundleRecord, marker: ManifestArtifactHashes \| None) -> ManifestArtifactHashes` | — | Bind the evaluated root to the surface, envelope and separate ledger. |
+| `_capture_slice` | `(session, keys, max_bytes, max_records, max_expanded_bytes, include_graph, collections, observe_reader, max_selected_records, max_slice_expanded_bytes, previous, selector_collections, charge_metadata)` | — | — |
+| `_captured_adoption_marker` | `(session, *, before_decode = None) -> dict[str, Any] \| None` | — | — |
