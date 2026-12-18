@@ -90,6 +90,7 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_new_snapshot_buckets` | `(include_tests: Iterable[str] \| None = None, source_selection_policy: SourceSelectionPolicy \| None = None, *, expected_gitignore_paths: frozenset[str] \| None = None, respect_ignores: bool = False, respect_discovery: bool = False, max_control_bytes: int \| None = None, max_scan_entries: int \| None = None, coherent: bool = False) -> _SnapshotBuckets` | — | — |
 | `_validate_repository_path` | `(value: object, field: str) -> str` | — | — |
+| `_resolve` | `(path: Path) -> Path` | — | Resolve *path* as Python 3.13 and later do. |
 | `_normalize_only_files` | `(root: Path, only_files: Iterable[str] \| None) -> set[str] \| None` | — | — |
 | `_language_selection_for_path` | `(path: Path, include_tests: frozenset[str]) -> tuple[str \| None, str \| None]` | — | Return the active pack's source kind and any test-policy exclusion. |
 | `_language_for_path` | `(path: Path, include_tests: frozenset[str]) -> str \| None` | — | — |
@@ -115,6 +116,7 @@ flowchart LR
 | `_is_rescuable_typescript_src_lib_file` | `(matcher: GitIgnoreMatcher, rel: Path, language: str \| None) -> bool` | — | — |
 | `_empty_source_snapshot` | `(root: Path, source_selection_policy: SourceSelectionPolicy \| None = None, *, include_tests: frozenset[str] = frozenset(), only_files: frozenset[str] \| None = None) -> SourceSnapshot` | — | — |
 | `_relative_to_root` | `(path: Path, root: Path) -> Path \| None` | — | — |
+| `_walked_rel_dir` | `(root: Path, current_dir: Path, rel_dir: Path) -> Path \| None` | — | Return *rel_dir* when entries of *current_dir* may reuse its resolution. |
 | `_is_excluded_walk_directory` | `(rel_dir: Path, only_set: set[str] \| None) -> bool` | — | — |
 | `_read_ignore_control` | `(path: Path, buckets: _SnapshotBuckets) -> bytes` | — | — |
 | `_record_gitignore_rules` | `(root: Path, current_dir: Path, rel_dir: Path, buckets: _SnapshotBuckets) -> None` | — | — |
@@ -124,8 +126,9 @@ flowchart LR
 | `_record_language_candidate` | `(root: Path, resolved: Path, rel: Path, only_set: set[str] \| None, buckets: _SnapshotBuckets) -> None` | — | — |
 | `_record_unsupported_language_candidate` | `(root: Path, resolved: Path, rel: Path, only_set: set[str] \| None, buckets: _SnapshotBuckets) -> None` | — | — |
 | `_record_generated_javascript_bundle_candidate` | `(root: Path, resolved: Path, rel: Path, only_set: set[str] \| None, buckets: _SnapshotBuckets) -> bool` | — | — |
-| `_record_source_file` | `(root: Path, current_dir: Path, filename: str, matcher: GitIgnoreMatcher, only_set: set[str] \| None, buckets: _SnapshotBuckets) -> None` | — | — |
+| `_record_source_file` | `(root: Path, current_dir: Path, filename: str, matcher: GitIgnoreMatcher, only_set: set[str] \| None, buckets: _SnapshotBuckets, walked_rel_dir: Path \| None = None) -> None` | — | Classify one walked file. |
 | `_bounded_source_walk` | `(root: Path, maximum: int)` | — | — |
+| `_keep_one_record_per_path` | `(buckets: _SnapshotBuckets) -> None` | — | Drop repeated records of one path from every list of walked files. |
 | `_collect_source_tree` | `(root: Path, only_set: set[str] \| None, buckets: _SnapshotBuckets) -> None` | — | — |
 | `_collect_source_selection_controls` | `(root: Path, buckets: _SnapshotBuckets) -> None` | — | Capture only applicable profile/ignore inputs without reading source files. |
 | `capture_source_selection_inputs` | `(src_dir: str \| Path, *, source_selection: str \| Path \| None = None, selection_policy: SourceSelectionPolicy \| None = None, max_bytes: int \| None = None) -> dict[str, object] \| None` | — | Capture exact selection-control commitments before any selected-file read. |

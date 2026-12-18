@@ -196,31 +196,31 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | confirmed_missing_source_paths (src/llm_wiki_cli/services/context_packet_builder.py) | confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | 2119 | `confirm_missing(snapshot, requested_paths)` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths) | 1909 | `isinstance(snapshot, SourceSnapshot)` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | TypeError | 1910 | `TypeError('missing-source confirmation requires a SourceSnapshot')` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths) | 1911 | `isinstance(requested_paths, (...))` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | TypeError | 1912 | `TypeError('requested_paths must be a collection of source paths')` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | GitIgnoreMatcher | 1913 | `GitIgnoreMatcher(list(...))` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | list | 1913 | `list(snapshot.gitignore_rules)` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | set | 1914 | `set(data not statically known)` |
-| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | _confirmed_source_path | 1916 | `_confirmed_source_path(path)` |
-| _confirmed_source_path | SourceSnapshotError | 1892 | `SourceSnapshotError('source_path', 'must be a portable relative source path')` |
-| _confirmed_source_path | require_repository_relative_path | 1893 | `require_repository_relative_path(value, text_error=error, posix_error=error, normalized_error=error, absolute_error=error, separator_error=error, control_error=error, reject_delete_character=True, portability_error=error)` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths) | 1976 | `isinstance(snapshot, SourceSnapshot)` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | TypeError | 1977 | `TypeError('missing-source confirmation requires a SourceSnapshot')` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | isinstance (src/llm_wiki_cli/services…rmed_missing_source_paths) | 1978 | `isinstance(requested_paths, (...))` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | TypeError | 1979 | `TypeError('requested_paths must be a collection of source paths')` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | GitIgnoreMatcher | 1980 | `GitIgnoreMatcher(list(...))` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | list | 1980 | `list(snapshot.gitignore_rules)` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | set | 1981 | `set(data not statically known)` |
+| confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py) | _confirmed_source_path | 1983 | `_confirmed_source_path(path)` |
+| _confirmed_source_path | SourceSnapshotError | 1959 | `SourceSnapshotError('source_path', 'must be a portable relative source path')` |
+| _confirmed_source_path | require_repository_relative_path | 1960 | `require_repository_relative_path(value, text_error=error, posix_error=error, normalized_error=error, absolute_error=error, separator_error=error, control_error=error, reject_delete_character=True, portability_error=error)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `missing.add` | `confirmed_missing_source_paths` | 1928 |
+| mutation | `missing.add` | `confirmed_missing_source_paths` | 1995 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `confirmed_missing_source_paths` | `isinstance` | 1909 |
-| external_call | `confirmed_missing_source_paths` | `TypeError` | 1910 |
-| external_call | `confirmed_missing_source_paths` | `isinstance` | 1911 |
-| external_call | `confirmed_missing_source_paths` | `TypeError` | 1912 |
+| external_call | `confirmed_missing_source_paths` | `isinstance` | 1976 |
+| external_call | `confirmed_missing_source_paths` | `TypeError` | 1977 |
+| external_call | `confirmed_missing_source_paths` | `isinstance` | 1978 |
+| external_call | `confirmed_missing_source_paths` | `TypeError` | 1979 |
 | step_limit | `confirmed_missing_source_paths` | `first 12 steps` | 0 |
 | truncated_flow | `confirmed_missing_source_paths` | `depth limit` | 0 |
 

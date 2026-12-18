@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Source discovery is faster on macOS and Linux. Each time `llm-wiki`
+  captured the sources or checked that they had not changed, which it also
+  does before every wiki write, it resolved the full path of every file under
+  the source root twice. It now resolves each directory once and resolves
+  only symbolic links in full. Results are unchanged. In one measurement,
+  `llm-wiki bootstrap` on a project without a source-selection file took 15%
+  less time.
+
+### Fixed
+
+- A project with a symbolic link to one of its own source files can now be
+  bootstrapped and synced. `llm-wiki` counted that file once for itself and
+  once for each link to it, so the check before every wiki write failed with
+  "Source changed after maintenance capture" although no source had changed.
+  Each file is now counted once, and a real source edit is still rejected at
+  the next write. The "Unsupported sources detected" message no longer
+  repeats a linked file.
+- On Python 3.11 and 3.12, a symbolic link that leads back to itself inside
+  the source tree no longer stops `llm-wiki` with a "Symlink loop" error.
+  Such a link is skipped, as it already was on Python 3.13 and later.
+
 ## [6.4.0] - 2026-12-12
 
 ### Added

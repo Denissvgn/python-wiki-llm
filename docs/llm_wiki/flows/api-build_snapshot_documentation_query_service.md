@@ -223,7 +223,7 @@ flowchart LR
 | build_snapshot_documentation_query_service | _wiki_anchor | 267 | `_wiki_anchor(wiki_root)` |
 | _wiki_anchor | str (src/llm_wiki_cli/services…t_builder.py:_wiki_anchor) | 2177 | `str(current)` |
 | _wiki_anchor | directory_identity | 2177 | `directory_identity(current)` |
-| directory_identity | path.stat | 688 | `path.stat(follow_symlinks=False)` |
+| directory_identity | path.stat | 701 | `path.stat(follow_symlinks=False)` |
 | _wiki_anchor | current.exists | 2178 | `current.exists(data not statically known)` |
 | _wiki_anchor | root.exists | 2181 | `root.exists(data not statically known)` |
 | _wiki_anchor | _domain_hash | 2182 | `_domain_hash(_WIKI_ANCHOR_DOMAIN, {...})` |
@@ -240,7 +240,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `directory_identity` | `path.stat` | 688 |
+| unresolved_call | `directory_identity` | `path.stat` | 701 |
 | unresolved_call | `_wiki_anchor` | `current.exists` | 2178 |
 | unresolved_call | `_wiki_anchor` | `root.exists` | 2181 |
 | unresolved_call | `sha256_digest` | `hashlib.sha256(data).hexdigest` | 56 |
