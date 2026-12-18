@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `llm-wiki bootstrap` on a project without a source-selection file took 15%
   less time.
 
+### Fixed
+
+- A project with a symbolic link to one of its own source files can now be
+  bootstrapped and synced. `llm-wiki` counted that file once for itself and
+  once for each link to it, so the check before every wiki write failed with
+  "Source changed after maintenance capture" although no source had changed.
+  Each file is now counted once, and a real source edit is still rejected at
+  the next write. The "Unsupported sources detected" message no longer
+  repeats a linked file.
+
 ## [6.4.0] - 2026-12-12
 
 ### Added

@@ -1454,8 +1454,7 @@ def test_walked_entries_match_full_path_resolution(
     assert source_snapshot_matches_current_files(
         snapshot
     ) is with_full_resolution(source_snapshot_matches_current_files, snapshot)
-    if not link_to_source:
-        assert source_snapshot_matches_current_files(snapshot)
+    assert source_snapshot_matches_current_files(snapshot)
 
     def replace_with_link() -> None:
         (root / "app.py").unlink()
@@ -1538,3 +1537,47 @@ def test_source_replaced_by_link_to_identical_content_is_a_source_change(tmp_pat
 
     assert build_source_snapshot(tmp_path).all_source_paths == ()
     assert not source_snapshot_matches_current_files(snapshot)
+
+
+def test_source_reached_through_links_verifies_as_current_until_it_changes(tmp_path):
+    core = _write_file(tmp_path, "pkg/core.py", "def core():\n    return 1\n")
+    _write_file(tmp_path, "app.py", "LIMIT = 3\n")
+    _link_or_skip(tmp_path / "alias.py", core)
+    _link_or_skip(tmp_path / "pkg/again.py", core)
+
+    snapshot = build_source_snapshot(tmp_path)
+
+    assert _paths(snapshot, "python") == ["app.py", "pkg/core.py"]
+    assert snapshot.all_source_paths == ("app.py", "pkg/core.py")
+    assert source_snapshot_inputs_match_current_files(snapshot)
+    assert source_snapshot_matches_current_files(snapshot)
+
+    core.write_text("def core():\n    return 2\n", encoding="utf-8")
+
+    assert not source_snapshot_matches_current_files(snapshot)
+    assert source_snapshot_matches_current_files(build_source_snapshot(tmp_path))
+
+
+def test_links_to_files_in_the_tree_add_no_records(tmp_path):
+    for name in ("Dockerfile", "docker-compose.yml", "requirements.txt", "run.sh"):
+        _write_file(tmp_path, f"svc/{name}")
+    _write_file(tmp_path, "svc/main.go", "package main\n")
+    unlinked = build_source_snapshot(tmp_path)
+    for target in sorted((tmp_path / "svc").iterdir()):
+        _link_or_skip(tmp_path / target.name, target)
+
+    snapshot = build_source_snapshot(tmp_path)
+
+    def paths(records) -> list[str]:
+        return [record.rel_path for record in records]
+
+    assert paths(snapshot.dockerfile_candidates) == ["svc/Dockerfile"]
+    assert paths(snapshot.compose_candidates) == ["svc/docker-compose.yml"]
+    assert paths(snapshot.yaml_candidates) == ["svc/docker-compose.yml"]
+    assert paths(snapshot.package_markers) == ["svc/requirements.txt"]
+    assert _paths(snapshot, "go") == ["svc/main.go"]
+    assert unsupported_source_summary(snapshot) == {
+        "shell": {"count": 1, "paths": ["svc/run.sh"]}
+    }
+    assert snapshot == unlinked
+    assert source_snapshot_matches_current_files(snapshot)

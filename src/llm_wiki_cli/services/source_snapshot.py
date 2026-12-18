@@ -1214,6 +1214,26 @@ def _bounded_source_walk(root: Path, maximum: int):
         pending.extend(directory / name for name in reversed(dirs))
 
 
+def _keep_one_record_per_path(buckets: _SnapshotBuckets) -> None:
+    """Drop repeated records of one path from every list of walked files.
+
+    A link is recorded under the file it resolves to, never under its own
+    name. A file inside the root is therefore met once under its own name
+    and once more for every link to it, and is still a single input.
+    """
+    for records in (
+        *buckets.files_by_language.values(),
+        *buckets.unsupported_files_by_language.values(),
+        buckets.dockerfile_candidates,
+        buckets.compose_candidates,
+        buckets.yaml_candidates,
+        buckets.package_markers,
+    ):
+        by_path = {record.rel_path: record for record in records}
+        if len(by_path) != len(records):
+            records[:] = by_path.values()
+
+
 def _collect_source_tree(
     root: Path, only_set: set[str] | None, buckets: _SnapshotBuckets
 ) -> None:
@@ -1238,6 +1258,7 @@ def _collect_source_tree(
             _record_source_file(
                 root, current_dir, filename, matcher, only_set, buckets, walked_rel_dir
             )
+    _keep_one_record_per_path(buckets)
 
 
 def _collect_source_selection_controls(
