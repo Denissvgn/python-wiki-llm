@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Source discovery is faster on macOS and Linux. Each time `llm-wiki`
+  captured the sources or checked that they had not changed, which it also
+  does before every wiki write, it resolved the full path of every file under
+  the source root twice. It now resolves each directory once and resolves
+  only symbolic links in full. Results are unchanged. In one measurement,
+  `llm-wiki bootstrap` on a project without a source-selection file took 15%
+  less time.
+
 ## [6.4.0] - 2026-12-12
 
 ### Added

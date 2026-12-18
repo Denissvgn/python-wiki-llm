@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import inspect
+import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -1385,3 +1387,154 @@ def test_root_parent_named_excluded_dir_is_allowed(tmp_path):
     snapshot = build_source_snapshot(env_root)
 
     assert _paths(snapshot, "python") == ["app.py"]
+
+
+def _link_or_skip(link: Path, target: Path, *, directory: bool = False) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=directory)
+    except OSError as exc:
+        pytest.skip(f"symlinks unavailable: {exc}")
+
+
+def _write_resolution_fixture(tmp_path: Path, *, link_to_source: bool = True) -> Path:
+    """Write a tree whose entries resolve in every distinct way."""
+    root = (tmp_path / "tree").resolve()
+    outside = tmp_path / "outside"
+    _write_file(outside, "external.py", "EXTERNAL = 1\n")
+    _write_file(root, "app.py", "def run():\n    return 1\n")
+    _write_file(root, "pkg/__init__.py", "")
+    _write_file(root, "pkg/core.py", "class Core:\n    pass\n")
+    _write_file(root, "pkg/sub/leaf.py", "LEAF = 1\n")
+    _write_file(root, "pkg/name with space.py", "SPACED = 1\n")
+    _write_file(root, "pkg/generated.py", "GENERATED = 1\n")
+    _write_file(root, "pkg/.gitignore", "generated.py\n")
+    _write_file(root, "svc/main.go", "package main\n")
+    _write_file(root, "scripts/run.sh", "#!/bin/sh\n")
+    _write_file(root, "Dockerfile", "FROM scratch\n")
+    _write_file(root, "deploy/docker-compose.yml", "services: {}\n")
+    _write_file(root, "pyproject.toml", "[project]\nname = 'fixture'\n")
+    _write_file(root, "docs/notes.md", "# Notes\n")
+    (root / "links").mkdir()
+    if link_to_source:
+        _link_or_skip(root / "links/inside.py", root / "pkg/core.py")
+    _link_or_skip(root / "links/outside.py", outside / "external.py")
+    _link_or_skip(root / "links/broken.py", root / "missing.py")
+    _link_or_skip(root / "linked_dir", root / "pkg/sub", directory=True)
+    return root
+
+
+@pytest.mark.parametrize(
+    "options",
+    (
+        {},
+        {"only_files": ["app.py", "pkg/core.py", "links/inside.py"]},
+        {"respect_ignores": True},
+        {"coherent": True},
+        {"max_files": 200, "max_bytes": 1_000_000},
+    ),
+    ids=("default", "only-files", "respect-ignores", "coherent", "bounded"),
+)
+@pytest.mark.parametrize("link_to_source", (False, True))
+def test_walked_entries_match_full_path_resolution(
+    tmp_path, monkeypatch, options, link_to_source
+):
+    root = _write_resolution_fixture(tmp_path, link_to_source=link_to_source)
+
+    def with_full_resolution(function, *args, **kwargs):
+        # Without a reusable directory, every entry is resolved in full.
+        with monkeypatch.context() as patch:
+            patch.setattr(source_snapshot_module, "_walked_rel_dir", lambda *_: None)
+            return function(*args, **kwargs)
+
+    snapshot = build_source_snapshot(root, **options)
+
+    assert snapshot == with_full_resolution(build_source_snapshot, root, **options)
+    assert "pkg/core.py" in _paths(snapshot, "python")
+    assert "links/inside.py" not in snapshot.all_source_paths
+    assert source_snapshot_matches_current_files(
+        snapshot
+    ) is with_full_resolution(source_snapshot_matches_current_files, snapshot)
+    if not link_to_source:
+        assert source_snapshot_matches_current_files(snapshot)
+
+    def replace_with_link() -> None:
+        (root / "app.py").unlink()
+        _link_or_skip(root / "app.py", root / "pkg/core.py")
+
+    for change in (
+        lambda: _write_file(root, "pkg/core.py", "class Core:\n    value = 2\n"),
+        lambda: _write_file(root, "pkg/added.py", "ADDED = 1\n"),
+        lambda: _write_file(root, "docs/added.md", "# Added\n"),
+        replace_with_link,
+        lambda: (root / "svc/main.go").unlink(),
+        lambda: _write_file(root, "pkg/.gitignore", "generated.py\nsub/\n"),
+    ):
+        change()
+        assert source_snapshot_matches_current_files(
+            snapshot
+        ) is with_full_resolution(source_snapshot_matches_current_files, snapshot)
+        assert build_source_snapshot(root, **options) == with_full_resolution(
+            build_source_snapshot, root, **options
+        )
+
+
+@pytest.mark.skipif(os.name != "posix", reason="only POSIX resolution merely follows links")
+def test_regular_entries_reuse_their_directory_resolution(tmp_path, monkeypatch):
+    root = _write_resolution_fixture(tmp_path)
+    resolved: list[str] = []
+    original = source_snapshot_module._relative_to_root
+
+    def recorded(path, base):
+        resolved.append(path.relative_to(root).as_posix())
+        return original(path, base)
+
+    monkeypatch.setattr(source_snapshot_module, "_relative_to_root", recorded)
+
+    snapshot = build_source_snapshot(root)
+
+    # One resolution per walked directory; only link entries resolve again.
+    assert sorted(resolved) == [
+        ".",
+        "deploy",
+        "docs",
+        "links",
+        "links/broken.py",
+        "links/inside.py",
+        "links/outside.py",
+        "pkg",
+        "pkg/sub",
+        "scripts",
+        "svc",
+    ]
+    assert "pkg/name with space.py" in _paths(snapshot, "python")
+    assert "links/inside.py" not in snapshot.all_source_paths
+
+
+def test_directory_resolution_is_reused_only_where_resolution_follows_links(
+    tmp_path, monkeypatch
+):
+    root = tmp_path.resolve()
+    (root / "pkg").mkdir()
+    walked_rel_dir = source_snapshot_module._walked_rel_dir
+
+    if os.name == "posix":
+        assert walked_rel_dir(root, root, Path(".")) == Path(".")
+        assert walked_rel_dir(root, root / "pkg", Path("pkg")) == Path("pkg")
+    # A walked spelling that is not its own resolution is resolved per entry.
+    assert walked_rel_dir(root, root / "alias", Path("pkg")) is None
+
+    monkeypatch.setattr(source_snapshot_module, "os", SimpleNamespace(name="nt"))
+    assert walked_rel_dir(root, root / "pkg", Path("pkg")) is None
+
+
+def test_source_replaced_by_link_to_identical_content_is_a_source_change(tmp_path):
+    source = _write_file(tmp_path, "app.py", "VALUE = 1\n")
+    twin = _write_file(tmp_path, "twin/copy.txt", "VALUE = 1\n")
+    snapshot = build_source_snapshot(tmp_path)
+    assert source_snapshot_matches_current_files(snapshot)
+
+    source.unlink()
+    _link_or_skip(source, twin)
+
+    assert build_source_snapshot(tmp_path).all_source_paths == ()
+    assert not source_snapshot_matches_current_files(snapshot)

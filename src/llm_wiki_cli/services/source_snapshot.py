@@ -817,6 +817,20 @@ def _relative_to_root(path: Path, root: Path) -> Path | None:
         return None
 
 
+def _walked_rel_dir(root: Path, current_dir: Path, rel_dir: Path) -> Path | None:
+    """Return *rel_dir* when entries of *current_dir* may reuse its resolution.
+
+    The walk does not descend through links, so a walked directory is normally
+    its own resolved location. POSIX resolution only follows links, so an
+    entry of such a directory that is not itself a link resolves to itself.
+    Other platforms also normalize names and follow reparse points, so they
+    always resolve every entry in full.
+    """
+    if os.name == "posix" and root / rel_dir == current_dir:
+        return rel_dir
+    return None
+
+
 def _is_excluded_walk_directory(rel_dir: Path, only_set: set[str] | None) -> bool:
     if rel_dir == Path("."):
         return False
@@ -1080,14 +1094,26 @@ def _record_source_file(
     matcher: GitIgnoreMatcher,
     only_set: set[str] | None,
     buckets: _SnapshotBuckets,
+    walked_rel_dir: Path | None = None,
 ) -> None:
+    """Classify one walked file.
+
+    ``walked_rel_dir`` comes from :func:`_walked_rel_dir` for the directory
+    that lists *filename*. With it, an entry that is not a link is its own
+    resolved location, so a walk resolves each directory once instead of
+    every file twice.
+    """
     path = current_dir / filename
     if is_bundled_helper_implementation_path(path):
         return
-    try:
-        lexical_rel = path.relative_to(root).as_posix()
-    except ValueError:
-        return
+    walked_rel = None if walked_rel_dir is None else walked_rel_dir / filename
+    if walked_rel is not None:
+        lexical_rel = walked_rel.as_posix()
+    else:
+        try:
+            lexical_rel = path.relative_to(root).as_posix()
+        except ValueError:
+            return
     policy = buckets.source_selection_policy
     if policy is not None:
         if lexical_rel == policy.path:
@@ -1106,13 +1132,17 @@ def _record_source_file(
                 f"selected file must not be a symlink or reparse point: "
                 f"{lexical_rel!r}",
             )
-    rel = _relative_to_root(path, root)
-    if rel is None:
-        return
+    if walked_rel is not None and not os.path.islink(path):
+        # Its own resolution: the helper check above already covers it.
+        rel, resolved = walked_rel, path
+    else:
+        rel = _relative_to_root(path, root)
+        if rel is None:
+            return
 
-    resolved = path.resolve()
-    if is_bundled_helper_implementation_path(resolved):
-        return
+        resolved = path.resolve()
+        if is_bundled_helper_implementation_path(resolved):
+            return
     rel_posix = rel.as_posix()
     if not resolved.is_file() or not EXCLUDED_DIRS.isdisjoint(rel.parts):
         return
@@ -1203,8 +1233,11 @@ def _collect_source_tree(
         matcher = GitIgnoreMatcher(buckets.gitignore_rules)
         _prune_dirnames(root, dirnames, rel_dir, matcher, only_set, buckets)
 
+        walked_rel_dir = _walked_rel_dir(root, current_dir, rel_dir)
         for filename in filenames:
-            _record_source_file(root, current_dir, filename, matcher, only_set, buckets)
+            _record_source_file(
+                root, current_dir, filename, matcher, only_set, buckets, walked_rel_dir
+            )
 
 
 def _collect_source_selection_controls(
