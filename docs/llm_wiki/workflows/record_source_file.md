@@ -3,6 +3,13 @@
 **Entry point:** `source_snapshot._record_source_file`
 **Modules involved:** [common](../modules/common.md), [path_policy](../modules/path_policy.md), [source_selection](../modules/source_selection.md), [source_snapshot](../modules/source_snapshot.md)
 
+> Classify one walked file.
+
+``walked_rel_dir`` comes from :func:`_walked_rel_dir` for the directory
+that lists *filename*. With it, an entry that is not a link is its own
+resolved location, so a walk resolves each directory once instead of
+every file twice.
+
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->

@@ -174,7 +174,7 @@
             "src/llm_wiki_engine/immutable.py",
             "src/llm_wiki_engine/infrastructure_state.py"
           ],
-          "step_count": 3206,
+          "step_count": 3208,
           "truncated": true
         }
       },
@@ -711,7 +711,7 @@
             "src/llm_wiki_engine/paths.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 3285,
+          "step_count": 3287,
           "truncated": true
         }
       },
@@ -2018,7 +2018,7 @@
             "src/llm_wiki_engine/knowledge_storage_lifecycle.py",
             "src/llm_wiki_cli/services/maintenance_service.py"
           ],
-          "step_count": 1434,
+          "step_count": 1436,
           "truncated": true
         }
       },
@@ -2342,7 +2342,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/context_budget_format.py"
           ],
-          "step_count": 2169,
+          "step_count": 2171,
           "truncated": true
         }
       },
@@ -2690,7 +2690,7 @@
             "src/llm_wiki_engine/maintenance_status.py",
             "src/llm_wiki_engine/engine_events.py"
           ],
-          "step_count": 2237,
+          "step_count": 2246,
           "truncated": true
         }
       },
@@ -3084,7 +3084,7 @@
             "src/llm_wiki_cli/services/canonical_pages.py",
             "src/llm_wiki_cli/services/health_policy.py"
           ],
-          "step_count": 3327,
+          "step_count": 3339,
           "truncated": true
         }
       },
@@ -3316,7 +3316,7 @@
             "src/llm_wiki_engine/section_ownership.py",
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 1856,
+          "step_count": 1868,
           "truncated": true
         }
       },
@@ -4492,7 +4492,7 @@
             "src/llm_wiki_engine/wiki_surface.py",
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 1928,
+          "step_count": 1940,
           "truncated": true
         }
       },
@@ -4881,7 +4881,7 @@
             "src/llm_wiki_engine/packet_field_policy.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 3643,
+          "step_count": 3652,
           "truncated": true
         }
       },
@@ -5031,7 +5031,7 @@
             "src/llm_wiki_cli/services/change_selection.py",
             "src/llm_wiki_engine/source_metadata.py"
           ],
-          "step_count": 5224,
+          "step_count": 5236,
           "truncated": true
         }
       },
@@ -5375,7 +5375,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 688,
+              "line": 701,
               "step": "directory_identity",
               "target": "path.stat"
             },
@@ -6097,7 +6097,7 @@
             "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_cli/services/dependency_versions.py"
           ],
-          "step_count": 5185,
+          "step_count": 5197,
           "truncated": true
         }
       },
@@ -8537,7 +8537,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 1928,
+              "line": 1995,
               "step": "confirmed_missing_source_paths",
               "step_index": 2,
               "target": "missing.add"
@@ -8546,25 +8546,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1909,
+              "line": 1976,
               "step": "confirmed_missing_source_paths",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1910,
+              "line": 1977,
               "step": "confirmed_missing_source_paths",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 1911,
+              "line": 1978,
               "step": "confirmed_missing_source_paths",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 1912,
+              "line": 1979,
               "step": "confirmed_missing_source_paths",
               "target": "TypeError"
             },
@@ -10241,7 +10241,7 @@
             "src/llm_wiki_cli/services/sync_analysis.py",
             "src/llm_wiki_cli/services/health_policy.py"
           ],
-          "step_count": 1715,
+          "step_count": 1717,
           "truncated": true
         }
       },
@@ -10645,7 +10645,7 @@
             "src/llm_wiki_engine/knowledge_kinds.py",
             "src/llm_wiki_engine/sync_manifest.py"
           ],
-          "step_count": 3149,
+          "step_count": 3161,
           "truncated": true
         }
       },
@@ -11465,7 +11465,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_cli/services/publication_snapshot.py"
           ],
-          "step_count": 2302,
+          "step_count": 2304,
           "truncated": true
         }
       },
@@ -11758,7 +11758,7 @@
             "src/llm_wiki_engine/gitignore.py",
             "src/llm_wiki_engine/filesystem_guard.py"
           ],
-          "step_count": 1865,
+          "step_count": 1877,
           "truncated": true
         }
       },
@@ -11990,7 +11990,7 @@
             "src/llm_wiki_cli/services/python_calls.py",
             "src/llm_wiki_cli/extractors/python_bindings.py"
           ],
-          "step_count": 3343,
+          "step_count": 3355,
           "truncated": true
         }
       },
@@ -13419,7 +13419,7 @@
             "src/llm_wiki_cli/services/dependencies.py",
             "src/llm_wiki_cli/services/dependency_versions.py"
           ],
-          "step_count": 4058,
+          "step_count": 4070,
           "truncated": true
         }
       },
@@ -13571,7 +13571,7 @@
             "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 2587,
+          "step_count": 2589,
           "truncated": true
         }
       },
@@ -15149,7 +15149,7 @@
             "src/llm_wiki_cli/services/documentation_query_builder.py",
             "src/llm_wiki_engine/knowledge_coverage.py"
           ],
-          "step_count": 2691,
+          "step_count": 2700,
           "truncated": true
         }
       },
@@ -18334,7 +18334,7 @@
             "src/llm_wiki_engine/infrastructure_state.py",
             "src/llm_wiki_engine/wiki_surface_index.py"
           ],
-          "step_count": 1157,
+          "step_count": 1159,
           "truncated": true
         }
       },
@@ -20381,7 +20381,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_engine/maintenance_status.py"
           ],
-          "step_count": 1217,
+          "step_count": 1229,
           "truncated": true
         }
       },
@@ -22664,7 +22664,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/drift_lookups.py"
           ],
-          "step_count": 2682,
+          "step_count": 2684,
           "truncated": true
         }
       },
@@ -22964,7 +22964,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 2247,
+          "step_count": 2249,
           "truncated": true
         }
       },
@@ -23099,7 +23099,7 @@
             "src/llm_wiki_cli/services/documentation_queries.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 4022,
+          "step_count": 4031,
           "truncated": true
         }
       },
@@ -23583,7 +23583,7 @@
             "src/llm_wiki_engine/knowledge_evidence.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 1891,
+          "step_count": 1903,
           "truncated": true
         }
       },
@@ -23930,7 +23930,7 @@
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_engine/verification_contracts.py"
           ],
-          "step_count": 4768,
+          "step_count": 4777,
           "truncated": true
         }
       },
@@ -28306,7 +28306,7 @@
             "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/verification_contracts.py"
           ],
-          "step_count": 5035,
+          "step_count": 5037,
           "truncated": true
         }
       },
@@ -35932,7 +35932,7 @@
             "src/llm_wiki_cli/services/maintenance_service.py",
             "src/llm_wiki_engine/maintenance_evidence.py"
           ],
-          "step_count": 3358,
+          "step_count": 3370,
           "truncated": true
         }
       },
@@ -36295,7 +36295,7 @@
             "src/llm_wiki_cli/services/health_summary.py",
             "src/llm_wiki_cli/services/metrics.py"
           ],
-          "step_count": 4339,
+          "step_count": 4351,
           "truncated": true
         }
       },
@@ -36544,7 +36544,7 @@
             "src/llm_wiki_engine/source_metadata.py",
             "src/llm_wiki_cli/services/publication_snapshot.py"
           ],
-          "step_count": 2298,
+          "step_count": 2300,
           "truncated": true
         }
       },
@@ -36832,7 +36832,7 @@
             "src/llm_wiki_cli/services/extraction_jobs.py",
             "src/llm_wiki_cli/services/health_summary.py"
           ],
-          "step_count": 3010,
+          "step_count": 3022,
           "truncated": true
         }
       },
@@ -36973,7 +36973,7 @@
             "src/llm_wiki_cli/extractors/python_bindings.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 3424,
+          "step_count": 3436,
           "truncated": true
         }
       },
@@ -37141,7 +37141,7 @@
             "src/llm_wiki_engine/knowledge_observability.py",
             "src/llm_wiki_engine/secure_file.py"
           ],
-          "step_count": 1420,
+          "step_count": 1432,
           "truncated": true
         }
       },
@@ -37363,7 +37363,7 @@
             "src/llm_wiki_cli/services/skills.py",
             "src/llm_wiki_cli/services/rendering_lifecycle.py"
           ],
-          "step_count": 4277,
+          "step_count": 4289,
           "truncated": true
         }
       },
@@ -37854,7 +37854,7 @@
             "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/verification_contracts.py"
           ],
-          "step_count": 5035,
+          "step_count": 5037,
           "truncated": true
         }
       },
@@ -37988,7 +37988,7 @@
             "src/llm_wiki_engine/engine_events.py",
             "src/llm_wiki_cli/services/metrics.py"
           ],
-          "step_count": 1843,
+          "step_count": 1845,
           "truncated": true
         }
       },
@@ -38398,7 +38398,7 @@
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
             "src/llm_wiki_cli/services/lint_service.py"
           ],
-          "step_count": 1019,
+          "step_count": 1028,
           "truncated": true
         }
       },
@@ -38560,7 +38560,7 @@
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 3094,
+          "step_count": 3106,
           "truncated": true
         }
       },
@@ -38857,7 +38857,7 @@
             "src/llm_wiki_engine/knowledge_storage_io.py",
             "src/llm_wiki_cli/services/typescript_helper_identity.py"
           ],
-          "step_count": 1064,
+          "step_count": 1076,
           "truncated": true
         }
       },
@@ -39193,7 +39193,7 @@
             "src/llm_wiki_engine/section_ownership.py",
             "src/llm_wiki_cli/services/change_selection.py"
           ],
-          "step_count": 4511,
+          "step_count": 4520,
           "truncated": true
         }
       },
@@ -39584,7 +39584,7 @@
             "src/llm_wiki_engine/paths.py",
             "src/llm_wiki_engine/wiki_write_basis.py"
           ],
-          "step_count": 2200,
+          "step_count": 2212,
           "truncated": true
         }
       },
@@ -40558,7 +40558,7 @@
             "src/llm_wiki_engine/knowledge_storage_lifecycle.py",
             "src/llm_wiki_engine/source_retirement.py"
           ],
-          "step_count": 2703,
+          "step_count": 2712,
           "truncated": true
         }
       },
@@ -40700,7 +40700,7 @@
             "src/llm_wiki_engine/secure_file.py",
             "src/llm_wiki_engine/redaction.py"
           ],
-          "step_count": 809,
+          "step_count": 811,
           "truncated": true
         }
       },
@@ -42264,7 +42264,7 @@
             "src/llm_wiki_cli/services/knowledge_generation.py",
             "src/llm_wiki_engine/knowledge_envelope.py"
           ],
-          "step_count": 2899,
+          "step_count": 2911,
           "truncated": true
         }
       },
@@ -42671,7 +42671,7 @@
             "src/llm_wiki_cli/services/infrastructure_sync.py",
             "src/llm_wiki_engine/infrastructure_state.py"
           ],
-          "step_count": 2918,
+          "step_count": 2930,
           "truncated": true
         }
       },
@@ -82399,5 +82399,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:bbd66aea78f61dc45e03340ebaded80b9b38cbfbdf3bddfaaabdf95b4624b0b9"
+  "source_hash": "sha256:7a98c51bfdcc2121697538ded7921fc0edc931b4f803f924218d8caeb2a2b55c"
 }
