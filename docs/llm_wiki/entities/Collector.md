@@ -38,14 +38,14 @@ flowchart LR
     n0["Collector (src/llm_wiki_cli/services/drift_evidence.py)"]
     n1["Admission._requests (src/llm_wiki_cli/services/drift_admission.py)"]
     n2["Admission.collectors (src/llm_wiki_cli/services/drift_admission.py)"]
-    n3["_manifest_row (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n4["_request (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n5["_resolve_graph (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n6["_inheritance (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n7["_links (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n8["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n9["call_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
-    n10["discovery_evidence (src/llm_wiki_cli/services/drift_evidence.py)"]
+    n3["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n4["_manifest_row (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n5["_request (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n6["_resolve_graph (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n7["_inheritance (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n8["_links (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n9["_scope_evidence (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n10["call_collector (src/llm_wiki_cli/services/drift_evidence.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -59,13 +59,13 @@ flowchart LR
     click n0 "../modules/drift_evidence.md"
     click n1 "../modules/drift_admission.md"
     click n2 "../modules/drift_admission.md"
-    click n3 "../modules/drift_dependencies.md"
+    click n3 "../modules/drift_content.md"
     click n4 "../modules/drift_dependencies.md"
     click n5 "../modules/drift_dependencies.md"
-    click n6 "../modules/drift_dependents.md"
+    click n6 "../modules/drift_dependencies.md"
     click n7 "../modules/drift_dependents.md"
-    click n8 "../modules/drift_evidence.md"
-    click n9 "../modules/drift_evidence.md"
+    click n8 "../modules/drift_dependents.md"
+    click n9 "../modules/drift_dependents.md"
     click n10 "../modules/drift_evidence.md"
 ```
 
@@ -81,15 +81,15 @@ flowchart LR
 |---|---|---|---:|
 | `Admission._requests` | call | [drift_admission](../modules/drift_admission.md) | 2 |
 | `Admission.collectors` | type_reference | [drift_admission](../modules/drift_admission.md) | — |
+| `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_manifest_row` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `_request` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
 | `_request` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `_resolve_graph` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
 | `_inheritance` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
 | `_links` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
+| `_scope_evidence` | call | [drift_dependents](../modules/drift_dependents.md) | 1 |
 | `call_collector` | call | [drift_evidence](../modules/drift_evidence.md) | 1 |
 | `call_collector` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
-| `call_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
-| `discovery_evidence` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 
-> References: showing 12 of 30 logical references; 18 omitted by the 12-row generated summary limit.
+> References: showing 12 of 41 logical references; 29 omitted by the 12-row generated summary limit.

@@ -1,6 +1,6 @@
 # CallSite
 
-**Location:** `src/llm_wiki_cli/services/drift_reachability.py:42`
+**Location:** `src/llm_wiki_cli/services/drift_reachability.py:50`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_reachability](../modules/drift_reachability.md)
@@ -22,6 +22,7 @@ Preserve even identical observations as separate occurrences.
 | `digest` | `str` | *required* | — |
 | `occurrence` | `int` | *required* | — |
 | `uncertain` | `bool` | *required* | — |
+| `expression` | `str` | *required* | — |
 
 ## Methods
 
@@ -33,21 +34,25 @@ Preserve even identical observations as separate occurrences.
 ```mermaid
 flowchart LR
     n0["CallSite (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n1["_sites (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n1["_lost_python_imports (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n2["_sites (src/llm_wiki_cli/services/drift_reachability.py)"]
     n1 --> n0
+    n2 --> n0
     click n0 "../modules/drift_reachability.md"
     click n1 "../modules/drift_reachability.md"
+    click n2 "../modules/drift_reachability.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_reachability](../modules/drift_reachability.md) | 0 | `caller`, `digest`, `kind`, `line`, `occurrence`, `target`, `uncertain` |
+| [drift_reachability](../modules/drift_reachability.md) | 0 | `caller`, `digest`, `expression`, `kind`, `line`, `occurrence`, `target`, `uncertain` |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_lost_python_imports` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_sites` | call | [drift_reachability](../modules/drift_reachability.md) | 1 |
 | `_sites` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |

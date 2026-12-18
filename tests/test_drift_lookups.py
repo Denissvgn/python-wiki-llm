@@ -376,3 +376,98 @@ def test_exhausted_required_lookup_is_partial(wiki, limits):
     evidence = drift_lookups.lookup_gap("structure", _REQUEST, caught.value)
     assert evidence["status"] == "partial"
     assert evidence["unknown"] is True
+
+
+def test_source_impact_reads_only_inbound_relationships_and_reuses_nodes(wiki, monkeypatch):
+    # A module links to its entity. That outbound edge must not consume the
+    # source-impact allowance. Both source and section batches need its concept.
+    expanded = []
+    observed_readers = []
+    select = drift_lookups.KnowledgeStoreReader.select
+
+    def observe(reader, *args, **kwargs):
+        selected = select(reader, *args, **kwargs)
+        observed_readers.append(reader)
+        expanded.extend(row["value"]["kind"] for row in selected.to_payload()["records"]["relationships"])
+        return selected
+
+    monkeypatch.setattr(drift_lookups.KnowledgeStoreReader, "select", observe)
+    paths = [*(f"absent_{i}.py" for i in range(50)), _PATH]
+    result = _collect(wiki, paths)
+    assert expanded and set(expanded) == {"derived_from"}
+    assert len({id(reader) for reader in observed_readers}) == 1
+    assert result.work["decoded_bytes"] == observed_readers[0].bytes_read
+    assert result.work["expanded_bytes"] == observed_readers[0].expanded_bytes
+    assert result.work["recheck_bytes"] > 0
+    assert result.work["bytes_read"] >= 2 * result.work["recheck_bytes"]
+    assert result.work["records_read"] >= len(result.records["sections"])
+    exact = drift_lookups.LookupLimits(
+        records=max(result.work["records_read"], result.work["result_records"]),
+        bytes=result.work["bytes_read"],
+        expanded_bytes=result.work["expanded_bytes"], selectors=result.work["selectors"],
+    )
+    assert _collect(wiki, paths, limits=exact).records == result.records
+    with pytest.raises(KnowledgeStorageError) as caught:
+        _collect(wiki, paths, limits=replace(exact, bytes=exact.bytes - 1))
+    assert caught.value.code == "storage-budget-exhausted"
+
+
+def test_infeasible_full_retry_keeps_first_dimension_and_actual_charges(wiki, monkeypatch):
+    def exhaust(*args, **kwargs):
+        raise KnowledgeStorageError("value", "expanded data budget exhausted", code="storage-budget-exhausted")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("attempted full validation outside the remaining record budget")
+
+    monkeypatch.setattr(knowledge_storage_access, "capture_knowledge_slice", exhaust)
+    monkeypatch.setattr(drift_lookups._Capture, "full", unexpected)
+    with pytest.raises(KnowledgeStorageError) as caught:
+        _collect(wiki, [_PATH], limits=drift_lookups.LookupLimits(records=10))
+    error = caught.value
+    assert isinstance(error, drift_lookups.LookupBudgetError)
+    assert error.code == "storage-budget-exhausted"
+    assert error.field == "expanded_bytes"
+    assert error.fallback == "skipped-record-limit"
+    assert error.work["fallback_records_required"] > 10
+    assert 0 < error.work["records_read"] < 10
+    assert error.work["bytes_read"] > 0
+    assert "expanded_bytes" in drift_lookups.lookup_gap("structure", _REQUEST, error)["reason"]
+
+
+def test_reused_markdown_is_checked_again_after_the_last_slice(wiki, monkeypatch):
+    capture = knowledge_storage_access.capture_knowledge_slice
+    touched = []
+
+    def replace_before_sections(*args, **kwargs):
+        if kwargs["collections"] == ("sections",):
+            path = wiki / "modules" / "zz_target.md"
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(path.read_bytes())
+            replacement.replace(path)
+            touched.append(path)
+        return capture(*args, **kwargs)
+
+    monkeypatch.setattr(knowledge_storage_access, "capture_knowledge_slice", replace_before_sections)
+    with pytest.raises(KnowledgeStorageError) as caught:
+        _collect(wiki, [_PATH])
+    assert touched
+    assert caught.value.code == "storage-mutation"
+
+
+def test_continuation_does_not_reset_expansion_or_reuse_another_session(wiki):
+    capture = knowledge_storage_access.capture_knowledge_slice
+    args = (wiki, ["source:" + _PATH])
+    size = capture(*args, collections=("concepts",)).reader.expanded_bytes
+    first = capture(*args, collections=("concepts",), max_expanded_bytes=size + 1, max_selected_records=100)
+    locator = first.slice.to_payload()["records"]["concepts"][0]["id"]
+    with pytest.raises(KnowledgeStorageError) as wrong:
+        capture(wiki, ["concept:" + locator], previous=first, max_selected_records=100)
+    assert wrong.value.field == "session"
+    with pytest.raises(KnowledgeStorageError) as limited:
+        capture(wiki, ["concept:" + locator], session=first.session, previous=first,
+                collections=("sections",), max_selected_records=100)
+    assert limited.value.code == "storage-budget-exhausted"
+    assert first.reader.expanded_bytes <= size + 1
+    with pytest.raises(KnowledgeStorageError) as slice_limit:
+        capture(*args, collections=("concepts",), max_slice_expanded_bytes=1)
+    assert slice_limit.value.field == "slice_expanded_bytes"

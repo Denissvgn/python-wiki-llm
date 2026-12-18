@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.sync_manifest import SyncManifest
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind
 
 from .change_selection import _safe_diff_path
@@ -20,16 +22,17 @@ from .drift_dependencies import compare_dependencies
 from .drift_dependents import EndpointDependents, discover_dependents
 from .drift_evidence import Collector
 from .drift_facts import FactChange, RuleFacts, SourceFact
+from .drift_history import HistoricalProof, prove_history
 from .drift_lookups import LookupLimits
 from .drift_openapi import compare_openapi
 from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
 from .drift_python import PythonExport, compare_python
-from .drift_reachability import GraphLimits
+from .drift_reachability import GraphLimits, Owner
 from .drift_sections import (
-    ObservedSection, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
+    ObservedSection, OwnerFailure, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
 )
 from .drift_snapshots import DriftEndpoint, DriftSnapshots
-from .drift_views import ViewDiscovery, ViewPage, discover_views
+from .drift_views import ViewDiscovery, ViewPage, discover_views, paired_workflow_rosters
 
 _EDGES = {"boundary-edge", "conditional-edge", "optional-edge"}
 _SOURCE = _EDGES | {"python-module", "python-api", "unresolved-import"}
@@ -68,6 +71,16 @@ class EndpointMapping:
     targets: tuple[PageTarget, ...]
     lookup: SectionDiscovery
     views: ViewDiscovery
+    manifest: SyncManifest | None
+    uncertain_providers: frozenset[Owner]
+
+    @property
+    def bindings(self) -> dict[str, bool]:
+        """Whether committed metadata assigns each projected page to its current source."""
+        return {
+            **{target.path: bool(target.observed) for target in self.targets if target.expected},
+            **{page.path: bool(page.sections) for page in self.views.pages if page.source},
+        }
 
 
 @dataclass(frozen=True)
@@ -82,15 +95,25 @@ class FactImpact:
 
 @dataclass(frozen=True)
 class SectionImpact:
+    """Destinations to inspect, under `rules`, and what is known about each.
+
+    A missing binding is a gap in the mapping. Only a comparison can tell an
+    outdated page from a current one whose metadata was left behind.
+    """
+
     base: EndpointMapping
     head: EndpointMapping
     changes: tuple[FactImpact, ...]
     identities: tuple[tuple[PageTarget, PageTarget], ...]
     rules: tuple[RuleFacts, ...]
+    binding: RuleFacts
+    history: HistoricalProof
+    # What the static graphs could not resolve. A gap widens the scope in rules.
+    analysis: tuple[RuleFacts, ...]
 
     @property
     def complete(self) -> bool:
-        return all(rule.complete for rule in self.rules)
+        return all(facts.complete for facts in (*self.rules, self.binding))
 
 
 def _paths(change: FactChange, fact: SourceFact) -> tuple[str, ...]:
@@ -102,7 +125,7 @@ def _paths(change: FactChange, fact: SourceFact) -> tuple[str, ...]:
 
 
 def _join(
-    owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str],
+    owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery,
 ) -> tuple[PageTarget, ...]:
     by_page: dict[str, list[ObservedSection]] = defaultdict(list)
     for section in lookup.sections:
@@ -126,9 +149,32 @@ def _join(
     # Include stale coordinates and tombstones even for a removed source.
     targets.extend(PageTarget(rows[0].source, path, None, tuple(rows))
                    for path, rows in sorted(by_page.items()))
-    if lookup.evidence.complete and any(t.expected and not t.observed for t in targets):
-        gaps.add("Projected destinations have no matching committed owners")
     return tuple(targets)
+
+
+def _bindings(base: EndpointMapping, head: EndpointMapping) -> RuleFacts:
+    """Count the projected pages that committed metadata assigns to the same owner.
+
+    Metadata describes the last refresh, so a page that is new, moved or reused
+    since then has no match. Its sections cannot be attributed yet.
+    """
+    rule = "section-binding"
+    recovery = "Refresh the wiki to record the current owner of each page"
+    collectors, rows = [], []
+    for scope, side in (("base", base), ("head", head)):
+        request = Collector("page-binding", scope)
+        collectors.append(request)
+        if not side.lookup.evidence.complete:
+            rows.append(request.unavailable(rule, "Incomplete committed section lookup", recovery))
+            continue
+        bound = side.bindings.values()
+        gap = not all(bound)
+        rows.append(request.row(
+            rule, observed=len(bound), emitted=sum(bound),
+            reason="Projected destinations have no matching committed owners" if gap else None,
+            recovery=recovery if gap else None,
+        ))
+    return RuleFacts(rule, "1", tuple(collectors), tuple(rows))
 
 
 def _identities(
@@ -195,6 +241,7 @@ def map_affected_sections(
     manifests: Iterable[str] = (), lockfiles: Iterable[str] = (),
     page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(),
     graph_limits: GraphLimits = GraphLimits(),
+    changed_pages: frozenset[str] = frozenset(),
 ) -> SectionImpact:
     """Discover candidates on both endpoints under the accepted source policy.
 
@@ -209,9 +256,24 @@ def map_affected_sections(
     )
     api = compare_openapi(snapshots)
     facts = (python, dependencies, api)
-    prior = read_recorded_ownership(snapshots.base, wiki_dir, limits=lookup_limits)
+    failures: dict[str, OwnerFailure] = {}
+
+    def read_owners(scope: str, endpoint: DriftEndpoint) -> RecordedOwnership | None:
+        def remember(failure: OwnerFailure) -> None:
+            failures[scope] = failure
+
+        return read_recorded_ownership(endpoint, wiki_dir, limits=lookup_limits, on_failure=remember)
+
+    prior = read_owners("base", snapshots.base)
     owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
     seeds = set(owners.changed_paths)
+    if changed_pages:
+        # A wiki-only repair or regression must also inspect the owning
+        # source, even if the candidate drops its provenance altogether.
+        seeds.update(page.source for side in (owners.base, owners.head)
+                     for pages in side.pages.values() for page in pages if page.path in changed_pages)
+        if prior:
+            seeds.update(prior.occupants(changed_pages))
     gaps: set[str] = set()
     global_change = bool(snapshots.base.changed_controls or snapshots.head.changed_controls)
     if global_change:
@@ -225,13 +287,23 @@ def map_affected_sections(
                     # The other end of an import needs an inbound-table check.
                     # It is not itself a changed provider for all its clients.
                     seeds.add(fact.source)
+    global_change |= any(not path.startswith(("modules/", "entities/")) for path in changed_pages)
     dependents = discover_dependents(snapshots, seeds=seeds, limits=graph_limits)
     # Even absent files may have old provenance or surviving tombstones on the
     # opposite endpoint. Read both generations with the same union of selectors.
     selected = dependents.base.paths | dependents.head.paths | seeds
+    # Expanding a global input change to all source files still yields an
+    # empty selection in an infrastructure-only checkout. Its index matters.
+    if not selected:
+        global_change |= (snapshots.base.accepted.snapshot.captured_content_hashes
+                          != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
     inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
-    current = read_recorded_ownership(snapshots.head, wiki_dir, limits=lookup_limits) if inspect_wiki else None
+    current = read_owners("head", snapshots.head)
+    rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
+
+    history = prove_history(snapshots, wiki_dir=wiki_dir, limits=lookup_limits, prior=prior, current=current)
+    gaps.update(history.limitations)
 
     def views_for(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, recorded: RecordedOwnership | None,
@@ -239,9 +311,22 @@ def map_affected_sections(
         return discover_views(
             endpoint, affected, wiki_dir=wiki_dir, scope=scope, limits=lookup_limits, recorded=recorded,
             global_change=global_change or bool(selected and not affected.paths),
+            workflows=rosters.get(scope), moved_workflows=moved_workflows,
         )
 
-    old_views = views_for("base", snapshots.base, dependents.base, prior)
+    # A formerly unbound package script can share an entry with its old
+    # script page. Keep this proof out of source selection and storage reads.
+    view_basis = prior
+    if prior and history.bindings:
+        sources, entries = dict(prior.sources), dict(prior.flow_entries)
+        for path, entry in history.bindings.items():
+            if path not in history.moves.values() or prior.source_at(path) or path in entries:
+                gaps.add(f"Conflicting historical entry at {path}")
+                continue
+            sources[portable_path_key(path)] = entry[0]
+            entries[path] = entry
+        view_basis = replace(prior, sources=sources, flow_entries=entries)
+    old_views = views_for("base", snapshots.base, dependents.base, view_basis)
     new_views = views_for("head", snapshots.head, dependents.head, current)
     # A previous occupant may have disappeared before this range even began.
     # Head metadata may add lookups, never change the projection or remove work.
@@ -256,12 +341,15 @@ def map_affected_sections(
         scope: str, endpoint: DriftEndpoint, affected: EndpointDependents, projected: EndpointOwnership,
         views: ViewDiscovery,
     ) -> EndpointMapping:
+        recorded = prior if scope == "base" else current
         lookup = discover_sections(
             endpoint, sorted(selectors), wiki_dir=wiki_dir, scope=scope, rule="section-" + scope,
             page_size=page_size, limits=lookup_limits,
+            recorded=recorded or failures.get(scope),
         )
-        return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup, gaps),
-                               lookup, views)
+        manifest = recorded.manifest if recorded else None
+        return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup),
+                               lookup, views, manifest, affected.uncertain_providers)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
     head = capture("head", snapshots.head, dependents.head, owners.head, new_views)
@@ -286,6 +374,6 @@ def map_affected_sections(
     )
     joined = RuleFacts("section-mapping", "1", (request,), (row,), limitations=tuple(gaps))
     return SectionImpact(base, head, changes, identities, (
-        *facts, owners.evidence, dependents.evidence, base.lookup.evidence, head.lookup.evidence,
+        *facts, owners.evidence, dependents.scope, base.lookup.evidence, head.lookup.evidence,
         base.views.evidence, head.views.evidence, joined,
-    ))
+    ), _bindings(base, head), history, (dependents.evidence,))

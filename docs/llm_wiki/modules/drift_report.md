@@ -27,22 +27,27 @@ producer nor authorizes a write.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/drift_facts.py"]
-    n1["src/llm_wiki_cli/services/drift_render.py"]
-    n2["src/llm_wiki_cli/services/drift_report.py"]
-    n3["src/llm_wiki_engine/canonical_json.py"]
-    n4["src/llm_wiki_engine/validation.py"]
-    n0 --> n2
-    n0 --> n4
-    n1 --> n2
+    n1["src/llm_wiki_cli/services/drift_history.py"]
+    n2["src/llm_wiki_cli/services/drift_render.py"]
+    n3["src/llm_wiki_cli/services/drift_report.py"]
+    n4["src/llm_wiki_engine/canonical_json.py"]
+    n5["src/llm_wiki_engine/validation.py"]
+    n0 --> n3
+    n0 --> n5
     n1 --> n3
     n1 --> n4
+    n1 --> n5
     n2 --> n3
     n2 --> n4
+    n2 --> n5
+    n3 --> n4
+    n3 --> n5
     click n0 "../modules/drift_facts.md"
-    click n1 "../modules/drift_render.md"
-    click n2 "../modules/drift_report.md"
-    click n3 "../modules/canonical_json.md"
-    click n4 "../modules/validation.md"
+    click n1 "../modules/drift_history.md"
+    click n2 "../modules/drift_render.md"
+    click n3 "../modules/drift_report.md"
+    click n4 "../modules/canonical_json.md"
+    click n5 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -50,6 +55,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [drift_facts](../modules/drift_facts.md) |
+| Inbound | [drift_history](../modules/drift_history.md) |
 | Inbound | [drift_render](../modules/drift_render.md) |
 | Outbound | [canonical_json](../modules/canonical_json.md) |
 | Outbound | [validation](../modules/validation.md) |

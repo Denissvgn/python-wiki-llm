@@ -18,9 +18,8 @@ establish dependency, runtime behavior, or authored documentation correctness.
 | `collections.abc` | `Mapping` |
 | `dataclasses` | `dataclass` |
 | `hashlib` | `hashlib` |
-| `json` | `json` |
 | `llm_wiki_engine.analysis_compatibility` | `component_record` |
-| `llm_wiki_engine.implementation_summary` | `ANALYSIS_SCOPES`, `LIMITATIONS`, `REASONS`, `SCOPES`, `SUMMARY_FIELDS`, `UNAVAILABLE_REASONS`, `validate_implementation_summary`, `_bool`, `_object` |
+| `llm_wiki_engine.implementation_summary` | `ANALYSIS_SCOPES`, `LIMITATIONS`, `REASONS`, `SCOPES`, `SUMMARY_FIELDS`, `UNAVAILABLE_REASONS`, `validate_implementation_summary`, `_bool`, `_copy`, `_object` |
 | `llm_wiki_engine.knowledge_evidence` | `DECLARATIONS_KEY`, `IMPLEMENTATION_KEY` |
 | `re` | `re` |
 | `types` | `MappingProxyType` |
@@ -52,8 +51,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ImplementationComparison](../entities/ImplementationComparison.md) | 665 | — | — |
-| [ImplementationReport](../entities/ImplementationReport.md) | 690 | — | — |
+| [ImplementationComparison](../entities/ImplementationComparison.md) | 659 | — | — |
+| [ImplementationReport](../entities/ImplementationReport.md) | 684 | — | — |
 
 ## Functions
 
@@ -61,7 +60,6 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_int` | `(value, maximum, label, minimum = 0)` | — | — |
 | `_hash` | `(value, label, nullable = False)` | — | — |
-| `_copy` | `(value)` | — | — |
 | `_freeze` | `(value)` | — | — |
 | `_thaw` | `(value)` | — | — |
 | `validate_coordinate` | `(value, scope = None)` | — | — |

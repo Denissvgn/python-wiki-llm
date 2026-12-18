@@ -19,20 +19,23 @@ the contents of the section.
 | `.drift_dependents` | `EndpointDependents`, `discover_dependents` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `FactChange`, `RuleFacts`, `SourceFact` |
+| `.drift_history` | `HistoricalProof`, `prove_history` |
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_openapi` | `compare_openapi` |
 | `.drift_owners` | `EndpointOwnership`, `OwnedPage`, `OwnedSection`, `build_page_ownership` |
 | `.drift_python` | `PythonExport`, `compare_python` |
-| `.drift_reachability` | `GraphLimits` |
-| `.drift_sections` | `ObservedSection`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
+| `.drift_reachability` | `GraphLimits`, `Owner` |
+| `.drift_sections` | `ObservedSection`, `OwnerFailure`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
-| `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views` |
+| `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views`, `paired_workflow_rosters` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
 | `collections.abc` | `Iterable`, `Mapping` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `replace` |
 | `json` | `json` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.sync_manifest` | `SyncManifest` |
+| `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 
 ## Local dependency map
@@ -42,6 +45,7 @@ the contents of the section.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_mapping.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_mapping.md"
 ```
@@ -52,25 +56,27 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Outbound | `src` (15) |
+| Inbound | `src` (3) |
+| Outbound | `src` (18) |
 
-> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PageTarget](../entities/PageTarget.md) | 39 | — | A missing projection or observation is meaningful only with its coverage. |
-| [EndpointMapping](../entities/EndpointMapping.md) | 65 | — | — |
-| [FactImpact](../entities/FactImpact.md) | 74 | — | Direct destinations. The endpoint also carries the shared indirect work. |
-| [SectionImpact](../entities/SectionImpact.md) | 84 | — | — |
+| [PageTarget](../entities/PageTarget.md) | 42 | — | A missing projection or observation is meaningful only with its coverage. |
+| [EndpointMapping](../entities/EndpointMapping.md) | 68 | — | — |
+| [FactImpact](../entities/FactImpact.md) | 87 | — | Direct destinations. The endpoint also carries the shared indirect work. |
+| [SectionImpact](../entities/SectionImpact.md) | 97 | — | Destinations to inspect, under `rules`, and what is known about each. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_paths` | `(change: FactChange, fact: SourceFact) -> tuple[str, ...]` | — | — |
-| `_join` | `(owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery, gaps: set[str]) -> tuple[PageTarget, ...]` | — | — |
+| `_join` | `(owners: EndpointOwnership, paths: frozenset[str], lookup: SectionDiscovery) -> tuple[PageTarget, ...]` | — | — |
+| `_bindings` | `(base: EndpointMapping, head: EndpointMapping) -> RuleFacts` | — | Count the projected pages that committed metadata assigns to the same owner. |
 | `_identities` | `(base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str]) -> tuple[tuple[PageTarget, PageTarget], ...]` | — | Pair governed observations only if provenance corroborates continuity. |
 | `_destinations` | `(endpoint: EndpointMapping)` | — | — |
-| `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits()) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |
+| `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits(), changed_pages: frozenset[str] = frozenset()) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |

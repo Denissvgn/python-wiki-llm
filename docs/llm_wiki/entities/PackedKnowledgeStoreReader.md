@@ -17,7 +17,7 @@ Reads selected authenticated member ranges or fully captures indexed ZIP storage
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(root_bytes: bytes, read_file: Callable[[str, int], bytes], *, read_range: RangeReader \| None = None, **limits)` | — | — |
+| `__init__` | `(root_bytes: bytes, read_file: Callable[[str, int], bytes], *, read_range: RangeReader \| None = None, meter_indexes: bool = False, **limits)` | — | — |
 | `_physical` | `(path: str, size: int) -> bytes` | — | — |
 | `_index` | `(descriptor: dict[str, Any], prefix: str, leaf_kind: str = 'members') -> dict[str, Any]` | — | — |
 | `_find_entry` | `(key: str, leaf_kind: str) -> Any` | — | — |
@@ -30,7 +30,7 @@ Reads selected authenticated member ranges or fully captures indexed ZIP storage
 | `_node` | `(desc, collection, prefix)` | — | — |
 | `materialize` | `(*, audit_routes: bool = True) -> dict[str, Any]` | — | — |
 | `audit_containers` | `() -> None` | — | Reconcile all captured logical members with complete archive routing. |
-| `select` | `(selectors, *, max_records: int = 1000, collections = None) -> KnowledgeSlice` | — | — |
+| `_select_payload` | `(selectors, *, max_records, collections, selector_collections = None)` | — | — |
 | `statistics` | `() -> dict[str, Any]` | — | — |
 | `release_capture` | `() -> None` | — | — |
 

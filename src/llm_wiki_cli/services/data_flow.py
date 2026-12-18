@@ -7,10 +7,11 @@ bounded static observations rather than runtime guarantees.
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from llm_wiki_cli.extractors.python_bindings import valid_python_constructor_facts
 from llm_wiki_engine.validation import positive_int_or_none
 
 _STEP_LIMIT = 12
@@ -82,6 +83,37 @@ def _callable_index(inventory: dict) -> dict[tuple[str | None, str | None], dict
     return {
         (filepath, symbol): fn for filepath, symbol, fn in _iter_callables(inventory)
     }
+
+
+def _initializer_targets(inventory: dict, observations: Mapping | None) -> dict[tuple[str, str], str]:
+    """Bind class calls to captured initializer bodies without changing the trace."""
+    lines = defaultdict(list)
+    if observations is not None:
+        for item in observations["callables"]:
+            if item["symbol"].endswith(".__init__"):
+                lines[item["file"], item["symbol"]].append(item.get("line"))
+    targets = {}
+    for path, data in inventory.items():
+        classes = data.get("classes", [])
+        if not classes or data.get("language") != "python" or not valid_python_constructor_facts(data):
+            continue
+        names = Counter(cls["name"] for cls in classes)
+        names.update(fn["name"] for fn in data.get("functions", []))
+        for cls in classes:
+            name = cls["name"]
+            dispatch = cls.get("python_constructor_dispatch", {})
+            if (names[name] != 1 or not dispatch.get("eligible") or "__init__" in dispatch["blocked_members"]
+                    or data["python_bindings"].get(name) != {"kind": "local", "symbol": name}):
+                continue
+            methods = [method for method in cls.get("methods", []) if method["name"] == "__init__"]
+            if len(methods) != 1 or methods[0].get("is_async") or not _positive_source_line(methods[0].get("line")):
+                continue
+            target = f"{name}.__init__"
+            captured = lines.get((path, target))
+            if captured is not None and captured != [methods[0]["line"]]:
+                continue
+            targets[path, name] = target
+    return targets
 
 
 def _incoming_edge_queues(edges: list[dict]) -> dict[tuple, tuple[dict, ...]]:
@@ -175,6 +207,13 @@ class DataFlowAnalysisContext:
         default=None
     )
     detailed_incoming_edges: dict[tuple, tuple[dict, ...]] | None = None
+    initializer_targets: dict[tuple[str, str], str] = field(default_factory=dict)
+
+    def effect_owner(self, step: Mapping) -> tuple[str | None, str | None]:
+        path, symbol = step.get("file"), step.get("symbol")
+        if isinstance(path, str) and isinstance(symbol, str):
+            symbol = self.initializer_targets.get((path, symbol), symbol)
+        return path, symbol
 
 
 def build_data_flow_context(
@@ -189,6 +228,7 @@ def build_data_flow_context(
         callable_index=_callable_index(inventory),
         incoming_edges=_incoming_edge_queues(edges),
         data_effect_coverage=_data_effect_coverage_index(data_effect_observations),
+        initializer_targets=_initializer_targets(inventory, data_effect_observations),
         detailed_incoming_edges=(
             _incoming_edge_queues(sorted(edges, key=_edge_sort_key))
             if include_detailed else None
@@ -252,12 +292,9 @@ def _call_label(edge: dict, call: dict | None) -> tuple[str, list[str]]:
     return f"{target}({', '.join(args)})", args
 
 
-def _step_summary(
-    step: dict, index: dict[tuple[str | None, str | None], dict], step_index: int,
-    effect_coverage: dict[tuple[str, str], dict[str, dict]] | None = None,
-) -> dict:
-    record = index.get((step.get("file"), step.get("symbol")), {})
-    analysis = _step_analysis(step, index, effect_coverage)
+def _step_summary(step: dict, context: DataFlowAnalysisContext, step_index: int) -> dict:
+    record = context.callable_index.get(context.effect_owner(step), {})
+    analysis = _step_analysis(step, context)
     effects = {} if analysis["callable_record"] == "not_applicable" else record.get("data_effects", {}) or {}
     return {
         "index": step_index,
@@ -274,13 +311,15 @@ def _step_summary(
     }
 
 
-def _step_analysis(step: Mapping, index: dict, effect_coverage: dict | None) -> dict:
+def _step_analysis(step: Mapping, context: DataFlowAnalysisContext) -> dict:
     if step.get("kind") in {"external", "unresolved"}:
         return {"callable_record": "not_applicable", "effect_analysis": "not_applicable",
                 "collector_totals": "not_applicable", "collector_counts": None, "limitations": []}
-    key = (step.get("file"), step.get("symbol"))
-    record = index.get(key)
-    totals = effect_coverage.get(key) if effect_coverage is not None else None
+    key = context.effect_owner(step)
+    record = context.callable_index.get(key)
+    path, symbol = key
+    totals = (context.data_effect_coverage.get((path, symbol))
+              if context.data_effect_coverage is not None and path is not None and symbol is not None else None)
     collector_counts = ({kind: sum(record[kind] for record in totals.values())
                          for kind in ("observed", "emitted", "omitted")}
                         if totals is not None else None)
@@ -314,7 +353,7 @@ def _analysis_summary(steps: Iterable[Mapping], context: DataFlowAnalysisContext
     limitations: set[str] = set()
     source_steps = non_source_steps = 0
     for step in steps:
-        analysis = _step_analysis(step, context.callable_index, context.data_effect_coverage)
+        analysis = _step_analysis(step, context)
         if analysis["callable_record"] == "not_applicable":
             non_source_steps += 1
             continue
@@ -420,7 +459,7 @@ def analyze_data_flow(
     for zero_based_index, step in enumerate(flow.get("steps", [])[:_STEP_LIMIT]):
         step_index = zero_based_index + 1
         depth = int(step.get("depth", 0))
-        summary = _step_summary(step, index, step_index, context.data_effect_coverage)
+        summary = _step_summary(step, context, step_index)
         steps.append(summary)
         new_boundaries = _boundary_rows(summary)
         boundaries.extend(new_boundaries[: max(0, _EFFECT_LIMIT - len(boundaries))])
@@ -533,6 +572,10 @@ def _detailed_context(
         callable_index=callable_index,
         incoming_edges=incoming,
         data_effect_coverage=effect_coverage,
+        initializer_targets=(
+            context.initializer_targets if context is not None and data_effect_observations is None
+            else _initializer_targets(inventory, data_effect_observations)
+        ),
         detailed_incoming_edges=incoming,
     )
 
@@ -566,8 +609,7 @@ def _flow_edge_observations(
 
 def _raw_effects(
     steps: Iterable[Mapping],
-    index: dict[tuple[str | None, str | None], dict],
-    effect_coverage: dict[tuple[str, str], dict[str, dict]] | None,
+    context: DataFlowAnalysisContext,
 ) -> tuple[dict[str, int], bool, set[str]]:
     counts = {key: 0 for key in _EFFECT_KEYS}
     missing_totals = False
@@ -575,15 +617,14 @@ def _raw_effects(
     for step in steps:
         if step.get("kind") in {"external", "unresolved"}:
             continue
-        filepath = step.get("file")
-        symbol = step.get("symbol")
-        record = index.get((filepath, symbol), {})
+        filepath, symbol = context.effect_owner(step)
+        record = context.callable_index.get((filepath, symbol), {})
         effects = record.get("data_effects", {}) or {}
         if not isinstance(effects, Mapping):
             continue
         callable_coverage = (
-            effect_coverage.get((filepath, symbol))
-            if effect_coverage is not None
+            context.data_effect_coverage.get((filepath, symbol))
+            if context.data_effect_coverage is not None
             and isinstance(filepath, str)
             and isinstance(symbol, str)
             else None
@@ -773,11 +814,7 @@ def analyze_data_flow_detailed(
     edge_observations = _flow_edge_observations(
         flow, detailed_context.incoming_edges
     )
-    observed_effects, missing_effect_totals, limited_effect_kinds = _raw_effects(
-        raw_steps,
-        detailed_context.callable_index,
-        detailed_context.data_effect_coverage,
-    )
+    observed_effects, missing_effect_totals, limited_effect_kinds = _raw_effects(raw_steps, detailed_context)
     emitted_effects = _emitted_effects(bounded["steps"])
     upstream_truncated = bool(flow.get("truncated"))
     upstream_limitation = (

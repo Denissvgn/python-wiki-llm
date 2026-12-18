@@ -126,12 +126,16 @@ def test_matching_coordinates_do_not_prove_content_and_failures_preserve_candida
     }
     assert any(s.title == "Modules" for p in result.head.views.pages for s in p.sections)
     expected = _paths(result.head.targets)
-    for limited in (
-        _map(repo, page_size=1, lookup_limits=LookupLimits(pages=1), public_api=exports),
-        _map(repo, page_size=1, graph_limits=GraphLimits(nodes=1), public_api=exports),
-    ):
-        assert not limited.complete and expected <= _paths(limited.head.targets)
+    unread = _map(repo, page_size=1, lookup_limits=LookupLimits(pages=1), public_api=exports)
+    unbounded = _map(repo, page_size=1, graph_limits=GraphLimits(nodes=1), public_api=exports)
+    for limited in (unread, unbounded):
+        assert expected <= _paths(limited.head.targets)
         assert limited.changes[0].change == change.change
+    assert not unread.complete
+    # Without a call graph every source and flow is a candidate. That leaves
+    # nothing out, so only the analysis is incomplete.
+    assert unbounded.complete and not unbounded.analysis[0].complete
+    assert any(page.kind is PageKind.FLOWS for page in unbounded.head.views.pages)
     original = drift_mapping.read_recorded_ownership
 
     def stale(*args, **kwargs):
@@ -315,13 +319,13 @@ def test_reused_flow_and_workflow_urls_do_not_reassign_committed_sections(repo):
     populate("current")
     _commit(repo, "transfer the entry point without updating the wiki")
     impact = _map(repo, page_size=2)
-    assert not impact.complete and not impact.head.views.evidence.complete
+    base, head = impact.binding.coverage
+    assert not impact.complete and base["status"] == "complete" and head["omitted"] == 2
     for path in ("flows/api-launch.md", "workflows/launch.md"):
         before, = (p for p in impact.base.views.pages if p.path == path)
         after, = (p for p in impact.head.views.pages if p.path == path)
         assert before.source == "former.py" and before.sections
         assert after.source == "current.py" and not after.sections
-        assert any(path in reason for reason in impact.head.views.evidence.limitations)
         former = [s for s in impact.head.lookup.sections if s.path == path]
         assert former and all(s.source == "former.py" and s.uid for s in former)
 
@@ -357,12 +361,12 @@ def test_one_file_and_stable_page_id_can_cover_different_callables(repo, kind):
     assert before.kind == after.kind == kind and before.source == after.source == "app.py"
     assert before.symbol == old and before.sections
     assert after.symbol == new and not after.sections
-    assert not result.complete and not result.head.views.evidence.complete
-    assert any(path in reason for reason in result.head.views.evidence.limitations)
+    base, head = result.binding.coverage
+    assert not result.complete and base["status"] == "complete" and head["omitted"] == 1
     api.bootstrap_wiki("src", "current")
     _commit(repo, "independent current view")
     _write(repo, "src/app.py", (repo / "src/app.py").read_text(encoding="utf-8") + "\n# edit\n")
     _commit(repo, "unchanged binding in an affected file")
     rebound = _map(repo, wiki_dir="current")
     current, = (p for p in rebound.head.views.pages if p.path == path)
-    assert current.symbol == new and current.sections and rebound.head.views.evidence.complete
+    assert current.symbol == new and current.sections and rebound.binding.complete

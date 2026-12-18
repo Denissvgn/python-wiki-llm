@@ -1,6 +1,6 @@
 # _GeneratedSurfaceTransition
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1951`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1959`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -19,6 +19,7 @@ Prior ownership proof and generated pages that cross the live boundary.
 | `protected_retirement_paths` | `tuple[str, ...]` | `()` | — |
 | `managed_flow_page_paths` | `frozenset[str]` | `frozenset()` | — |
 | `managed_workflow_page_paths` | `frozenset[str]` | `frozenset()` | — |
+| `workflow_moves` | `tuple[tuple[str, str], ...]` | `()` | — |
 | `managed_surface_index` | `bool` | `False` | — |
 | `prior_source_overrides` | `tuple[tuple[str, str], ...]` | `()` | — |
 | `prior_flow_entries` | `tuple[dict, ...]` | `()` | — |
@@ -46,7 +47,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `managed_flow_page_paths`, `managed_surface_index`, `managed_workflow_page_paths`, `prior_flow_entries`, `prior_source_overrides`, `protected_retirement_paths`, `retired_page_paths` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `managed_flow_page_paths`, `managed_surface_index`, `managed_workflow_page_paths`, `prior_flow_entries`, `prior_source_overrides`, `protected_retirement_paths`, `retired_page_paths`, `workflow_moves` |
 
 ### References
 

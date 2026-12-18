@@ -1,6 +1,6 @@
 # _ExtractorHost
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:427`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:430`
 **Kind:** Class
 **Bases:** `_PrivateHost`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)

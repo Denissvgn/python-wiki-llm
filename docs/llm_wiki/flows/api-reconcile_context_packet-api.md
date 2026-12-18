@@ -2,7 +2,7 @@
 
 **Entry point:** `reconcile_context_packet` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), and 51 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), and 52 more
 
 **Complete modules touched:**
 
@@ -45,6 +45,7 @@
 - [packet_field_policy](../modules/packet_field_policy.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
+- [python_bindings](../modules/python_bindings.md)
 - [python_calls](../modules/python_calls.md)
 - [python_implementation](../modules/python_implementation.md)
 - [python_imports](../modules/python_imports.md)
@@ -133,9 +134,9 @@ sequenceDiagram
     p1-->>p31: validation.packet.to_payload
 ```
 
-> Call sequence diagram shows 30 of 2226 interactions; 2196 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2246 interactions; 2216 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 707 (706 omitted); unresolved 1 of 734 (733 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 710 (709 omitted); unresolved 1 of 748 (747 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -149,7 +150,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/context_packet.py:_strict_json_payload` | 18 | - | external | 2 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 25 | - | external | 1 |
 | `src/llm_wiki_engine/context_packet.py:_validate_json_tree` | 25 | - | unresolved | 1 |
-> Omission summary shows 8 of 528 groups; 520 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 532 groups; 524 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -162,9 +163,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 786; effect analysis evaluated: 557, partial: 35, unavailable: 194. Counts include steps omitted from the displayed trace.
+Source steps: 789; effect analysis evaluated: 561, partial: 39, unavailable: 189. Counts include steps omitted from the displayed trace.
 
-Collector observations for 592 source steps with known totals: observed: 3875, emitted: 3611, omitted: 264. Unavailable totals are excluded.
+Collector observations for 600 source steps with known totals: observed: 4013, emitted: 3693, omitted: 320. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

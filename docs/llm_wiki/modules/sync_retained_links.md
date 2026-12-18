@@ -27,32 +27,39 @@ Pure, ownership-scoped link repairs for retained source pages.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/sync_transitions.py"]
-    n1["src/llm_wiki_engine/markdown_sections.py"]
-    n2["src/llm_wiki_engine/section_ownership.py"]
-    n3["src/llm_wiki_engine/sync_retained_links.py"]
-    n4["src/llm_wiki_engine/validation.py"]
-    n5["src/llm_wiki_engine/wiki_media.py"]
-    n6["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n1
-    n0 --> n3
+    n1["src/llm_wiki_cli/services/workflow_migration.py"]
+    n2["src/llm_wiki_engine/markdown_sections.py"]
+    n3["src/llm_wiki_engine/section_ownership.py"]
+    n4["src/llm_wiki_engine/sync_retained_links.py"]
+    n5["src/llm_wiki_engine/validation.py"]
+    n6["src/llm_wiki_engine/wiki_media.py"]
+    n7["src/llm_wiki_engine/wiki_surface.py"]
+    n0 --> n2
     n0 --> n4
-    n0 --> n6
-    n2 --> n1
-    n2 --> n4
-    n2 --> n6
-    n3 --> n1
+    n0 --> n5
+    n0 --> n7
+    n1 --> n2
+    n1 --> n4
+    n1 --> n5
+    n1 --> n6
+    n1 --> n7
     n3 --> n2
-    n3 --> n4
     n3 --> n5
-    n3 --> n6
-    n6 --> n4
+    n3 --> n7
+    n4 --> n2
+    n4 --> n3
+    n4 --> n5
+    n4 --> n6
+    n4 --> n7
+    n7 --> n5
     click n0 "../modules/sync_transitions.md"
-    click n1 "../modules/markdown_sections.md"
-    click n2 "../modules/section_ownership.md"
-    click n3 "../modules/sync_retained_links.md"
-    click n4 "../modules/validation.md"
-    click n5 "../modules/wiki_media.md"
-    click n6 "../modules/wiki_surface.md"
+    click n1 "../modules/workflow_migration.md"
+    click n2 "../modules/markdown_sections.md"
+    click n3 "../modules/section_ownership.md"
+    click n4 "../modules/sync_retained_links.md"
+    click n5 "../modules/validation.md"
+    click n6 "../modules/wiki_media.md"
+    click n7 "../modules/wiki_surface.md"
 ```
 
 ### Internal neighbors
@@ -60,6 +67,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [sync_transitions](../modules/sync_transitions.md) |
+| Inbound | [workflow_migration](../modules/workflow_migration.md) |
 | Outbound | [markdown_sections](../modules/markdown_sections.md) |
 | Outbound | [section_ownership](../modules/section_ownership.md) |
 | Outbound | [validation](../modules/validation.md) |

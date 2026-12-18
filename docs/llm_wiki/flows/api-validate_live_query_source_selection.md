@@ -89,9 +89,9 @@ sequenceDiagram
     p1-->>p30: manifest_path.exists
 ```
 
-> Call sequence diagram shows 30 of 497 interactions; 467 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 503 interactions; 473 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 141 (140 omitted); unresolved 1 of 92 (91 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 142 (141 omitted); unresolved 1 of 95 (94 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -118,9 +118,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 265; effect analysis evaluated: 139, partial: 10, unavailable: 116. Counts include steps omitted from the displayed trace.
+Source steps: 267; effect analysis evaluated: 143, partial: 11, unavailable: 113. Counts include steps omitted from the displayed trace.
 
-Collector observations for 149 source steps with known totals: observed: 747, emitted: 705, omitted: 42. Unavailable totals are excluded.
+Collector observations for 154 source steps with known totals: observed: 812, emitted: 766, omitted: 46. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -136,8 +136,8 @@ Collector observations for 149 source steps with known totals: observed: 747, em
 | `manifest_path.read_text` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `StorageReadSession` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
-| `StorageReadSession.read` | `available` | `evaluated` | `available` | `10` | `10` | `0` |
+| `StorageReadSession` | `available` | `partial` | `available` | `18` | `14` | `4` |
+| `StorageReadSession.read` | `available` | `evaluated` | `available` | `11` | `11` | `0` |
 | `_require_relative_name` | `available` | `evaluated` | `available` | `1` | `1` | `0` |
 | `is_portable_relative_path` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
 
@@ -190,8 +190,8 @@ flowchart LR
 | `manifest_path.read_text` | - | - | - | - |
 | `isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | - | - | - | - |
 | `data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load)` | - | - | - | - |
-| `StorageReadSession` | - | - | - | - |
-| `StorageReadSession.read` | `relative: str`, `maximum: int` | `self.maximum`, `self.bytes_read`, `self.root`, `KnowledgeStorageError` | `self.bytes_read`, `self.reads`, `self.observations[...]` | `observed.content` |
+| `StorageReadSession` | `wiki_dir: str \| Path`, `max_bytes: int`, `max_handles: int`, `cancelled`, `coalesce_rechecks: bool` | `MAX_EXPANDED_BYTES` | `self.root`, `self.maximum`, `self._reserved_rechecks`, `self.bytes_read`, `self.reads`, `self.observations`, `self.range_observations`, `self._range_files` | - |
+| `StorageReadSession.read` | `relative: str`, `maximum: int` | `self.observations`, `self.root`, `KnowledgeStorageError`, `self._reserved_rechecks` | `self.bytes_read`, `self.reads`, `self._reserved_rechecks`, `self.observations[...]` | `observed.content` |
 | `_require_relative_name` | `relative: str` | - | - | - |
 | `is_portable_relative_path` | `value: object`, `normalize_backslashes: bool` | `SharedValidationError` | - | `False`, `True` |
 
@@ -208,7 +208,7 @@ flowchart LR
 | SyncManifest.load | data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1085 | `data.get('version')` |
 | SyncManifest.load | StorageReadSession | 1088 | `StorageReadSession(wiki_dir)` |
 | SyncManifest.load | StorageReadSession.read | 1089 | `session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)` |
-| StorageReadSession.read | _require_relative_name | 354 | `_require_relative_name(relative)` |
+| StorageReadSession.read | _require_relative_name | 366 | `_require_relative_name(relative)` |
 | _require_relative_name | is_portable_relative_path | 44 | `is_portable_relative_path(relative)` |
 
 ### Boundary effects

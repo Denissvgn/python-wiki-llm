@@ -29,6 +29,58 @@ def test_reverse_reexports_cycle_and_unchanged_consumers(tmp_path):
     assert result.base.paths == result.head.paths == before.keys() - {"unrelated.py"}
 
 
+def _selected(result):
+    return [row["emitted"] for row in result.scope.coverage if row["origin"] == "selection"]
+
+
+@pytest.mark.parametrize("gap", [
+    "runtime import", "unknown call", "constructor", "property", "overload", "replacement", "owner budget", "call budget",
+])
+def test_unexplained_graph_gap_selects_every_source_and_entry(tmp_path, gap):
+    before = {
+        "lib.py": "def value(): return 1\n",
+        "app.py": "from lib import value\n__all__ = ['start']\ndef start(): value()\n",
+        "other.py": "__all__ = ['idle']\ndef idle(): value = 1\n",
+    }
+    dynamic = {
+        "runtime import": "from importlib import import_module as load\nservice = load(name)\n",
+        "unknown call": "def call(fn): fn(); fn()\n",
+        "constructor": "class Box: pass\ndef build(): Box()\n",
+        "property": "class Box:\n    @property\n    def size(self): return 1\ndef measure(box): return box.size\n",
+        "overload": ("from typing import overload\n@overload\ndef read(x: int): ...\n@overload\n"
+                     "def read(x: str): ...\ndef read(x): return x\ndef load(): return read(1)\n"),
+        "replacement": "import lib\nlib.value = print\n",
+    }
+    limits = {"owner budget": reach.GraphLimits(nodes=1), "call budget": reach.GraphLimits(edges=1)}
+    if gap != "owner budget":
+        before["loader.py"] = dynamic.get(gap, dynamic["unknown call"])
+    with _pair(tmp_path / "repo", before, {"lib.py": "def value(): return 2\n"}) as pair:
+        result = discover_dependents(pair, limits=limits.get(gap, reach.GraphLimits()))
+    assert not result.evidence.complete
+    # The gap cannot omit a page, so what must be inspected is still known.
+    assert result.scope.complete and _selected(result) == [len(before)] * 2
+    for side in (result.base, result.head):
+        assert side.paths == before.keys()
+        assert {flow.owner for flow in side.flows} == {("app.py", "start"), ("other.py", "idle")}
+
+
+def test_complete_graphs_exclude_proven_bystanders_from_the_scope(tmp_path):
+    before = {"lib.py": "def value(): return 1\n", "app.py": "from lib import value\ndef start(): value()\n",
+              "other.py": "def idle(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"lib.py": "def value(): return 2\n"}) as pair:
+        result = discover_dependents(pair)
+    assert result.evidence.complete and result.scope.complete and _selected(result) == [2, 2]
+    assert result.head.paths == {"lib.py", "app.py"}
+
+
+def test_unknown_entries_leave_the_scope_itself_incomplete(tmp_path):
+    before = {"app.py": "def run(): pass\n", "pyproject.toml": '[project]\nname = "app"\ndynamic = ["scripts"]\n'}
+    with _pair(tmp_path / "repo", before, {"app.py": "def run(): return 1\n"}) as pair:
+        result = discover_dependents(pair)
+    gaps = {row["source"] for row in result.scope.coverage if row["status"] != "complete"}
+    assert gaps == {"base/pyproject.toml", "head/pyproject.toml"}
+
+
 def test_removed_provider_reaches_surviving_importers_on_both_sides(tmp_path):
     before = {"old.py": "class Token: pass\n", "alias.py": "from old import Token\n",
               "user.py": "import alias\n", "app.py": "import user\n"}
@@ -256,3 +308,97 @@ def test_receiver_links_are_bidirectional_and_orphans_are_incomplete(tmp_path):
         links, row = _links(synthetic, Collector("dependency-resolution", "base"), "test", 10)
     assert links == {("run.go", "type.go"), ("type.go", "run.go")}
     assert row["status"] == "partial" and row["reason"] == "Unattached Go receiver"
+
+
+@pytest.mark.parametrize("action", ["changed", "removed", "added"])
+@pytest.mark.parametrize("module", [".provider", "pkg.provider"])
+def test_qualified_module_dependency_keeps_proven_importers_on_both_sides(tmp_path, action, module):
+    before = {
+        "app.py": ('from pkg.client import execute\n__all__ = ["start"]\ndef start(): execute()\n'),
+        "pkg/client.py": f"from {module} import load\ndef execute(): load()\n",
+        "pkg/provider.py": "def load(): pass\n",
+        "unrelated.py": '__all__ = ["load"]\ndef load(): pass\n',
+    }
+    change = {"pkg/provider.py": None if action == "removed" else "def load(): return 1\n"}
+    if action == "added":
+        del before["pkg/provider.py"]
+    with _pair(tmp_path / "repo", before, change) as pair:
+        result = discover_dependents(pair, rule="flow")
+    for side in (result.base, result.head):
+        assert {"app.py", "pkg/client.py"} <= side.paths
+        assert [e.owner for e in side.flows] == [("app.py", "start")]
+        assert "unrelated.py" not in side.paths
+    assert _report(result)["exit_code"] == (0 if action == "changed" else 2)
+    caller = frozenset({("pkg/client.py", "execute")})
+    assert result.base.uncertain_providers == (caller if action == "added" else frozenset())
+    assert result.head.uncertain_providers == (caller if action == "removed" else frozenset())
+
+
+def test_constructor_delegate_shares_changed_provider_with_both_graphs(tmp_path):
+    before = {
+        "provider.py": "def prepare(): pass\n",
+        "model.py": "from provider import prepare\nclass Box:\n    def __init__(self): prepare()\n",
+        "app.py": 'from model import Box\n__all__ = ["start", "unused"]\ndef start(): Box()\ndef unused(): pass\n',
+    }
+    with _pair(tmp_path / "repo", before, {"provider.py": "def prepare(): return 1\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    # Nothing shows that construction calls the provider, so nothing is left out.
+    assert result.scope.complete and _selected(result) == [len(before)] * 2
+    for side in (result.base, result.head):
+        assert side.paths == before.keys()
+        assert {e.owner for e in side.flows} == {("app.py", "start"), ("app.py", "unused")}
+    assert _report(result)["exit_code"] == 2
+
+
+def test_unproven_constructor_keeps_provider_and_callers_in_scope(tmp_path):
+    before = {
+        "provider.py": "def prepare(): pass\n",
+        "model.py": "from provider import prepare\n@wrap\nclass Box:\n    def __init__(self): prepare()\n",
+        "app.py": 'from model import Box\n__all__ = ["start"]\ndef start(): Box()\n',
+    }
+    with _pair(tmp_path / "repo", before, {"provider.py": "def prepare(): return 1\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    for side in (result.base, result.head):
+        assert side.paths == before.keys()
+        assert [e.owner for e in side.flows] == [("app.py", "start")]
+
+
+@pytest.mark.parametrize("expression", ["Box().value", "getattr(Box(), 'value')", "setattr(Box, 'value', 1)"])
+def test_unqualified_property_receiver_is_a_gap_not_an_absent_edge(tmp_path, expression):
+    from tests.test_drift_reachability import _PROPERTY
+
+    before = {
+        "model.py": _PROPERTY, "reader.py": "def read(): pass\n", "writer.py": "def write(x): pass\n",
+        "app.py": f'from model import Box\n__all__ = ["start"]\ndef start(): return {expression}\n',
+    }
+    with _pair(tmp_path / "repo", before, {"reader.py": "def read(): return 1\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    assert all([root.owner for root in side.flows] == [("app.py", "start")]
+               for side in (result.base, result.head))
+    assert any("descriptor" in (row["reason"] or "") for row in result.evidence.coverage)
+
+
+def test_lost_import_and_unrelated_dynamic_target_retain_full_fallback(tmp_path):
+    before = {
+        "client.py": "from provider import load\ndef execute(callback): load(); callback()\n",
+        "provider.py": "def load(): pass\n",
+        "other.py": '__all__ = ["start"]\ndef start(): pass\n',
+    }
+    with _pair(tmp_path / "repo", before, {"provider.py": None}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    assert result.head.paths == {"client.py", "other.py"}
+    assert [root.owner for root in result.head.flows] == [("other.py", "start")]
+
+
+def test_dotted_import_does_not_skip_package_initializer(tmp_path):
+    before = {
+        "pkg/__init__.py": "TOKEN = 1\n", "pkg/child.py": "def run(): pass\n",
+        "user.py": "import pkg.child\n", "unrelated.py": "class Token: pass\n",
+    }
+    with _pair(tmp_path / "repo", before, {"pkg/__init__.py": "TOKEN = 2\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert result.evidence.complete
+    assert result.base.paths == result.head.paths == {"pkg/__init__.py", "user.py"}

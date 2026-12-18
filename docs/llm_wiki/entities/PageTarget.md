@@ -1,6 +1,6 @@
 # PageTarget
 
-**Location:** `src/llm_wiki_cli/services/drift_mapping.py:39`
+**Location:** `src/llm_wiki_cli/services/drift_mapping.py:42`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_mapping](../modules/drift_mapping.md)

@@ -11,6 +11,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
@@ -22,6 +23,7 @@ from typing import Any, Callable, Iterable
 
 from .extractor_registry import EXTRACTOR_REGISTRY
 from llm_wiki_engine.path_policy import PathValidationError, validate_source_paths, validate_source_root
+from llm_wiki_engine.sync_ownership import SyncOwnershipError
 from ..extractors.common import (
     LANGUAGE_EXTENSIONS,  # noqa: F401 - re-exported through commands.extract_cmd
     chunk_source_files_for_cli,
@@ -84,6 +86,8 @@ from .inventory_cache import (
     extraction_bundle_hash,
 )
 from llm_wiki_engine.io import write_text_output
+from llm_wiki_engine.validation import portable_path_key
+from llm_wiki_engine.wiki_surface import is_safe_page_id
 from .packages import discover_packages, package_for_path, stamp_inventory_packages
 from .plugins import (
     get_extractor_registry,
@@ -2935,6 +2939,15 @@ def _workflow_name(fn_name: str, module_name: str) -> str:
     return workflow_name.replace(".", "_")
 
 
+def _legacy_workflow_name(source: str, symbol: str) -> str:
+    name = _workflow_name(symbol, _module_name(source))
+    if source.endswith(".go"):
+        # Executables routinely share the name main across packages.
+        stem = Path(source).with_suffix("").as_posix().replace("/", "_")
+        return f"{stem}_{name}"
+    return name
+
+
 def _workflow_entry(
     filepath: str,
     module_name: str,
@@ -2944,7 +2957,7 @@ def _workflow_entry(
 ) -> tuple[str, dict]:
     fn_name = fn["name"]
     all_touched_paths = touched_module_paths | {filepath}
-    return _workflow_name(fn_name, module_name), {
+    return _legacy_workflow_name(filepath, fn_name), {
         "entry": f"{module_name}.{fn_name}",
         "entry_module": module_name,
         "entry_module_path": filepath,
@@ -2961,8 +2974,7 @@ def _workflow_entries_for_file(
     inventory: dict,
     symbol_to_files: dict[str, set[str]],
     module_resolver,
-) -> dict[str, dict]:
-    workflows: dict[str, dict] = {}
+):
     imported = _detailed_import_candidates(
         filepath, data.get("imports", []), symbol_to_files, module_resolver
     )
@@ -2980,12 +2992,49 @@ def _workflow_entries_for_file(
                 chain,
             )
             workflow["call_sites"] = call_sites
-            if data.get("language") == "go":
-                # Executables routinely share the name main across packages.
-                source_stem = Path(source_file).with_suffix("").as_posix().replace("/", "_")
-                workflow_name = f"{source_stem}_{workflow_name}"
-            workflows[workflow_name] = workflow
-    return workflows
+            yield workflow_name, workflow
+
+
+def _qualified_workflow_name(name: str, source: str, symbol: str) -> str:
+    # Bind private prefixes and method boundaries lost by the display stem.
+    identity = json.dumps((source, symbol), separators=(",", ":"), ensure_ascii=False).encode()
+    suffix = hashlib.sha256(identity).hexdigest()[:12]
+    stem = re.sub(r"[^a-zA-Z0-9_-]", "_", name)[:220] or "workflow"
+    return f"{stem}__{suffix}"
+
+
+def _allocated_workflows(inventory: dict):
+    """Reserve unique legacy names before qualifying every colliding owner."""
+    symbols = _build_symbol_file_index(inventory)
+    resolver = build_module_path_resolver(inventory)
+    candidates = [
+        (name, row["entry_module_path"], row["entry"].removeprefix(row["entry_module"] + "."), row)
+        for path, data in inventory.items() if not _is_test_file(path)
+        for name, row in _workflow_entries_for_file(path, data, inventory, symbols, resolver)
+    ]
+    # Repeated declarations of one owner are uncertain at that owner's
+    # existing destination. Preserve all occurrences for verification below.
+    owners = {(name, source, symbol) for name, source, symbol, _ in candidates}
+    counts = Counter(portable_path_key(name) for name, _, _ in owners)
+    reserved = set(counts)
+    allocated = {}
+    for name, source, symbol, row in sorted(candidates, key=lambda item: item[:3]):
+        owner = source, symbol
+        if owner not in allocated:
+            page = name
+            if counts[portable_path_key(name)] > 1 or not is_safe_page_id(name) or len(name.encode()) > 252:
+                page = qualified = _qualified_workflow_name(name, source, symbol)
+                attempt = 0
+                while portable_path_key(page) in reserved:
+                    attempt += 1
+                    page = f"{qualified}_{attempt}"
+                reserved.add(portable_path_key(page))
+            allocated[owner] = page
+        yield allocated[owner], source, symbol, row
+
+
+class AmbiguousWorkflowOwner(SyncOwnershipError):
+    """Multiple workflow declarations have the same source and qualified symbol."""
 
 
 def get_call_graph(inventory: dict) -> dict:
@@ -2997,19 +3046,11 @@ def get_call_graph(inventory: dict) -> dict:
 
     Returns a dict of workflow_name -> {entry, chain, modules_touched}.
     """
-    symbol_to_files = _build_symbol_file_index(inventory)
-    module_resolver = build_module_path_resolver(inventory)
     workflows: dict[str, dict] = {}
-
-    for filepath, data in inventory.items():
-        if _is_test_file(filepath):
-            continue
-        workflows.update(
-            _workflow_entries_for_file(
-                filepath, data, inventory, symbol_to_files, module_resolver
-            )
-        )
-
+    for name, source, symbol, row in _allocated_workflows(inventory):
+        if name in workflows:
+            raise AmbiguousWorkflowOwner(f"Ambiguous repeated workflow owner: {source} {symbol}")
+        workflows[name] = row
     return workflows
 
 

@@ -132,8 +132,7 @@ def iter_retained_page_links(pages, documents, *, reference_destinations=None, r
     """Resolve links from any retained Markdown file against the canonical registry."""
     from .wiki_media import reference_definitions, normalize_markdown_link_target
 
-    registry, _ = _build_page_registry(pages)
-    for path, content in documents:
+    def destinations(content):
         prose = mask_fenced_code_blocks(content)
         targets = [link.target for link in iter_markdown_link_targets(prose)]
         targets.extend(link.target for link in iter_mermaid_click_targets(content))
@@ -141,6 +140,18 @@ def iter_retained_page_links(pages, documents, *, reference_destinations=None, r
             targets.extend(normalize_markdown_link_target(raw) for raw in reference_definitions(prose).values())
         else:
             targets.extend(reference_destinations(content))
+        return targets
+
+    yield from iter_resolved_page_links(
+        pages, ((path, destinations(content)) for path, content in documents),
+        resolve_local_alias=resolve_local_alias,
+    )
+
+
+def iter_resolved_page_links(pages, documents, *, resolve_local_alias=None):
+    """Resolve supplied Markdown destinations against a single canonical page registry."""
+    registry, _ = _build_page_registry(pages)
+    for path, targets in documents:
         for target in targets:
             outcome = _classify_target(source_path=path, normalized_target=target, is_image=False,
                                        registry=registry, existing_assets=frozenset(),

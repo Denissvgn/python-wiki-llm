@@ -12,6 +12,8 @@ from ..services.python_implementation import capture as capture_implementation, 
 
 import ast
 from collections import Counter
+from collections.abc import Callable
+from functools import partial
 import symtable
 import sys
 from pathlib import Path
@@ -528,7 +530,9 @@ class _DataEffectVisitor(ast.NodeVisitor):
         global_declarations: set[str],
         import_aliases: dict[str, str],
         return_annotation: str,
+        observe: Callable[[str, dict], None] | None = None,
     ):
+        self.observe = observe
         self.module_globals = module_globals
         self.local_bindings = local_bindings
         self.global_declarations = global_declarations
@@ -557,6 +561,8 @@ class _DataEffectVisitor(ast.NodeVisitor):
             return
         self._seen[category].add(key)
         self.observed[category] += 1
+        if self.observe is not None:
+            self.observe(category, record)
         bucket = getattr(self, category)
         if len(bucket) >= _DATA_EFFECT_LIMIT:
             return
@@ -691,7 +697,9 @@ def _extract_data_effects(
     return_annotation: str,
     *,
     coverage: dict[str, dict] | None = None,
+    observe: Callable[[str, dict], None] | None = None,
 ) -> dict:
+    """Stream distinct observations before applying the inventory display bound."""
     local_bindings, global_declarations, local_import_aliases = _collect_function_scope(
         node
     )
@@ -702,6 +710,7 @@ def _extract_data_effects(
         global_declarations=global_declarations,
         import_aliases=import_aliases,
         return_annotation=return_annotation,
+        observe=observe,
     )
     for statement in node.body:
         visitor.visit(statement)
@@ -709,12 +718,15 @@ def _extract_data_effects(
     effects: dict[str, list[dict]] = {}
     if params:
         inputs = []
-        for param in params[:_DATA_EFFECT_LIMIT]:
+        for param in params if observe is not None else params[:_DATA_EFFECT_LIMIT]:
             record = {key: value for key, value in param.items() if key != "kind"}
             record["kind"] = "param"
             if param.get("kind"):
                 record["parameter_kind"] = param["kind"]
-            inputs.append(record)
+            if observe is not None:
+                observe("inputs", record)
+            if len(inputs) < _DATA_EFFECT_LIMIT:
+                inputs.append(record)
         effects["inputs"] = inputs
     if visitor.reads:
         effects["reads"] = visitor.reads
@@ -1027,6 +1039,7 @@ def _extract_function_info(
     omit_method_receiver: bool = False,
     data_effect_observations: list[dict] | None = None,
     observation_symbol: str | None = None,
+    observe_effect: Callable[[str, int, str, dict], None] | None = None,
     call_binding_facts: dict[int, dict] | None = None,
 ) -> dict:
     """Extract full function/method info from a FunctionDef or AsyncFunctionDef.
@@ -1069,6 +1082,8 @@ def _extract_function_info(
             module_import_aliases or {},
             return_type,
             coverage=effect_coverage,
+            observe=(partial(observe_effect, observation_symbol or node.name, node.lineno)
+                     if observe_effect is not None else None),
         )
         if data_effects:
             info["data_effects"] = data_effects
@@ -1185,7 +1200,9 @@ class ComponentVisitor(ast.NodeVisitor):
         import_location_observations: list[dict] | None = None,
         call_binding_facts: dict[int, dict] | None = None,
         constructor_dispatch: dict[int, dict] | None = None,
+        observe_effect: Callable[[str, int, str, dict], None] | None = None,
     ):
+        self._observe_effect = observe_effect
         self.classes = []
         self.functions = []  # top-level functions only
         self.imports = []
@@ -1303,6 +1320,7 @@ class ComponentVisitor(ast.NodeVisitor):
                         call_binding_facts=self._call_binding_facts,
                         omit_method_receiver=not is_static_method,
                         data_effect_observations=self._data_effect_observations,
+                        observe_effect=self._observe_effect,
                         observation_symbol=f"{node.name}.{child.name}",
                     )
                 )
@@ -1378,6 +1396,7 @@ class ComponentVisitor(ast.NodeVisitor):
                         module_import_aliases=self._module_import_aliases,
                         call_binding_facts=self._call_binding_facts,
                         data_effect_observations=self._data_effect_observations,
+                        observe_effect=self._observe_effect,
                     )
                 )
             elif self._deep:
@@ -1388,6 +1407,7 @@ class ComponentVisitor(ast.NodeVisitor):
                     module_import_aliases=self._module_import_aliases,
                     call_binding_facts=self._call_binding_facts,
                     data_effect_observations=self._data_effect_observations,
+                    observe_effect=self._observe_effect,
                 )
                 info["private"] = True
                 self.functions.append(info)
@@ -1403,6 +1423,7 @@ class ComponentVisitor(ast.NodeVisitor):
                     module_import_aliases=self._module_import_aliases,
                     call_binding_facts=self._call_binding_facts,
                     data_effect_observations=self._data_effect_observations,
+                    observe_effect=self._observe_effect,
                 )
             )
         self._function_depth += 1
@@ -1422,6 +1443,7 @@ class ComponentVisitor(ast.NodeVisitor):
                         module_import_aliases=self._module_import_aliases,
                         call_binding_facts=self._call_binding_facts,
                         data_effect_observations=self._data_effect_observations,
+                        observe_effect=self._observe_effect,
                     )
                 )
             elif self._deep:
@@ -1432,6 +1454,7 @@ class ComponentVisitor(ast.NodeVisitor):
                     module_import_aliases=self._module_import_aliases,
                     call_binding_facts=self._call_binding_facts,
                     data_effect_observations=self._data_effect_observations,
+                    observe_effect=self._observe_effect,
                 )
                 info["private"] = True
                 self.functions.append(info)
@@ -1447,6 +1470,7 @@ class ComponentVisitor(ast.NodeVisitor):
                     module_import_aliases=self._module_import_aliases,
                     call_binding_facts=self._call_binding_facts,
                     data_effect_observations=self._data_effect_observations,
+                    observe_effect=self._observe_effect,
                 )
             )
         self._function_depth += 1
@@ -1685,7 +1709,7 @@ def _closed_lexical_functions(tree, source, filepath, visitor, bindings, effects
                 function, deep=True, module_globals=visitor._module_globals,
                 module_import_aliases=visitor._module_import_aliases,
                 call_binding_facts=bindings.calls, data_effect_observations=effects,
-                observation_symbol=symbol,
+                observation_symbol=symbol, observe_effect=visitor._observe_effect,
             )
             definition["name"] = symbol
             visitor.nested_functions.append(definition)

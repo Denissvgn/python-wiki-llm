@@ -17,6 +17,13 @@ from __future__ import annotations
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 
 from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_maintenance_page
+from llm_wiki_engine.knowledge_links import iter_resolved_page_links
+from .workflow_migration import (
+    WorkflowDestination,
+    has_generated_surface_shape as _has_generated_surface_shape,
+    rendered_workflow_targets as _rendered_workflow_targets,
+    rewrite_workflow_links,
+)
 
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
@@ -32,7 +39,7 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Optional
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional
 
 from .. import __version__
 from llm_wiki_engine.contracts import INITIALIZABLE_SURFACES
@@ -263,6 +270,9 @@ from .sync_service import (
     SyncStatus,
 )
 
+if TYPE_CHECKING:
+    from .drift_projection import SyncProjection
+
 # Historical private aliases are imported by downstream integrations.
 _hash_file = hash_file
 _semantic_hash_for_file = semantic_hash_for_file
@@ -326,9 +336,6 @@ _GUARD_PATH_SAMPLE_LIMIT = 8
 _GUARD_PREVIEW_COMMAND_LIMIT = 3072
 _FLOW_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _DEPRECATION_HEADER = historical.STALE_HEADER
-_GENERATED_FLOW_MARKER = "<!-- Auto-generated from static call edges."
-_GENERATED_WORKFLOW_MARKER = "<!-- Auto-generated static call-chain projection."
-_LEGACY_GENERATED_WORKFLOW_MARKER = "<!-- Auto-detected call chain."
 _LEGACY_NEUTRAL_FLOW_BEHAVIOR = (
     "_Describe what this flow does, when it is triggered, and its key side "
     "effects or outputs. Replace this placeholder._"
@@ -1873,6 +1880,7 @@ class _SurfaceInitializationPlan:
     managed_flow_page_paths: frozenset[str] = frozenset()
     managed_workflow_page_paths: frozenset[str] = frozenset()
     new_workflow_page_paths: tuple[str, ...] = ()
+    workflow_moves: tuple[tuple[str, str], ...] = ()
     managed_surface_index: bool = False
     prior_surface_source_overrides: tuple[tuple[str, str], ...] = ()
     prior_flow_entries: tuple[dict, ...] = ()
@@ -1955,6 +1963,7 @@ class _GeneratedSurfaceTransition:
     protected_retirement_paths: tuple[str, ...] = ()
     managed_flow_page_paths: frozenset[str] = frozenset()
     managed_workflow_page_paths: frozenset[str] = frozenset()
+    workflow_moves: tuple[tuple[str, str], ...] = ()
     managed_surface_index: bool = False
     prior_source_overrides: tuple[tuple[str, str], ...] = ()
     prior_flow_entries: tuple[dict, ...] = ()
@@ -3332,6 +3341,109 @@ def _apply_source_selection_prune(
             emit(f"  REMOVE retired generated surface page: {relative}")
 
 
+def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]:
+    """Rewrite only parsed workflow destinations. Keep ambiguous references for review."""
+    from llm_wiki_engine.knowledge_storage_io import StorageReadSession
+
+    pages = collect_wiki_pages(wiki_dir)
+    destinations = {portable_path_key(old): new for old, new in moves.items()}
+    updates = []
+    documents = {}
+    for page in pages:
+        relative = page.relative_path
+        text = read_md(page.path)
+        try:
+            rewritten = rewrite_workflow_links(text, relative, destinations)
+        except ValueError as exc:
+            raise GeneratedSurfacePruneError(f"Review ambiguous workflow links in {relative}") from exc
+        documents[relative] = rewritten
+        if relative not in moves and rewritten != text:
+            updates.append((page.path, rewritten))
+
+    # Check unpositioned HTML and multiline references before removal.
+    def checked_targets(path: str, text: str):
+        try:
+            yield from _rendered_workflow_targets(text)
+        except ValueError as exc:
+            raise GeneratedSurfacePruneError(f"Review ambiguous workflow links in {path}") from exc
+
+    session = StorageReadSession(wiki_dir)
+    with session.phase() as reader:
+        retained = module_retirement.retained_documents(documents, reader)
+        targets = ((path, checked_targets(path, text)) for path, text in retained)
+        for source, target in iter_resolved_page_links(
+            pages, targets, resolve_local_alias=module_retirement.local_alias_resolver(wiki_dir, moves),
+        ):
+            if portable_path_key(target) in destinations:
+                raise GeneratedSurfacePruneError(
+                    f"Review unresolved workflow reference from {source} to {target}"
+                )
+    session.recheck()
+    return updates
+
+
+def _planned_workflow_moves(
+    wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState | None,
+) -> dict[str, str]:
+    """Only a committed file owner and a matching generated header can move prose."""
+    owners = {}
+    candidates = set()
+    collision_paths = set()
+    for name, row in workflows.items():
+        source = row["entry_module_path"]
+        symbol = row["entry"].removeprefix(row["entry_module"] + ".")
+        destination = WorkflowDestination(name, source, symbol)
+        legacy = destination.legacy
+        owners[source, destination.header] = destination
+        candidates.update((portable_path_key(name), portable_path_key(legacy)))
+        if name != legacy:
+            collision_paths.update(portable_path_key(stem + ".md") for stem in (name, legacy))
+    moves = {}
+    directory = wiki_dir / PageKind.WORKFLOWS.value
+    if directory.is_symlink():
+        raise GeneratedSurfacePruneError("Review symlinked workflow directory")
+    occupied = {portable_path_key(p.name) for p in directory.iterdir()} if directory.is_dir() else set()
+    unverified = occupied & collision_paths
+    for page in pages:
+        if not isinstance(page, Mapping) or page.get("kind") != PageKind.WORKFLOWS.value:
+            continue
+        name, source = page.get("id"), page.get("source_path")
+        if not isinstance(name, str) or not isinstance(source, str):
+            continue
+        old = canonical_path(PageKind.WORKFLOWS, name)
+        path = wiki_dir / old
+        if old != page.get("canonical_path") or path.is_symlink() or not path.is_file():
+            continue
+        text = read_md(path)
+        header = text.split("\n", 3)
+        owner = owners.get((source, header[2])) if len(header) >= 3 else None
+        if owner is None:
+            if portable_path_key(name) in candidates and _has_generated_surface_shape(PageKind.WORKFLOWS, text):
+                raise GeneratedSurfacePruneError(f"Review uncertain workflow owner: {old}")
+            continue
+        if _has_generated_surface_shape(PageKind.WORKFLOWS, text):
+            unverified.discard(portable_path_key(path.name))
+        if owner.name == name:
+            continue
+        new = owner.path
+        if (
+            committed_state is None or committed_state.artifacts is None
+            or name in workflows
+            or not owner.accepts(name, source, text)
+            or portable_path_key(Path(new).name) in occupied or new in moves.values()
+        ):
+            raise GeneratedSurfacePruneError(f"Review uncertain workflow migration: {old} to {new}")
+        committed_state.require_for(wiki_dir)
+        moves[old] = new
+    if unverified:
+        raise GeneratedSurfacePruneError(f"Review unverified workflow page: {min(unverified)}")
+    if moves:
+        assert committed_state is not None
+        committed_state.assert_current()
+        _workflow_link_updates(wiki_dir, moves)
+    return moves
+
+
 def _planned_generated_surface_prune(
     wiki_dir: Path,
     source_snapshot: SourceSnapshot,
@@ -3339,6 +3451,8 @@ def _planned_generated_surface_prune(
     graph_observations: _RuntimeGraphObservations,
     *,
     defer_detector_retirement: bool = False,
+    migrate_workflows: bool = False,
+    committed_state: CommittedKnowledgeState | None = None,
 ) -> _GeneratedSurfaceTransition:
     """Prove managed live workflows and generated pages absent from the live set."""
 
@@ -3395,10 +3509,12 @@ def _planned_generated_surface_prune(
                 prior_entry["source_path"] = source_path
         prior_flow_entries.append(prior_entry)
 
-    live_paths = {
-        canonical_path(PageKind.WORKFLOWS, name)
-        for name in get_call_graph(dict(inventory))
-    }
+    workflows = get_call_graph(dict(inventory))
+    live_paths = {canonical_path(PageKind.WORKFLOWS, name) for name in workflows}
+    workflow_moves = (
+        _planned_workflow_moves(wiki_dir, workflows, payload["pages"], committed_state)
+        if migrate_workflows and not defer_detector_retirement else {}
+    )
     live_paths.update(
         canonical_path(PageKind.FLOWS, str(entry["id"]))
         for entry in graph_observations.surface_flow_entries
@@ -3453,6 +3569,8 @@ def _planned_generated_surface_prune(
                 f"cannot inspect stale generated page: {canonical}"
             ) from exc
         page_kind = PageKind(kind)
+        if canonical in workflow_moves:
+            continue
         if not _has_generated_surface_shape(page_kind, markdown):
             # A source association can arise from an authored page whose id
             # happens to match a detected entry point.  Shape evidence keeps
@@ -3476,6 +3594,7 @@ def _planned_generated_surface_prune(
         protected_retirement_paths=tuple(sorted(authored_behavior)),
         managed_flow_page_paths=frozenset(managed_flows),
         managed_workflow_page_paths=frozenset(managed_workflows),
+        workflow_moves=tuple(sorted(workflow_moves.items())),
         managed_surface_index=True,
         prior_source_overrides=tuple(sorted(prior_source_overrides.items())),
         prior_flow_entries=tuple(prior_flow_entries),
@@ -3510,22 +3629,6 @@ def _generated_surface_pages_without_index(wiki_dir: Path) -> tuple[str, ...]:
             if _has_generated_surface_shape(kind, markdown):
                 generated.append(relative)
     return tuple(generated)
-
-
-def _has_generated_surface_shape(kind: PageKind, markdown: str) -> bool:
-    if "**Entry point:** `" not in markdown:
-        return False
-    if kind is PageKind.FLOWS:
-        return (
-            _GENERATED_FLOW_MARKER in markdown
-            and _section_body(markdown, "Call sequence") is not None
-        )
-    if kind is PageKind.WORKFLOWS:
-        return (
-            _GENERATED_WORKFLOW_MARKER in markdown
-            or _LEGACY_GENERATED_WORKFLOW_MARKER in markdown
-        ) and _section_body(markdown, "Sequence") is not None
-    return False
 
 
 def _has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:
@@ -3569,6 +3672,7 @@ def _apply_surface_page_changes(
         ),
         managed_page_paths=surface_plan.managed_workflow_page_paths,
         new_page_paths=frozenset(surface_plan.new_workflow_page_paths),
+        moves=surface_plan.workflow_moves,
         result=result,
     )
     new_flow_page_paths = frozenset(
@@ -4637,6 +4741,8 @@ def _prepare_sync_run(
             source_snapshot,
             inventory,
             graph_observations,
+            migrate_workflows=bool(evaluated_generation_options["workflows_enabled"]) and not repair_only,
+            committed_state=committed_state,
             defer_detector_retirement=bool(
                 options.initialize_surfaces and not runtime_basis_refresh
             ),
@@ -4672,6 +4778,7 @@ def _prepare_sync_run(
             generated_surface_transition.managed_workflow_page_paths
         ),
         new_workflow_page_paths=new_workflow_page_paths,
+        workflow_moves=generated_surface_transition.workflow_moves,
         managed_surface_index=generated_surface_transition.managed_surface_index,
         prior_surface_source_overrides=(
             generated_surface_transition.prior_source_overrides
@@ -5542,7 +5649,11 @@ def _run_sync_dry_run(
         _record_outcome("synced", result)
 
 
-def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> SyncResult:
+def _simulate_sync_dry_run(
+    options: _SyncRunOptions, prepared: _PreparedSyncRun, *,
+    capture_projection: Callable[[SyncProjection], None] | None = None,
+) -> SyncResult:
+    """Optionally expose source expectations and actual pages from a successful preview."""
     unsafe_symlink = _unsafe_dry_run_symlink(options.wiki_dir)
     if unsafe_symlink is not None:
         emit(
@@ -5586,6 +5697,18 @@ def _simulate_sync_dry_run(options: _SyncRunOptions, prepared: _PreparedSyncRun)
                 )
             if prepared.repair_boundary is not None:
                 prepared.repair_boundary.validate_markdown(staged_wiki)
+            if capture_projection is not None:
+                from .drift_projection import SyncProjection, project_inventory, staged_source_pages
+
+                policy = _surface_policy(prepared.surface_plan.surfaces, "dependencies")
+                expected = project_inventory(
+                    prepared.inventory, prepared.source_snapshot, scope="preview",
+                    dependencies_enabled=bool(policy and policy.get("enabled")),
+                )
+                capture_projection(SyncProjection(
+                    expected, staged_source_pages(staged_wiki),
+                    frozenset(result.regenerated_evidence_page_paths), frozenset(result.retired_module_paths),
+                ))
         except MarkdownEncodingError as exc:
             raise _live_page_error(exc, staged_wiki, options.wiki_dir) from None
     if requires_force and not options.writer_refused:
@@ -6568,6 +6691,7 @@ def _regenerate_workflow_pages(
     workflows_enabled: bool,
     managed_page_paths: frozenset[str],
     new_page_paths: frozenset[str],
+    moves: tuple[tuple[str, str], ...] = (),
     result: SyncResult | None = None,
 ) -> int:
     """Refresh proven generated workflows and create explicitly planned pages."""
@@ -6578,11 +6702,14 @@ def _regenerate_workflow_pages(
     if not workflows:
         return 0
     workflows_dir = options.wiki_dir / PageKind.WORKFLOWS.value
+    origins = {new: old for old, new in moves}
     regenerated = 0
     for name, workflow in workflows.items():
         relative = canonical_path(PageKind.WORKFLOWS, name)
         path = options.wiki_dir / relative
         exists = path.exists() or path.is_symlink()
+        if relative in origins and (exists or relative not in new_page_paths):
+            raise GeneratedSurfacePruneError(f"Workflow migration target unavailable: {relative}")
         if exists and relative not in managed_page_paths:
             continue
         if not exists and relative not in new_page_paths:
@@ -6591,10 +6718,11 @@ def _regenerate_workflow_pages(
             raise GeneratedSurfacePruneError(
                 f"refusing to regenerate symlinked workflow page: {relative}"
             )
-        old_markdown = read_md(path) if path.is_file() else None
+        origin = options.wiki_dir / origins.get(relative, relative)
+        old_markdown = read_md(origin) if relative in origins or path.is_file() else None
         new_markdown = _generate_workflow_md(name, workflow, module_page_map)
         if (
-            options.preserve_semantic
+            (options.preserve_semantic or relative in origins)
             and old_markdown is not None
             and not _has_neutral_generated_behavior(
                 PageKind.WORKFLOWS,
@@ -6613,6 +6741,16 @@ def _regenerate_workflow_pages(
         if state != "unchanged":
             emit(f"  {state.upper()} workflow: {name}")
             regenerated += 1
+    if moves:
+        for path, rewritten in _workflow_link_updates(options.wiki_dir, dict(moves)):
+            _record_page_write_state(result, _write_md_if_changed(path, rewritten))
+        for old, new in moves:
+            if not (options.wiki_dir / new).is_file():
+                raise GeneratedSurfacePruneError(f"Missing migrated workflow: {new}")
+            unlink_maintenance_page(options.wiki_dir / old)
+            if result is not None:
+                result.deprecated += 1
+            emit(f"  MOVE workflow: {old} -> {new}")
     if regenerated:
         emit(f"Regenerated {regenerated} workflow page(s).")
     return regenerated

@@ -18,8 +18,7 @@ Discover source-derived global, flow and workflow targets on one endpoint.
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_owners` | `OwnedSection` |
 | `.drift_sections` | `RecordedOwnership` |
-| `.drift_snapshots` | `DriftEndpoint` |
-| `.imports` | `build_module_path_resolver` |
+| `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
 | `dataclasses` | `dataclass`, `replace` |
@@ -50,25 +49,26 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (1) |
-| Outbound | `src` (17) |
+| Inbound | `src` (3) |
+| Outbound | `src` (16) |
 
-> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewPage](../entities/ViewPage.md) | 30 | — | — |
-| [ViewDiscovery](../entities/ViewDiscovery.md) | 41 | — | — |
+| [ViewPage](../entities/ViewPage.md) | 29 | — | — |
+| [ViewDiscovery](../entities/ViewDiscovery.md) | 40 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_workflows` | `(inventory: dict)` | — | — |
-| `_candidates` | `(endpoint: DriftEndpoint, affected: EndpointDependents, full: bool, gaps: set[str]) -> tuple[ViewPage, ...]` | — | — |
+| `paired_workflow_rosters` | `(snapshots: DriftSnapshots) -> tuple[dict[str, _WorkflowRoster], set[str]]` | — | Include both destinations when another owner changes a workflow's name. |
+| `_candidates` | `(endpoint: DriftEndpoint, affected: EndpointDependents, full: bool, gaps: set[str], workflows: _WorkflowRoster \| None = None, moved: set[str] \| None = None) -> tuple[ViewPage, ...]` | — | — |
 | `_existing` | `(wiki: Path, pages: tuple[ViewPage, ...]) -> set[str]` | — | Resolve each directory once, including exact spelling on insensitive hosts. |
 | `_matches_entry` | `(page: ViewPage, markdown: str, recorded: RecordedOwnership \| None) -> bool` | — | A command or normalized workflow name can switch callables within one file. |
 | `_observe` | `(endpoint: DriftEndpoint, wiki_dir: str, pages: tuple[ViewPage, ...], limits: LookupLimits, gaps: set[str], recorded: RecordedOwnership \| None) -> dict[str, tuple[OwnedSection, ...]]` | — | — |
-| `discover_views` | `(endpoint: DriftEndpoint, affected: EndpointDependents, *, wiki_dir: str, scope: str, global_change: bool, recorded: RecordedOwnership \| None, limits: LookupLimits = LookupLimits()) -> ViewDiscovery` | — | Keep whole-page candidates even when no committed section is available. |
+| `discover_views` | `(endpoint: DriftEndpoint, affected: EndpointDependents, *, wiki_dir: str, scope: str, global_change: bool, recorded: RecordedOwnership \| None, limits: LookupLimits = LookupLimits(), workflows: _WorkflowRoster \| None = None, moved_workflows: set[str] \| None = None) -> ViewDiscovery` | — | Keep whole-page candidates even when no committed section is available. |

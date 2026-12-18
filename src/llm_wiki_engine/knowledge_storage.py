@@ -512,6 +512,7 @@ class KnowledgeStoreReader:
     def __init__(self, root_bytes: bytes, read_object: Callable[[str, int], bytes], *,
                  max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS,
                  max_expanded_bytes: int = MAX_EXPANDED_BYTES,
+                 max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES,
                  max_selected_records: int | None = None):
         self.root = parse_store_root(root_bytes)
         self.root_bytes = root_bytes
@@ -519,6 +520,8 @@ class KnowledgeStoreReader:
         self.max_bytes = _integer(max_bytes, "max_bytes", MAX_EXPANDED_BYTES, 1)
         self.max_objects = _integer(max_objects, "max_objects", MAX_READ_OBJECTS, 1)
         self.max_expanded_bytes = _integer(max_expanded_bytes, "max_expanded_bytes", MAX_EXPANDED_BYTES, 1)
+        self._slice_allowance = _integer(max_slice_expanded_bytes, "max_slice_expanded_bytes", MAX_EXPANDED_BYTES, 1)
+        self._slice_end = self._slice_allowance
         self.max_selected_records = max_selected_records
         self.bytes_read = len(root_bytes)
         self.expanded_bytes = 0
@@ -528,12 +531,27 @@ class KnowledgeStoreReader:
         self._values: MutableMapping[str, Any] = {}
         self._concept_owners: dict[str, str] = {}
         self.consumed_concepts: dict[str, dict[str, Any]] = {}
+        self._prior_concepts: dict[tuple[str, str], dict[str, Any]] = {}
         self._validated_records: dict[str, set[tuple[str, str]]] = {k: set() for k in COLLECTIONS[:5]}
         self._check_budget()
 
     def _check_budget(self) -> None:
-        if self.bytes_read > self.max_bytes or len(self.objects) > self.max_objects:
-            _fail("read", "storage inspection budget exhausted", "storage-budget-exhausted")
+        if self.bytes_read > self.max_bytes:
+            _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
+        if len(self.objects) > self.max_objects:
+            _fail("objects", "storage inspection budget exhausted", "storage-budget-exhausted")
+
+    def next_selection(self, *, max_bytes: int, max_records: int, max_expanded_bytes: int,
+                       max_slice_expanded_bytes: int) -> None:
+        """Use the same nodes and cumulative charges but check each slice's own aliases."""
+        self._prior_concepts.update(((_owner(c), locator), c) for locator, c in self.consumed_concepts.items())
+        self._concept_owners.clear()
+        self.consumed_concepts.clear()
+        self.max_bytes = min(self.max_bytes, self.bytes_read + max_bytes)
+        limit = self.selected_record_count + max_records
+        self.max_selected_records = min(limit, self.max_selected_records) if self.max_selected_records is not None else limit
+        self.max_expanded_bytes = min(self.max_expanded_bytes, self.expanded_bytes + max_expanded_bytes)
+        self._slice_end = self.expanded_bytes + min(self._slice_allowance, max_slice_expanded_bytes)
 
     @property
     def selected_record_count(self) -> int:
@@ -569,6 +587,7 @@ class KnowledgeStoreReader:
         self._validated_nodes.clear()
         self._values.clear()
         self._concept_owners.clear()
+        self._prior_concepts.clear()
         self.consumed_concepts.clear()
 
     def _node(self, desc: dict[str, Any], collection: str, prefix: str) -> dict[str, Any]:
@@ -576,9 +595,15 @@ class KnowledgeStoreReader:
         path = object_path(desc["hash"])
         raw = self.objects.get(path)
         if raw is None:
-            if self.bytes_read + desc["bytes"] > self.max_bytes or len(self.objects) >= self.max_objects:
-                _fail("read", "storage inspection budget exhausted", "storage-budget-exhausted")
+            if self.bytes_read + desc["bytes"] > self.max_bytes:
+                _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
+            if len(self.objects) >= self.max_objects:
+                _fail("objects", "storage inspection budget exhausted", "storage-budget-exhausted")
             raw = self.read_object(path, desc["bytes"])
+            # A packed member lookup can spend part of the remaining decode
+            # allowance on routing indexes while locating the object.
+            if self.bytes_read + len(raw) > self.max_bytes:
+                _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
             self.bytes_read += len(raw)
             if len(raw) != desc["bytes"] or digest(raw) != desc["hash"]:
                 _fail(path, "object bytes do not match their commitment")
@@ -678,9 +703,11 @@ class KnowledgeStoreReader:
         return rows[0]
 
     def _charge_expanded(self, amount: int) -> None:
-        self.expanded_bytes += amount
-        if self.expanded_bytes > self.max_expanded_bytes:
+        if self.expanded_bytes + amount > self.max_expanded_bytes:
             _fail("value", "expanded data budget exhausted", "storage-budget-exhausted")
+        if self.expanded_bytes + amount > self._slice_end:
+            _fail("slice_expanded_bytes", "slice expansion budget exhausted", "storage-budget-exhausted")
+        self.expanded_bytes += amount
 
     def _expand(self, value: Any, *, stack: tuple[str, ...] = (), depth: int = 0) -> Any:
         if depth > MAX_VALUE_DEPTH:
@@ -810,8 +837,10 @@ class KnowledgeStoreReader:
             ref = matched[0]
             row = self.record("concepts", _text(ref["owner"], "owner"), _text(ref["id"], "concept.id"))
             self._admit_selected_record("concepts", row["owner"], row["id"])
-            value = self.expand_record(row)
-            _validate_selected_record("concepts", row, value, producer=self.root["bundle"]["producer"])
+            value = self._prior_concepts.get((row["owner"], row["id"]))
+            if value is None:
+                value = self.expand_record(row)
+                _validate_selected_record("concepts", row, value, producer=self.root["bundle"]["producer"])
             from llm_wiki_engine.contracts import GOVERNANCE_EXTENSION_KEY
 
             governance = value.get("extensions", {}).get(GOVERNANCE_EXTENSION_KEY)
@@ -855,10 +884,24 @@ class KnowledgeStoreReader:
         return aliases
 
     def select(self, selectors: Iterable[str], *, max_records: int = 1000,
-               collections: Iterable[str] | None = None) -> KnowledgeSlice:
+               collections: Iterable[str] | None = None,
+               selector_collections: Mapping[str, str] | None = None) -> KnowledgeSlice:
+        payload = self._select_payload(selectors, max_records=max_records, collections=collections,
+                                       selector_collections=selector_collections)
+        return KnowledgeSlice(canonical_bytes(payload))
+
+    def _select_payload(self, selectors: Iterable[str], *, max_records: int,
+                        collections: Iterable[str] | None,
+                        selector_collections: Mapping[str, str] | None = None) -> dict[str, Any]:
+        """Internal reader-owned values. Detach once, after storage-specific validation."""
         projected = collections is not None
         selected_collections = _selected_collections(collections)
         selectors = sorted(set(selectors))
+        if selector_collections is not None and (
+            not projected or set(selector_collections) != set(selectors)
+            or not set(selector_collections.values()) <= selected_collections
+        ):
+            _fail("selectors", "each selector must specify a requested collection")
         if len(selectors) > 100:
             _fail("selectors", "at most 100 selectors are supported", "storage-limit")
         _integer(max_records, "max_records", 100_000, 1)
@@ -867,7 +910,10 @@ class KnowledgeStoreReader:
         complete = True
         for selector in selectors:
             _text(selector, "selector")
-            for ref in self._lookup_references(selector, collections=selected_collections if projected else None):
+            routes = selected_collections if projected else None
+            if selector_collections is not None:
+                routes = {selector_collections[selector]}
+            for ref in self._lookup_references(selector, collections=routes):
                 if ref["collection"] not in selected_collections:
                     continue
                 key = (ref["collection"], _text(ref["owner"], "lookup.owner"), _text(ref["id"], "lookup.id"))
@@ -910,4 +956,6 @@ class KnowledgeStoreReader:
             result.update(schema_version="llm-wiki-knowledge-slice/v3",
                           validation_scope="selected-committed-collections",
                           selected_collections=sorted(selected_collections))
-        return KnowledgeSlice(canonical_bytes(result))
+        if selector_collections is not None:
+            result["selector_collections"] = dict(selector_collections)
+        return result

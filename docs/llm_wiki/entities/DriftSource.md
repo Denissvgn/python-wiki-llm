@@ -36,9 +36,10 @@ flowchart LR
     n5["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
     n6["_Module.capture (src/llm_wiki_cli/services/drift_python.py)"]
     n7["_module_changes (src/llm_wiki_cli/services/drift_python.py)"]
-    n8["_capture (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n8["_entry_roster (src/llm_wiki_cli/services/drift_reachability.py)"]
     n9["_scripts (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n10["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n10["unverified_owners (src/llm_wiki_cli/services/drift_reachability.py)"]
+    n11["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -49,6 +50,7 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_dependents.md"
     click n2 "../modules/drift_dependents.md"
@@ -59,7 +61,8 @@ flowchart LR
     click n7 "../modules/drift_python.md"
     click n8 "../modules/drift_reachability.md"
     click n9 "../modules/drift_reachability.md"
-    click n10 "../modules/drift_snapshots.md"
+    click n10 "../modules/drift_reachability.md"
+    click n11 "../modules/drift_snapshots.md"
 ```
 
 ### Summary
@@ -79,7 +82,8 @@ flowchart LR
 | `_extract_symbol` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `_Module.capture` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `_module_changes` | type_reference | [drift_python](../modules/drift_python.md) | — |
-| `_capture` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
+| `_entry_roster` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_scripts` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
+| `unverified_owners` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_inventory` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_inventory` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |

@@ -15,13 +15,15 @@ from .drift_dependencies import _lexical_imports, _MAX_INPUT_BYTES
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_reachability import FlowRoot, GraphLimits
-from .drift_snapshots import DriftSnapshots, DriftSource
+from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .imports import build_module_path_resolver
 from .python_stdlib import python_stdlib_module_names
 from .relationships import _build_class_index, _resolved_bases
 
 _Edge = tuple[str, str]  # provider path, consumer path
 _Inheritance = tuple[reach.Owner, reach.Owner]  # base, subclass
+_Missing = tuple[str, str, str]  # importer, module, imported member
+_SCOPE = "section-scope"
 _SCRIPT = {"javascript", "typescript"}
 
 
@@ -30,13 +32,21 @@ class EndpointDependents:
     paths: frozenset[str]
     flows: tuple[FlowRoot, ...]
     entries: tuple[FlowRoot, ...]  # full naming roster, including unaffected roots
+    uncertain_providers: frozenset[reach.Owner] = frozenset()
 
 
 @dataclass(frozen=True)
 class Dependents:
+    """Keep what will be inspected apart from the graphs that can narrow it.
+
+    An unexplained gap in either graph selects every source and entry. Such a
+    gap can enlarge the scope but never hide a page from it.
+    """
+
     base: EndpointDependents
     head: EndpointDependents
     evidence: RuleFacts
+    scope: RuleFacts
 
 
 def _python_gap(source: DriftSource, path: str, data: dict) -> str | None:
@@ -59,6 +69,7 @@ def _python_gap(source: DriftSource, path: str, data: dict) -> str | None:
 
 def _links(
     source: DriftSource, request: Collector, rule: str, limit: int,
+    *, missing: set[_Missing] | None = None,
 ) -> tuple[set[_Edge], dict]:
     """Retain possible providers as candidates without certifying ambiguous bindings."""
     inventory = source.inventory.inventory
@@ -94,7 +105,19 @@ def _links(
                 )
             ):
                 gaps.add("Unresolved imports")
+                if missing is not None:
+                    missing.add((path, module, name if kind == "from" else ""))
             providers = targets | parents
+            if language == "python":
+                # Importing a dotted module also loads its package initializers.
+                # Never substitute a package for a missing final provider.
+                prefix = module.rstrip(".")
+                while "." in prefix.lstrip("."):
+                    prefix = prefix.rsplit(".", 1)[0]
+                    packages = resolver.candidates(prefix, path)
+                    if len(packages) > 1:
+                        gaps.add("Ambiguous import providers")
+                    providers.update(packages)
             cost = max(1, len(providers))
             if work + cost > limit:
                 return edges, request.exhausted(rule, emitted=work)
@@ -121,6 +144,50 @@ def _links(
         rule, observed=None if unknown else work, emitted=work, reason=", ".join(sorted(gaps)) or None,
         recovery="Resolve import and receiver ownership and repeat discovery" if gaps else None,
     )
+
+
+def _lost_imports(graph: reach._Graph, peer: reach._Graph, missing: set[_Missing]) -> bool:
+    """Localize a lost static provider only if every unknown has a witness.
+
+    The unresolved rows remain partial. The opposite graph must identify one
+    selected provider for the very same import, and the same caller cannot
+    also contain a dynamic unresolved call. Otherwise retain full discovery.
+    """
+    if not missing or not graph.admitted or graph.ambiguous:
+        return False
+    inventory = graph.source.inventory.inventory
+    previous = peer.source.inventory.inventory
+    resolver = build_module_path_resolver(previous)
+    for path, module, name in missing:
+        if not (module and name and name.isidentifier() and path in previous
+                and inventory[path]["language"] == previous[path]["language"] == "python"
+                and any(record.get("module") == module and record.get("name") == name
+                        and record.get("type") == "from" for record in previous[path].get("imports", ()))):
+            return False
+        providers = resolver.import_candidates(module, name, path, import_type="from")
+        if len(providers) != 1 or not providers.isdisjoint(graph.source.admission.paths):
+            return False
+
+    unknown = Counter((site.caller, site.line) for site in graph.calls if site.uncertain)
+    if unknown:
+        # Match the entire line's occurrence census, never just one plausible
+        # target for an expression with multiple unknown calls.
+        bound = Counter()
+        for owner, record in reach._declarations(inventory):
+            calls, bindings = record.get("calls", ()), record.get("call_bindings", ())
+            if len(calls) != len(bindings):
+                continue
+            for call, binding in zip(calls, bindings):
+                key = owner, call.get("line")
+                if key not in unknown:
+                    continue
+                if (binding.get("kind") != "import" or call.get("attr")
+                        or (owner[0], binding.get("module"), binding.get("name")) not in missing):
+                    return False
+                bound[key] += 1
+        if bound != unknown:
+            return False
+    return True
 
 
 def _closure(reverse: dict[str, set[str]], seeds: set[str]) -> frozenset[str]:
@@ -160,8 +227,9 @@ def _endpoint(
     seeds: set[str], extra: set[str], inbound: set[str], full: bool,
 ) -> EndpointDependents:
     selected = graph.source.admission.paths.keys()
+    uncertain_providers = frozenset(graph.uncertain_providers)
     if full:
-        return EndpointDependents(frozenset(selected), graph.entries, graph.entries)
+        return EndpointDependents(frozenset(selected), graph.entries, graph.entries, uncertain_providers)
 
     reverse: dict[str, set[str]] = defaultdict(set)
     for provider, consumer in edges:
@@ -174,7 +242,23 @@ def _endpoint(
     flows = tuple(entry for entry in graph.entries if entry in roots or (
         entry.owner and entry.owner[0] in additional
     ))
-    return EndpointDependents(paths, flows, graph.entries)
+    return EndpointDependents(paths, flows, graph.entries, uncertain_providers)
+
+
+def _scope_evidence(
+    sides: Iterable[tuple[str, reach._Graph, EndpointDependents]], limitations: Iterable[str],
+) -> RuleFacts:
+    """Commit to the enumerated entries and the sources selected from each endpoint."""
+    collectors: list[Collector] = []
+    coverage: list[dict] = []
+    for name, graph, side in sides:
+        for request, row in graph.roster:
+            collectors.append(request)
+            coverage.append(dict(row, rule=_SCOPE))
+        request = Collector("selection", name)
+        collectors.append(request)
+        coverage.append(request.row(_SCOPE, observed=len(side.paths), emitted=len(side.paths)))
+    return RuleFacts(_SCOPE, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations))
 
 
 def discover_dependents(
@@ -186,6 +270,7 @@ def discover_dependents(
     Use the call collector's complete pre-display roster once per endpoint.
     Import/receiver bindings and declared bases each have a separate work
     allowance of limits.edges per endpoint, counting misses as well.
+    Exclude a source or an entry only if the graphs leave no unexplained gap.
     """
     if isinstance(seeds, (str, bytes, Mapping)):
         raise ValueError("Expected a collection of source paths")
@@ -207,11 +292,14 @@ def discover_dependents(
     collectors: list[Collector] = []
     coverage: list[dict] = []
 
-    def capture(source: DriftSource, scope: str) -> tuple[reach._Graph, set[_Edge], set[_Inheritance]]:
-        graph = reach._capture(source, scope, rule, limits, collectors, coverage)
+    lost: dict[str, set[_Missing]] = {"base": set(), "head": set()}
+
+    def capture(endpoint: DriftEndpoint, scope: str) -> tuple[reach._Graph, set[_Edge], set[_Inheritance]]:
+        source = endpoint.accepted
+        graph = reach._capture(endpoint, scope, rule, limits, collectors, coverage)
         request = Collector("dependency-resolution", scope + "/bindings", limits.edges, limits.edges)
         collectors.append(request)
-        edges, row = _links(source, request, rule, limits.edges)
+        edges, row = _links(source, request, rule, limits.edges, missing=lost[scope])
         coverage.append(row)
         edges.update(
             (site.target[0], site.caller[0]) for site in graph.calls
@@ -223,8 +311,9 @@ def discover_dependents(
         coverage.append(row)
         return graph, edges, links
 
-    old, old_edges, old_bases = capture(base, "base")
-    new, new_edges, new_bases = capture(head, "head")
+    old, old_edges, old_bases = capture(snapshots.base, "base")
+    new, new_edges, new_bases = capture(snapshots.head, "head")
+    reach._check_providers(old, new, coverage)
     old_impact, new_impact = reach._impact(old, new), reach._impact(new, old)
     # If resolution changed under an unchanged importer, inspect its
     # consumers on both sides, even after the former provider disappeared.
@@ -238,7 +327,16 @@ def discover_dependents(
         affected.update(path for path, _ in impact.seeds)
         if impact.conservative:
             limitations.append(f"{scope} includes candidates without confirmed callable changes")
-    if any(row["status"] != "complete" for row in coverage):
+    incomplete = [row for row in coverage if row["status"] != "complete"]
+    for scope, graph, peer in (("base", old, new), ("head", new, old)):
+        if (any(row["source"] == scope + "/bindings" and row["reason"] == "Unresolved imports"
+                for row in incomplete) and _lost_imports(graph, peer, lost[scope])):
+            affected.update(path for path, _, _ in lost[scope])
+            extra.update(path for path, _, _ in lost[scope])
+            incomplete = [row for row in incomplete
+                          if row["source"] not in {scope + "/bindings", scope + "/edges"}]
+            limitations.append(f"{scope} includes consumers of a missing static provider")
+    if incomplete:
         full = True
         limitations.append("Incomplete graph evidence expanded discovery to all selected paths")
 
@@ -258,6 +356,7 @@ def discover_dependents(
     args = affected | extra, extra - changed, inbound, full
     left = _endpoint(old, old_impact, old_edges, *args)
     right = _endpoint(new, new_impact, new_edges, *args)
-    return Dependents(left, right, RuleFacts(
-        rule, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations),
+    evidence = RuleFacts(rule, "1", tuple(collectors), tuple(coverage), limitations=tuple(limitations))
+    return Dependents(left, right, evidence, _scope_evidence(
+        (("base", old, left), ("head", new, right)), limitations,
     ))

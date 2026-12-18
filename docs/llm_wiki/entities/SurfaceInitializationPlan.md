@@ -1,6 +1,6 @@
 # _SurfaceInitializationPlan
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1856`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1863`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -34,6 +34,7 @@ _Auto-generated from `_SurfaceInitializationPlan` in `src/llm_wiki_cli/services/
 | `managed_flow_page_paths` | `frozenset[str]` | `frozenset()` | — |
 | `managed_workflow_page_paths` | `frozenset[str]` | `frozenset()` | — |
 | `new_workflow_page_paths` | `tuple[str, ...]` | `()` | — |
+| `workflow_moves` | `tuple[tuple[str, str], ...]` | `()` | — |
 | `managed_surface_index` | `bool` | `False` | — |
 | `prior_surface_source_overrides` | `tuple[tuple[str, str], ...]` | `()` | — |
 | `prior_flow_entries` | `tuple[dict, ...]` | `()` | — |

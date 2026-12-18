@@ -76,6 +76,70 @@ def test_supported_empty_python_handler_has_evaluated_zero_effects(tmp_path):
     assert "Effect observations unavailable" not in page and "Callable record unavailable" not in page
 
 
+@pytest.mark.parametrize("outputs", [1, 12])
+def test_class_call_uses_verified_initializer_and_its_original_limits(tmp_path, outputs):
+    source = "class Client:\n    def __init__(self, value):\n" + "        print(value)\n" * outputs
+    (tmp_path / "client.py").write_text(source)
+    extractor = PythonExtractor()
+    inventory = extractor.extract(str(tmp_path), deep=True, capture_data_effect_observations=True)
+    totals = extractor.last_data_effect_observations
+    before = deepcopy((inventory, totals))
+    flow = _flow("Client", "client.py")
+    context = build_data_flow_context(inventory, [], data_effect_observations=totals, include_detailed=True)
+    legacy = analyze_data_flow(inventory, flow, [], context=context)
+    detailed = analyze_data_flow_detailed(inventory, flow, [], data_effect_observations=totals)
+    assert detailed == analyze_data_flow_detailed(inventory, flow, [], context=context)
+    assert detailed["analysis"] == legacy["analysis"]
+    assert detailed["steps"][0]["symbol"] == "Client"
+    assert detailed["steps"][0]["inputs"][0]["name"] == "value"
+    assert detailed["analysis"]["collector_observations"] == {
+        "observed": outputs + 1, "emitted": min(outputs, 8) + 1, "omitted": max(outputs - 8, 0),
+    }
+    assert detailed["analysis"]["limitations"] == (["upstream-effect-collector-limit-reached"] if outputs > 8 else [])
+    assert (inventory, totals) == before
+
+
+@pytest.mark.parametrize("source", [
+    "class Client: pass",
+    "@decorate\nclass Client:\n    def __init__(self): pass",
+    "class Client(Base, Mixin):\n    def __init__(self): pass",
+    "class Client(metaclass=Meta):\n    def __init__(self): pass",
+    "class Client:\n    def __new__(cls): pass\n    def __init__(self): pass",
+    "class Client:\n    @decorate\n    def __init__(self): pass",
+    "class Client:\n    def __init__(self): pass\n    def __init__(self): pass",
+    "class Client:\n    def __init__(self): pass\nClient.__init__ = replacement",
+    "class Client:\n    def __init__(self): pass\nClient = replacement",
+    "class Client:\n    def __init__(self): pass\nclass Client: pass",
+])
+def test_unverified_construction_never_implies_empty_effects(tmp_path, source):
+    (tmp_path / "client.py").write_text(source + "\n")
+    extractor = PythonExtractor()
+    inventory = extractor.extract(str(tmp_path), deep=True, capture_data_effect_observations=True)
+    detailed = analyze_data_flow_detailed(inventory, _flow("Client", "client.py"), [],
+                                         data_effect_observations=extractor.last_data_effect_observations)
+    assert detailed["analysis"]["state"] == "unavailable"
+    assert "upstream-callable-record-unavailable" in detailed["analysis"]["limitations"]
+
+
+@pytest.mark.parametrize("damage", ["duplicate", "moved"])
+def test_initializer_sidecar_must_identify_the_same_unique_body(tmp_path, damage):
+    (tmp_path / "client.py").write_text("class Client:\n    def __init__(self): print(1)\n")
+    extractor = PythonExtractor()
+    inventory = extractor.extract(str(tmp_path), deep=True, capture_data_effect_observations=True)
+    totals = deepcopy(extractor.last_data_effect_observations)
+    assert totals is not None
+    records = totals["callables"]
+    if damage == "duplicate":
+        records.append(deepcopy(records[0]))
+    else:
+        records[0]["line"] += 1
+    context = build_data_flow_context(inventory, [])
+    detailed = analyze_data_flow_detailed(inventory, _flow("Client", "client.py"), [],
+                                         context=context, data_effect_observations=totals)
+    assert detailed["analysis"]["state"] == "unavailable"
+    assert detailed["steps"][0]["boundary_effects"] == []
+
+
 def test_omitted_missing_callable_still_qualifies_displayed_coverage():
     names = [f"known_{index}" for index in range(12)]
     inventory = {"svc.py": {"language": "python", "functions": [{"name": name} for name in names]}}

@@ -8,14 +8,16 @@
 Use the call collector's complete pre-display roster once per endpoint.
 Import/receiver bindings and declared bases each have a separate work
 allowance of limits.edges per endpoint, counting misses as well.
+Exclude a source or an entry only if the graphs leave no unexplained gap.
 
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `change_selection._safe_diff_path`
-2. `drift_reachability._impact`
+2. `drift_reachability._check_providers`
 3. `drift_reachability._impact`
-4. `drift_facts.RuleFacts`
+4. `drift_reachability._impact`
+5. `drift_facts.RuleFacts`
 
 ## Touches
 

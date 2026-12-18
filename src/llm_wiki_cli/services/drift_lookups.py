@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -79,31 +79,69 @@ _IDENTITIES = {
 Row = Mapping[str, Any]
 
 
-def _budget(field: str) -> KnowledgeStorageError:
-    return KnowledgeStorageError(
-        field, "lookup work budget exhausted", code="storage-budget-exhausted"
-    )
+class LookupBudgetError(KnowledgeStorageError):
+    """Keep actual spent work separate from rejected reservations."""
+
+    def __init__(
+        self, field: str, work: Mapping[str, int] | None = None, fallback: str | None = None,
+    ):
+        dimension = {"value": "expanded_bytes", "read": "bytes"}.get(field, field.replace(" ", "_"))
+        self.work = freeze({
+            "records_read": 0, "bytes_read": 0, "read_operations": 0, "decoded_bytes": 0,
+            "expanded_bytes": 0, "selectors": 0, "selector_batches": 0,
+            "recheck_bytes": 0, "recheck_operations": 0, "recheck_bytes_required": 0,
+            "fallback_records_required": 0, **(work or {}),
+        })
+        self.fallback = fallback
+        super().__init__(dimension, "lookup work budget exhausted", code="storage-budget-exhausted")
+
+
+def _budget(field: str) -> LookupBudgetError:
+    return LookupBudgetError(field)
 
 
 def _invalid_page(message: str) -> KnowledgeStorageError:
     return KnowledgeStorageError("lookup", message, code="lookup-pagination-invalid")
 
 
+def check_absent_authorities(session: StorageReadSession) -> None:
+    """Recheck absence as well as the bytes pinned by the storage session."""
+    for name in (ADOPTION_FILENAME, GOVERNANCE_FILENAME):
+        if name not in session.observations:
+            try:
+                (session.root / name).lstat()
+            except FileNotFoundError:
+                continue
+            raise KnowledgeStorageError(name, "uncommitted authority", code="storage-mixed-generation")
+
+
 @dataclass(frozen=True)
 class LookupLimits:
-    """Maximum cumulative work for a lookup and its single possible fallback."""
+    """Bounds for one capture and, separately, a complete source/section join.
+
+    Selectors and result pages never renew. A partition can spend only the
+    lesser of the capture allowance and the remaining endpoint allowance.
+    """
 
     bytes: int = _MAX_BYTES
     expanded_bytes: int = _MAX_BYTES
     records: int = _MAX_RECORDS
     selectors: int = _MAX_SELECTORS
     pages: int = _MAX_PAGES
+    total_records: int = 100_000
+    total_bytes: int = 512 << 20
+    total_decoded_bytes: int = 512 << 20
+    total_expanded_bytes: int = 256 << 20
+    recheck_bytes: int = 128 << 20
+    recheck_operations: int = 100_000
+    memory_bytes: int = 256 << 20
+    milliseconds: int = 120_000
+    partitions: int = 128
 
     def __post_init__(self) -> None:
-        for field in ("bytes", "expanded_bytes", "records", "selectors", "pages"):
-            value = getattr(self, field)
-            if type(value) is not int or not 1 <= value <= getattr(LookupLimits, field):
-                raise ValueError(f"Invalid lookup {field} limit")
+        for name, value in vars(self).items():
+            if type(value) is not int or not 1 <= value <= getattr(LookupLimits, name):
+                raise ValueError(f"Invalid lookup {name} limit")
 
 
 @dataclass(frozen=True)
@@ -111,6 +149,20 @@ class LookupSnapshot:
     root_hash: str
     manifest_hash: str
     surface_hash: str
+
+
+@dataclass(frozen=True)
+class LookupPartition:
+    """A bounded selection inside one still-provisional section read."""
+
+    key: str
+    session: StorageReadSession
+    snapshot: LookupSnapshot
+    pages: Sequence[Row]
+    decoded_bytes: int
+    schema: str
+    manifest: SyncManifest
+    progress: dict[str, int] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -129,6 +181,7 @@ class DriftLookups:
     evidence: Row
     work: Mapping[str, int]
     fallback: str | None
+    partition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -152,20 +205,44 @@ class ImpactLookup:
 
 
 class _Capture:
-    def __init__(self, wiki_root: Path, limits: LookupLimits):
-        self.session = StorageReadSession(
+    def __init__(self, wiki_root: Path, limits: LookupLimits, partition: LookupPartition | None = None):
+        self.partition = partition
+        self.session = partition.session if partition else StorageReadSession(
             wiki_root, max_bytes=limits.bytes, coalesce_rechecks=True
         )
+        self.start_bytes, self.start_reads = self.session.bytes_read, self.session.reads
+        self.decode_limit = min(limits.bytes, partition.decoded_bytes) if partition else limits.bytes
         self.limits = limits
         self.records = self.selectors = self.expanded = self.decoded = 0
+        self.metadata_decoded = self.metadata_expanded = 0
         self.last: knowledge_storage_access.ScopedKnowledgeRead | None = None
         self.root_hash = ""
-        self.adopted = False
+        self.fallback: str | None = None
+        self.fallback_records = 0
+        self.denied_records = 0
+        self.recheck_bytes = self.recheck_operations = 0
+        self.batches = 0
 
     def charge_records(self, count: int) -> None:
-        self.records += count
-        if self.records > self.limits.records:
+        if self.records + count > self.limits.records:
+            self.denied_records = count
             raise _budget("records")
+        self.records += count
+
+    def charge_metadata(self, dimension: str, amount: int, reader: KnowledgeStoreReader | None = None) -> None:
+        """Include non-store decodes and repeated catalog work in the same allowance."""
+        if dimension == "decoded_bytes":
+            prior = self.metadata_decoded + reader.bytes_read if reader else self.decoded
+            if prior + amount > self.decode_limit:
+                raise _budget(dimension)
+            self.metadata_decoded += amount
+            self.decoded = prior + amount
+        else:
+            prior = self.metadata_expanded + reader.expanded_bytes if reader else self.expanded
+            if prior + amount > self.limits.expanded_bytes:
+                raise _budget(dimension)
+            self.metadata_expanded += amount
+            self.expanded = prior + amount
 
     def batch(
         self, keys: Sequence[str], collections: tuple[str, ...]
@@ -176,15 +253,24 @@ class _Capture:
                 raise _budget("selectors")
             self.selectors += len(batch)
             max_records = self.limits.records - self.records
-            expansion = min(
-                _MAX_SLICE_EXPANSION, self.limits.expanded_bytes - self.expanded
-            )
-            decoded = self.limits.bytes - self.decoded
+            expansion = self.limits.expanded_bytes - self.expanded
+            decoded = self.decode_limit - self.decoded
             if decoded <= 0:
                 raise _budget("decoded bytes")
             if max_records <= 0 or expansion <= 0:
                 raise _budget("records" if max_records <= 0 else "expanded_bytes")
             readers: list[KnowledgeStoreReader] = []
+
+            def reserve(dimension: str, amount: int) -> None:
+                self.charge_metadata(dimension, amount, readers[0] if readers else None)
+            # A source also owns its outgoing links. Impact needs its concepts
+            # and incoming source references only, never every outgoing edge.
+            routes = None
+            if collections == ("concepts", "relationships"):
+                routes = {key: "concepts" if key.startswith("source:") else "relationships"
+                          for key in batch}
+            prior_count = self.last.reader.selected_record_count if self.last else 0
+            self.batches += 1
             try:
                 captured = knowledge_storage_access.capture_knowledge_slice(
                     self.session.root,
@@ -194,25 +280,30 @@ class _Capture:
                     max_bytes=decoded,
                     max_records=max_records,
                     max_expanded_bytes=expansion,
+                    max_slice_expanded_bytes=_MAX_SLICE_EXPANSION,
                     max_selected_records=max_records,
                     observe_reader=readers.append,
+                    previous=self.last,
+                    selector_collections=routes,
+                    charge_metadata=reserve if self.partition else None,
                 )
             finally:
                 if readers:
                     reader = readers[0]
-                    self.expanded += reader.expanded_bytes
-                    self.decoded += reader.bytes_read
-                    self.records += reader.selected_record_count
+                    self.expanded = self.metadata_expanded + reader.expanded_bytes
+                    self.decoded = self.metadata_decoded + reader.bytes_read
+                    self.records += reader.selected_record_count - prior_count
             self.last = captured
-            self.adopted = captured.maintenance_marker_present
-            selected = captured.slice.to_payload()
+            selected = captured._metered_payload if self.partition else captured.slice.to_payload()
+            if selected is None:
+                raise KnowledgeStorageError("slice", "missing metered selection")
             if selected["root_hash"] != self.root_hash:
                 raise KnowledgeStorageError(
                     "root", "selected slice changed generation", code="storage-mutation"
                 )
             if selected["selectors"] != sorted(batch) or selected[
                 "selected_collections"
-            ] != sorted(collections):
+            ] != sorted(collections) or selected.get("selector_collections") != routes:
                 raise KnowledgeStorageError(
                     "selectors", "selected slice omitted or changed the request"
                 )
@@ -224,12 +315,12 @@ class _Capture:
                 )
 
     def lookup(
-        self, paths: Sequence[str], surface: Row, *, include_sections: bool
+        self, paths: Sequence[str], page_rows: Sequence[Row], *, include_sections: bool
     ) -> dict[str, Iterable[Row]]:
         path_set = set(paths)
         pages = [
             page
-            for page in surface_page_records(surface)
+            for page in page_rows
             if page["source_path"] in path_set
         ]
         concepts: dict[str, Row] = {}
@@ -297,7 +388,12 @@ class _Capture:
 
     def sections(self, page: Row, target: Row) -> list[Row]:
         path = target["canonical_path"]
-        markdown = self.session.read(path, MAX_OBJECT_BYTES)
+        # A selected concept's Markdown was already guarded and checked. Its
+        # bytes and file identity remain pinned to the final charged recheck.
+        prior = self.session.observations.get(path)
+        markdown = prior.content if prior else self.session.read(path, MAX_OBJECT_BYTES)
+        if self.partition:
+            self.charge_metadata("decoded_bytes", len(markdown))
         _verify_markdown(markdown, path, page["source_hash"])
         self.charge_records(len(page["sections"]))
         return [
@@ -305,27 +401,40 @@ class _Capture:
             for section in page["sections"]
         ]
 
+    def fallback_blocker(self, root: bytes, schema: str, field: str) -> str | None:
+        """Reject impossible retries without spending or masking the first failure."""
+        if schema == LOGICAL_SCHEMA:
+            return None  # The only supported route. Full validation has its own admission checks.
+        store = parse_store_root(root) if schema == STORE_SCHEMA else parse_packed_root(root)["store"]
+        self.fallback_records = sum(row["count"] for row in store["collections"].values())
+        if self.records + self.fallback_records > self.limits.records:
+            return "skipped-record-limit"
+        if self.expanded >= self.limits.expanded_bytes or field == "value":
+            return "skipped-expanded-limit"
+        if field == "decoded_bytes" or self.decoded + len(root) > self.limits.bytes:
+            return "skipped-decoded-limit"
+        if self.session.bytes_read + self.session.recheck_work()["bytes"] > self.limits.bytes:
+            return "skipped-byte-limit"
+        return None
+
     def full(
         self, root: bytes, surface: bytes, manifest_bytes: bytes, schema: Any
     ) -> tuple[ValidatedKnowledgeArtifacts, SyncManifest]:
         remaining_expansion = self.limits.expanded_bytes - self.expanded
-        remaining_decoded = self.limits.bytes - self.decoded
+        remaining_decoded = self.decode_limit - self.decoded
         if remaining_expansion <= 0 or len(root) > remaining_decoded:
             raise _budget(
                 "expanded bytes" if remaining_expansion <= 0 else "decoded bytes"
             )
         if schema in (STORE_SCHEMA, *PACKED_SCHEMAS):
-            store = (
-                parse_store_root(root)
-                if schema == STORE_SCHEMA
-                else parse_packed_root(root)["store"]
-            )
-            self.charge_records(
-                sum(row["count"] for row in store["collections"].values())
-            )
+            self.charge_records(self.fallback_records)
         else:
             if len(root) > remaining_expansion:
                 raise _budget("expanded_bytes")
+            if self.partition:
+                # The preflight and the flat artifact validator both parse
+                # the root. Reserve both before either parser can run.
+                self.charge_metadata("decoded_bytes", 2 * len(root) + len(surface))
             payload = _decode_json_object(root, "root")
             self.charge_records(
                 sum(
@@ -335,7 +444,7 @@ class _Capture:
                 )
             )
         with self.session.phase():
-            manifest = SyncManifest.from_payload(
+            manifest = self.partition.manifest if self.partition else SyncManifest.from_payload(
                 _decode_json_object(manifest_bytes, "manifest"),
                 object_reader=self.session.read,
             )
@@ -364,7 +473,13 @@ class _Capture:
                     "does not commit the full generation",
                     code="storage-mixed-generation",
                 )
-            adoption = knowledge_storage_access._captured_adoption_marker(self.session)
+            self.expanded += int(artifacts.storage_statistics.get("expanded_bytes", len(root)))
+            if not self.partition:
+                self.decoded += len(root) + int(artifacts.storage_statistics.get("logical_object_bytes", 0))
+            adoption = knowledge_storage_access._captured_adoption_marker(
+                self.session, before_decode=(lambda _, raw: self.charge_metadata("decoded_bytes", len(raw)))
+                if self.partition else None,
+            )
             adoption_hash = (
                 None if adoption is None else digest(canonical_bytes(adoption))
             )
@@ -376,7 +491,6 @@ class _Capture:
                     "adoption differs from its committed owner",
                     code="storage-mixed-generation",
                 )
-            self.adopted = adoption is not None
             ledger_path = self.session.root / GOVERNANCE_FILENAME
             if (
                 marker.governance_hash is not None
@@ -384,6 +498,8 @@ class _Capture:
                 or ledger_path.is_symlink()
             ):
                 ledger = self.session.read(GOVERNANCE_FILENAME, MAX_OBJECT_BYTES)
+                if self.partition:
+                    self.charge_metadata("decoded_bytes", len(ledger))
                 if digest(ledger) != marker.governance_hash:
                     raise KnowledgeStorageError(
                         "governance",
@@ -402,6 +518,8 @@ class _Capture:
             for concept in artifacts.knowledge.concepts:
                 path = concept.document.canonical_path
                 markdown = self.session.read(path, MAX_OBJECT_BYTES)
+                if self.partition:
+                    self.charge_metadata("decoded_bytes", len(markdown))
                 decoded_markdown[path] = _verify_markdown(
                     markdown, path, concept.facets.semantics.page_hash
                 )
@@ -421,32 +539,38 @@ class _Capture:
                 marker=adoption,
                 raw_content_by_page=markdown_by_page,
             )
-        self.expanded += int(
-            artifacts.storage_statistics.get("expanded_bytes", len(root))
-        )
-        self.decoded += len(root) + int(
-            artifacts.storage_statistics.get("logical_object_bytes", 0)
-        )
         return artifacts, manifest
 
     def finish(self) -> None:
-        self.session.recheck()
-        marker = self.session.root / ADOPTION_FILENAME
-        if not self.adopted and (marker.exists() or marker.is_symlink()):
-            raise KnowledgeStorageError(
-                "maintenance",
-                "adoption marker appeared during lookup",
-                code="storage-mutation",
-            )
+        if self.partition:
+            # The join checks all observations together, including pages from
+            # earlier partitions, before it exposes any negative result.
+            return
+        start = self.session.bytes_read
+        reads = self.session.reads
+        try:
+            self.session.recheck()
+        finally:
+            self.recheck_bytes = self.session.bytes_read - start
+            self.recheck_operations = self.session.reads - reads
+        check_absent_authorities(self.session)
 
     def work(self) -> dict[str, int]:
         return {
-            "bytes_read": self.session.bytes_read,
-            "read_operations": self.session.reads,
+            "bytes_read": self.session.bytes_read - self.start_bytes,
+            "read_operations": self.session.reads - self.start_reads,
             "expanded_bytes": self.expanded,
             "decoded_bytes": self.decoded,
+            "metadata_expanded_bytes": self.metadata_expanded,
+            "metadata_decoded_bytes": self.metadata_decoded,
             "records_read": self.records,
+            "records_denied": self.denied_records,
             "selectors": self.selectors,
+            "selector_batches": self.batches,
+            "recheck_bytes": self.recheck_bytes,
+            "recheck_operations": self.recheck_operations,
+            "recheck_bytes_required": self.session.recheck_work()["bytes"],
+            "fallback_records_required": self.fallback_records,
         }
 
 
@@ -552,21 +676,49 @@ def capture_impact_lookup(
     limits: LookupLimits = LookupLimits(),
     include_sections: bool = False,
     compact_fallback: bool = False,
+    partition: LookupPartition | None = None,
 ) -> ImpactLookup:
     """Read the source selectors and all attributed rows on one committed basis."""
     if len(paths) * 2 > limits.selectors:
         raise _budget("selectors")
-    capture = _Capture(wiki_root, limits)
-    with capture.session.phase():
-        root = capture.session.read(ROOT_FILENAME, MAX_EXPANDED_BYTES)
-        manifest = capture.session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
-        surface = capture.session.read(SURFACE_INDEX_FILENAME, MAX_EXPANDED_BYTES)
-    binding = LookupSnapshot(digest(root), digest(manifest), digest(surface))
+    capture = _Capture(wiki_root, limits, partition)
+    result = None
+    try:
+        result = _capture_impact(capture, paths, include_sections, compact_fallback)
+        return result
+    except (KnowledgeStorageError, KnowledgeArtifactError, SyncManifestError) as exc:
+        if exc.code != "storage-budget-exhausted":
+            raise
+        cause = exc.__cause__
+        field = cause.field if isinstance(cause, KnowledgeStorageError) and cause.code == exc.code else exc.field
+        raise LookupBudgetError(field, capture.work(), capture.fallback) from exc
+    finally:
+        if partition:
+            # Integrity failures can occur after successful decoding. Even
+            # when no receipt is returned, the attempt consumed its allowance.
+            partition.progress.update(result.work if result else capture.work())
+
+
+def _capture_impact(
+    capture: _Capture, paths: Sequence[str], include_sections: bool, compact_fallback: bool,
+) -> ImpactLookup:
+    if capture.partition:
+        inputs = capture.session.observations
+        root = inputs[ROOT_FILENAME].content
+        manifest = inputs[MANIFEST_FILENAME].content
+        surface = inputs[SURFACE_INDEX_FILENAME].content
+        binding = capture.partition.snapshot
+        pages = capture.partition.pages
+    else:
+        with capture.session.phase():
+            root = capture.session.read(ROOT_FILENAME, MAX_EXPANDED_BYTES)
+            manifest = capture.session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)
+            surface = capture.session.read(SURFACE_INDEX_FILENAME, MAX_EXPANDED_BYTES)
+        binding = LookupSnapshot(digest(root), digest(manifest), digest(surface))
+        pages = surface_page_records(validate_surface_index_bytes(surface))
+        capture.charge_records(len(pages))
     capture.root_hash = binding.root_hash
-    schema = _decode_json_object(root, "root").get("schema_version")
-    surface_payload = validate_surface_index_bytes(surface)
-    capture.charge_records(len(surface_payload["pages"]))
-    fallback = None
+    schema = capture.partition.schema if capture.partition else _decode_json_object(root, "root").get("schema_version")
     try:
         if schema == LOGICAL_SCHEMA:
             raise KnowledgeStorageError(
@@ -574,7 +726,7 @@ def capture_impact_lookup(
                 "full lookup required for flat storage",
                 code="flat-native-adoption-required",
             )
-        rows = capture.lookup(paths, surface_payload, include_sections=include_sections)
+        rows = capture.lookup(paths, pages, include_sections=include_sections)
         marker = None if capture.last is None else capture.last.manifest.artifact_hashes
         if marker is None or marker.surface_index_hash != binding.surface_hash:
             raise KnowledgeStorageError(
@@ -597,7 +749,13 @@ def capture_impact_lookup(
             *PACKED_SCHEMAS,
         ):
             raise
-        fallback = exc.code
+        if capture.partition and schema != LOGICAL_SCHEMA:
+            capture.fallback = "skipped-partition-retry"
+        else:
+            capture.fallback = capture.fallback_blocker(root, schema, exc.field)
+        if capture.fallback:
+            raise
+        capture.fallback = exc.code
         artifacts, manifest_model = capture.full(root, surface, manifest, schema)
         rows, knowledge = _full_records(
             capture,
@@ -614,7 +772,7 @@ def capture_impact_lookup(
         rows["paths"] = ({"path": path, "mapped": path in mapped} for path in paths)
     records = {name: _ordered_rows(rows[name]) for name in _COLLECTIONS}
     capture.finish()
-    return ImpactLookup(binding, records, knowledge, fallback, capture.work())
+    return ImpactLookup(binding, records, knowledge, capture.fallback, capture.work())
 
 
 def exhaust_lookup_pages(
@@ -625,6 +783,7 @@ def exhaust_lookup_pages(
     paths: Sequence[str],
     page_size: int,
     limits: LookupLimits,
+    progress: dict[str, int] | None = None,
 ) -> tuple[dict[str, tuple[Row, ...]], dict[str, int]]:
     """Reconcile every result page with the capture that owns its snapshot."""
     if type(page_size) is not int or not 1 <= page_size <= 100:
@@ -640,12 +799,16 @@ def exhaust_lookup_pages(
     } != set(paths):
         raise _invalid_page("captured paths differ from lookup scope")
     count = sum(totals.values())
+    if progress is None:
+        progress = {}
+    progress.update(result_records=0, result_pages=0, result_bytes=0)
     if count > limits.records:
         raise _budget("result records")
     identities: dict[str, set[str]] = {name: set() for name in _IDENTITIES}
     offset = read_bytes = 0
     for page_number in range(1, limits.pages + 1):
         page = read(offset, page_size)
+        progress["result_pages"] = page_number
         if not isinstance(page, LookupPage):
             raise _invalid_page("required result page is unavailable")
         if not isinstance(page.snapshot, LookupSnapshot):
@@ -705,6 +868,8 @@ def exhaust_lookup_pages(
                 read_bytes += _match_row_bytes(row, expected_row)
                 if read_bytes > limits.bytes:
                     raise _budget("result bytes")
+                progress["result_bytes"] = read_bytes
+                progress["result_records"] += 1
         if continuation is None:
             return records, {
                 "result_pages": page_number,
@@ -736,6 +901,7 @@ def collect_drift_lookups(
     scope: str,
     page_size: int = 100,
     limits: LookupLimits = LookupLimits(),
+    partition: LookupPartition | None = None,
 ) -> DriftLookups:
     """Collect required path and section evidence for the entire supplied scope."""
     if request.source != scope or request.origin != "lookup" or not request.applicable:
@@ -749,20 +915,25 @@ def collect_drift_lookups(
         normalized.add(_portable_supplied_path(path))
     selected = tuple(sorted(normalized))
     capture = capture_impact_lookup(
-        wiki_root, selected, limits=limits, include_sections=True, compact_fallback=True
+        wiki_root, selected, limits=limits, include_sections=True, compact_fallback=True, partition=partition
     )
-    records, page_work = exhaust_lookup_pages(
-        capture.page,
-        snapshot=capture.snapshot,
-        expected_records=capture.records,
-        paths=selected,
-        page_size=page_size,
-        limits=limits,
-    )
+    progress = partition.progress if partition else dict(capture.work)
+    try:
+        records, page_work = exhaust_lookup_pages(
+            capture.page,
+            snapshot=capture.snapshot,
+            expected_records=capture.records,
+            paths=selected,
+            page_size=page_size,
+            limits=limits,
+            progress=progress,
+        )
+    except LookupBudgetError as exc:
+        raise LookupBudgetError(exc.field, progress, capture.fallback) from exc
     observed = [row for rows in records.values() for row in rows]
     count = len(observed)
     if request.effective is not None and count > request.effective:
-        raise _budget("collector records")
+        raise LookupBudgetError("collector_records", progress, capture.fallback)
     evidence = lookup_evidence(
         rule,
         request,
@@ -776,6 +947,7 @@ def collect_drift_lookups(
         evidence,
         {**capture.work, **page_work},
         capture.fallback,
+        partition.key if partition else None,
     )
 
 
@@ -786,7 +958,13 @@ def lookup_gap(
 ) -> Row:
     """Translate a typed lookup failure into an explicit F01 coverage gap."""
     if error.code == "storage-budget-exhausted":
-        return request.exhausted(rule, emitted=0)
+        reason = f"Work budget exhausted ({error.field})"
+        if isinstance(error, LookupBudgetError) and error.fallback:
+            reason += f", fallback {error.fallback}"
+        return request.row(
+            rule, observed=None, emitted=0, reason=reason,
+            recovery="Repeat the affected source lookup within budget and verify any uncovered sources",
+        )
     return request.unavailable(
         rule,
         error.code or "lookup-integrity-invalid",

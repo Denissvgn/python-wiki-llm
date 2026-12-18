@@ -46,18 +46,18 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (9) |
+| Inbound | `src` (10) |
 | Outbound | `src` (8) |
 
-> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 16 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ManifestStore](../entities/ManifestStore.md) | 121 | — | — |
-| [ManifestStoreReader](../entities/ManifestStoreReader.md) | 192 | — | — |
-| [ValidatedManifestHeader](../entities/ValidatedManifestHeader.md) | 287 | — | Policy and artifact commitments only; never a complete sync manifest. |
+| [ManifestStore](../entities/ManifestStore.md) | 122 | — | — |
+| [ManifestStoreReader](../entities/ManifestStoreReader.md) | 193 | — | — |
+| [ValidatedManifestHeader](../entities/ValidatedManifestHeader.md) | 298 | — | Policy and artifact commitments only; never a complete sync manifest. |
 
 ## Functions
 
@@ -69,5 +69,5 @@ flowchart LR
 | `_segment_end` | `(buffer: bytearray) -> int` | — | Return where the segment starting ``buffer`` ends. |
 | `content_segments` | `(parts: Iterable[bytes]) -> Iterator[bytes]` | — | Regroup a byte stream into content-defined segments of bounded size. |
 | `build_manifest_store` | `(payload: Mapping[str, Any]) -> ManifestStore` | — | — |
-| `read_manifest_header` | `(raw: bytes, read: Reader) -> ValidatedManifestHeader` | — | — |
+| `read_manifest_header` | `(raw: bytes, read: Reader, *, before_decode: DecodeObserver \| None = None, charge_expansion: Callable[[int], None] \| None = None) -> ValidatedManifestHeader` | — | — |
 | `current_manifest_format` | `(wiki_dir: str \| Path) -> str` | — | — |

@@ -1,6 +1,6 @@
 # SyncResult
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:694`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:701`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

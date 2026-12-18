@@ -17,8 +17,9 @@ Traverses hash-bound catalogs and expands only the records needed by a selected 
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(root_bytes: bytes, read_object: Callable[[str, int], bytes], *, max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS, max_expanded_bytes: int = MAX_EXPANDED_BYTES, max_selected_records: int \| None = None)` | — | — |
+| `__init__` | `(root_bytes: bytes, read_object: Callable[[str, int], bytes], *, max_bytes: int = MAX_EXPANDED_BYTES, max_objects: int = MAX_READ_OBJECTS, max_expanded_bytes: int = MAX_EXPANDED_BYTES, max_slice_expanded_bytes: int = MAX_EXPANDED_BYTES, max_selected_records: int \| None = None)` | — | — |
 | `_check_budget` | `() -> None` | — | — |
+| `next_selection` | `(*, max_bytes: int, max_records: int, max_expanded_bytes: int, max_slice_expanded_bytes: int) -> None` | — | Use the same nodes and cumulative charges but check each slice's own aliases. |
 | `selected_record_count` | `() -> int` | `@property` | Include records validated as dependencies of the selected output. |
 | `_admit_selected_record` | `(collection: str, owner: str, record_id: str) -> None` | — | — |
 | `statistics` | `() -> dict[str, Any]` | — | Statistics from the captured wire nodes; no second parse or audit. |
@@ -34,7 +35,8 @@ Traverses hash-bound catalogs and expands only the records needed by a selected 
 | `_lookup_references` | `(selector: str, *, collections = None) -> Iterable[dict[str, str]]` | — | — |
 | `_concept_owner` | `(locator: str) -> str` | — | — |
 | `_record_aliases` | `(collection: str, row: dict[str, Any], value: Any) -> set[str]` | — | — |
-| `select` | `(selectors: Iterable[str], *, max_records: int = 1000, collections: Iterable[str] \| None = None) -> KnowledgeSlice` | — | — |
+| `select` | `(selectors: Iterable[str], *, max_records: int = 1000, collections: Iterable[str] \| None = None, selector_collections: Mapping[str, str] \| None = None) -> KnowledgeSlice` | — | — |
+| `_select_payload` | `(selectors: Iterable[str], *, max_records: int, collections: Iterable[str] \| None, selector_collections: Mapping[str, str] \| None = None) -> dict[str, Any]` | — | Internal reader-owned values. Detach once, after storage-specific validation. |
 
 ## Relationships
 
@@ -43,7 +45,7 @@ Traverses hash-bound catalogs and expands only the records needed by a selected 
 flowchart LR
     n0["KnowledgeStoreReader (src/llm_wiki_engine/knowledge_storage.py)"]
     n1["PackedKnowledgeStoreReader (src/llm_wiki_engine/knowledge_packs.py)"]
-    n2["src/llm_wiki_cli/services/drift_lookups.py"]
+    n2["_Capture.charge_metadata (src/llm_wiki_cli/services/drift_lookups.py)"]
     n3["open_knowledge_store (src/llm_wiki_engine/knowledge_packs.py)"]
     n4["physical_objects (src/llm_wiki_engine/knowledge_packs.py)"]
     n5["src/llm_wiki_engine/knowledge_storage_access.py"]
@@ -67,7 +69,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [knowledge_storage](../modules/knowledge_storage.md) | 18 | — |
+| [knowledge_storage](../modules/knowledge_storage.md) | 20 | — |
 
 ### Structure
 
@@ -79,7 +81,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `drift_lookups` | import | [drift_lookups](../modules/drift_lookups.md) | — |
+| `_Capture.charge_metadata` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `open_knowledge_store` | call | [knowledge_packs](../modules/knowledge_packs.md) | 1 |
 | `open_knowledge_store` | type_reference | [knowledge_packs](../modules/knowledge_packs.md) | — |
 | `physical_objects` | type_reference | [knowledge_packs](../modules/knowledge_packs.md) | — |

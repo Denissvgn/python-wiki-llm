@@ -22,6 +22,8 @@ Owns a selected logical slice, its validated manifest header, consumed Markdown 
 | `session` | `StorageReadSession` | `field(repr=False)` | — |
 | `maintenance_validation` | `dict[str, Any] \| None` | `field(default=None)` | — |
 | `maintenance_marker_present` | `bool` | `field(default=False, repr=False)` | — |
+| `_implementation_inputs` | `tuple[dict, dict] \| None` | `field(default=None, repr=False)` | — |
+| `_metered_payload` | `dict[str, Any] \| None` | `field(default=None, repr=False)` | — |
 
 ## Methods
 
@@ -54,7 +56,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [knowledge_storage_access](../modules/knowledge_storage_access.md) | 1 | `maintenance_marker_present`, `maintenance_validation`, `manifest`, `markdown`, `reader`, `session`, `slice` |
+| [knowledge_storage_access](../modules/knowledge_storage_access.md) | 1 | `_implementation_inputs`, `_metered_payload`, `maintenance_marker_present`, `maintenance_validation`, `manifest`, `markdown`, `reader`, `session`, `slice` |
 
 ### References
 

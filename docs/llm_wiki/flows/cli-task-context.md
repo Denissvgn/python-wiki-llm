@@ -132,7 +132,7 @@ sequenceDiagram
     p0-->>p30: result.to_payload
 ```
 
-> Call sequence diagram shows 30 of 1444 interactions; 1414 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1446 interactions; 1416 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 1 of 598 (597 omitted); unresolved 1 of 357 (356 omitted). These counts cover the captured static trace.
 
@@ -161,9 +161,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 490; effect analysis evaluated: 291, partial: 41, unavailable: 158. Counts include steps omitted from the displayed trace.
+Source steps: 492; effect analysis evaluated: 294, partial: 43, unavailable: 155. Counts include steps omitted from the displayed trace.
 
-Collector observations for 332 source steps with known totals: observed: 2356, emitted: 2199, omitted: 157. Unavailable totals are excluded.
+Collector observations for 337 source steps with known totals: observed: 2446, emitted: 2259, omitted: 187. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

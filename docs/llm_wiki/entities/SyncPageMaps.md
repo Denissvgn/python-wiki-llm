@@ -1,6 +1,6 @@
 # _SyncPageMaps
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1821`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1828`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

@@ -111,6 +111,7 @@ still stop the operation.
 | `.bootstrap_runtime` | `_build_entity_relationship_summary_map`, `_build_relationships`, `_generate_api_contracts_md`, `_generate_dependencies_md`, `_generate_entity_md`, `_generate_flow_md`, `_generate_index_md`, `_generate_load_order_md`, `_generate_module_md`, `_generate_workflow_md`, `_generate_infrastructure_md`, `_generated_diagram_style`, `_module_name_from_path`, `_page_name_for_module`, `_source_snapshot_log_lines`, `build_entity_occurrence_page_map`, `build_entity_page_map`, `build_module_page_map` |
 | `.data_flow` | `analyze_data_flow`, `analyze_data_flow_detailed`, `build_data_flow_context` |
 | `.dependencies` | `analyze_dependencies`, `build_dependency_observations`, `build_external_dependency_observations` |
+| `.drift_projection` | `SyncProjection`, `SyncProjection`, `project_inventory`, `staged_source_pages` |
 | `.entrypoints` | `build_flow`, `build_flow_context`, `build_flow_detailed`, `entry_points_from_detailed_observations`, `get_detailed_entry_points`, `read_console_scripts` |
 | `.extraction_jobs` | `ExtractionJobPlan`, `ExtractionJobRequest`, `extraction_job_request_for`, `print_extraction_job_plan` |
 | `.extraction_service` | `InventoryResult`, `get_call_graph`, `get_inventory_result`, `get_docker_inventory`, `print_inventory_failures`, `resolve_call_observations`, `resolve_call_edges`, `InventoryRequest`, `prepare_inventory_helpers` |
@@ -131,6 +132,7 @@ still stop the operation.
 | `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `RetainedPageRepair` |
 | `.wiki_git_delivery` | `ownership_write_refusal` |
 | `.wiki_lifecycle` | `WikiLifecycleState`, `bootstrap_guidance`, `classify_wiki_lifecycle`, `migration_guidance` |
+| `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `rendered_workflow_targets`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
 | `contextlib` | `contextmanager`, `nullcontext` |
@@ -146,9 +148,10 @@ still stop the operation.
 | `llm_wiki_engine.knowledge_envelope` | `RepositoryEvidence`, `build_repository_record` |
 | `llm_wiki_engine.knowledge_evidence` | `hash_file`, `is_valid_sha256`, `semantic_hash_for_file`, `sha256_bytes`, `module_observation_hash`, `UNKNOWN_INVALID_INVENTORY`, `entity_observation_hash`, `module_observation_hash` |
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `GOVERNANCE_LOCK_FILENAME`, `GovernanceError`, `load_governance`, `ConceptGovernanceReference`, `natural_key_for`, `reconcile_concepts` |
+| `llm_wiki_engine.knowledge_links` | `iter_resolved_page_links` |
 | `llm_wiki_engine.knowledge_model` | `PAGE_KIND_TO_CONCEPT_KIND` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` |
-| `llm_wiki_engine.knowledge_storage_io` | `_absolute_path`, `StorageReadSession`, `_absolute_path` |
+| `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `_absolute_path`, `StorageReadSession`, `_absolute_path` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `_outside_tree`, `finalize_knowledge_storage` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `check_planned_recovery`, `WikiWriteBasis`, `captured_wiki_files`, `MaintenanceProtocolError`, `maintenance_write_operation`, `MaintenanceProtocolError` |
@@ -170,7 +173,7 @@ still stop the operation.
 | `re` | `re` |
 | `shutil` | `shutil` |
 | `tempfile` | `tempfile` |
-| `typing` | `Callable`, `Iterable`, `Mapping`, `Optional` |
+| `typing` | `TYPE_CHECKING`, `Callable`, `Iterable`, `Mapping`, `Optional` |
 
 ## Local dependency map
 
@@ -191,33 +194,33 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (3) |
-| Outbound | `src` (57) |
+| Outbound | `src` (60) |
 
-> All 60 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 63 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 272 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 282 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 286 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 291 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 351 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 355 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 694 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 735 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 757 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1787 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1821 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1828 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1834 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1840 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1856 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1900 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1921 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1944 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1951 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 282 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 292 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 296 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 301 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 358 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 362 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 701 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 742 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 764 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1794 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1828 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1835 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1841 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1847 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1863 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1908 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1929 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1952 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1959 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -333,9 +336,10 @@ flowchart LR
 | `_exit_if_large_unforced_diff` | `(options: _SyncRunOptions, diff: 'SyncDiff', manifest: 'SyncManifest', inventory_result: InventoryResult, infrastructure_plan: InfrastructureSyncPlan, *, include_infrastructure: bool = True, source_diff: SyncDiff \| None = None, generator_refresh_required: bool = False, prior_generator_version: str \| None = None, evidence_refresh_sources: tuple[str, ...] = (), source_selection_prune: SourceSelectionPruneResult \| None = None, checks: Iterable[SyncGuard] \| None = None) -> None` | — | — |
 | `_apply_sync_changes` | `(options: _SyncRunOptions, manifest: 'SyncManifest', inventory: dict, diff: 'SyncDiff', page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, graph_observations: _RuntimeGraphObservations, infrastructure_plan: InfrastructureSyncPlan, source_snapshot: SourceSnapshot, source_selection_prune: SourceSelectionPruneResult, *, apply_infrastructure: bool = True, transition_execution: PageTransitionExecution \| None = None, refresh_unchanged_sections: bool = True) -> 'SyncResult'` | `@observed_phase('page_application')` | — |
 | `_apply_source_selection_prune` | `(wiki_dir: Path, prune: SourceSelectionPruneResult, page_maps: _SyncPageMaps, result: SyncResult) -> None` | — | — |
-| `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
+| `_workflow_link_updates` | `(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]` | — | Rewrite only parsed workflow destinations. Keep ambiguous references for review. |
+| `_planned_workflow_moves` | `(wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState \| None) -> dict[str, str]` | — | Only a committed file owner and a matching generated header can move prose. |
+| `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False, migrate_workflows: bool = False, committed_state: CommittedKnowledgeState \| None = None) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
 | `_generated_surface_pages_without_index` | `(wiki_dir: Path) -> tuple[str, ...]` | — | Return recognizable generated flow/workflow pages lacking ownership state. |
-| `_has_generated_surface_shape` | `(kind: PageKind, markdown: str) -> bool` | — | — |
 | `_has_neutral_generated_behavior` | `(kind: PageKind, markdown: str) -> bool` | — | — |
 | `_apply_surface_page_changes` | `(options: _SyncRunOptions, inventory: dict, page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, *, graph_observations: _RuntimeGraphObservations \| None = None, source_snapshot: SourceSnapshot \| None = None, result: SyncResult \| None = None) -> None` | — | — |
 | `_detect_sync_entry_points` | `(inventory: dict, src_dir: str, *, source_snapshot: SourceSnapshot \| None = None, include_plugins: bool = True) -> _SyncEntryPointAnalysis` | — | — |
@@ -369,7 +373,7 @@ flowchart LR
 | `_print_selection_prune_summary` | `(prepared: _PreparedSyncRun) -> None` | — | — |
 | `_print_sync_artifact_actions` | `(result: KnowledgeCommitResult) -> None` | — | — |
 | `_run_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | — |
-| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> SyncResult` | — | — |
+| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, *, capture_projection: Callable[[SyncProjection], None] \| None = None) -> SyncResult` | — | Optionally expose source expectations and actual pages from a successful preview. |
 | `_live_page_error` | `(exc: MarkdownEncodingError, staged_wiki: Path, live_wiki: Path) -> MarkdownEncodingError` | — | Name the user's page, not its copy in the discarded preview directory. |
 | `_staged_write_basis` | `(staged_wiki: Path, *, adopted: bool)` | `@contextmanager` | Give a dry run's staged copy the write basis a writing sync would have. |
 | `_unsafe_dry_run_symlink` | `(wiki_dir: Path) -> str \| None` | — | Return the first symlink that would escape an isolated preview tree. |
@@ -404,7 +408,7 @@ flowchart LR
 | `_list_existing_flow_pages` | `(directory: Path, *, source_overrides: Mapping[str, str] \| None = None) -> list[dict]` | — | Return disk-backed flow metadata for generated index reconstruction. |
 | `_preserve_flow_behavior` | `(old_md: str, new_md: str) -> str` | — | Carry a human-edited ``## Behavior`` section into regenerated flow md. |
 | `_api_operations_for_flow` | `(contracts: Mapping[str, object] \| None, entry_point: Mapping[str, object]) -> list[dict]` | — | — |
-| `_regenerate_workflow_pages` | `(options: _SyncRunOptions, inventory: dict, module_page_map: dict[str, str], *, workflows_enabled: bool, managed_page_paths: frozenset[str], new_page_paths: frozenset[str], result: SyncResult \| None = None) -> int` | — | Refresh proven generated workflows and create explicitly planned pages. |
+| `_regenerate_workflow_pages` | `(options: _SyncRunOptions, inventory: dict, module_page_map: dict[str, str], *, workflows_enabled: bool, managed_page_paths: frozenset[str], new_page_paths: frozenset[str], moves: tuple[tuple[str, str], ...] = (), result: SyncResult \| None = None) -> int` | — | Refresh proven generated workflows and create explicitly planned pages. |
 | `_regenerate_flow_pages` | `(options: _SyncRunOptions, inventory: dict, module_page_map: dict[str, str], *, entry_points: list[dict] \| None = None, allow_create: bool = False, api_contracts: Mapping[str, object] \| None = None, data_flow_enabled: bool = True, call_edges: list[dict] \| None = None, evaluated_flows: list[dict] \| None = None, evaluated_data_flows: list[dict] \| None = None, source_snapshot: SourceSnapshot \| None = None, managed_page_paths: frozenset[str] = frozenset(), new_page_paths: frozenset[str] = frozenset(), result: SyncResult \| None = None) -> int` | — | Regenerate flow pages from the current inventory, preserving Behavior. |
 | `_regenerate_api_contracts_page` | `(options: _SyncRunOptions, page_maps: _SyncPageMaps, plan: _SurfaceInitializationPlan, *, result: SyncResult \| None = None) -> int` | — | Regenerate the canonical mixed API surface while preserving Notes. |
 | `_preserve_notes` | `(old_md: str, new_md: str) -> str` | — | Carry a human-edited ``## Notes`` section into regenerated architecture md. |

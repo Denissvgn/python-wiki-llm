@@ -30,18 +30,23 @@ flowchart LR
     n0["src/llm_wiki_cli/services/publication_impact.py"]
     n1["src/llm_wiki_cli/services/publication_links.py"]
     n2["src/llm_wiki_cli/services/publication_targets.py"]
-    n3["src/llm_wiki_engine/markdown_sections.py"]
-    n4["src/llm_wiki_engine/validation.py"]
+    n3["src/llm_wiki_cli/services/workflow_migration.py"]
+    n4["src/llm_wiki_engine/markdown_sections.py"]
+    n5["src/llm_wiki_engine/validation.py"]
     n0 --> n1
-    n0 --> n4
-    n1 --> n3
+    n0 --> n5
     n1 --> n4
+    n1 --> n5
     n2 --> n1
+    n3 --> n1
+    n3 --> n4
+    n3 --> n5
     click n0 "../modules/publication_impact.md"
     click n1 "../modules/publication_links.md"
     click n2 "../modules/publication_targets.md"
-    click n3 "../modules/markdown_sections.md"
-    click n4 "../modules/validation.md"
+    click n3 "../modules/workflow_migration.md"
+    click n4 "../modules/markdown_sections.md"
+    click n5 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -50,6 +55,7 @@ flowchart LR
 |---|---|
 | Inbound | [publication_impact](../modules/publication_impact.md) |
 | Inbound | [publication_targets](../modules/publication_targets.md) |
+| Inbound | [workflow_migration](../modules/workflow_migration.md) |
 | Outbound | [markdown_sections](../modules/markdown_sections.md) |
 | Outbound | [validation](../modules/validation.md) |
 

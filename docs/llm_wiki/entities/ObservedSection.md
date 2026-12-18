@@ -1,6 +1,6 @@
 # ObservedSection
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:44`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:59`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)

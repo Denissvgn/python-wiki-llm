@@ -37,6 +37,7 @@ flowchart LR
     n5["_bundle_to_payload (src/llm_wiki_engine/knowledge_model.py)"]
     n6["_parse_bundle (src/llm_wiki_engine/knowledge_model.py)"]
     n7["_validate_index_references (src/llm_wiki_engine/knowledge_model.py)"]
+    n8["verify_bundle_commitments (src/llm_wiki_engine/knowledge_storage_access.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -44,6 +45,7 @@ flowchart LR
     n5 --> n0
     n6 --> n0
     n7 --> n0
+    n8 --> n0
     click n0 "../modules/knowledge_model.md"
     click n1 "../modules/knowledge_envelope.md"
     click n2 "../modules/knowledge_envelope.md"
@@ -52,6 +54,7 @@ flowchart LR
     click n5 "../modules/knowledge_model.md"
     click n6 "../modules/knowledge_model.md"
     click n7 "../modules/knowledge_model.md"
+    click n8 "../modules/knowledge_storage_access.md"
 ```
 
 ### Summary
@@ -72,3 +75,4 @@ flowchart LR
 | `_parse_bundle` | call | [knowledge_model](../modules/knowledge_model.md) | 1 |
 | `_parse_bundle` | type_reference | [knowledge_model](../modules/knowledge_model.md) | — |
 | `_validate_index_references` | type_reference | [knowledge_model](../modules/knowledge_model.md) | — |
+| `verify_bundle_commitments` | type_reference | [knowledge_storage_access](../modules/knowledge_storage_access.md) | — |

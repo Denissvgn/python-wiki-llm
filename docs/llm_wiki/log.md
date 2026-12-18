@@ -5641,3 +5641,193 @@ Existing permissions, validation bounds and native authority remain separate.
 - Workflow pages created: 11
 - Dependency pages initialized: 0
 - Surface policy updated: no
+
+## 2026-12-16
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:235725ca03be71b33c5ee011da00d72117c22c293bd270782624f53c2cb83378`
+- Pages created: 32
+- Pages updated: 81
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 1998
+- Pages deprecated: 0
+- Semantic fields preserved: 3
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 14
+- Dependency pages initialized: 0
+- Surface policy updated: no
+
+## 2026-12-16
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:50ad558c33699ba3e3827a3547d22f317a7b54f682fb45484256b5839d8d7d97`
+- Pages created: 0
+- Pages updated: 14
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2097
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-16
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:b81644dbfa35a108f9074f89090ebba4954735200852bec1e36da0ec81f7c7b2`
+- Pages created: 15
+- Pages updated: 215
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 1891
+- Pages deprecated: 6
+- Semantic fields preserved: 18
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 13
+- Dependency pages initialized: 0
+- Surface policy updated: no
+- Generated surface pages retired: 2
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:d66c9d4a9c4c28f1450ded11b839fb263fb167b5535e85653c16e374a19bf953`
+- Pages created: 0
+- Pages updated: 20
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2101
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:96e8ab2d28f17372d82790aec513f4edea66269881d2834b21e4be07dc307c46`
+- Pages created: 63
+- Pages updated: 237
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 1884
+- Pages deprecated: 0
+- Semantic fields preserved: 23
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 16
+- Dependency pages initialized: 0
+- Surface policy updated: no
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:78f4c62cfc1d71266c46e1a2dc0c0c29e7b894be0cd53d65ba406dd971bd6672`
+- Pages created: 1
+- Pages updated: 14
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2170
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:7b073b59b8d7ad7aa71c19c0b4eaf7b4ae630faa362839dc60880247f62c697d`
+- Pages created: 0
+- Pages updated: 12
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2173
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:fd9406930394cb6b32539a5dad8988d6b312a7f09c83757096e8178a3ef01161`
+- Pages created: 0
+- Pages updated: 7
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2178
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:61b9d15cdaf7e89156ed7a4a33a3c6b570380a3d5f7a73b33096da41f757eca1`
+- Pages created: 1
+- Pages updated: 6
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2179
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:ef675325da95dbc1c93568a80ea9e382d047c95875170dcbbf7c2258162d7302`
+- Pages created: 0
+- Pages updated: 26
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2160
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-17
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.4.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:2ddc488b800eb5ca38b1ea3cd1bf89c8ed000e7b1dda011780371bcee7249891`
+- Pages created: 1
+- Pages updated: 37
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2133
+- Pages deprecated: 16
+- Semantic fields preserved: 0
+- Moved entities: none
+- Generated surface pages retired: 3

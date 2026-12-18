@@ -40,14 +40,15 @@ flowchart LR
     n3["_status_label (src/llm_wiki_cli/commands/status_cmd.py)"]
     n4["_render_page (src/llm_wiki_cli/services/bootstrap_runtime.py)"]
     n5["src/llm_wiki_cli/services/documentation_worklist.py"]
-    n6["PageTarget.kind (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n7["_sections (src/llm_wiki_cli/services/drift_owners.py)"]
-    n8["src/llm_wiki_cli/services/drift_views.py"]
-    n9["src/llm_wiki_cli/services/historical_release.py"]
-    n10["selected_pages (src/llm_wiki_cli/services/historical_retirement.py)"]
-    n11["src/llm_wiki_cli/services/knowledge_generation.py"]
-    n12["src/llm_wiki_cli/services/knowledge_projection.py"]
-    n13["src/llm_wiki_cli/services/lint_service.py"]
+    n6["_comparison_entries (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n7["_comparison_header (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n8["_comparison_page (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n9["_comparison_retired (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n10["_comparison_row (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n11["_comparison_section (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n12["_row_delta (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n13["compare_page (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n14["_enabled_views (src/llm_wiki_cli/services/drift_content.py)"]
     n0 --> n1
     n0 --> n2
     n3 --> n0
@@ -61,18 +62,20 @@ flowchart LR
     n11 --> n0
     n12 --> n0
     n13 --> n0
+    n14 --> n0
     click n0 "../modules/wiki_surface.md"
     click n3 "../modules/status_cmd.md"
     click n4 "../modules/bootstrap_runtime.md"
     click n5 "../modules/documentation_worklist.md"
-    click n6 "../modules/drift_mapping.md"
-    click n7 "../modules/drift_owners.md"
-    click n8 "../modules/drift_views.md"
-    click n9 "../modules/historical_release.md"
-    click n10 "../modules/historical_retirement.md"
-    click n11 "../modules/knowledge_generation.md"
-    click n12 "../modules/knowledge_projection.md"
-    click n13 "../modules/lint_service.md"
+    click n6 "../modules/drift_comparison.md"
+    click n7 "../modules/drift_comparison.md"
+    click n8 "../modules/drift_comparison.md"
+    click n9 "../modules/drift_comparison.md"
+    click n10 "../modules/drift_comparison.md"
+    click n11 "../modules/drift_comparison.md"
+    click n12 "../modules/drift_comparison.md"
+    click n13 "../modules/drift_comparison.md"
+    click n14 "../modules/drift_content.md"
 ```
 
 ### Summary
@@ -95,14 +98,14 @@ flowchart LR
 | `_status_label` | type_reference | [status_cmd](../modules/status_cmd.md) | — |
 | `_render_page` | type_reference | [bootstrap_runtime](../modules/bootstrap_runtime.md) | — |
 | `documentation_worklist` | import | [documentation_worklist](../modules/documentation_worklist.md) | — |
-| `PageTarget.kind` | call | [drift_mapping](../modules/drift_mapping.md) | 1 |
-| `PageTarget.kind` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
-| `_sections` | type_reference | [drift_owners](../modules/drift_owners.md) | — |
-| `drift_views` | import | [drift_views](../modules/drift_views.md) | — |
-| `historical_release` | import | [historical_release](../modules/historical_release.md) | — |
-| `selected_pages` | call | [historical_retirement](../modules/historical_retirement.md) | 1 |
-| `knowledge_generation` | import | [knowledge_generation](../modules/knowledge_generation.md) | — |
-| `knowledge_projection` | import | [knowledge_projection](../modules/knowledge_projection.md) | — |
-| `lint_service` | import | [lint_service](../modules/lint_service.md) | — |
+| `_comparison_entries` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_header` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_page` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_retired` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_row` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_comparison_section` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_row_delta` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `compare_page` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_enabled_views` | type_reference | [drift_content](../modules/drift_content.md) | — |
 
-> References: showing 12 of 47 logical references; 35 omitted by the 12-row generated summary limit.
+> References: showing 12 of 61 logical references; 49 omitted by the 12-row generated summary limit.

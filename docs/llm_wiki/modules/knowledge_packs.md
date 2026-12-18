@@ -11,7 +11,7 @@ Stores logical knowledge objects in bounded indexed ZIP containers. V3 retains i
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_artifacts` | `require_validated_artifacts`, `validated_artifact_bytes` |
-| `.knowledge_storage` | `COLLECTIONS`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_READ_OBJECTS`, `MAX_ROOT_BYTES`, `OBJECT_SCHEMA`, `KnowledgeSlice`, `KnowledgeStorageError`, `KnowledgeStorePlan`, `KnowledgeStoreReader`, `build_knowledge_store`, `canonical_bytes`, `decode_bytes`, `digest`, `parse_store_root`, `_fields`, `_hash`, `_integer` |
+| `.knowledge_storage` | `COLLECTIONS`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_READ_OBJECTS`, `MAX_ROOT_BYTES`, `OBJECT_SCHEMA`, `KnowledgeStorageError`, `KnowledgeStorePlan`, `KnowledgeStoreReader`, `build_knowledge_store`, `canonical_bytes`, `decode_bytes`, `digest`, `parse_store_root`, `_fields`, `_hash`, `_integer` |
 | `.storage_spool` | `ByteSpool` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
@@ -45,10 +45,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (16) |
+| Inbound | `src` (17) |
 | Outbound | `src` (4) |
 
-> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -91,6 +91,6 @@ flowchart LR
 | `_pack_structure` | `(raw: bytes, descriptor: dict[str, Any], compression: str, kinded: bool \| None = None) -> dict[str, list[Any]]` | — | Check all container/header bytes; member content validation is separate. |
 | `validate_pack` | `(raw: bytes, descriptor: dict[str, Any], compression: str, kinded: bool \| None = None) -> dict[str, list[Any]]` | — | Validate a whole archive and each logical member, inflating each once. |
 | `inspect_pack` | `(raw: bytes, relative: str) -> dict[str, Any]` | — | Recognize a complete generated archive for diagnostics and orphan cleanup. |
-| `open_knowledge_store` | `(root_bytes: bytes, read_file: Callable[[str, int], bytes], *, read_range: RangeReader \| None = None, **limits) -> KnowledgeStoreReader` | — | — |
+| `open_knowledge_store` | `(root_bytes: bytes, read_file: Callable[[str, int], bytes], *, read_range: RangeReader \| None = None, meter_indexes: bool = False, **limits) -> KnowledgeStoreReader` | — | — |
 | `physical_objects` | `(reader: KnowledgeStoreReader) -> Mapping[str, bytes]` | — | — |
 | `build_storage` | `(payload: Mapping[str, Any], storage_format: str, *, prior = None, objects = None) -> KnowledgeStorePlan` | — | — |

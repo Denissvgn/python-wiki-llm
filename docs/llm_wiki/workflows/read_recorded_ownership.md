@@ -1,7 +1,7 @@
 # read_recorded_ownership
 
 **Entry point:** `drift_sections.read_recorded_ownership`
-**Modules involved:** [drift_sections](../modules/drift_sections.md), [immutable](../modules/immutable.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [validation](../modules/validation.md)
+**Modules involved:** [drift_section_budget](../modules/drift_section_budget.md), [drift_sections](../modules/drift_sections.md), [immutable](../modules/immutable.md), [validation](../modules/validation.md)
 
 > Use only the accepted base to seed empty-module retention.
 
@@ -11,18 +11,18 @@ those destinations. A missing hash supplies no evidence of absence.
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `knowledge_storage_io.StorageReadSession`
-2. `knowledge_storage_io.StorageReadSession.recheck`
+1. `drift_section_budget.SectionBudget`
+2. `validation.portable_path_key`
 3. `validation.portable_path_key`
-4. `validation.portable_path_key`
+4. `immutable.freeze`
 5. `immutable.freeze`
 6. `immutable.freeze`
 
 ## Touches
 
+- [drift_section_budget](../modules/drift_section_budget.md)
 - [drift_sections](../modules/drift_sections.md)
 - [immutable](../modules/immutable.md)
-- [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [validation](../modules/validation.md)
 
 ## Behavior

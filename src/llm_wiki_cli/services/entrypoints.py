@@ -495,7 +495,9 @@ def _detect_process(inventory: dict, console_scripts: list[dict] | None) -> list
 
 
 def _resolve_module_file(module: str, resolver) -> str | None:
-    candidates = resolver.candidates(module, "")
+    # A pyproject script has no importing source path to select the Python
+    # resolver. Resolve from the project's captured package roots explicitly.
+    candidates = resolver.python_modules.candidates(module, "")
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 

@@ -13,6 +13,7 @@ from llm_wiki_cli.services.entrypoints import build_flow, get_entry_points
 from llm_wiki_cli.services.extraction_service import resolve_call_edges
 from tests.test_change_selection import git
 from tests.test_drift_evidence import _inputs_with_plan
+from tests.test_drift_traversal import _capture, _inspect
 from tests.test_exact_change_ranges import _commit, _write
 
 
@@ -238,6 +239,9 @@ def test_budget_before_resolution_and_required_exit(tmp_path, monkeypatch, nodes
                 assert row["observed"] == row["omitted"] == 9
             else:
                 assert row["unknown"] and row["omitted"] is None
+        # The entries need no graph. Keep each one as an open candidate.
+        for side in (result.base, result.head):
+            assert not side.roots and [root.owner for root in side.uncertain_roots] == [("app.py", "f0")]
     else:
         assert len(result.head.roots) == 1
 
@@ -332,4 +336,241 @@ def test_bad_script_does_not_hide_valid_target(tmp_path):
     assert [r.entry_id for r in result.head.roots] == ["process-tool"]
     gaps = [r for r in result.evidence.coverage if r["status"] != "complete"]
     assert len(gaps) == 2 and all(r["omitted"] == r["emitted"] == 1 for r in gaps)
+    assert _report(result)["exit_code"] == 2
+
+
+_PROPERTY = """from reader import read
+from writer import write
+class Box:
+    @property
+    def value(self): return read()
+    @value.setter
+    def value(self, x): write(x)
+    def enter(self): return self.value
+    def edit(self, x): self.value = x
+"""
+
+
+@pytest.mark.parametrize("provider", [
+    "class Door: pass\ndef load(): return Door()\n",
+    "from dataclasses import dataclass\n@dataclass\nclass Door: width: int = 1\ndef load(): return Door()\n",
+    "from enum import Enum\nclass Door(Enum): OPEN = 1\ndef load(): return Door(1)\n",
+    "class Door:\n    @property\n    def width(self): return 1\ndef load(door=None): return door.width\n",
+    "from typing import overload\n@overload\ndef load(x: int): ...\n@overload\ndef load(x: str): ...\ndef load(x=1): return x\n",
+    "def load(): pass\ndef load(): pass\n",
+], ids=["class", "dataclass", "enum", "property", "overload", "repeated"])
+def test_unproven_dispatch_is_a_gap_in_its_own_flow(tmp_path, provider):
+    before = {"provider.py": provider,
+              "app.py": ("from provider import load\n__all__ = ['start', 'unrelated']\n"
+                         "def start(): return load()\ndef unrelated(): return 42\n")}
+    with _pair(tmp_path / "repo", before, {"provider.py": provider + "\n"}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    for side in (result.base, result.head):
+        assert [r.owner for r in side.uncertain_roots] == [("app.py", "start")]
+
+
+def test_disappearing_absolute_provider_cannot_become_a_proven_external_leaf(tmp_path):
+    before = {"app.py": _chain(2), "tail.py": "def leaf(): pass\n"}
+    with _pair(tmp_path / "repo", before, {"tail.py": None}) as pair:
+        result = reach.discover_flow_impact(pair, rule="flow")
+    assert _report(result)["exit_code"] == 2
+    assert result.base.roots == result.head.roots == result.head.uncertain_roots
+    assert [r.owner for r in result.base.roots] == [("app.py", "f0")]
+    assert not result.base.uncertain_roots
+
+
+@pytest.mark.parametrize("removed", [True, False])
+@pytest.mark.parametrize(("renamed", "affected"), [
+    ("from provider import leaf as produce\ndef middle(): return produce()\n", True),
+    ("import provider as source\ndef middle(): return source.leaf()\n", True),
+    ("def middle():\n    from provider import leaf as local\n    return local()\n", True),
+    ("from separate import leaf\ndef middle(): return leaf()\n", False),
+])
+def test_paired_provider_uses_import_identity_across_renames(tmp_path, renamed, affected, removed):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+
+    app = ("from middle import middle\n__all__=['start','unrelated']\n"
+           "def start(): return middle()\ndef unrelated(): return 42\n")
+    available = {"provider.py": "def leaf(): print(1)\n",
+                 "middle.py": "from provider import leaf\ndef middle(): return leaf()\n"}
+    omitted = {"middle.py": renamed}
+    before = available if removed else omitted
+    changes = {**omitted, "provider.py": None} if removed else available
+    with _pair(tmp_path / "repo", {"app.py": app, **before}, changes) as pair:
+        result = discover_dependents(pair, rule="flow")
+        for endpoint, side, missing in ((pair.base, result.base, not removed), (pair.head, result.head, removed)):
+            providers = side.uncertain_providers
+            gap = affected and missing
+            assert providers == ({("middle.py", "middle")} if gap else set())
+            flow = _inspect(endpoint, root="start", uncertain_providers=providers)
+            assert bool(flow.traversal.reason) == gap
+            assert (flow.reachable.observed is None) == gap
+            assert not _inspect(endpoint, root="unrelated", uncertain_providers=providers).traversal.reason
+
+
+def _program(root, app, **modules):
+    for name, text in modules.items():
+        (root / f"{name}.py").write_text(text, encoding="utf-8")
+    return _capture(root, app)
+
+
+def _unverified(endpoint):
+    """Symbols that stay unverified. A path stands for all the code in its file."""
+    return {symbol or path for path, symbol in reach.unverified_owners(endpoint.accepted)}
+
+
+@pytest.mark.parametrize("declaration", [
+    "@property\n    def value(self): return 1", "@functools.cached_property\n    def value(self): return 1",
+    "@lazy\n    def value(self): return 1", "value = property(measure)",
+])
+def test_every_form_of_property_marks_its_possible_readers(tmp_path, declaration):
+    model = ("import functools\nfrom functools import cached_property as lazy\ndef measure(self): return 1\n"
+             f"class Box:\n    {declaration}\n")
+    endpoint = _program(tmp_path, "def start(box): return box.value\ndef unrelated(box): return box.color\n", model=model)
+    assert _unverified(endpoint) == {"start"}
+
+
+@pytest.mark.parametrize("read", [
+    "box.value", "box.value()", "[item.value for item in box]", "lambda: box.value", "box.value.size",
+    "getattr(box, 'value')", "getattr(box, name, 'color')", "hasattr(box, 'value')", "setattr(box, 'value', 1)",
+    "lookup(box, 'value')", "bridge.find(box, name)", "sorted(box, key=attrgetter('value'))", "map(getattr, box, name)",
+])
+def test_possible_property_access_marks_only_its_reader(tmp_path, read):
+    app = ("import bridge\nfrom bridge import find as lookup\nfrom operator import attrgetter\n"
+           f"def start(box, name): return {read}\n"
+           "def unrelated(box): return getattr(box, 'color', None) or box.size\n")
+    endpoint = _program(tmp_path, app, model=_PROPERTY, bridge="from builtins import getattr as find\n")
+    marked = _unverified(endpoint)
+    assert "start" in marked and "unrelated" not in marked
+    affected, independent = _inspect(endpoint, root="start"), _inspect(endpoint, root="unrelated")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not independent.traversal.reason and not independent.reachable.reason
+
+
+@pytest.mark.parametrize(("body", "owner"), [
+    ("def inner(): return box.value\n    return inner", "start"),
+    ("def inner(x=box.value): return x", "start"),
+    ("@box.route\n    def inner(): pass", "start"),
+    ("@box.route\n    def inner(): return box.value", "inner"),
+    ("def inner(x=unrelated()): pass", "start"),
+    ("class Inner: size = unrelated()", "start"),
+])
+def test_nested_definition_marks_the_callable_that_runs_it(tmp_path, body, owner):
+    endpoint = _program(tmp_path, f"def unrelated(): return 42\ndef start(box):\n    {body}\n", model=_PROPERTY)
+    marked = _unverified(endpoint)
+    assert owner in marked and "unrelated" not in marked
+    assert _inspect(endpoint, root=owner).reachable.observed is None
+
+
+_SERVICE = {"service": "def parse(x): return x\nclass Box:\n    def go(self): return 1\n",
+            "bridge": "from builtins import setattr as write\n"}
+_CALLER = "import service\ndef start(): return service.parse(1)\ndef unrelated(): return 42\n"
+
+
+@pytest.mark.parametrize("write", [
+    "service.parse = fresh", "del service.parse", "alias = service\nalias.parse = fresh",
+    "target, replacement = service, fresh\ntarget.parse = replacement", "holder = [service]\nholder[0].parse = fresh",
+    "def apply(target): target.parse = fresh\napply(service)", "def choose(): return service\nchoose().parse = fresh",
+    "class Patch:\n    @staticmethod\n    def apply(target): target.parse = fresh\nPatch.apply(service)",
+    "class Patch:\n    def apply(self):\n        self = service\n        self.parse = fresh\nPatch().apply()",
+    "setattr(service, 'parse', fresh)", "from builtins import setattr as put\nput(service, 'parse', fresh)",
+    "import bridge\nbridge.write(service, 'parse', fresh)", "for service.parse in (fresh,): pass",
+])
+def test_named_write_marks_every_declaration_of_that_name(tmp_path, write):
+    patch = "import service\ndef fresh(x): return x\n" + write + "\n"
+    endpoint = _program(tmp_path, _CALLER, **_SERVICE, patch=patch)
+    marked = _unverified(endpoint)
+    assert "parse" in marked and not marked & {"start", "unrelated", "Box.go"}
+    affected = _inspect(endpoint, root="start")
+    assert affected.traversal.reason and affected.reachable.observed is None
+    assert not _inspect(endpoint, root="unrelated").traversal.reason
+
+
+@pytest.mark.parametrize(("bridge", "write", "call"), [
+    ("from service import parse as load", "bridge.load = fresh", "bridge.load(1)"),
+    ("from service import parse as first\nload = first", "bridge.load = fresh", "bridge.load(1)"),
+    ("from service import Box as Door", "bridge.Door = fake", "bridge.Door().go()"),
+])
+def test_write_to_a_renamed_export_marks_the_original(tmp_path, bridge, write, call):
+    app = f"import bridge\ndef start(): return {call}\ndef unrelated(): return 42\n"
+    endpoint = _program(tmp_path, app, **{**_SERVICE, "bridge": bridge + "\n"}, patch=f"import bridge\n{write}\n")
+    marked = _unverified(endpoint)
+    assert ("Box.go" if "go" in call else "parse") in marked and "unrelated" not in marked
+    assert _inspect(endpoint, root="start").reachable.observed is None
+
+
+@pytest.mark.parametrize("write", [
+    "setattr(service, name, fresh)", "delattr(service, name)", "vars(service).update(parse=fresh)",
+    "bindings = vars(service)\nbindings['parse'] = fresh", "service.__dict__['parse'] = fresh",
+    "getattr(service, '__dict__').update(parse=fresh)", "def apply(target): target.__dict__.update(parse=fresh)",
+    "apply(setattr, service, 'parse', fresh)", "import bridge\nbridge.write(service, name, fresh)",
+    "globals()[name] = fresh", "exec(code)",
+])
+def test_computed_write_could_replace_any_declaration(tmp_path, write):
+    endpoint = _program(tmp_path, _CALLER, **_SERVICE, patch="import service\ndef fresh(x): return x\n" + write + "\n")
+    assert {"parse", "Box.go", "start", "unrelated"} <= _unverified(endpoint)
+    assert _inspect(endpoint, root="unrelated").reachable.observed is None
+
+
+def test_replaced_module_could_change_everything_imported_through_it(tmp_path):
+    app = "import bridge\ndef start(): return bridge.backend.task()\ndef unrelated(): return 42\n"
+    endpoint = _program(tmp_path, app, bridge="import service as backend\n", service="from worker import task\n",
+                        worker="def task(): return 1\n", patch="import bridge\ndel bridge.backend\n")
+    assert {"task", "start", "unrelated"} <= _unverified(endpoint)
+    assert _inspect(endpoint, root="start").reachable.observed is None
+
+
+def test_names_that_no_declaration_uses_leave_every_callable_verified(tmp_path):
+    app = ("import service\nclass Holder:\n"
+           "    def __init__(self, parse):\n        self.parse = parse\n        self.service = service\n"
+           "def start(box):\n    box.color = 1\n    setattr(box, 'size', 2)\n    return service.parse(box.width)\n")
+    endpoint = _program(tmp_path, app, **_SERVICE)
+    assert not _unverified(endpoint)
+    result = _inspect(endpoint, root="start")
+    assert not result.traversal.reason and not result.reachable.reason
+
+
+@pytest.mark.parametrize("state", ["changed", "missing"])
+def test_unverified_source_could_replace_any_declaration(tmp_path, state):
+    endpoint = _program(tmp_path, _CALLER, **_SERVICE, patch="import service\nservice.unused = 1\n")
+    assert not _unverified(endpoint)
+    patch = tmp_path / "patch.py"
+    if state == "missing":
+        patch.unlink()
+    else:
+        patch.write_text("import service\n", encoding="utf-8")
+    assert {"patch.py", "parse", "start", "unrelated"} <= _unverified(endpoint)
+
+
+@pytest.mark.parametrize(("name", "gap"), [("parse", True), ("extra", False)])
+def test_possible_replacement_widens_discovery(tmp_path, name, gap):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+
+    before = {"service.py": "def parse(x): return x\n", "replacement.py": "def fresh(x): return x\n",
+              "patch.py": f"import service\nfrom replacement import fresh\nservice.{name} = fresh\n",
+              "app.py": ("import patch\nimport service\n__all__ = ['start', 'unrelated']\n"
+                         "def start(): return service.parse(1)\ndef unrelated(): return 42\n")}
+    with _pair(tmp_path / "repo", before, {"replacement.py": "def fresh(x): return 42\n"}) as pair:
+        result = discover_dependents(pair, rule="flow")
+    assert result.scope.complete and result.evidence.complete != gap
+    for side in (result.base, result.head):
+        assert [flow.entry_id for flow in side.flows] == (["api-start", "api-unrelated"] if gap else [])
+
+
+def test_oversize_source_cannot_certify_a_console_root(tmp_path):
+    from llm_wiki_cli.services.drift_dependents import discover_dependents
+
+    writer = "import app\nfrom provider import fresh\napp.main = fresh\n"
+    files = {"app.py": "def main(): return 1\nimport patch\n", "patch.py": writer,
+             "pyproject.toml": '[project.scripts]\nentry = "app:main"\n',
+             "provider.py": "def fresh(): pass\n"}
+    with _pair(tmp_path / "repo", files, {"patch.py": writer + "#" + "." * (4 << 20)}) as pair:
+        result = discover_dependents(pair, rule="flow")
+        for endpoint, side in ((pair.base, result.base), (pair.head, result.head)):
+            assert [flow.owner for flow in side.entries] == [("app.py", "main")]
+            report = _inspect(endpoint, root="main", uncertain_providers=side.uncertain_providers)
+            assert report.traversal.reason and report.reachable.observed is None
+            assert report.scoped.observed == 1
+        assert ("patch.py", "") in reach.unverified_owners(pair.head.accepted)
     assert _report(result)["exit_code"] == 2
