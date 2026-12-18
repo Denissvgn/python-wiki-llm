@@ -393,7 +393,7 @@ class SourceSnapshot:
             try:
                 resolved = candidate.resolve(strict=True)
                 resolved.relative_to(root)
-            except (OSError, ValueError) as exc:
+            except (OSError, RuntimeError, ValueError) as exc:
                 raise SourceSnapshotError(
                     f"inventory_paths[{index}]",
                     f"must resolve to a readable file inside the source root: {path!r}",
@@ -520,6 +520,19 @@ def _validate_repository_path(value: object, field: str) -> str:
     )
 
 
+def _resolve(path: Path) -> Path:
+    """Resolve *path* as Python 3.13 and later do.
+
+    Python 3.11 and 3.12 raise ``RuntimeError`` for a link loop. Later
+    versions return the path with the loop left unresolved, which is then
+    treated like any other path that is not a file.
+    """
+    try:
+        return path.resolve()
+    except RuntimeError:
+        return Path(os.path.realpath(path))
+
+
 def _normalize_only_files(
     root: Path, only_files: Iterable[str] | None
 ) -> set[str] | None:
@@ -532,7 +545,7 @@ def _normalize_only_files(
         if is_bundled_helper_implementation_path(candidate):
             continue
         try:
-            resolved = candidate.resolve()
+            resolved = _resolve(candidate)
             rel = resolved.relative_to(root)
         except (OSError, ValueError):
             continue
@@ -812,7 +825,7 @@ def _empty_source_snapshot(
 
 def _relative_to_root(path: Path, root: Path) -> Path | None:
     try:
-        return path.resolve().relative_to(root)
+        return _resolve(path).relative_to(root)
     except (OSError, ValueError):
         return None
 
@@ -1140,7 +1153,7 @@ def _record_source_file(
         if rel is None:
             return
 
-        resolved = path.resolve()
+        resolved = _resolve(path)
         if is_bundled_helper_implementation_path(resolved):
             return
     rel_posix = rel.as_posix()
@@ -1726,7 +1739,7 @@ def _hash_extra_inventory_path(
     try:
         resolved = candidate.resolve(strict=True)
         resolved.relative_to(root)
-    except (OSError, ValueError):
+    except (OSError, RuntimeError, ValueError):
         return None
     if is_bundled_helper_implementation_path(resolved) or not resolved.is_file():
         return None

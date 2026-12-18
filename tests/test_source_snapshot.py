@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import inspect
 import os
 from pathlib import Path
@@ -1581,3 +1582,58 @@ def test_links_to_files_in_the_tree_add_no_records(tmp_path):
     }
     assert snapshot == unlinked
     assert source_snapshot_matches_current_files(snapshot)
+
+
+def _resolve_as_before_python_3_13(monkeypatch) -> None:
+    """Make ``Path.resolve`` report a link loop as Python 3.11 and 3.12 do."""
+    original = Path.resolve
+
+    def resolve(self, strict=False):
+        try:
+            resolved = original(self, strict=strict)
+            os.stat(resolved)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise RuntimeError(f"Symlink loop from {exc.filename!r}") from None
+            if strict:
+                raise
+            return original(self)
+        return resolved
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+
+
+@pytest.mark.parametrize("loop_error", ("native", "before-python-3.13"))
+def test_link_loops_in_the_tree_are_skipped_on_every_python(
+    tmp_path, monkeypatch, loop_error
+):
+    _write_file(tmp_path, "app.py", "VALUE = 1\n")
+    plugin_source = _write_file(tmp_path, "flow.toy", "run\n")
+    _link_or_skip(tmp_path / "self.py", tmp_path / "self.py")
+    _link_or_skip(tmp_path / "ping.py", tmp_path / "pong.py")
+    _link_or_skip(tmp_path / "pong.py", tmp_path / "ping.py")
+    if loop_error != "native":
+        _resolve_as_before_python_3_13(monkeypatch)
+
+    snapshot = build_source_snapshot(tmp_path)
+    selected = build_source_snapshot(tmp_path, only_files=["app.py", "self.py"])
+    discovered = discover_source_files(str(tmp_path), (".py",), language="python")
+    discovered_loop_only = discover_source_files(
+        str(tmp_path), (".py",), language="python", only_files=["self.py"]
+    )
+
+    assert _paths(snapshot, "python") == ["app.py"]
+    assert _paths(selected, "python") == ["app.py"]
+    assert selected.only_files == frozenset({"app.py", "self.py"})
+    assert discovered == ["app.py"]
+    assert discovered_loop_only == []
+    assert source_snapshot_matches_current_files(snapshot)
+    with pytest.raises(SourceSnapshotError, match="readable file inside the source"):
+        snapshot.with_captured_inventory_paths(["self.py"])
+
+    extended = snapshot.with_captured_inventory_paths(["flow.toy"])
+    assert source_snapshot_matches_current_files(extended)
+    plugin_source.unlink()
+    _link_or_skip(plugin_source, plugin_source)
+
+    assert not source_snapshot_matches_current_files(extended)

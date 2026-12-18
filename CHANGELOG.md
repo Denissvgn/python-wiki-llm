@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each file is now counted once, and a real source edit is still rejected at
   the next write. The "Unsupported sources detected" message no longer
   repeats a linked file.
+- On Python 3.11 and 3.12, a symbolic link that leads back to itself inside
+  the source tree no longer stops `llm-wiki` with a "Symlink loop" error.
+  Such a link is skipped, as it already was on Python 3.13 and later.
 
 ## [6.4.0] - 2026-12-12
 

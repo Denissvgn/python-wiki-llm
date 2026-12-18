@@ -436,7 +436,7 @@ def discover_source_files(
         try:
             resolved = path.resolve()
             rel = resolved.relative_to(src_path)
-        except (OSError, ValueError):
+        except (OSError, RuntimeError, ValueError):
             continue
         if not resolved.is_file() or resolved.suffix not in extensions:
             continue
