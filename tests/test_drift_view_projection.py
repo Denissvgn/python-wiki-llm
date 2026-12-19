@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -729,3 +730,15 @@ def test_workflow_move_checks_other_retained_documents_and_confirmed_aliases(rep
     assert ((wiki / path).parent / target).samefile(wiki / old)
     with pytest.raises(sync_runtime.GeneratedSurfacePruneError, match="unresolved workflow reference"):
         sync_runtime._workflow_link_updates(wiki, {old: "workflows/ship__123.md"})
+
+
+def test_workflow_link_updates_keep_the_callers_wiki_path(repo):
+    """The write guard cannot match a resolved alias such as a Windows short name."""
+    _write(repo, "wiki/index.md", "# Index\n\n[launch](workflows/launch.md)\n")
+    _write(repo, "wiki/workflows/launch.md", "# Launch\n")
+    updates = sync_runtime._workflow_link_updates(
+        Path("wiki"), {"workflows/launch.md": "workflows/launch__123.md"},
+    )
+    assert updates == [
+        (Path("wiki/index.md"), "# Index\n\n[launch](workflows/launch__123.md)\n"),
+    ]

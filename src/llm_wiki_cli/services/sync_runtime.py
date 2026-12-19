@@ -3358,7 +3358,9 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
             raise GeneratedSurfacePruneError(f"Review ambiguous workflow links in {relative}") from exc
         documents[relative] = rewritten
         if relative not in moves and rewritten != text:
-            updates.append((page.path, rewritten))
+            # The write guard tracks paths below wiki_dir as given. page.path is
+            # resolved, so a Windows short name would leave this write unseen.
+            updates.append((wiki_dir / relative, rewritten))
 
     # Check unpositioned HTML and multiline references before removal.
     def checked_targets(path: str, text: str):

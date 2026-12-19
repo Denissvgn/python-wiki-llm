@@ -715,6 +715,21 @@ class TestTypeScriptExtractor:
         assert observation is not None
         assert observation["classes"] == fixture["observations"]["model.ts"]["classes"]
 
+    def test_portability_fixture_matches_current_observations(self, tmp_path):
+        from llm_wiki_engine.knowledge_evidence import normalize_module_observation
+
+        fixture = json.loads(
+            (PROJECT_ROOT / "tests/fixtures/analysis-helper-portability.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for name, content in fixture["sources"].items():
+            (tmp_path / name).write_bytes(content.encode("utf-8"))
+        inventory = TypeScriptExtractor().extract(str(tmp_path), deep=True)
+        assert {
+            name: normalize_module_observation(value) for name, value in inventory.items()
+        } == fixture["observations"]
+
     def test_language_field_stamped(self, tmp_path):
         _make_ts(tmp_path, "a.ts", "export class A {}")
         inv = TypeScriptExtractor().extract(str(tmp_path))

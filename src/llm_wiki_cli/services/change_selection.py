@@ -284,10 +284,12 @@ def select_diff_range(
 
     # Exact content matches identify renames without Git's attribute-dependent
     # similarity heuristics. Edited moves are still visible as deletes and adds.
+    # Git accepts /dev/null on every platform. Windows' "nul" is relative, so Git
+    # would look for it below the current directory.
     raw = _range_git(
         repository, "diff-tree", "-r", "--raw", "-z", "--no-commit-id", "--no-abbrev",
         "--no-relative", "--no-ext-diff", "--no-textconv", "--find-renames=100%",
-        "--ignore-submodules=none", "--no-color", f"-O{os.devnull}", base_sha, head_sha, "--",
+        "--ignore-submodules=none", "--no-color", "-O/dev/null", base_sha, head_sha, "--",
         error="Could not compare the two local Git endpoint trees",
     )
     return GitRangeSelection(
