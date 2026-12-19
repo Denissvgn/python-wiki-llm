@@ -78,6 +78,8 @@ def test_owning_sync_enables_verified_cleanup_outside_the_wiki(case, monkeypatch
     assert "--prune-storage" in argv
     assert argv[argv.index("--storage-recovery-dir") + 1] == str(evidence / "storage-recovery")
     assert ("--dry-run" in argv) == dry_run
+    # Reuse would report an up-to-date wiki and leave another architecture's basis.
+    assert "--rebuild-knowledge" in argv
 
 
 def test_capture_preparation_inspection_and_writer_share_the_same_cache_base(case, monkeypatch):
