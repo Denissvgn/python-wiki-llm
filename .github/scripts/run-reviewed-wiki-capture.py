@@ -94,12 +94,15 @@ def context(root: Path) -> dict:
 
 
 def run_sync(root: Path, evidence: Path, *, dry_run: bool) -> subprocess.CompletedProcess:
+    # Ordinary sync reuses knowledge recorded on another CPU architecture.
+    # A release capture must record this runner's own basis even when no source changed.
     argv = [sys.executable, "-I", "-m", "llm_wiki_cli.cli", "sync",
             "--src-dir", ".", "--wiki-dir", WIKI,
             "--helper-cache-dir", str(root / ".git"),
             "--cache-dir", str(evidence / "inventory"),
             "--prune-storage", "--storage-recovery-dir", str(evidence / "storage-recovery"),
             "--jobs", "1", "--no-plugins", "--progress", "never",
+            "--rebuild-knowledge",
             "--dry-run" if dry_run else "--force"]
     return subprocess.run(argv, cwd=root, capture_output=True, timeout=1800)
 
