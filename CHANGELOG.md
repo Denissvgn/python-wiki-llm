@@ -7,8 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-18
+
+### Added
+
+- `llm-wiki install-ci --profile drift` installs an optional, read-only
+  workflow that verifies which Git revisions a pull request or merge queue
+  run would compare against `main`. It is a preview: the workflow reports
+  `incomplete` and exits with code 2 even when the revisions are valid, so
+  keep it out of required checks. Reinstalling and uninstalling preserve a
+  workflow you have edited.
+
 ### Changed
 
+- Workflow pages whose names collide now each get their own stable page.
+  Before, workflows with the same name in different files shared one page and
+  only one of them was kept. The next `sync` moves an affected page, keeps
+  its Behavior text and updates links to it. When the previous owner cannot
+  be confirmed, `sync` stops and names the page to review. Pages with unique
+  names keep their file names.
+- TypeScript, JavaScript and Rust sources are extracted together on every
+  run instead of being reused file by file from the cache. Repeat runs on
+  projects in these languages can take longer. Python and Go still reuse
+  unchanged files.
+- Deep Rust extraction warns when a project is large enough to be split into
+  several batches, because methods are linked to their types only within one
+  batch.
 - Source discovery is faster on macOS and Linux. Each time `llm-wiki`
   captured the sources or checked that they had not changed, which it also
   does before every wiki write, it resolved the full path of every file under
@@ -19,6 +43,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Renaming or removing an export or method in one TypeScript, JavaScript or
+  Rust file no longer leaves the old name in the wiki pages of other files.
+- JavaScript modules now list their named, default, aliased, namespace and
+  star exports. Private JSDoc types are no longer listed as exports.
+- A command declared in `pyproject.toml` is now traced to its function when
+  the package lives in a directory such as `src/`.
+- Credential redaction now covers the whole value. Before, only the first
+  4,096 characters of a longer password or token assignment were removed, and
+  the rest stayed visible.
 - A project with a symbolic link to one of its own source files can now be
   bootstrapped and synced. `llm-wiki` counted that file once for itself and
   once for each link to it, so the check before every wiki write failed with
@@ -2375,7 +2408,8 @@ surface backfill](https://github.com/Denissvgn/python-wiki-llm/issues/10).
 - **Cross-platform locking** — fcntl on POSIX, msvcrt on Windows
 - **CI** — GitHub Actions matrix (Python 3.9–3.13, Linux/macOS/Windows) + PyPI publish on tag
 
-[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.4.0...HEAD
+[Unreleased]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.5.0...HEAD
+[6.5.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/Denissvgn/python-wiki-llm/compare/v6.1.1...v6.2.0
