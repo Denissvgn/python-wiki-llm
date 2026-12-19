@@ -1,3 +1,4 @@
+import os
 import subprocess
 from dataclasses import FrozenInstanceError
 
@@ -17,7 +18,8 @@ def _commit(repository, message):
 def _write(repository, path, text):
     destination = repository / path
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(text, encoding="utf-8")
+    # Git stores these bytes, so a Windows checkout must not turn them into CRLF.
+    destination.write_bytes(text.encode("utf-8"))
 
 
 def _tree(repository, *entries: bytes) -> str:
@@ -91,6 +93,18 @@ def test_divergent_endpoints_and_pinned_symbolic_refs(tmp_path, monkeypatch):
     }
     with pytest.raises(FrozenInstanceError):
         setattr(selected, "head_sha", fork)
+
+
+def test_comparison_from_a_subdirectory_ignores_the_host_null_device_name(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q")
+    _write(tmp_path, "src/app.py", "before\n")
+    base = _commit(tmp_path, "base")
+    _write(tmp_path, "src/app.py", "after\n")
+    head = _commit(tmp_path, "head")
+    # Windows names the null device with a relative path.
+    monkeypatch.setattr(os, "devnull", "nul")
+    selected = select_diff_range(tmp_path / "src", f"{base}..{head}", source_root="src")
+    assert [change.status for change in selected.changes] == ["M"]
 
 
 def test_rename_type_and_selection_controls_on_both_sides(tmp_path):
