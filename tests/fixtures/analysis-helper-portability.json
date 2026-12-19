@@ -66,7 +66,9 @@
           "decorators": []
         }
       ],
-      "exports": [],
+      "exports": [
+        "answer"
+      ],
       "constants": [],
       "module_calls": []
     }
