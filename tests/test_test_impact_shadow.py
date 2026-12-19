@@ -496,6 +496,7 @@ def test_stock_templates_verify_bytes_on_writable_host(tmp_path, monkeypatch):
 def test_discovery_worker_qualifies_only_reviewed_calls(tmp_path, monkeypatch):
     import os
     import shutil
+    import time
 
     root = tmp_path / "source"
     for package in ("llm_wiki_cli", "llm_wiki_engine"):
@@ -530,6 +531,9 @@ def test_probes(tmp_path):
     monkeypatch.setenv("TMPDIR", str(scratch))
     for name, extra in (
         ("verified", ""),
+        ("past_budget", ""),
+        ("notice_error", ""),
+        ("control", ""),
         (
             "later",
             "    subprocess.run(['git','rev-parse','--is-inside-work-tree'], cwd=tmp_path)\n",
@@ -537,6 +541,8 @@ def test_probes(tmp_path):
     ):
         test = write(root, f"test_{name}.py", source + extra)
         output = tmp_path / (name + ".json")
+        if name == "notice_error":
+            output.with_suffix(".admission").mkdir()
         run = subprocess.run(
             [
                 sys.executable,
@@ -548,11 +554,29 @@ def test_probes(tmp_path):
                 str(output),
                 "--git-defaults",
                 "default",
+                "--worker-start",
+                str(
+                    time.monotonic() - (60 if name in {"past_budget", "control"} else 0)
+                ),
+                *(["--control"] if name == "control" else []),
             ],
             cwd=root,
             capture_output=True,
             timeout=40,
         )
+        if (
+            name in {"past_budget", "notice_error"}
+            and sys.platform == "linux"
+            and shutil.which("git") == "/usr/bin/git"
+            and not impact._custom_git_environment()
+        ):
+            assert not output.exists()
+            if name == "notice_error":
+                assert run.returncode == 1
+                continue
+            assert run.returncode == impact.BUDGET_STOP
+            assert float(output.with_suffix(".admission").read_text()) >= 60
+            continue
         assert run.returncode in (0, impact.OPAQUE_STOP), run.stderr
         row = impact.ci.read_json(output)
         d = row["diagnostics"]
@@ -566,8 +590,8 @@ def test_probes(tmp_path):
                 impact.DISCOVERY_CALLERS, 1
             ), d
             assert d["git_discovery_started"] == 4
-            assert row["status"] == ("complete" if name == "verified" else "subprocess")
-            assert bool(row["files"]) == (name == "verified")
+            assert row["status"] == ("complete" if name != "later" else "subprocess")
+            assert bool(row["files"]) == (name != "later")
         else:
             assert row["status"] == "subprocess"
 
@@ -596,3 +620,128 @@ def test_negative_probe_rejects_ambiguous_discovery_and_results(tmp_path):
     assert not impact.GitDiscovery.negative(result)
     result.returncode = 0
     assert not impact.GitDiscovery.negative(result)
+
+
+def test_recording_demand_requires_a_deferrable_file_and_a_missing_map(
+    recorded_change, monkeypatch
+):
+    from datetime import datetime, timezone
+
+    root, evidence, plan, _, untouched, _ = recorded_change
+    run = {
+        "created_at": datetime.fromtimestamp(
+            evidence["recorded_at"], timezone.utc
+        ).isoformat(),
+        "repository": {"id": 1},
+    }
+    lookups = []
+
+    def lookup(*args):
+        lookups.append(args)
+        return None
+
+    monkeypatch.setattr(hosted, "find_map", lookup)
+
+    def check(p, full=False):
+        return hosted.compare_or_request(None, root, run, p, full)
+
+    assert "recording_request" not in check(plan, True)
+    only_owners = {
+        **plan,
+        "test_ownership": {
+            **plan["test_ownership"],
+            "changed_tests": plan["lanes"]["ubuntu"]["selectors"],
+        },
+    }
+    assert check(only_owners)["reason"] == "no-deferrable-tests"
+    assert not lookups
+    report = check(plan)
+    assert report["recording_request"] == {
+        "base": plan["base_sha"],
+        "profile": "dev,tokens",
+    }
+    assert report["would_defer"] == [] and report["qualification"] is False
+    assert len(lookups) == 1
+    evidence["runtime"].update(platform="linux", python="3.13.18")
+    monkeypatch.setattr(hosted, "find_map", lambda *_: evidence)
+    assert check(plan)["would_defer"] == [untouched]
+    assert "recording_request" not in check(plan)
+
+
+def test_map_reuse_separates_prior_and_late_authenticated_uploads(
+    recorded_change, monkeypatch
+):
+    import shutil
+    from datetime import datetime, timezone
+
+    root, evidence, plan, *_ = recorded_change
+    shutil.copy(
+        ROOT / "release/test_impact_shadow.py",
+        write(root, "release/test_impact_shadow.py", ""),
+    )
+    producer = commit(root, "deploy trusted recorder")
+    base = plan["base_sha"]
+    at = evidence["recorded_at"]
+
+    def iso(t):
+        return datetime.fromtimestamp(t, timezone.utc).isoformat()
+
+    evidence["runtime"].update(platform="linux", machine="x86_64", python="3.13.18")
+    monkeypatch.setattr(hosted.platform, "python_version", lambda: "3.13.18")
+    run = {
+        "id": 1,
+        "run_attempt": 1,
+        "head_branch": "main",
+        "head_sha": producer,
+        "repository": {"id": 2},
+        "head_repository": {"id": 2},
+        "path": hosted.SHADOW_WORKFLOW,
+        "event": "workflow_run",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": iso(at - 1),
+        "updated_at": iso(at + 2),
+    }
+    monkeypatch.setattr(
+        hosted.ci,
+        "api_list",
+        lambda client, path, key: [run] if "test-impact-shadow.yml" in path else [],
+    )
+    monkeypatch.setattr(
+        hosted, "artifact_member", lambda *args: impact.ci.canonical(evidence)
+    )
+
+    def lookup(cutoff, reuse=False):
+        return hosted.find_map(None, root, 2, base, "dev,tokens", cutoff, reuse=reuse)
+
+    assert lookup(at + 1) is None
+    assert lookup(at + 3) == evidence
+    run.update(status="in_progress", conclusion=None)
+    assert lookup(at + 1) is None and lookup(at + 1, True) == evidence
+    run["head_branch"] = "feature"
+    assert lookup(at + 1, True) is None
+
+
+def test_discovery_wait_exempts_controls_and_unarmed_files(tmp_path, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(impact.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(impact.sys, "platform", "linux")
+    marker = tmp_path / "first"
+
+    class Process:
+        args = ["worker"]
+
+        def wait(self, timeout):
+            if timeout + clock[0] < 31:
+                clock[0] += timeout
+                raise subprocess.TimeoutExpired(self.args, timeout)
+            clock[0] = 31
+            return 0
+
+    assert impact.wait_for_file(Process(), marker, 0, 60, False) == 0
+    marker.touch()
+    clock[0] = 0
+    assert impact.wait_for_file(Process(), marker, 0, 60, False) == impact.BUDGET_STOP
+    assert clock[0] == 30
+    clock[0] = 0
+    assert impact.wait_for_file(Process(), marker, 0, 60, True) == 0

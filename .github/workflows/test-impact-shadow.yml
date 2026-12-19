@@ -13,6 +13,9 @@ jobs:
   shadow:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.evaluate.outputs.base }}
+      profile: ${{ steps.evaluate.outputs.profile }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -26,6 +29,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Compare recorded execution with the full Ubuntu test result
+        id: evaluate
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -39,3 +43,10 @@ jobs:
           path: ${{ runner.temp }}/test-impact-shadow.json
           if-no-files-found: error
           retention-days: 30
+  record:
+    needs: shadow
+    if: needs.shadow.outputs.base != ''
+    uses: ./.github/workflows/test-impact-map.yml
+    with:
+      base: ${{ needs.shadow.outputs.base }}
+      profile: ${{ needs.shadow.outputs.profile }}
