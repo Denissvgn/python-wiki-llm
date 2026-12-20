@@ -1184,6 +1184,12 @@
     },
     {
       "lane": "core-macos-3.14",
+      "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_portability_fixture_matches_current_observations",
+      "owner_lane": "toolchains",
+      "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
+    },
+    {
+      "lane": "core-macos-3.14",
       "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_single_file_with_class",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
@@ -2649,6 +2655,12 @@
     {
       "lane": "core-ubuntu-3.11",
       "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_optional_properties_bootstrap_and_incremental_sync",
+      "owner_lane": "toolchains",
+      "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
+    },
+    {
+      "lane": "core-ubuntu-3.11",
+      "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_portability_fixture_matches_current_observations",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
     },
@@ -4490,6 +4502,12 @@
     },
     {
       "lane": "core-windows-3.13",
+      "node_id": "tests/test_source_snapshot.py::test_regular_entries_reuse_their_directory_resolution",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "only POSIX resolution merely follows links"
+    },
+    {
+      "lane": "core-windows-3.13",
       "node_id": "tests/test_status.py::TestStatusHooks::test_exact_managed_hook_without_execute_bit_still_needs_cleanup",
       "owner_lane": "core-ubuntu-3.11",
       "reason": "Windows does not expose a POSIX hook execute-bit contract"
@@ -4611,6 +4629,12 @@
     {
       "lane": "core-windows-3.13",
       "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_optional_properties_bootstrap_and_incremental_sync",
+      "owner_lane": "toolchains",
+      "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_ts_extract.py::TestTypeScriptExtractor::test_portability_fixture_matches_current_observations",
       "owner_lane": "toolchains",
       "reason": "Node.js/ts-morph dependencies not installed \u2014 TypeScript extractor tests skipped"
     },
