@@ -258,3 +258,30 @@ def test_selection_control_expands_only_selected_sources(tmp_path):
     )
     assert selection["selection_boundary_changed"]
     assert selection["paths"] == ["src/a.py"]
+
+
+def test_fixture_git_repositories_run_without_automatic_maintenance(tmp_path):
+    from tests.conftest import disable_git_auto_maintenance
+
+    git(tmp_path, "init", "-q")
+    shown = subprocess.run(
+        ["git", "-C", str(tmp_path), "config", "--get", "maintenance.auto"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert shown.stdout.strip() == "false"
+    ambient = {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "safe.directory",
+        "GIT_CONFIG_VALUE_0": "*",
+    }
+    disable_git_auto_maintenance(ambient)
+    disable_git_auto_maintenance(ambient)
+    assert ambient == {
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "safe.directory",
+        "GIT_CONFIG_VALUE_0": "*",
+        "GIT_CONFIG_KEY_1": "maintenance.auto",
+        "GIT_CONFIG_VALUE_1": "false",
+    }

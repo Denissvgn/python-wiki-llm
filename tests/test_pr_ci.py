@@ -407,7 +407,9 @@ def commit(root, message):
     return git(root, "rev-parse", "HEAD")
 
 
-def fixture_repository(tmp_path, policy, sources, candidate_policy=None):
+def fixture_repository(
+    tmp_path, policy, sources, candidate_policy=None, allowlist=None
+):
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q", "-b", "main")
@@ -421,7 +423,9 @@ def fixture_repository(tmp_path, policy, sources, candidate_policy=None):
     for name in ci.POLICY_FILES:
         (trusted / name).write_bytes((ROOT / "release" / name).read_bytes())
     (trusted / "pr-ci-policy.json").write_text(json.dumps(policy))
-    (trusted / "skip-allowlist.json").write_text('{"entries":[]}')
+    (trusted / "skip-allowlist.json").write_text(
+        json.dumps(allowlist or {"entries": []})
+    )
     base = commit(root, "base policy")
     git(root, "switch", "--no-track", "-qc", "codex/fixture")
     assert not git(
@@ -470,6 +474,84 @@ def test_real_git_plan_binds_base_head_merge_tree_and_refuses_candidate_policy(
     with pytest.raises(ci.SelectionError, match="trusted base"):
         ci.make_plan(root, trusted, event, candidate, "owner/repo", 10, 1)
 
+
+
+CLASS_SKIPPED = b"""import pytest
+
+needs_node = pytest.mark.skipif(True, reason="Node is absent")
+
+
+@needs_node
+class TestExtractor:
+    def test_listed(self):
+        pass
+
+    @pytest.mark.parametrize("value", [1, 2])
+    def test_added(self, value):
+        pass
+
+
+def test_plain():
+    pass
+"""
+
+
+def skip_entry(lane, node_id, reason="Node is absent"):
+    return {"lane": lane, "node_id": node_id, "owner_lane": "toolchains", "reason": reason}
+
+
+def test_unlisted_class_skip_is_reported_by_the_pr_plan_before_qualification(
+    tmp_path, policy, sources
+):
+    listed = "tests/test_extract.py::TestExtractor::test_listed"
+    allowlist = {"entries": [skip_entry("core-ubuntu-3.11", listed)]}
+    root, trusted, event, candidate = fixture_repository(
+        tmp_path,
+        policy,
+        {**sources, "tests/test_extract.py": CLASS_SKIPPED},
+        allowlist=allowlist,
+    )
+    with pytest.raises(ci.SelectionError) as raised:
+        ci.make_plan(root, trusted, event, candidate, "owner/repo", 10, 1)
+    message = str(raised.value)
+    assert "missing skip entry: core-ubuntu-3.11: " in message
+    assert "TestExtractor::test_added" in message
+    assert "test_plain" not in message
+
+
+def test_skip_contract_gaps_report_missing_and_stale_entries_only():
+    after = {"tests/test_extract.py": CLASS_SKIPPED}
+    node = "tests/test_extract.py::TestExtractor::"
+    complete = {
+        "entries": [
+            skip_entry("core-macos-3.14", node + "test_listed"),
+            skip_entry("core-macos-3.14", node + "test_added[1]"),
+            skip_entry("core-macos-3.14", node + "test_added[2]"),
+        ]
+    }
+    assert ci.skip_contract_gaps(after, complete) == []
+    # A lane that lists nothing in the scope makes no claim about it.
+    assert ci.skip_contract_gaps(after, {"entries": []}) == []
+    stale = copy.deepcopy(complete)
+    stale["entries"].append(skip_entry("core-macos-3.14", node + "test_removed"))
+    stale["entries"].append(skip_entry("core-macos-3.14", "tests/test_gone.py::test_x"))
+    assert ci.skip_contract_gaps(after, stale) == [
+        "stale skip entry: core-macos-3.14: " + node + "test_removed",
+        "stale skip entry: core-macos-3.14: tests/test_gone.py::test_x",
+    ]
+    partial = {"entries": complete["entries"][:1]}
+    assert ci.skip_contract_gaps(after, partial) == [
+        "missing skip entry: core-macos-3.14: " + node + "test_added"
+    ]
+
+
+def test_repository_skip_allowlist_has_no_source_provable_gap():
+    allowlist = json.loads((ROOT / "release/skip-allowlist.json").read_bytes())
+    after = {
+        path.relative_to(ROOT).as_posix(): path.read_bytes()
+        for path in (ROOT / "tests").rglob("test_*.py")
+    }
+    assert ci.skip_contract_gaps(after, allowlist) == []
 
 def test_head_only_success_is_not_test_merge_evidence(tmp_path, policy, sources):
     root, trusted, event, _ = fixture_repository(tmp_path, policy, sources)
