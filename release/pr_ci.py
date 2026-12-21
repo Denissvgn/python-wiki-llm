@@ -564,6 +564,104 @@ def typescript_families(after: dict[str, bytes], changed: set[str]) -> list[str]
     return sorted(families)
 
 
+def _skip_reason(expr: ast.expr, named: dict[str, str]) -> str | None:
+    """Return the reason of a literal pytest skip/skipif marker expression."""
+    if isinstance(expr, ast.Name):
+        return named.get(expr.id)
+    if not (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute)):
+        return None
+    func = expr.func
+    if func.attr not in {"skip", "skipif"} or not (
+        isinstance(func.value, ast.Attribute) and func.value.attr == "mark"
+    ):
+        return None
+    for keyword in expr.keywords:
+        if (
+            keyword.arg == "reason"
+            and isinstance(keyword.value, ast.Constant)
+            and isinstance(keyword.value.value, str)
+        ):
+            return keyword.value.value
+    return None
+
+
+def _scope_tests(path: str, raw: bytes) -> list[tuple[set[str], list[str]]]:
+    """Return (scope skip reasons, test base ids) for a module and its Test classes."""
+    tree = ast.parse(raw, filename=path)
+    named: dict[str, str] = {}
+    module_reasons: set[str] = set()
+    for item in tree.body:
+        if not (isinstance(item, ast.Assign) and len(item.targets) == 1):
+            continue
+        target = item.targets[0]
+        if not isinstance(target, ast.Name):
+            continue
+        values = item.value.elts if isinstance(item.value, (ast.List, ast.Tuple)) else [item.value]
+        reasons = {r for r in (_skip_reason(v, named) for v in values) if r is not None}
+        if target.id == "pytestmark":
+            module_reasons |= reasons
+        elif len(values) == 1 and reasons:
+            named[target.id] = next(iter(reasons))
+
+    def tests(body, prefix):
+        return [
+            f"{path}::{prefix}{node.name}"
+            for node in body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name.startswith("test")
+        ]
+
+    scopes = [(module_reasons, tests(tree.body, ""))]
+    for item in tree.body:
+        if isinstance(item, ast.ClassDef) and item.name.startswith("Test"):
+            own = {r for r in (_skip_reason(d, named) for d in item.decorator_list) if r}
+            scopes.append((module_reasons | own, tests(item.body, item.name + "::")))
+    return scopes
+
+
+def skip_contract_gaps(after: dict[str, bytes], allowlist: dict) -> list[str]:
+    """Find allowlist entries that cannot hold, without running any test.
+
+    Two gaps are provable from source on any platform:
+    * stale: an entry names a test function that the candidate no longer defines;
+    * missing: a module ``pytestmark`` or class-level skip marker skips a whole
+      scope, a lane lists some of that scope's tests with the marker's reason,
+      and another test in the same scope has no entry for that lane.
+    Skips decided inside a test or fixture at run time stay a qualification check.
+    """
+    entries = allowlist["entries"]
+    by_file: dict[str, list[dict]] = defaultdict(list)
+    for entry in entries:
+        by_file[entry["node_id"].partition("::")[0]].append(entry)
+    gaps = []
+    for path in sorted(by_file):
+        raw = after.get(path)
+        if raw is None:
+            gaps.extend(
+                f"stale skip entry: {e['lane']}: {e['node_id']}" for e in by_file[path]
+            )
+            continue
+        scopes = _scope_tests(path, raw)
+        defined = {test for _, scope in scopes for test in scope}
+        listed: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        for entry in by_file[path]:
+            base = entry["node_id"].partition("[")[0]
+            listed[entry["lane"]].add((base, entry["reason"]))
+            if base not in defined:
+                gaps.append(f"stale skip entry: {entry['lane']}: {entry['node_id']}")
+        for reasons, scope in scopes:
+            for lane in sorted(listed):
+                bases = {base for base, _ in listed[lane]}
+                if not any((t, r) in listed[lane] for t in scope for r in reasons):
+                    continue
+                gaps.extend(
+                    f"missing skip entry: {lane}: {test}"
+                    for test in scope
+                    if test not in bases
+                )
+    return sorted(set(gaps))
+
+
 def importing_tests(
     consumers: dict[str, list[str]], changed: set[str], after: dict, *, through_production: bool,
 ) -> dict[str, list[str]]:
@@ -1120,6 +1218,13 @@ def make_plan(
     rows = changes(root, base, candidate)
     before_code, after_code = blobs(root, before_catalog), blobs(root, after_catalog)
     index = ownership_index(before_code, after_code)
+    # Qualification compares every hosted skip; fail here first on the gaps
+    # that the candidate's own allowlist and test sources already prove.
+    gaps = skip_contract_gaps(
+        after_code,
+        strict_json(git(root, "show", f"{candidate}:release/skip-allowlist.json")),
+    )
+    require(not gaps, "skip allowlist differs from test sources: " + "; ".join(gaps[:20]))
     selected = select(
         policy,
         before_code,

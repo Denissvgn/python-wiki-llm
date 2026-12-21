@@ -27,6 +27,30 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         raise pytest.UsageError(str(exc)) from exc
 
 
+
+def disable_git_auto_maintenance(environ=os.environ) -> None:
+    """Append ``maintenance.auto=false`` to the process-wide Git config list.
+
+    Git 2.54 can start background maintenance after ``git commit``; in
+    throwaway fixture repositories that races with the next command and fails
+    at random with exit 128. Environment entries apply to every helper's
+    ``git`` child without touching repository files. A test that sets its own
+    ``GIT_CONFIG_COUNT`` replaces this list for its duration, and product code
+    that strips ``GIT_CONFIG_*`` keeps doing so.
+    """
+    count_text = environ.get("GIT_CONFIG_COUNT", "0") or "0"
+    count = int(count_text) if count_text.isdigit() else 0
+    for index in range(count):
+        if environ.get(f"GIT_CONFIG_KEY_{index}", "").lower() == "maintenance.auto":
+            environ[f"GIT_CONFIG_VALUE_{index}"] = "false"
+            return
+    environ[f"GIT_CONFIG_KEY_{count}"] = "maintenance.auto"
+    environ[f"GIT_CONFIG_VALUE_{count}"] = "false"
+    environ["GIT_CONFIG_COUNT"] = str(count + 1)
+
+
+disable_git_auto_maintenance()
+
 # True when git is on PATH; used to skip/stub git-dependent steps
 _GIT_AVAILABLE = shutil.which("git") is not None
 
