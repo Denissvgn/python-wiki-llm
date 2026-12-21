@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import os
 from pathlib import Path
 import shutil
@@ -20,13 +21,14 @@ from .drift_ownership import _structural
 from .drift_python import compare_python
 from .drift_render import render_drift_reports
 from .drift_report import build_drift_report
-from .drift_snapshots import DriftSnapshotError, open_drift_snapshots
+from .drift_snapshots import DriftSnapshotError, DriftSnapshots, open_drift_snapshots
 from .extractor_helpers import HELPER_CACHE_DIRNAME, SUPPORTED_HELPERS
 from .sync_service import SyncCheckRequest, SyncRequestError, sync_check_request_from_args
 from .team import TEAM_CONFIG_PATH, TeamConfigError, accepted_ownership
 
-_LOCAL_LIMIT = "Local structural check: PR identity, writer authority and editorial approval are unevaluated."
+_LOCAL_LIMIT = "Local checks do not verify PR identity, writer authority or editorial approval."
 _BOOTSTRAP = "Restore the committed wiki baseline or bootstrap a new wiki separately, commit it, then rerun the check."
+_HISTORICAL_BASELINE = "Choose a base commit with a verified wiki baseline or run sync --check for the committed head alone"
 
 
 def _repository() -> Path:
@@ -183,10 +185,7 @@ def _preview_inputs(snapshots, selection):
     return RuleFacts(name, "1", tuple(collectors), tuple(rows)), findings
 
 
-def _preview(snapshots, selection, wiki, policy, findings, *, missing):
-    reason = "No committed wiki manifest is available for the source-only preview" if missing else "Wiki verification was not requested for the source-only preview"
-    baseline = _gap("wiki-baseline", "baseline", reason, _BOOTSTRAP if missing else
-                    "Run sync --check against the committed wiki")
+def _preview_source_facts(snapshots, selection):
     source, changes = _preview_inputs(snapshots, selection)
     facts = (source, compare_python(snapshots), compare_dependencies(snapshots), compare_openapi(snapshots))
     for fact in facts:
@@ -198,6 +197,22 @@ def _preview(snapshots, selection, wiki, policy, findings, *, missing):
                 change.before.value if change.before else None, change.after.value if change.after else None,
                 remark=change.reason or f"Static source fact changed ({change.category})",
             ))
+    return facts, changes
+
+
+def _preview(snapshots, selection, wiki, policy, findings, *, missing, head_present):
+    if missing and not head_present:
+        reason = "No committed wiki manifest is available for the source-only preview"
+        recovery = _BOOTSTRAP
+    elif missing:
+        reason = "The base commit has no wiki manifest. This preview covers source changes only."
+        recovery = _HISTORICAL_BASELINE
+    else:
+        reason = "Wiki verification was not requested for the source-only preview"
+        recovery = "Run sync --check against the committed wiki"
+    baseline = _gap("wiki-baseline", "baseline", reason, recovery)
+    facts, changes = _preview_source_facts(snapshots, selection)
+    source = facts[0]
     facts = (*facts, baseline, policy)
     required = {source.rule, baseline.rule, policy.rule}
     rules = {fact.rule: fact.definition(required=fact.rule in required) for fact in facts}
@@ -205,12 +220,76 @@ def _preview(snapshots, selection, wiki, policy, findings, *, missing):
                                snapshots=snapshots), facts, rules, [*findings, *changes])
 
 
+def _current_wiki_evidence(snapshots, wiki):
+    # The current manifest can define the surfaces to check in its own wiki.
+    # It cannot establish what the earlier commit should have contained. Keep
+    # the original capture's accepted controls, policy and verified provider.
+    current_pair = DriftSnapshots(
+        base=snapshots.head, head=snapshots.head, policy_sha=snapshots.policy_sha,
+        policy=snapshots.policy, policy_digest=snapshots.policy_digest,
+        provider=snapshots.provider, helpers=snapshots.helpers, head_paths=snapshots.head_paths,
+    )
+    try:
+        current = verify_generated_content(current_pair, wiki_dir=wiki, full_scope=True)
+    except (ValueError, OSError, RuntimeError, TypeError, KeyError, MemoryError, OverflowError):
+        gap = _gap("current-verification", "capture", "Cannot verify the committed current wiki evidence",
+                   "Restore trusted current wiki evidence and rerun sync --check")
+        return (gap,), {gap.rule: gap.definition(required=True)}, []
+    facts = tuple(
+        replace(fact, rule=f"current-{fact.rule}", coverage=tuple(
+            dict(row, rule=f"current-{fact.rule}") for row in fact.coverage
+        )) for fact in (*current.rules, *current.analysis)
+    )
+    rules = {f"current-{name}": definition for name, definition in current.definitions().items()}
+    manifest_verified = bool(current.mapping.base.manifest and current.mapping.head.manifest)
+    findings = []
+    if manifest_verified:
+        findings.extend(
+            dict(_structural(item, "structural"), rule="current-generated-head")
+            for item in (*current.introduced, *current.base_debt)
+        )
+    if current.unclassified or not manifest_verified:
+        unverified = _gap(
+            "current-attribution", "baseline", "Some current wiki obligations could not be verified",
+            "Restore the current wiki manifest or incomplete structural evidence and run sync --check",
+        )
+        facts = (*facts, unverified)
+        rules[unverified.rule] = unverified.definition(required=True)
+    return facts, rules, findings
+
+
+def _verify_without_historical_manifest(snapshots, selection, wiki, policy, findings):
+    """Report original source evidence and a separately qualified head inspection."""
+    source_facts, changes = _preview_source_facts(snapshots, selection)
+    gap = _gap(
+        "baseline-attribution", "baseline",
+        "The base commit has no wiki manifest, so the check cannot determine when drift began.",
+        _HISTORICAL_BASELINE,
+    )
+    facts = (*source_facts, gap, policy)
+    required = {source_facts[0].rule, gap.rule, policy.rule}
+    rules = {fact.rule: fact.definition(required=fact.rule in required) for fact in facts}
+    current_facts, current_rules, current_findings = _current_wiki_evidence(snapshots, wiki)
+    rules.update(current_rules)
+    return _report(
+        _comparison(selection, wiki, "range", "missing", snapshots=snapshots),
+        (*facts, *current_facts), rules, [*findings, *changes, *current_findings],
+        limitations=(
+            "Rules prefixed current- check the head wiki using the original source selection "
+            "and the head wiki's recorded generation settings. They cannot establish when drift began.",
+        ),
+    )
+
+
 def _verify(snapshots, selection, wiki, mode, *, source_only: bool):
     policy, findings = _local_policy(snapshots, wiki)
     missing = not _manifest_present(snapshots.base, wiki)
-    if source_only or (missing and not _manifest_present(snapshots.head, wiki)):
-        return _preview(snapshots, selection, wiki, policy, findings, missing=missing)
-    content = verify_generated_content(snapshots, wiki_dir=wiki, full_scope=mode == "snapshot" or missing)
+    if source_only or missing:
+        head_present = _manifest_present(snapshots.head, wiki) if missing else True
+        if source_only or not head_present:
+            return _preview(snapshots, selection, wiki, policy, findings, missing=missing, head_present=head_present)
+        return _verify_without_historical_manifest(snapshots, selection, wiki, policy, findings)
+    content = verify_generated_content(snapshots, wiki_dir=wiki, full_scope=mode == "snapshot")
     facts = (*content.rules, *content.analysis, policy)
     rules = content.definitions()
     rules[policy.rule] = policy.definition(required=True)
@@ -225,9 +304,8 @@ def _verify(snapshots, selection, wiki, mode, *, source_only: bool):
                    "Restore the committed baseline and repeat structural verification")
         facts = (*facts, gap)
         rules[gap.rule] = gap.definition(required=True)
-    baseline = "missing" if missing else "verified" if content.mapping.base.manifest else "unavailable"
-    return _report(_comparison(selection, wiki, mode, baseline, snapshots=snapshots), facts, rules, findings,
-                   limitations=(_BOOTSTRAP,) if missing else ())
+    baseline = "verified" if content.mapping.base.manifest else "unavailable"
+    return _report(_comparison(selection, wiki, mode, baseline, snapshots=snapshots), facts, rules, findings)
 
 
 def check_sync(request: SyncCheckRequest) -> dict:
@@ -243,7 +321,7 @@ def check_sync(request: SyncCheckRequest) -> dict:
         try:
             head = change_selection._resolve_endpoint(root, "HEAD", "snapshot")
         except ValueError as exc:
-            raise ValueError(f"{exc}. Commit the source snapshot before checking; {_BOOTSTRAP}") from exc
+            raise ValueError(f"{exc}. Commit the source snapshot before checking. {_BOOTSTRAP}") from exc
         selection = change_selection.GitRangeSelection(head, head, source, ())
         mode = "snapshot"
     else:
@@ -260,7 +338,7 @@ def check_sync(request: SyncCheckRequest) -> dict:
     except (ValueError, OSError, RuntimeError, TypeError, KeyError, MemoryError, OverflowError) as exc:
         reason = str(exc) if isinstance(exc, DriftSnapshotError) else "Cannot verify the committed drift evidence"
         unavailable = _gap("snapshot-inputs", "capture", reason,
-                           "Restore trusted local commits, providers and prepared helpers; then rerun")
+                           "Restore trusted local commits, providers and prepared helpers, then rerun the check")
         return _report(_comparison(selection, wiki, mode, "unavailable"), (unavailable,),
                        {unavailable.rule: unavailable.definition(required=True)}, [])
 

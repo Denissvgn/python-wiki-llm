@@ -340,12 +340,15 @@ are relative to the repository root. The default report is Markdown. Use
 | 1 | The check found required structural drift or a policy violation. |
 | 2 | Required evidence is incomplete or the request is invalid. Inspect the reported gaps even when the report also contains findings. |
 
-`--diff` with `--dry-run` previews source changes only and exits 2. A missing
-wiki baseline also requires a separate `bootstrap` and a commit before it can
-be verified. Range writes are unsupported. To preview changes to working
-files, use ordinary `sync --dry-run` without a range. Keep `ci-check` for
-independent integrity checks. A local drift result grants no permission to
-publish a wiki.
+`--diff` with `--dry-run` previews source changes only and exits 2. If the
+repository has no wiki, run `bootstrap` separately and commit the result.
+When the first wiki appears only in the head commit, check that commit on its
+own or choose a range starting at an initialized commit. Without a baseline
+at the start of the range, the check cannot identify when drift began.
+
+Range writes are unsupported. To preview changes to working files, use
+ordinary `sync --dry-run` without a range. Keep `ci-check` for independent
+integrity checks. A local drift result grants no permission to publish a wiki.
 
 If an older wiki has `index.md` but no manifest, `sync` seeds
 `.llm-wiki-manifest.json` without modifying pages. If neither a manifest nor an

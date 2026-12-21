@@ -2097,7 +2097,10 @@ def _add_sync_command(subparsers):
     _add_progress_arguments(sync_parser)
     sync_parser.add_argument(
         "--check", action="store_true",
-        help="Check generated drift in committed HEAD or --diff with Git-relative roots; read-only extraction uses one worker",
+        help=(
+            "Check generated wiki content at HEAD or across --diff without writing. "
+            "Paths start at the Git root. Extraction runs on one worker."
+        ),
     )
     sync_parser.add_argument(
         "--diff", metavar="BASE..HEAD", default=None,

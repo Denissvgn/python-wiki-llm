@@ -7,7 +7,7 @@ import pytest
 
 from llm_wiki_cli import api, cli
 from llm_wiki_cli.commands import sync_cmd
-from llm_wiki_cli.services import helper_cache, sync_runtime
+from llm_wiki_cli.services import drift_check, helper_cache, sync_runtime
 from llm_wiki_cli.services.drift_report import validate_drift_report
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from tests.test_change_selection import git
@@ -105,6 +105,105 @@ def test_whole_snapshot_detects_stale_page_and_is_cwd_independent(repository, mo
     monkeypatch.chdir(repository / "src")
     repeated_code, repeated = _call(monkeypatch, capsys, *args)
     assert repeated_code == code and repeated.out == result.out
+    assert _state(repository) == state
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["pristine", "stale-signature"])
+def test_first_committed_bootstrap_checks_current_head_without_historical_repairs(
+    repository, monkeypatch, capsys, stale,
+):
+    _write(repository, "src/added.py", "def added() -> str:\n    return 'new'\n")
+    base = _commit(repository, "source only")
+    monkeypatch.setattr("sys.argv", ["llm-wiki", "bootstrap", "--src-dir", "src", "--wiki-dir", "wiki",
+                                     "--source-adapter", "--helper-preparation", "never"])
+    cli.main()
+    head = _commit(repository, "first generated wiki")
+    if stale:
+        _write(repository, "src/app.py", "def ready(count: int):\n    return bool(count)\n")
+        head = _commit(repository, "stale signature")
+    capsys.readouterr()
+    state = _state(repository)
+    args = ("--check", "--src-dir", "src", "--wiki-dir", "wiki", "--format", "json")
+    snapshot_code, snapshot_delivery = _call(monkeypatch, capsys, *args)
+    snapshot = json.loads(snapshot_delivery.out)
+    validate_drift_report(snapshot)
+    assert snapshot_code == int(stale)
+    code, delivery = _call(monkeypatch, capsys, *args, "--diff", f"{base}..{head}")
+    document = json.loads(delivery.out)
+    validate_drift_report(document)
+    assert code == 2 and document["comparison"]["baseline"] == "missing"
+    assert document["comparison"]["base_sha"] == base and document["comparison"]["head_sha"] == head
+    found = [row for row in document["findings"] if row["kind"] == "structural"]
+    current = [row for row in snapshot["findings"] if row["kind"] == "structural"]
+    assert [row["target"] for row in found] == [row["target"] for row in current]
+    assert len(found) == int(stale)
+    if stale:
+        assert found[0]["target"]["path"] == "modules/app.md"
+        assert "Functions" in found[0]["target"]["section"]
+        assert found[0]["rule"] == "current-generated-head"
+    code, markdown = _call(monkeypatch, capsys, *args[:-2], "--format", "markdown", "--diff", f"{base}..{head}")
+    assert code == 2 and "Choose a base commit with a verified wiki baseline" in markdown.out
+    assert "Bootstrap the wiki" not in markdown.out
+    code, preview = _call(monkeypatch, capsys, "--dry-run", *args[1:], "--diff", f"{base}..{head}")
+    preview_document = json.loads(preview.out)
+    validate_drift_report(preview_document)
+    assert code == 2 and preview_document["comparison"]["mode"] == "source-only"
+    assert preview_document["comparison"]["baseline"] == "missing"
+    assert not any(row["kind"] == "structural" for row in preview_document["findings"])
+    assert "bootstrap" not in preview.out.lower()
+    assert "Choose a base commit with a verified wiki baseline" in preview.out
+    if not stale:
+        code, preview_markdown = _call(monkeypatch, capsys, "--dry-run", *args[1:-2], "--format", "markdown",
+                                       "--diff", f"{base}..{head}")
+        assert code == 2
+        assert "Bootstrap the wiki only if it has not been initialized" in preview_markdown.out
+        assert "choose a base commit with a verified wiki baseline" in preview_markdown.out
+    assert _state(repository) == state
+
+
+def test_missing_historical_manifest_retains_original_accepted_selection(repository, monkeypatch, capsys):
+    _write(repository, "src/hidden.py", "def hidden() -> str:\n    return 'old'\n")
+    base = _commit(repository, "source only")
+    _write(repository, "src/.gitignore", "hidden.py\n")
+    api.bootstrap_wiki("src", "wiki")
+    assert not (repository / "wiki/modules/hidden.md").exists()
+    head = _commit(repository, "proposed exclusion and bootstrap")
+    capsys.readouterr()
+    state = _state(repository)
+    code, delivery = _call(monkeypatch, capsys, "--check", "--src-dir", "src", "--wiki-dir", "wiki", "--format", "json",
+                           "--diff", f"{base}..{head}")
+    assert code == 2
+    document = json.loads(delivery.out)
+    validate_drift_report(document)
+    assert document["comparison"]["baseline"] == "missing"
+    assert any("Selection controls changed" in (row["reason"] or "") for row in document["coverage"])
+    assert any(row["kind"] == "structural" and row["target"]["path"] == "modules/hidden.md"
+               and row["rule"] == "current-generated-head" for row in document["findings"])
+    assert _state(repository) == state
+
+
+def test_missing_historical_manifest_retains_source_preview_when_current_check_fails(
+    repository, monkeypatch, capsys,
+):
+    base = _commit(repository, "source only")
+    _write(repository, "src/added.py", "def added() -> str:\n    return 'new'\n")
+    api.bootstrap_wiki("src", "wiki")
+    head = _commit(repository, "added module and bootstrap")
+    capsys.readouterr()
+
+    def failed_current_verification(*args, **kwargs):
+        raise ValueError("unavailable current inspection")
+
+    monkeypatch.setattr(drift_check, "verify_generated_content", failed_current_verification)
+    state = _state(repository)
+    code, delivery = _call(monkeypatch, capsys, "--check", "--src-dir", "src", "--wiki-dir", "wiki", "--format", "json",
+                           "--diff", f"{base}..{head}")
+    assert code == 2
+    document = json.loads(delivery.out)
+    validate_drift_report(document)
+    assert document["comparison"]["baseline"] == "missing"
+    assert any(row["source"] == "added.py" for row in document["findings"])
+    assert any(row["rule"] == "current-verification" and row["status"] == "unavailable" for row in document["coverage"])
     assert _state(repository) == state
 
 

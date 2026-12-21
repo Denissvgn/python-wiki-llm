@@ -126,7 +126,7 @@ def sync_check_request_from_args(args: Any) -> SyncCheckRequest:
     preview = bool(getattr(args, "dry_run", False))
     if not check and not (diff is not None and preview):
         raise SyncRequestError(
-            "--diff and --format require --check or a --diff with --dry-run; range writes are unavailable",
+            "Use --check or combine --diff with --dry-run for a source preview. Range writes are unavailable.",
             exit_code=2,
         )
     if check and preview:
