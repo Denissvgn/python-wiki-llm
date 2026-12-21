@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from dataclasses import replace
@@ -49,7 +50,7 @@ def _legacy_project(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(recovery_temp))
     Path("src").mkdir()
     Path("src/app.py").write_text("class Item:\n    value: int\n", encoding="utf-8")
-    Path(".git").mkdir()
+    subprocess.run(["git", "init", "--quiet"], cwd=project, check=True)
     selection = Path("selection.json")
     selection.write_text(json.dumps({
         "schema_version": "llm-wiki-source-selection/v1", "include": ["src"], "exclude": [],

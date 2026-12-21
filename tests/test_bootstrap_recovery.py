@@ -122,7 +122,7 @@ def test_foreign_bootstrap_tracks_all_published_files(tmp_path, monkeypatch, kno
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".git").mkdir()
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
     (tmp_path / ".gitignore").write_text("docs/\n.llm-wiki/\nAGENTS.md\n__pycache__/\n")
     (tmp_path / "demo.py").write_text(
         'class Greeter:\n    def greet(self, name: str) -> str:\n        return f"Hello, {name}"\n'

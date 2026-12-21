@@ -1,6 +1,7 @@
 """Credential-related identifiers survive storage and governance operations."""
 
 import hashlib
+import subprocess
 import sys
 
 import pytest
@@ -32,8 +33,8 @@ NAMES = (
 @pytest.fixture(params=[False, True], ids=["ungoverned", "governed"])
 def credential_named_wiki(tmp_path, monkeypatch, capsys, request):
     monkeypatch.chdir(tmp_path)
-    # Do not discover the caller's Git repository under a custom pytest base.
-    (tmp_path / ".git").write_text("gitdir: absent\n", encoding="utf-8")
+    # Keep Git discovery local even under a custom pytest base inside a checkout.
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
     source = tmp_path / "source"
     source.mkdir()
     (source / "models.py").write_text(

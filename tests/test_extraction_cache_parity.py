@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import pytest
 
 from llm_wiki_cli import cli
 from llm_wiki_cli.commands.extract_cmd import get_inventory_result
-from llm_wiki_cli.services import sync_analysis_cache
+from llm_wiki_cli.services import sync_analysis_cache, sync_runtime
 from llm_wiki_cli.services.api_contracts import build_static_api_contracts
 from llm_wiki_cli.services.inventory_cache import (
     InventoryCacheOptions,
@@ -22,6 +23,7 @@ from llm_wiki_cli.services.inventory_cache import (
 )
 from llm_wiki_cli.services.source_snapshot import build_source_snapshot
 from llm_wiki_engine.io import write_json_atomic
+from llm_wiki_engine.knowledge_loader import load_knowledge_state
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 APPLICATION = (
@@ -162,7 +164,7 @@ def _run(monkeypatch, *arguments: str) -> None:
 
 def test_preview_and_owning_sync_plan_the_same_analysis_commitment(tmp_path, monkeypatch):
     source = _project(tmp_path)
-    (source / ".git").mkdir()
+    subprocess.run(["git", "init", "--quiet"], cwd=source, check=True)
     monkeypatch.chdir(source)
     _run(monkeypatch, "bootstrap", "--src-dir", ".", "--wiki-dir", "wiki", "--api-contracts")
     with (source / "src" / "app.py").open("a", encoding="utf-8") as stream:
@@ -171,20 +173,24 @@ def test_preview_and_owning_sync_plan_the_same_analysis_commitment(tmp_path, mon
     with (source / "src" / "other.py").open("a", encoding="utf-8") as stream:
         stream.write("# changed\n")
 
-    planned: list[str] = []
-    original = sync_analysis_cache.commitment
+    planned = []
+    original = sync_runtime.finalize_runtime_knowledge
 
-    def record(payload):
-        result = original(payload)
-        if result is not None:
-            planned.append(result["payload_hash"])
-        return result
+    def record(inputs, *, dry_run=False, **kwargs):
+        assert inputs.sync_analysis_commitment is not None
+        planned.append((dry_run, inputs.sync_analysis_commitment))
+        return original(inputs, dry_run=dry_run, **kwargs)
 
-    monkeypatch.setattr(sync_analysis_cache, "commitment", record)
+    monkeypatch.setattr(sync_runtime, "finalize_runtime_knowledge", record)
     _run(monkeypatch, "sync", "--dry-run", "--src-dir", ".", "--wiki-dir", "wiki")
-    preview = set(planned)
+    (preview,) = planned
     planned.clear()
     _run(monkeypatch, "sync", "--src-dir", ".", "--wiki-dir", "wiki")
 
-    assert preview and planned
-    assert preview == set(planned)
+    # The writer must preflight the same commitment before publishing it.
+    knowledge = load_knowledge_state(source / "wiki").knowledge
+    assert knowledge is not None
+    committed = knowledge.extensions[sync_analysis_cache.EXTENSION]
+    assert committed["payload_hash"]
+    assert preview == (True, committed)
+    assert planned == [(True, committed), (False, committed)]
