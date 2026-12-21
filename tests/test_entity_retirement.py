@@ -793,6 +793,7 @@ def test_concurrent_authored_edit_during_retirement_is_preserved(tmp_path, monke
 def test_interrupted_retirement_retains_durable_preimage_and_blocks_blind_retry(
     tmp_path, monkeypatch, interrupt_at
 ):
+    from llm_wiki_cli.services import sync_runtime
     from llm_wiki_engine import sync_transition_execution
 
     project, wiki = _bootstrap_project(
@@ -807,7 +808,7 @@ def test_interrupted_retirement_retains_durable_preimage_and_blocks_blind_retry(
         "def surviving_function():\n    return None\n", encoding="utf-8"
     )
 
-    refresh = sync_cmd._apply_refreshed_file_pages
+    refresh = sync_runtime._apply_refreshed_file_pages
     stages = []
 
     def interrupted(ctx, *args, **kwargs):
@@ -822,7 +823,7 @@ def test_interrupted_retirement_retains_durable_preimage_and_blocks_blind_retry(
         return refresh(ctx, *args, **kwargs)
 
     with monkeypatch.context() as interruption:
-        interruption.setattr(sync_cmd, "_apply_refreshed_file_pages", interrupted)
+        interruption.setattr(sync_runtime, "_apply_refreshed_file_pages", interrupted)
         with pytest.raises(OSError, match="Injected interruption"):
             _sync(wiki)
 
