@@ -13,6 +13,19 @@ from llm_wiki_engine.redaction import REDACTED_CREDENTIAL
 from tests.test_drift_report import _example, _inputs
 
 
+def test_source_preview_does_not_request_restoring_access_to_an_unchecked_wiki():
+    inputs = _inputs(_example("clean-with-size-hold"))
+    inputs["comparison"].update(mode="source-only", baseline="unavailable")
+    inputs["writer"] = {"disposition": "not-evaluated", "reasons": []}
+    report = build_drift_report(**inputs)
+    rendered = render_drift_reports(report)
+    assert rendered.exit_code == 2
+    assert json.loads(rendered.json)["decision_digest"] == report["decision_digest"]
+    for text in (rendered.markdown, rendered.annotations):
+        assert "Run sync --check against the committed wiki" in text
+        assert "Restore access" not in text
+
+
 def test_missing_historical_baseline_does_not_request_a_second_bootstrap():
     inputs = _inputs(_example("drift-and-review"))
     inputs["comparison"]["baseline"] = "missing"
