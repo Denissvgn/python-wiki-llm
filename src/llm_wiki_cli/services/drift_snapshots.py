@@ -91,6 +91,7 @@ class DriftSnapshots:
     # Only PR ownership requires topology. Explicit two-dot ranges need no
     # common ancestor and must still work when history is unavailable.
     pr_merge_base: Callable[[], str | None] | None = field(default=None, repr=False, compare=False)
+    changed_modes: frozenset[str] = frozenset()
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -672,11 +673,12 @@ def _capture(
     )
     before, after = trees[base.root], trees[head.root]
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
-    changed |= executable["base"] ^ executable["head"]
+    changed_modes = frozenset(executable["base"] ^ executable["head"])
+    changed |= changed_modes
     snapshots = DriftSnapshots(
         base, head, policy_sha, MappingProxyType(policy), digest, provider,
         frozen_helpers, changed, frozenset(executable["head"] - executable["base"]),
-        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha),
+        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha), changed_modes,
     )
     return snapshots, node_runtime
 

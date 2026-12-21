@@ -43,7 +43,7 @@ Progress and setup failures go to stderr, keeping JSON results on stdout clean.
 
 Use `--helper-preparation never` to reuse existing validated helpers without
 building, downloading or creating helper caches. This also provides an offline
-route after prewarming. Explicit `--read-only`, preview/dry-run modes,
+route after prewarming. Explicit `--read-only`, `sync --check`, preview/dry-run modes,
 `prepare-extractors --plan` and `doctor --capabilities` never prepare helpers.
 An explicit request for `auto` conflicts with these strict modes; a request for
 `never` conflicts with an explicit setup command such as `prepare-extractors`
@@ -317,6 +317,35 @@ llm-wiki sync --initialize-surfaces flows,dependencies --flow-category http --ex
 llm-wiki sync --initialize-surfaces api-contracts --openapi-file openapi.yaml --dry-run
 llm-wiki sync --src-dir /path/to/repo --wiki-dir docs/llm_wiki --allow-external-src
 ```
+
+To check committed wiki content without writing, run the installed CLI from a
+Git checkout. Install the CLI and engine outside that checkout. Prepare any
+required extractor helpers separately in a trusted cache outside it.
+
+```bash
+llm-wiki sync --check --src-dir . --wiki-dir docs/llm_wiki
+llm-wiki sync --check --diff HEAD~1..HEAD --format json
+llm-wiki sync --diff HEAD~1..HEAD --dry-run --no-plugins
+```
+
+`--check` alone inspects the full committed `HEAD` snapshot. With `--diff` it
+compares exactly the two named commits and distinguishes new drift from
+pre-existing debt. Both forms ignore staged and uncommitted changes. Paths
+are relative to the repository root. The default report is Markdown. Use
+`--format json` for a machine-readable `llm-wiki-drift/v1` report.
+
+| Exit | Meaning |
+|---|---|
+| 0 | All required checks completed without unresolved required drift. Review items may remain. |
+| 1 | The check found required structural drift or a policy violation. |
+| 2 | Required evidence is incomplete or the request is invalid. Inspect the reported gaps even when the report also contains findings. |
+
+`--diff` with `--dry-run` previews source changes only and exits 2. A missing
+wiki baseline also requires a separate `bootstrap` and a commit before it can
+be verified. Range writes are unsupported. To preview changes to working
+files, use ordinary `sync --dry-run` without a range. Keep `ci-check` for
+independent integrity checks. A local drift result grants no permission to
+publish a wiki.
 
 If an older wiki has `index.md` but no manifest, `sync` seeds
 `.llm-wiki-manifest.json` without modifying pages. If neither a manifest nor an

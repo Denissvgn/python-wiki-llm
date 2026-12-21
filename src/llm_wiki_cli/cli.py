@@ -172,6 +172,10 @@ def main():
     args = parser.parse_args()
 
     with _report_cli_errors():
+        from .services.sync_service import uses_sync_check_options
+        if args.command == "sync" and uses_sync_check_options(args):
+            sync_cmd.run(args)
+            return
         from llm_wiki_engine.analysis_compatibility import comparison_scope
         from .services.helper_runtime import helper_operation
         helper_policy = _helper_preparation_policy(args)

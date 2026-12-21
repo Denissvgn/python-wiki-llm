@@ -5,7 +5,6 @@ from __future__ import annotations
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 
 from collections.abc import Mapping
-from pathlib import Path
 import json
 
 from .domain_pack import uses_default_pack
@@ -19,7 +18,7 @@ from llm_wiki_engine.knowledge_storage_io import read_guarded
 from llm_wiki_engine.progress import observed_phase, record_counts
 from llm_wiki_engine.runtime_output import warn
 from . import sync_analysis_storage
-from llm_wiki_engine.host import emit
+from llm_wiki_engine.host import current_host, emit
 
 SCHEMA = "llm-wiki-sync-analysis/v2"
 EXTENSION = "llm-wiki/sync-analysis-v2"
@@ -58,7 +57,7 @@ def input_key(options, snapshot, manifest, generation_inputs, *, explain=False):
         (bool(options.initialize_surfaces), "surface-initialization"),
         (options.knowledge_format is not None, "storage-format-requested"),
         (any((root / ".llm-wiki/plugins.lock.json").exists()
-             for root in (Path.cwd(), snapshot.root)), "plugin-lock-present"),
+             for root in (current_host().cwd(), snapshot.root)), "plugin-lock-present"),
         ((options.wiki_dir / DEFAULT_LAYOUT.governance).exists(), "governance-present"),
         (not uses_default_pack(), "domain-pack"),
     ):

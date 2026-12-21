@@ -99,6 +99,60 @@ class SyncRequestError(SyncError):
     """The request's options are invalid or contradict each other."""
 
 
+@dataclass(frozen=True)
+class SyncCheckRequest:
+    """A check or source-only preview of local committed Git input."""
+
+    source_root: str | Path = "."
+    wiki_root: str | Path = DEFAULT_WIKI_DIR
+    diff: str | None = None
+    source_only: bool = False
+    output_format: Literal["json", "markdown"] = "markdown"
+    source_selection: str | None = None
+    include_tests: tuple[str, ...] = ()
+    helper_cache_dir: str | Path | None = None
+
+
+def uses_sync_check_options(args: Any) -> bool:
+    return bool(getattr(args, "check", False)) or any(
+        getattr(args, name, None) is not None for name in ("diff", "format")
+    )
+
+
+def sync_check_request_from_args(args: Any) -> SyncCheckRequest:
+    """Refuse writing or unsupported options before resolving Git or helpers."""
+    check = bool(getattr(args, "check", False))
+    diff = getattr(args, "diff", None)
+    preview = bool(getattr(args, "dry_run", False))
+    if not check and not (diff is not None and preview):
+        raise SyncRequestError(
+            "--diff and --format require --check or a --diff with --dry-run; range writes are unavailable",
+            exit_code=2,
+        )
+    if check and preview:
+        raise SyncRequestError("--check conflicts with --dry-run", exit_code=2)
+    conflicting = (
+        "force", "verify", "repair_evidence", "retire_missing_page", "retire_missing_source",
+        "release_historical_page", "expected_historical_release", "knowledge_format",
+        "rebuild_knowledge", "allow_external_src", "rebuild_cache", "cache_stats", "cache_dir",
+        "prune_storage", "storage_recovery_dir", "openapi_file", "clear_openapi_file",
+        "initialize_surfaces", "flow_category", "exclude_tests", "no_preserve_semantic",
+    )
+    names = ["--" + name.replace("_", "-") for name in conflicting
+             if getattr(args, name, None) is not None and getattr(args, name) is not False]
+    if getattr(args, "helper_preparation", None) == "auto":
+        names.append("--helper-preparation auto")
+    if names:
+        raise SyncRequestError("Read-only drift options conflict with " + ", ".join(names), exit_code=2)
+    return SyncCheckRequest(
+        source_root=getattr(args, "src_dir", "."), wiki_root=getattr(args, "wiki_dir", DEFAULT_WIKI_DIR),
+        diff=diff, source_only=preview, output_format=getattr(args, "format", None) or "markdown",
+        source_selection=getattr(args, "source_selection", None),
+        include_tests=tuple(getattr(args, "include_tests", None) or ()),
+        helper_cache_dir=getattr(args, "helper_cache_dir", None),
+    )
+
+
 __all__ = [
     "SYNC_PAGE_COUNTERS",
     "SyncError",
@@ -106,4 +160,7 @@ __all__ = [
     "SyncRequest",
     "SyncRequestError",
     "SyncStatus",
+    "SyncCheckRequest",
+    "sync_check_request_from_args",
+    "uses_sync_check_options",
 ]
