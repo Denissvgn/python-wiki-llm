@@ -1230,10 +1230,11 @@ def test_clean_git_sync_dry_run_matches_apply_artifact_bytes(
 
     sync_cmd.run(_sync_args(project, wiki_dir, **cache_args))
 
-    assert len(captured) == 2
-    assert captured[1][0] is False
-    assert captured[1][1] is WorkingTreeState.CLEAN
-    assert captured[1][2] == captured[0][2]
+    preview, preflight, applied = captured
+    assert preflight == preview
+    assert applied[0] is False
+    assert applied[1] is WorkingTreeState.CLEAN
+    assert applied[2] == preview[2]
     assert load_knowledge_state(wiki_dir).status is KnowledgeLoadState.VALID
 
 

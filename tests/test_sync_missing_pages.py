@@ -169,7 +169,8 @@ def test_repairs_are_output_work_and_only_the_missing_page_is_rendered(tmp_path,
         return real_module(ctx, diff, result, filepath, data, page, *args)
 
     def finalize(inputs, **kwargs):
-        receipts.append(inputs.regenerated_evidence_page_paths)
+        receipts.append((kwargs["dry_run"], inputs.regenerated_evidence_page_paths))
+        assert (wiki / relative).is_file() is not kwargs["dry_run"]
         return real_finalize(inputs, **kwargs)
 
     def apply(options, prepared):
@@ -190,8 +191,9 @@ def test_repairs_are_output_work_and_only_the_missing_page_is_rendered(tmp_path,
     monkeypatch.setattr(sync_cmd, "_try_sync_knowledge_reuse", forbid_reuse)
     capsys.readouterr()
     _sync(wiki)
-    assert rendered == [relative]
-    assert receipts == [frozenset({relative})]
+    assert rendered == [relative, relative]
+    expected = frozenset({relative})
+    assert receipts == [(True, expected), (False, expected)]
     assert "Sync complete: 1 created" in capsys.readouterr().out
     for path, value in before.items():
         if path.startswith(("entities/", "modules/")):
