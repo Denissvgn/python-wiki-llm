@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import replace
+import errno
 import json
 import os
 import stat
@@ -374,7 +376,7 @@ def test_blocked_proposed_only_recovery_shard_refuses_before_mutation_and_retrie
     "preimage-completion", "publication-journal", "linked-journal", "oversize-completion", "lock",
     "unknown-completion", "unknown-journal", "redirected-shard",
 ])
-def test_preflight_validates_each_recovery_destination_read_only(tmp_path, where):
+def test_preflight_validates_each_recovery_destination_read_only(tmp_path, monkeypatch, where):
     from llm_wiki_engine.maintenance_protocol import (
         MaintenanceProtocolError, WikiWriteBasis, _recovery_directory, captured_wiki_files,
     )
@@ -426,13 +428,21 @@ def test_preflight_validates_each_recovery_destination_read_only(tmp_path, where
             try:
                 target.symlink_to(redirect, target_is_directory=True)
             except OSError as exc:
-                pytest.skip(f"Cannot create directory link on this platform: {exc}")
+                if (exc.errno not in {errno.EACCES, errno.EPERM, errno.ENOSYS, errno.ENOTSUP}
+                        and getattr(exc, "winerror", None) != 1314):
+                    raise
+                # A non-privileged Windows account may not create symlinks.
+                # Exercise the separate reparse-point guard on a real directory.
+                target.mkdir()
+                _file_flag(monkeypatch, target, attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
         else:
             target.mkdir()
         old = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
         with pytest.raises(MaintenanceProtocolError, match="recovery.*retry") as stopped:
             maintenance_recovery.planned_recovery_bytes(wiki, marker, basis, {})
         assert str(target) in str(stopped.value)
+        if where == "redirected-shard":
+            assert "reparse" in str(stopped.value) and not any(redirect.iterdir())
         if where == "oversize-completion":
             assert "8388609" in str(stopped.value) and "8388608" in str(stopped.value)
         assert old == {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
@@ -488,7 +498,7 @@ def test_staged_copy_cannot_hide_a_linked_live_write_target(tmp_path, monkeypatc
         assert _wiki_bytes(wiki) == original and target.samefile(alias)
 
 
-def _file_flag(monkeypatch, protected, flag):
+def _file_flag(monkeypatch, protected, flag=None, *, attributes=0):
     """Expose native stat flags at one real destination, including on non-BSD hosts."""
     original = maintenance_recovery.fresh_no_follow_stat
 
@@ -498,7 +508,8 @@ def _file_flag(monkeypatch, protected, flag):
             return result
         return SimpleNamespace(
             st_mode=result.st_mode, st_nlink=result.st_nlink, st_uid=result.st_uid,
-            st_flags=getattr(stat, flag), st_file_attributes=0,
+            st_flags=getattr(stat, flag) if flag else getattr(result, "st_flags", 0),
+            st_file_attributes=getattr(result, "st_file_attributes", 0) | attributes,
         )
 
     monkeypatch.setattr(maintenance_recovery, "fresh_no_follow_stat", flagged)
@@ -537,17 +548,52 @@ def test_locked_destination_directory_rejects_replacement_and_creation(tmp_path,
     assert list(parent.iterdir()) == [existing]
 
 
-@pytest.mark.skipif(os.name != "posix", reason="POSIX atomic replacement uses parent directory access")
-def test_read_only_file_mode_does_not_prevent_posix_atomic_replacement(tmp_path):
+def test_read_only_receipt_replacement_obeys_native_file_policy(tmp_path):
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
     receipt = tmp_path / "receipt"
     receipt.write_bytes(b"previous")
+    targets = maintenance_recovery._Destinations()
     receipt.chmod(0o444)
-    assert maintenance_recovery._Destinations().read(receipt, 8, replace=True) == b"previous"
+    if os.name == "nt":
+        try:
+            assert targets.read(receipt, 8) == b"previous"
+            with pytest.raises(MaintenanceProtocolError, match="read-only"):
+                targets.read(receipt, 8, replace=True)
+        finally:
+            receipt.chmod(0o600)
+    # On POSIX, the directory permits replacement even while mode is 0444.
+    assert targets.read(receipt, 8, replace=True) == b"previous"
     recovery.atomic_write_guarded_bytes(receipt, b"new", expected_existing=b"previous")
     assert receipt.read_bytes() == b"new"
 
 
-@pytest.mark.skipif(not hasattr(os, "chflags"), reason="requires native BSD file flags")
+@contextmanager
+def _locked_target(monkeypatch, path):
+    """Use native locks when supported, otherwise inject only the file's metadata."""
+    if os.name == "nt":
+        mode = stat.S_IMODE(path.stat().st_mode)
+        try:
+            path.chmod(stat.S_IREAD)
+            assert getattr(path.stat(), "st_file_attributes") & stat.FILE_ATTRIBUTE_READONLY
+            yield "read-only"
+        finally:
+            path.chmod(mode)
+    elif hasattr(os, "chflags"):
+        chflags = getattr(os, "chflags")
+        flags = getattr(path.stat(), "st_flags")
+        try:
+            chflags(path, flags | stat.UF_IMMUTABLE)
+            assert getattr(path.stat(), "st_flags") & stat.UF_IMMUTABLE
+            yield "flag"
+        finally:
+            chflags(path, flags)
+    else:
+        with monkeypatch.context() as patch:
+            _file_flag(patch, path, "UF_IMMUTABLE")
+            yield "flag"
+
+
 def test_locked_committed_receipt_blocks_preview_and_force_then_permits_retry(tmp_path, monkeypatch, capsys):
     from llm_wiki_engine.maintenance_protocol import _recovery_parent
 
@@ -574,27 +620,18 @@ def test_locked_committed_receipt_blocks_preview_and_force_then_permits_retry(tm
             (wiki / name).write_bytes(raw)
     _committed_inputs(wiki)
     baseline = snapshot_wiki(store)
-    chflags = getattr(os, "chflags")
-    flags = getattr(receipt.stat(), "st_flags")
-    try:
-        chflags(receipt, flags | stat.UF_IMMUTABLE)
+    with _locked_target(monkeypatch, receipt) as reason:
         for preview in (True, False):
             with pytest.raises(SyncAborted) as error:
                 _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
             assert error.value.code == 2
             diagnostic = capsys.readouterr().err
-            assert str(receipt) in diagnostic and "flag" in diagnostic and "retry" in diagnostic
+            assert str(receipt) in diagnostic and reason in diagnostic and "retry" in diagnostic
             assert snapshot_wiki(wiki) == original and snapshot_wiki(store) == baseline
-    finally:
-        chflags(receipt, flags)
     # The catalog itself is immutable content and can safely stay locked.
-    flags = getattr(catalog.stat(), "st_flags")
-    try:
-        chflags(catalog, flags | stat.UF_IMMUTABLE)
+    with _locked_target(monkeypatch, catalog):
         _sync(wiki, src_dir=str(source), force=True)
         assert snapshot_wiki(wiki) == proposed
-    finally:
-        chflags(catalog, flags)
 
 
 def test_locked_older_catalog_remains_intact_during_retention(tmp_path, monkeypatch):
@@ -630,17 +667,27 @@ def test_recovery_lock_requires_an_openable_file_even_when_replacement_is_unnece
         maintenance_recovery._Destinations().check(lock, lock=True)
 
 
-@pytest.mark.skipif(os.name != "posix", reason="POSIX sticky directories restrict removal by other users")
-def test_sticky_directory_denies_replacement_for_unrelated_owner(tmp_path, monkeypatch):
+def test_destination_access_distinguishes_creation_from_modifying_existing_files(tmp_path, monkeypatch):
     from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
 
-    directory = tmp_path / "sticky"
+    directory = tmp_path / "recovery"
     directory.mkdir()
-    directory.chmod(0o1777)
-    target = directory / "other-owner"
+    target = directory / "maintenance-recovery.lock"
     target.touch()
-    monkeypatch.setattr(os, "geteuid", lambda: target.stat().st_uid + 1)
     targets = maintenance_recovery._Destinations()
-    assert not targets.check(directory / "new")
-    with pytest.raises(MaintenanceProtocolError, match="sticky bit.*retry"):
-        targets.check(target, replace=True)
+    if os.name == "nt":
+        try:
+            target.chmod(stat.S_IREAD)
+            assert not targets.check(directory / "new")
+            assert targets.check(target)
+            with pytest.raises(MaintenanceProtocolError, match="read and write access.*retry"):
+                targets.check(target, lock=True)
+        finally:
+            target.chmod(stat.S_IWRITE)
+        assert targets.check(target, lock=True)
+    else:
+        directory.chmod(0o1777)
+        monkeypatch.setattr(os, "geteuid", lambda: target.stat().st_uid + 1)
+        assert not targets.check(directory / "new")
+        with pytest.raises(MaintenanceProtocolError, match="sticky bit.*retry"):
+            targets.check(target, replace=True)
