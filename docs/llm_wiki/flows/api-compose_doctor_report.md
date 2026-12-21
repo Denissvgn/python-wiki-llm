@@ -45,14 +45,14 @@ sequenceDiagram
     participant p18 as _mapping_value
     participant p19 as StorageReadSession.phase
     participant p20 as _fail
-    participant p21 as StorageReadSession.read_ranges
-    participant p22 as ManifestStoreReader.materialize
-    participant p23 as StorageReadSession.read_range
-    participant p24 as canonical_bytes
-    participant p25 as _copy_sources
-    participant p26 as _legacy_operational_state
-    participant p27 as _validate_exact_keys
-    participant p28 as _copy_mapping
+    participant p21 as _fail_limit
+    participant p22 as StorageReadSession.read_ranges
+    participant p23 as ManifestStoreReader.materialize
+    participant p24 as StorageReadSession.read_range
+    participant p25 as canonical_bytes
+    participant p26 as _copy_sources
+    participant p27 as _legacy_operational_state
+    participant p28 as _validate_exact_keys
     participant p29 as isinstance (src/llm_wiki_cli/services….py:compose_doctor_report)
     participant p30 as unhealthy.append
     p0->>p1: _availability_section
@@ -75,21 +75,21 @@ sequenceDiagram
     p14->>p18: _mapping_value
     p16->>p19: StorageReadSession.phase
     p15->>p20: _fail
-    p16->>p21: StorageReadSession.read_ranges
-    p14->>p22: ManifestStoreReader.materialize
-    p16->>p23: StorageReadSession.read_range
-    p15->>p24: canonical_bytes
-    p14->>p25: _copy_sources
-    p14->>p26: _legacy_operational_state
-    p14->>p27: _validate_exact_keys
-    p14->>p28: _copy_mapping
+    p15->>p21: _fail_limit
+    p16->>p22: StorageReadSession.read_ranges
+    p14->>p23: ManifestStoreReader.materialize
+    p16->>p24: StorageReadSession.read_range
+    p15->>p25: canonical_bytes
+    p14->>p26: _copy_sources
+    p14->>p27: _legacy_operational_state
+    p14->>p28: _validate_exact_keys
     p0-->>p29: isinstance (src/llm_wiki_cli/services….py:compose_doctor_report)(lint, LintReport)
     p7-->>p30: unhealthy.append('source-selection-mismatch')
 ```
 
-> Call sequence diagram shows 30 of 318 interactions; 288 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 322 interactions; 292 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 91 (90 omitted); unresolved 1 of 69 (68 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 92 (91 omitted); unresolved 1 of 69 (68 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -103,7 +103,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/knowledge_storage_io.py:_require_relative_name` | 20 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:_require_relative_name` | 20 | [src/llm_wiki_engine/knowledge_storage.py](../modules/knowledge_storage.md) | internal | 1 |
 | `src/llm_wiki_engine/knowledge_storage_io.py:StorageReadSession.read` | 19 | [src/llm_wiki_engine/knowledge_storage_io.py](../modules/knowledge_storage_io.md) | internal | 2 |
-> Omission summary shows 8 of 84 groups; 76 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 85 groups; 77 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -116,9 +116,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 159; effect analysis evaluated: 97, partial: 7, unavailable: 55. Counts include steps omitted from the displayed trace.
+Source steps: 162; effect analysis evaluated: 101, partial: 7, unavailable: 54. Counts include steps omitted from the displayed trace.
 
-Collector observations for 104 source steps with known totals: observed: 606, emitted: 588, omitted: 18. Unavailable totals are excluded.
+Collector observations for 108 source steps with known totals: observed: 633, emitted: 615, omitted: 18. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

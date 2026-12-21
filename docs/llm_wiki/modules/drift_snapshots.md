@@ -23,10 +23,11 @@ the returned inventories and trees are valid only inside the context manager.
 | `.helper_cache` | `_executable_identity`, `validate_handle` |
 | `.helper_runtime` | `PreparedHelperHandle`, `helper_operation`, `helper_policy`, `prepared_helper_operation` |
 | `.source_snapshot` | `SourceSnapshot`, `SourceSnapshotError`, `build_source_snapshot`, `source_snapshot_matches_current_files` |
+| `.team` | `TEAM_CONFIG_PATH` |
 | `__future__` | `annotations` |
-| `collections.abc` | `Iterator`, `Mapping` |
+| `collections.abc` | `Callable`, `Iterator`, `Mapping` |
 | `contextlib` | `contextmanager` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `field` |
 | `hashlib` | `hashlib` |
 | `llm_wiki_cli` | `llm_wiki_cli` |
 | `llm_wiki_engine` | `llm_wiki_engine` |
@@ -62,24 +63,24 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (15) |
-| Outbound | `src` (16) |
+| Inbound | `src` (16) |
+| Outbound | `src` (17) |
 
-> All 31 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [DriftSnapshotError](../entities/DriftSnapshotError.md) | 52 | `ValueError` | Missing, unsafe or unverifiable input. No comparison can be certified. |
-| [DriftSource](../entities/DriftSource.md) | 59 | — | — |
-| [DriftEndpoint](../entities/DriftEndpoint.md) | 66 | — | — |
-| [DriftSnapshots](../entities/DriftSnapshots.md) | 79 | — | — |
-| [_Objects](../entities/Objects.md) | 111 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 295 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 395 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 416 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 430 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [DriftSnapshotError](../entities/DriftSnapshotError.md) | 53 | `ValueError` | Missing, unsafe or unverifiable input. No comparison can be certified. |
+| [DriftSource](../entities/DriftSource.md) | 60 | — | — |
+| [DriftEndpoint](../entities/DriftEndpoint.md) | 67 | — | — |
+| [DriftSnapshots](../entities/DriftSnapshots.md) | 80 | — | — |
+| [_Objects](../entities/Objects.md) | 118 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 321 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 421 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 442 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 456 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 
@@ -90,7 +91,7 @@ flowchart LR
 | `_verify_tree` | `(root: Path, files: dict[str, str]) -> None` | — | Check all regular files, including wiki, manifests and ignored paths. |
 | `_control` | `(path: str, prefix: str, selection_path: str) -> bool` | — | — |
 | `_accepted_tree` | `(root, files, controls, policy, policy_ids) -> tuple[Path, dict[str, str]]` | — | — |
-| `_endpoint` | `(objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str \| None, policy: Mapping[str, bytes], policy_ids: Mapping[str, str], trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...]) -> _Trees` | — | — |
+| `_endpoint` | `(objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str \| None, policy: Mapping[str, bytes], policy_ids: Mapping[str, str], trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...], executable: set[str]) -> _Trees` | — | — |
 | `_runtime_stamp` | `(path: Path) -> tuple` | — | — |
 | `_validate_providers` | `(repository: Path) -> None` | — | — |
 | `_validate_helper` | `(handle: PreparedHelperHandle, repository: Path) -> None` | — | — |

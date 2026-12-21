@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from llm_wiki_engine.host import HostCapabilityError, current_host
+
 _DEFAULT_TIMEOUT_SECONDS = 15.0
 
 # These variables can cause ``git -C <root>`` to inspect a different repository
@@ -85,7 +87,7 @@ def classify_wiki_git_policy(
     given stale commit guidance.
     """
 
-    working_directory = Path.cwd() if cwd is None else Path(cwd)
+    working_directory = current_host().cwd() if cwd is None else Path(cwd)
     try:
         working_directory = working_directory.resolve(strict=True)
     except (OSError, RuntimeError):
@@ -194,7 +196,7 @@ def _indeterminate(
 
 def _git_environment(*, preserve_index: bool = False) -> dict[str, str]:
     """Keep exclude policy and, for staged reads, Git's active index only."""
-    environment = dict(os.environ)
+    environment = dict(current_host().environ)
     for key in _GIT_REPOSITORY_REDIRECTION_ENV:
         if key == "GIT_INDEX_FILE" and preserve_index:
             continue
@@ -203,7 +205,7 @@ def _git_environment(*, preserve_index: bool = False) -> dict[str, str]:
     if index and not os.path.isabs(index):
         # Git commands run at the repository root, but the caller's relative
         # index belongs to its original cwd. Preserve symlink/.. semantics.
-        index = os.path.join(os.getcwd(), index)
+        index = os.path.join(current_host().cwd(), index)
         if not os.path.isabs(index):
             raise ValueError("active Git index cannot be resolved from this directory")
         environment["GIT_INDEX_FILE"] = index
@@ -236,7 +238,7 @@ def _run_git(
         *arguments,
     ]
     try:
-        completed = subprocess.run(
+        completed = current_host().run(
             command,
             input="",
             capture_output=True,
@@ -248,7 +250,7 @@ def _run_git(
             check=False,
             shell=False,
         )
-    except FileNotFoundError:
+    except (FileNotFoundError, HostCapabilityError):
         return _GitResult(returncode=None, failure="git-unavailable")
     except subprocess.TimeoutExpired:
         return _GitResult(returncode=None, failure="git-timeout")

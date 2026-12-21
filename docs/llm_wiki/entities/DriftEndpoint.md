@@ -1,6 +1,6 @@
 # DriftEndpoint
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:66`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:67`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)

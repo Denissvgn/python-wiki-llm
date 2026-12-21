@@ -2355,10 +2355,10 @@ class TestSyncSafetyGuards:
                 inventory, {"python": ExtractorStatus("python", "ok", 51)}
             ),
         )
-        calls = {"apply": 0}
+        destinations = []
 
-        def fake_apply(*args, **kwargs):
-            calls["apply"] += 1
+        def fake_apply(_diff, target, *args, **kwargs):
+            destinations.append(target)
             return sync_cmd.SyncResult()
 
         monkeypatch.setattr(sync_cmd, "_apply_diff", fake_apply)
@@ -2387,7 +2387,9 @@ class TestSyncSafetyGuards:
         finally:
             os.chdir(old_cwd)
 
-        assert calls["apply"] == 1
+        preview, live = destinations
+        assert preview != wiki_dir and not preview.exists()
+        assert live == wiki_dir
         assert "Sync complete:" in capsys.readouterr().out
 
     def test_content_equal_pages_are_not_rewritten(
@@ -2832,7 +2834,7 @@ class TestSemanticPreservation:
         real_finalize = sync_cmd.finalize_runtime_knowledge
 
         def capture_regenerated_paths(inputs, **kwargs):
-            receipts.append(inputs.regenerated_evidence_page_paths)
+            receipts.append((kwargs["dry_run"], inputs.regenerated_evidence_page_paths))
             return real_finalize(inputs, **kwargs)
 
         monkeypatch.setattr(
@@ -2873,9 +2875,8 @@ class TestSemanticPreservation:
         assert "**Location:** `models.py:2`" in entity_content
         assert "Human-written semantic description." in entity_content
         assert "Human-curated display name." in entity_content
-        assert receipts == [
-            frozenset({"entities/User.md", "modules/models.md"})
-        ]
+        expected = frozenset({"entities/User.md", "modules/models.md"})
+        assert receipts == [(True, expected), (False, expected)]
 
     def test_line_number_shift_preserves_module_semantics(
         self, bootstrapped_project, capsys
@@ -3050,7 +3051,7 @@ class TestNewFile:
             real_finalize = sync_cmd.finalize_runtime_knowledge
 
             def capture_regenerated_paths(inputs, **kwargs):
-                receipts.append(inputs.regenerated_evidence_page_paths)
+                receipts.append((kwargs["dry_run"], inputs.regenerated_evidence_page_paths))
                 return real_finalize(inputs, **kwargs)
 
             monkeypatch.setattr(
@@ -3101,7 +3102,8 @@ class TestNewFile:
             assert "entities/types_gantt_GanttResponse.md" in index
             assert "modules/schemas_gantt.md" in index
             assert "modules/types_gantt.md" in index
-            assert len(receipts) == 1
+            (preview, proposed), (live, written) = receipts
+            assert preview and not live and proposed == written
             assert {
                 "entities/schemas_gantt_GanttResponse.md",
                 "entities/types_gantt_GanttResponse.md",
@@ -3111,13 +3113,13 @@ class TestNewFile:
                 "modules/types_gantt.md",
                 "modules/schemas_task.md",
                 "modules/types_task.md",
-            } <= receipts[0]
+            } <= written
             assert {
                 "entities/GanttResponse.md",
                 "entities/SuggestedSubtask.md",
                 "modules/gantt.md",
                 "modules/task.md",
-            }.isdisjoint(receipts[0])
+            }.isdisjoint(written)
 
             report = lint_cmd.build_report(wiki_dir, ".", strict=True)
             assert report.passed, report.by_category()
@@ -4901,8 +4903,12 @@ class TestSyncFlowRegeneration:
 
         sync_cmd.run(_make_sync_args(src_dir=str(proj), wiki_dir=str(wiki)))
 
-        assert len(captured) == 1
-        runtime = captured[0]
+        preview, runtime = captured
+        assert preview.call_edges is runtime.call_edges
+        assert preview.dependency_observations is runtime.dependency_observations
+        assert preview.entrypoint_observations is runtime.entrypoint_observations
+        assert preview.flows is runtime.flows
+        assert preview.data_flows is runtime.data_flows
         assert runtime.call_edges["schema_version"] == "llm-wiki-call-observations/v1"
         assert runtime.call_edges["observations"]
         assert any(
@@ -5639,7 +5645,8 @@ def test_module_retirement_requires_a_full_source_scan(tmp_path, monkeypatch, ca
     assert "RETIRE generated module: modules/former.md" in capsys.readouterr().out
 
 
-def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("layout", ["v1", None])
+def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monkeypatch, capsys, layout):
     from llm_wiki_cli import api
     from llm_wiki_cli.services import module_retirement
     from llm_wiki_cli.services.sync_runtime import SyncAborted
@@ -5651,7 +5658,7 @@ def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monk
     old = src / "former.py"
     old.write_text("def former():\n    return 1\n")
     (src / "current.py").write_text("def current():\n    return 2\n")
-    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True)
+    api.bootstrap_wiki("src", "wiki", skip_workflows=True, skip_flows=True, knowledge_format=layout)
     old.unlink()
     page = wiki / "modules/former.md"
     original = page.read_bytes()
@@ -5666,10 +5673,19 @@ def test_module_retirement_rechecks_page_and_source_before_unlink(tmp_path, monk
 
         with monkeypatch.context() as edit:
             edit.setattr(module_retirement, "retire", edit_then_retire)
-            expected = (pytest.raises(KnowledgeStorageError, match="prior page changed during preview")
-                        if change == "page" else pytest.raises(SyncAborted))
-            with expected:
-                sync_cmd.run(_make_sync_args(src_dir="src", wiki_dir="wiki", force=True))
+            request = _make_sync_args(src_dir="src", wiki_dir="wiki", force=True)
+            if change == "page" and layout == "v1":
+                with pytest.raises(KnowledgeStorageError, match="prior page changed during preview"):
+                    sync_cmd.run(request)
+            else:
+                with pytest.raises(SyncAborted) as stopped:
+                    sync_cmd.run(request)
+                assert stopped.value.code == 2
+                if change == "page":
+                    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
+                    assert isinstance(stopped.value.__cause__, MaintenanceProtocolError)
+                    assert stopped.value.__cause__.reason == "wiki-changed"
         assert page.exists()
         if change == "page":
             assert page.read_bytes().endswith(b"Editor was here.\n")

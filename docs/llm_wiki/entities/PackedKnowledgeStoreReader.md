@@ -1,6 +1,6 @@
 # PackedKnowledgeStoreReader
 
-**Location:** `src/llm_wiki_engine/knowledge_packs.py:706`
+**Location:** `src/llm_wiki_engine/knowledge_packs.py:713`
 **Kind:** Class
 **Bases:** `KnowledgeStoreReader`
 **Module:** [knowledge_packs](../modules/knowledge_packs.md)

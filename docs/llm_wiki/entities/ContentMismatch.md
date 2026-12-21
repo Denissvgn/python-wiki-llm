@@ -38,17 +38,20 @@ flowchart LR
     n3["_partial_repair (src/llm_wiki_cli/services/drift_content.py)"]
     n4["_row_mismatches (src/llm_wiki_cli/services/drift_content.py)"]
     n5["verify_generated_content.#60;locals#62;.obligation (src/llm_wiki_cli/services/drift_content.py)"]
+    n6["_structural (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
+    n6 --> n0
     click n0 "../modules/drift_content.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_content.md"
     click n3 "../modules/drift_content.md"
     click n4 "../modules/drift_content.md"
     click n5 "../modules/drift_content.md"
+    click n6 "../modules/drift_ownership.md"
 ```
 
 ### Summary
@@ -67,3 +70,4 @@ flowchart LR
 | `_partial_repair` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_row_mismatches` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `verify_generated_content.<locals>.obligation` | type_reference | [drift_content](../modules/drift_content.md) | — |
+| `_structural` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |

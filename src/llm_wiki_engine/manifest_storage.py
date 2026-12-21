@@ -23,7 +23,7 @@ from llm_wiki_engine.canonical_json import canonical_chunks
 from llm_wiki_engine.immutable import freeze
 from .knowledge_storage import (
     MAX_EXPANDED_BYTES, KnowledgeStorageError, canonical_bytes, decode_bytes,
-    digest, logical_digest, _hash,
+    digest, logical_digest, _hash, _fail_limit,
 )
 from .sync_manifest import ManifestArtifactHashes
 
@@ -138,22 +138,27 @@ def build_manifest_store(payload: Mapping[str, Any]) -> ManifestStore:
     def put(node: dict[str, Any], size: int) -> dict[str, Any]:
         nonlocal encoded_size
         raw = canonical_bytes({"schema_version": CATALOG_SCHEMA, **node})
-        if len(raw) > OBJECT_LIMIT or size > MAX_EXPANDED_BYTES:
-            raise KnowledgeStorageError("manifest.catalog", "catalog exceeds its limit", code="storage-limit")
+        if len(raw) > OBJECT_LIMIT:
+            _fail_limit("manifest.catalog", "catalog exceeds its byte limit", len(raw), OBJECT_LIMIT)
+        if size > MAX_EXPANDED_BYTES:
+            _fail_limit("manifest.catalog", "catalog exceeds its expanded byte limit", size, MAX_EXPANDED_BYTES)
         commitment = digest(raw)
         name = object_path(commitment)
         if name not in objects:
             encoded_size += len(raw)
-            if encoded_size > MAX_EXPANDED_BYTES or len(objects) >= 100_000:
-                raise KnowledgeStorageError("manifest.catalog", "aggregate catalog limit exceeded", code="storage-limit")
+            if encoded_size > MAX_EXPANDED_BYTES:
+                _fail_limit("manifest.catalog", "aggregate catalog byte limit exceeded", encoded_size, MAX_EXPANDED_BYTES)
+            if len(objects) >= 100_000:
+                _fail_limit("manifest.catalog", "aggregate catalog object limit exceeded", len(objects) + 1, 100_000)
             objects[name] = raw
         return {"hash": commitment, "bytes": len(raw), "expanded_bytes": size}
 
     def catalog(value: object) -> dict[str, Any]:
         leaves = [put({"kind": "data", "data": base64.b64encode(part).decode("ascii")}, len(part))
                   for part in content_segments(canonical_chunks(value, chunk_bytes=SEGMENT_LIMIT))]
-        if sum(d["expanded_bytes"] for d in leaves) > MAX_EXPANDED_BYTES:
-            raise KnowledgeStorageError("manifest.catalog", "expanded field exceeds limit", code="storage-limit")
+        expanded = sum(d["expanded_bytes"] for d in leaves)
+        if expanded > MAX_EXPANDED_BYTES:
+            _fail_limit("manifest.catalog", "expanded field exceeds limit (bytes)", expanded, MAX_EXPANDED_BYTES)
         while len(leaves) > 1:
             following = []
             for i in range(0, len(leaves), 128):
@@ -179,14 +184,14 @@ def build_manifest_store(payload: Mapping[str, Any]) -> ManifestStore:
         catalogs[name] = catalog(value)
         expanded_size += catalogs[name]["expanded_bytes"]
         if expanded_size > MAX_EXPANDED_BYTES:
-            raise KnowledgeStorageError("manifest", "expanded catalogs exceed aggregate limit", code="storage-limit")
+            _fail_limit("manifest", "expanded catalogs exceed aggregate limit (bytes)", expanded_size, MAX_EXPANDED_BYTES)
     root = {"version": MAINTENANCE_VERSION if logical_version == 7 else VERSION, "logical_version": logical_version, "logical_hash": logical_digest(payload),
             "header": header, "catalogs": catalogs}
     if "artifact_hashes" in payload:
         root["artifact_hashes"] = payload["artifact_hashes"]
     raw = canonical_bytes(root)
     if len(raw) > ROOT_LIMIT:
-        raise KnowledgeStorageError("manifest", "commit root exceeds its limit", code="storage-limit")
+        _fail_limit("manifest", "commit root exceeds its limit (bytes)", len(raw), ROOT_LIMIT)
     return ManifestStore(raw, freeze(objects))
 
 
@@ -229,9 +234,11 @@ class ManifestStoreReader:
         if root["logical_version"] == 7:
             from .maintenance_state import LIMITS
             if catalogs["maintenance_state"]["expanded_bytes"] > LIMITS["state_bytes"]:
-                raise KnowledgeStorageError("manifest.maintenance_state", "declared state expansion exceeds 64 MiB", code="storage-limit")
-        if sum(d["expanded_bytes"] for d in catalogs.values()) > MAX_EXPANDED_BYTES:
-            raise KnowledgeStorageError("manifest", "expanded catalogs exceed aggregate limit", code="storage-limit")
+                _fail_limit("manifest.maintenance_state", "declared state expansion exceeds 64 MiB (bytes)",
+                            catalogs["maintenance_state"]["expanded_bytes"], LIMITS["state_bytes"])
+        expanded = sum(d["expanded_bytes"] for d in catalogs.values())
+        if expanded > MAX_EXPANDED_BYTES:
+            _fail_limit("manifest", "expanded catalogs exceed aggregate limit (bytes)", expanded, MAX_EXPANDED_BYTES)
         self.root, self.read = root, read
         self.before_decode = before_decode
         self.charge_expansion = charge_expansion
@@ -240,8 +247,10 @@ class ManifestStoreReader:
 
     def _chunks(self, desc: dict[str, Any], depth: int = 0):
         self.nodes += 1
-        if depth > 8 or self.nodes > 100_000:
-            raise KnowledgeStorageError("manifest.catalog", "tree exceeds limits", code="storage-limit")
+        if depth > 8:
+            _fail_limit("manifest.catalog", "tree exceeds limits (depth)", depth, 8)
+        if self.nodes > 100_000:
+            _fail_limit("manifest.catalog", "tree exceeds limits (nodes)", self.nodes, 100_000)
         path = object_path(desc["hash"])
         raw = self.objects.get(path)
         if raw is None:

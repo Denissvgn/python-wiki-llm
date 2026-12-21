@@ -171,9 +171,14 @@ def snapshot_wiki(wiki_dir: str | Path, *, include_transient: bool = False) -> d
 
 @observed_phase("maintenance_snapshot")
 def _capture_spooled_wiki(root: Path, spool: ByteSpool) -> None:
+    from .maintenance_recovery import _MAX_FILES
+
     for path, relative in _wiki_files(root):
-        if len(spool) >= 100_000:
-            raise MaintenanceProtocolError("wiki-limit", "Maintenance recovery file limit exceeded")
+        if len(spool) >= _MAX_FILES:
+            raise MaintenanceProtocolError(
+                "wiki-limit", f"Maintenance recovery file limit exceeded: at least {len(spool) + 1} "
+                f"files, limit {_MAX_FILES}. Review eligible storage cleanup separately before retrying."
+            )
         spool[relative] = read_guarded(path, MAX_EXPANDED_BYTES).content
 
 
@@ -334,13 +339,13 @@ class WikiWriteBasis:
             if planned_hash not in images:
                 images.append(planned_hash)
             # Record the eligible postimage before the atomic replacement.
+            from .maintenance_recovery import publication_journal
+
             journal_path = self.recovery_directory / "publication-journal.json"
             old_journal = read_guarded(journal_path, MAX_EXPANDED_BYTES).content if journal_path.exists() else None
-            atomic_write_guarded_bytes(journal_path, canonical_bytes({
-                "schema_version": "llm-wiki-maintenance-publication/v1",
-                "preimage_metadata_hash": digest(read_guarded(self.recovery_directory / "maintenance-recovery.json", MAX_EXPANDED_BYTES).content),
-                "eligible_images": self.eligible_images,
-            }), expected_existing=old_journal)
+            preimage = read_guarded(self.recovery_directory / "maintenance-recovery.json", MAX_EXPANDED_BYTES)
+            journal = publication_journal(digest(preimage.content), self.eligible_images)
+            atomic_write_guarded_bytes(journal_path, journal, expected_existing=old_journal)
 
 
     def after_write(self, path: Path, content: bytes | None) -> None:

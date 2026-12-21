@@ -76,6 +76,12 @@ def _fail(field: str, message: str, code: str = "storage-invalid") -> NoReturn:
     raise KnowledgeStorageError(field, message, code=code)
 
 
+def _fail_limit(field: str, message: str, actual: int, limit: int, *, budget: bool = False) -> NoReturn:
+    _fail(field, f"{message} (required {actual}, limit {limit}). Keep the accepted snapshot and "
+          "review storage or source scope before retrying.",
+          "storage-budget-exhausted" if budget else "storage-limit")
+
+
 def _selected_collections(collections: Iterable[str] | None) -> set[str]:
     """Validate a projection before any selected record is materialized."""
     if isinstance(collections, (str, bytes)):
@@ -94,7 +100,8 @@ def _fields(value: Any, names: set[str], field: str) -> dict[str, Any]:
 
 def _integer(value: Any, field: str, maximum: int, minimum: int = 0) -> int:
     if type(value) is not int or not minimum <= value <= maximum:
-        _fail(field, f"must be an integer between {minimum} and {maximum}")
+        details = f" (received {value}). Restore valid storage or review scope before retrying." if type(value) is int else ""
+        _fail(field, f"must be an integer between {minimum} and {maximum}{details}")
     return value
 
 
@@ -120,8 +127,10 @@ def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def decode_bytes(raw: bytes, *, limit: int, field: str) -> dict[str, Any]:
-    if not isinstance(raw, bytes) or len(raw) > limit:
+    if not isinstance(raw, bytes):
         _fail(field, "exceeds encoded byte limit", "storage-limit")
+    if len(raw) > limit:
+        _fail_limit(field, "exceeds encoded byte limit", len(raw), limit)
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique,
                            parse_constant=lambda _: _fail(field, "nonfinite number"))
@@ -246,7 +255,7 @@ class _TreeBuilder:
     def emit(self, payload: dict[str, Any], count: int) -> dict[str, Any]:
         raw = canonical_bytes(payload)
         if len(raw) > MAX_OBJECT_BYTES:
-            _fail(payload["collection"], "object exceeds 8 MiB", "storage-limit")
+            _fail_limit(payload["collection"], "object exceeds 8 MiB (bytes)", len(raw), MAX_OBJECT_BYTES)
         key = digest(raw)
         path = object_path(key)
         if path in self.objects and self.objects[path] != raw:
@@ -275,7 +284,8 @@ class _TreeBuilder:
         if len(records) <= 1 and prefix:
             return self.emit(payload, len(records))
         if len(prefix) >= 128:
-            _fail(collection, "indivisible colliding records exceed the object limit", "storage-limit")
+            _fail_limit(collection, "indivisible colliding records exceed the object target in bytes",
+                        len(canonical_bytes(payload)), target)
         buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for record in records:
             buckets[_route(record["owner"], record["id"])[len(prefix)]].append(record)
@@ -406,7 +416,7 @@ def build_knowledge_store(payload: Mapping[str, Any], *, target_bytes: int = TAR
             "collections": collections, "logical_hash": logical_digest(payload)}
     root_bytes = canonical_bytes(root)
     if len(root_bytes) > MAX_ROOT_BYTES:
-        _fail("root", "metadata exceeds the 256 KiB root ceiling", "storage-limit")
+        _fail_limit("root", "metadata exceeds the 256 KiB root ceiling (bytes)", len(root_bytes), MAX_ROOT_BYTES)
     parse_store_root(root_bytes)
     stats = {"root_bytes": len(root_bytes), "object_bytes": sum(map(len, builder.objects.values())),
              "object_count": len(builder.objects), "records": {k: len(v) for k, v in records.items()},
@@ -537,9 +547,9 @@ class KnowledgeStoreReader:
 
     def _check_budget(self) -> None:
         if self.bytes_read > self.max_bytes:
-            _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
+            _fail_limit("decoded_bytes", "storage inspection budget exhausted", self.bytes_read, self.max_bytes, budget=True)
         if len(self.objects) > self.max_objects:
-            _fail("objects", "storage inspection budget exhausted", "storage-budget-exhausted")
+            _fail_limit("objects", "storage inspection budget exhausted", len(self.objects), self.max_objects, budget=True)
 
     def next_selection(self, *, max_bytes: int, max_records: int, max_expanded_bytes: int,
                        max_slice_expanded_bytes: int) -> None:
@@ -596,14 +606,17 @@ class KnowledgeStoreReader:
         raw = self.objects.get(path)
         if raw is None:
             if self.bytes_read + desc["bytes"] > self.max_bytes:
-                _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
+                _fail_limit("decoded_bytes", "storage inspection budget exhausted",
+                            self.bytes_read + desc["bytes"], self.max_bytes, budget=True)
             if len(self.objects) >= self.max_objects:
-                _fail("objects", "storage inspection budget exhausted", "storage-budget-exhausted")
+                _fail_limit("objects", "storage inspection budget exhausted", len(self.objects) + 1,
+                            self.max_objects, budget=True)
             raw = self.read_object(path, desc["bytes"])
             # A packed member lookup can spend part of the remaining decode
             # allowance on routing indexes while locating the object.
             if self.bytes_read + len(raw) > self.max_bytes:
-                _fail("decoded_bytes", "storage inspection budget exhausted", "storage-budget-exhausted")
+                _fail_limit("decoded_bytes", "storage inspection budget exhausted",
+                            self.bytes_read + len(raw), self.max_bytes, budget=True)
             self.bytes_read += len(raw)
             if len(raw) != desc["bytes"] or digest(raw) != desc["hash"]:
                 _fail(path, "object bytes do not match their commitment")
@@ -704,7 +717,8 @@ class KnowledgeStoreReader:
 
     def _charge_expanded(self, amount: int) -> None:
         if self.expanded_bytes + amount > self.max_expanded_bytes:
-            _fail("value", "expanded data budget exhausted", "storage-budget-exhausted")
+            _fail_limit("value", "expanded data budget exhausted (bytes)",
+                        self.expanded_bytes + amount, self.max_expanded_bytes, budget=True)
         if self.expanded_bytes + amount > self._slice_end:
             _fail("slice_expanded_bytes", "slice expansion budget exhausted", "storage-budget-exhausted")
         self.expanded_bytes += amount

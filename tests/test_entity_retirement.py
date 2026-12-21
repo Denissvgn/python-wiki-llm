@@ -789,9 +789,11 @@ def test_concurrent_authored_edit_during_retirement_is_preserved(tmp_path, monke
         assert (wiki / relative).read_bytes() == before[relative][0]
 
 
+@pytest.mark.parametrize("interrupt_at", ["preview", "live"])
 def test_interrupted_retirement_retains_durable_preimage_and_blocks_blind_retry(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, interrupt_at
 ):
+    from llm_wiki_cli.services import sync_runtime
     from llm_wiki_engine import sync_transition_execution
 
     project, wiki = _bootstrap_project(
@@ -806,15 +808,33 @@ def test_interrupted_retirement_retains_durable_preimage_and_blocks_blind_retry(
         "def surviving_function():\n    return None\n", encoding="utf-8"
     )
 
-    def interrupted(*_args, **_kwargs):
-        raise OSError("Injected interruption after retired page staging")
+    refresh = sync_runtime._apply_refreshed_file_pages
+    stages = []
+
+    def interrupted(ctx, *args, **kwargs):
+        execution = ctx.transition_execution
+        assert execution.applied
+        stage = "preview" if execution.preview else "live"
+        stages.append(stage)
+        if execution.preview:
+            assert _snapshot(wiki) == before
+        if stage == interrupt_at:
+            raise OSError("Injected interruption after retired page staging")
+        return refresh(ctx, *args, **kwargs)
 
     with monkeypatch.context() as interruption:
-        interruption.setattr(sync_cmd, "_apply_refreshed_file_pages", interrupted)
+        interruption.setattr(sync_runtime, "_apply_refreshed_file_pages", interrupted)
         with pytest.raises(OSError, match="Injected interruption"):
             _sync(wiki)
 
     directories = list(wiki.glob(f"{sync_transition_execution.RECOVERY_PREFIX}*"))
+    if interrupt_at == "preview":
+        assert stages == ["preview"]
+        assert not directories
+        assert _snapshot(wiki) == before
+        return
+
+    assert stages == ["preview", "live"]
     assert len(directories) == 1
     recovery = json.loads(
         (directories[0] / "recovery.json").read_text(encoding="utf-8")

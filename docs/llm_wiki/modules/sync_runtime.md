@@ -130,7 +130,7 @@ still stop the operation.
 | `.sync_guards` | `SyncGuard`, `SyncGuardPlan`, `size_guards` |
 | `.sync_service` | `SYNC_PAGE_COUNTERS`, `SyncError`, `SyncOutcome`, `SyncRequest`, `SyncRequestError`, `SyncStatus` |
 | `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `RetainedPageRepair` |
-| `.wiki_git_delivery` | `ownership_write_refusal` |
+| `.wiki_git_delivery` | `GitDelivery`, `check_proposed_delivery`, `ownership_write_refusal` |
 | `.wiki_lifecycle` | `WikiLifecycleState`, `bootstrap_guidance`, `classify_wiki_lifecycle`, `migration_guidance` |
 | `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `rendered_workflow_targets`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
@@ -150,11 +150,11 @@ still stop the operation.
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `GOVERNANCE_LOCK_FILENAME`, `GovernanceError`, `load_governance`, `ConceptGovernanceReference`, `natural_key_for`, `reconcile_concepts` |
 | `llm_wiki_engine.knowledge_links` | `iter_resolved_page_links` |
 | `llm_wiki_engine.knowledge_model` | `PAGE_KIND_TO_CONCEPT_KIND` |
-| `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` |
+| `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `_absolute_path`, `StorageReadSession`, `_absolute_path` |
-| `llm_wiki_engine.knowledge_storage_lifecycle` | `_outside_tree`, `finalize_knowledge_storage` |
+| `llm_wiki_engine.knowledge_storage_lifecycle` | `_committed_inputs`, `_outside_tree`, `finalize_knowledge_storage` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
-| `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `check_planned_recovery`, `WikiWriteBasis`, `captured_wiki_files`, `MaintenanceProtocolError`, `maintenance_write_operation`, `MaintenanceProtocolError` |
+| `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `WikiWriteBasis`, `captured_wiki_files`, `MaintenanceProtocolError`, `maintenance_write_operation`, `MaintenanceProtocolError` |
 | `llm_wiki_engine.markdown_sections` | `format_table_row`, `is_placeholder_description`, `is_table_separator`, `normalize_markdown`, `preserve_index_custom_sections`, `preserve_level_two_section_exact`, `preserve_table_description_cells`, `replace_section_body`, `section_body`, `section_bounds`, `semantic_table_key`, `should_preserve_semantic_value`, `split_table_row`, `table_description_cells`, `trim_blank_lines`, `parse_markdown_document` |
 | `llm_wiki_engine.paths` | `render_shell_command`, `is_test_source_path`, `portable_source_root_label` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
@@ -162,12 +162,12 @@ still stop the operation.
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `SourceRetirementError`, `discover_retired_entities`, `read_entity_retirement_state`, `historical_entity_semantics`, `with_entity_retirement_state` |
 | `llm_wiki_engine.source_selection` | `SourceSelectionError`, `SourceSelectionPolicy`, `path_is_selected`, `resolve_source_selection`, `validate_persisted_source_selection_identity` |
 | `llm_wiki_engine.sync_manifest` | `EVIDENCE_NOT_RECORDED`, `LEGACY_EVIDENCE_UNAVAILABLE`, `MANIFEST_FILENAME`, `MANIFEST_REPAIR_UNAVAILABLE`, `MANIFEST_STATE_UNAVAILABLE`, `MANIFEST_VERSION`, `SourceSelectionPruneResult`, `SyncManifest`, `prune_manifest_for_source_selection`, `retained_concept_page_paths`, `unrecognised_generation_input_records` |
-| `llm_wiki_engine.sync_recovery` | `capture_new_sync_pages`, `SyncRecoveryError`, `SyncRecoveryError` |
+| `llm_wiki_engine.sync_recovery` | `check_sync_capacity`, `check_staging_space`, `preflight_sync_pages`, `capture_new_sync_pages`, `SyncRecoveryError`, `SyncRecoveryError` |
 | `llm_wiki_engine.sync_transition_execution` | `PageTransitionExecution`, `assert_no_pending_page_moves`, `preview_maintenance_preimages` |
 | `llm_wiki_engine.validation` | `portable_path_key`, `resolve_portable_workspace_path` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `WikiSurfaceError`, `canonical_path`, `collect_wiki_pages`, `mcp_uri` |
 | `llm_wiki_engine.wiki_surface_index` | `SURFACE_INDEX_FILENAME`, `WIKI_SURFACE_INDEX_SCHEMA_VERSION`, `evaluate_surface_index` |
-| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS` |
+| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS`, `ACTIVE_WRITE_BASIS` |
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `re` | `re` |
@@ -202,25 +202,25 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 282 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 292 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 296 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 301 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 358 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 362 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 701 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 742 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 764 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1794 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1828 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1835 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1841 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1847 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1863 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1908 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1929 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1952 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1959 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 283 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 293 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 297 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 302 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 359 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 363 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 702 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 743 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 765 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1795 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1830 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1837 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1843 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1849 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1865 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1910 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1931 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1954 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1961 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -379,13 +379,14 @@ flowchart LR
 | `_unsafe_dry_run_symlink` | `(wiki_dir: Path) -> str \| None` | — | Return the first symlink that would escape an isolated preview tree. |
 | `_enforce_sync_write_safety` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | Require write authorization before a prepared sync can mutate the wiki. |
 | `_execute_prepared_sync` | `(options, prepared, *, target_wiki_dir = None, dry_run = False) -> SyncResult` | — | — |
+| `_preflight_delivery` | `(target: Path, delivery: GitDelivery \| None, *, proposal = None) -> None` | — | Check proposed bytes, or the committed snapshot on an explicit no-op handoff. |
 | `_preflight_on_staged_copy` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | Run the dry run exactly as a standalone one would, before any live write. |
 | `_run_prepared_sync` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | — |
 | `run` | `(args) -> None` | — | CLI entry point: sync from argparse options, exiting like the command. |
 | `_failed_guard_plan` | `(plan: SyncGuardPlan \| None, exc: BaseException) -> SyncGuardPlan` | — | Keep earlier observations on failure. Never infer a clean plan from a stop. |
-| `execute_sync` | `(request: SyncRequest) -> SyncOutcome` | — | Run one sync without argparse or process exits. |
+| `execute_sync` | `(request: SyncRequest, *, delivery: GitDelivery \| None = None) -> SyncOutcome` | — | Run one sync without argparse or process exits. |
 | `_exit_code` | `(exc: SystemExit) -> int` | — | — |
-| `run_request` | `(request: SyncRequest) -> None` | — | Run one sync for a command: output goes to the host, stops raise SyncAborted. |
+| `run_request` | `(request: SyncRequest, *, delivery: GitDelivery \| None = None) -> None` | — | Run one sync for a command: output goes to the host, stops raise SyncAborted. |
 | `_verify_written_wiki` | `(request: SyncRequest, options: _SyncRunOptions) -> None` | — | Run the strict checks once on the wiki this sync just wrote. |
 | `_run_sync_options` | `(options, write_basis = None) -> None` | — | — |
 | `_preserve_index_custom_sections` | `(old_md: str, new_md: str) -> str` | — | — |

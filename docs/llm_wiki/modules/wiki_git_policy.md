@@ -22,6 +22,7 @@ itself authorization to stage or commit anything.
 | `__future__` | `annotations` |
 | `dataclasses` | `dataclass` |
 | `enum` | `Enum` |
+| `llm_wiki_engine.host` | `HostCapabilityError`, `current_host` |
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `subprocess` | `subprocess` |
@@ -34,11 +35,14 @@ flowchart LR
     n0["src/llm_wiki_cli/commands/generate_prompt_cmd.py"]
     n1["src/llm_wiki_cli/services/wiki_git_delivery.py"]
     n2["src/llm_wiki_cli/services/wiki_git_policy.py"]
+    n3["src/llm_wiki_engine/host.py"]
     n0 --> n2
     n1 --> n2
+    n2 --> n3
     click n0 "../modules/generate_prompt_cmd.md"
     click n1 "../modules/wiki_git_delivery.md"
     click n2 "../modules/wiki_git_policy.md"
+    click n3 "../modules/host.md"
 ```
 
 ### Internal neighbors
@@ -47,14 +51,15 @@ flowchart LR
 |---|---|
 | Inbound | [generate_prompt_cmd](../modules/generate_prompt_cmd.md) |
 | Inbound | [wiki_git_delivery](../modules/wiki_git_delivery.md) |
+| Outbound | [host](../modules/host.md) |
 
 ## Classes
 
 | Class | Kind | Line | Bases / Target | Description |
 |-------|------|------|----------------|-------------|
-| [WikiGitDisposition](../entities/WikiGitDisposition.md) | Enum | 42 | `str`, `Enum` | Whether Git permits wiki handoff instructions for a path. |
-| [WikiGitPolicy](../entities/WikiGitPolicy.md) | Class | 51 | — | A bounded, non-sensitive result from local Git policy evaluation. |
-| [_GitResult](../entities/GitResult.md) | Class | 67 | — | — |
+| [WikiGitDisposition](../entities/WikiGitDisposition.md) | Enum | 44 | `str`, `Enum` | Whether Git permits wiki handoff instructions for a path. |
+| [WikiGitPolicy](../entities/WikiGitPolicy.md) | Class | 53 | — | A bounded, non-sensitive result from local Git policy evaluation. |
+| [_GitResult](../entities/GitResult.md) | Class | 69 | — | — |
 
 ## Functions
 

@@ -1,6 +1,6 @@
 # DriftSnapshots
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:79`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:80`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -23,6 +23,9 @@ _Auto-generated from `DriftSnapshots` in `src/llm_wiki_cli/services/drift_snapsh
 | `provider` | `str` | *required* | — |
 | `helpers` | `Mapping[str, str]` | *required* | — |
 | `changed_paths` | `frozenset[str]` | `frozenset()` | — |
+| `new_executables` | `frozenset[str]` | `frozenset()` | — |
+| `head_paths` | `frozenset[str]` | `frozenset()` | — |
+| `pr_merge_base` | `Callable[[], str \| None] \| None` | `field(default=None, repr=False, compare=False)` | — |
 
 ## Methods
 
@@ -41,10 +44,11 @@ flowchart LR
     n5["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
     n6["compare_openapi (src/llm_wiki_cli/services/drift_openapi.py)"]
     n7["build_page_ownership (src/llm_wiki_cli/services/drift_owners.py)"]
-    n8["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
-    n9["discover_flow_impact (src/llm_wiki_cli/services/drift_reachability.py)"]
-    n10["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n11["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n8["_authority (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n9["_manifest_changed (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n10["_narratives (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n11["_source_root (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n12["_wiki_changes (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -56,6 +60,7 @@ flowchart LR
     n9 --> n0
     n10 --> n0
     n11 --> n0
+    n12 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_dependencies.md"
@@ -64,17 +69,18 @@ flowchart LR
     click n5 "../modules/drift_mapping.md"
     click n6 "../modules/drift_openapi.md"
     click n7 "../modules/drift_owners.md"
-    click n8 "../modules/drift_python.md"
-    click n9 "../modules/drift_reachability.md"
-    click n10 "../modules/drift_snapshots.md"
-    click n11 "../modules/drift_snapshots.md"
+    click n8 "../modules/drift_ownership.md"
+    click n9 "../modules/drift_ownership.md"
+    click n10 "../modules/drift_ownership.md"
+    click n11 "../modules/drift_ownership.md"
+    click n12 "../modules/drift_ownership.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_snapshots](../modules/drift_snapshots.md) | 0 | `base`, `changed_paths`, `head`, `helpers`, `policy`, `policy_digest`, `policy_sha`, `provider` |
+| [drift_snapshots](../modules/drift_snapshots.md) | 0 | `base`, `changed_paths`, `head`, `head_paths`, `helpers`, `new_executables`, `policy`, `policy_digest`, `policy_sha`, `pr_merge_base`, `provider` |
 
 ### References
 
@@ -87,10 +93,10 @@ flowchart LR
 | `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `compare_openapi` | type_reference | [drift_openapi](../modules/drift_openapi.md) | — |
 | `build_page_ownership` | type_reference | [drift_owners](../modules/drift_owners.md) | — |
-| `compare_python` | type_reference | [drift_python](../modules/drift_python.md) | — |
-| `discover_flow_impact` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
-| `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
-| `_capture` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
-| `open_drift_snapshots` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
+| `_authority` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `_manifest_changed` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `_narratives` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `_source_root` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `_wiki_changes` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.

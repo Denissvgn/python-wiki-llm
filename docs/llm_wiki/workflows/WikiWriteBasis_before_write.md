@@ -1,7 +1,7 @@
 # WikiWriteBasis_before_write
 
 **Entry point:** `maintenance_protocol.WikiWriteBasis.before_write`
-**Modules involved:** [canonical_json](../modules/canonical_json.md), [filesystem_guard](../modules/filesystem_guard.md), [knowledge_storage](../modules/knowledge_storage.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [maintenance_protocol](../modules/maintenance_protocol.md)
+**Modules involved:** [canonical_json](../modules/canonical_json.md), [filesystem_guard](../modules/filesystem_guard.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [maintenance_protocol](../modules/maintenance_protocol.md), [maintenance_recovery](../modules/maintenance_recovery.md)
 
 ## Sequence
 
@@ -11,18 +11,18 @@
 3. `canonical_json.sha256_digest`
 4. `canonical_json.sha256_digest`
 5. `knowledge_storage_io.read_guarded`
-6. `filesystem_guard.atomic_write_guarded_bytes`
-7. `knowledge_storage.canonical_bytes`
+6. `knowledge_storage_io.read_guarded`
+7. `maintenance_recovery.publication_journal`
 8. `canonical_json.sha256_digest`
-9. `knowledge_storage_io.read_guarded`
+9. `filesystem_guard.atomic_write_guarded_bytes`
 
 ## Touches
 
 - [canonical_json](../modules/canonical_json.md)
 - [filesystem_guard](../modules/filesystem_guard.md)
-- [knowledge_storage](../modules/knowledge_storage.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [maintenance_protocol](../modules/maintenance_protocol.md)
+- [maintenance_recovery](../modules/maintenance_recovery.md)
 
 ## Behavior
 

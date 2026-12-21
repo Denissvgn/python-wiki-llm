@@ -50,6 +50,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_content.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_content.md"
 ```
@@ -60,9 +61,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
+| Inbound | `src` (1) |
 | Outbound | `src` (25) |
 
-> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 26 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -87,4 +89,4 @@ flowchart LR
 | `_row_mismatches` | `(item: ContentMismatch) -> tuple[ContentMismatch, ...]` | — | Keep row identities qualified by the same page, owner and locator. |
 | `_partial_repair` | `(item: ContentMismatch, prior: ContentMismatch \| None) -> bool` | — | The owner and expected content must be unchanged for a live section. |
 | `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], unbound: Set[str] = frozenset(), previous: Mapping[str, str] \| None = None, previous_actual: Mapping[str, str] \| None = None, split: frozenset[str] = frozenset()) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
-| `verify_generated_content` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits()) -> ContentVerification` | — | Compare actual bytes on both sides, using the accepted base rendering policy. |
+| `verify_generated_content` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits(), full_scope: bool = False) -> ContentVerification` | — | Compare actual bytes on both sides, using the accepted base rendering policy. |

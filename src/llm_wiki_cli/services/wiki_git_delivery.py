@@ -3,25 +3,45 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 import hashlib
+import os
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, NamedTuple
 
 from llm_wiki_engine.io import decode_markdown_bytes
-from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
-from llm_wiki_engine.knowledge_storage_diagnostics import _git
+from llm_wiki_engine.knowledge_loader import KnowledgeLoadResult
+from llm_wiki_engine.knowledge_storage import GIT_FAILURE_BYTES, GIT_WARNING_BYTES, KnowledgeStorageError
+from llm_wiki_engine.knowledge_storage_diagnostics import _git, inspect_git_range
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
-from llm_wiki_engine.knowledge_storage_io import _absolute_path
+from llm_wiki_engine.knowledge_storage_io import _absolute_path, StorageReadSession
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
-from .wiki_git_policy import _git_environment, classify_wiki_git_policy
+from llm_wiki_engine.validation import is_portable_relative_path
+from .wiki_git_policy import _git_environment, classify_wiki_git_policy, WikiGitDisposition
 
 MAX_DELIVERY_FILES = 20_000
 MAX_DELIVERY_BYTES = 128 * 1024 * 1024
 MAX_GIT_METADATA_BYTES = 16 * 1024 * 1024
 SAMPLE_LIMIT = 20
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+_IndexEntries = dict[bytes, list[tuple[bytes, bytes, bytes]]]
+_Index = tuple[bytes, _IndexEntries]
+
+
+@dataclass(frozen=True)
+class GitDelivery:
+    """Explicit outgoing commits for a handoff, separate from ordinary sync."""
+
+    base: str
+    head: str
+
+
+class _RequiredSnapshot(NamedTuple):
+    expected: dict[str, bytes]
+    markdown: set[str]
+    absent: set[str]
 
 
 def _command(
@@ -45,6 +65,7 @@ def _ignored(root: Path, paths: list[str]) -> set[str]:
         (("./" + path) if path.startswith(":") else path).encode("utf-8"): path
         for path in paths
     }
+    _check_limit("path metadata bytes", sum(len(path) + 1 for path in probes), MAX_GIT_METADATA_BYTES)
     code, output = _command(
         root,
         ["check-ignore", "--no-index", "-z", "--stdin"],
@@ -68,19 +89,34 @@ def _ignored(root: Path, paths: list[str]) -> set[str]:
     return {probes[path] for path in rows}
 
 
-def _index(root: Path) -> tuple[bytes, dict[bytes, list[tuple[bytes, bytes, bytes]]]]:
+def _cached_paths(root: Path, tree: str, entries: _IndexEntries) -> set[bytes]:
+    """Return real additions and changes relative to a tree, with no worktree diff."""
+    code, raw = _command(root, [
+        "diff-index", "--cached", "--ita-invisible-in-index", "--no-ext-diff", "--no-textconv",
+        "--no-renames", "--ignore-submodules=none", "--name-only", "--diff-filter=AMT", "-z", tree, "--",
+    ])
+    paths = raw[:-1].split(b"\0") if raw else []
+    present = set(paths)
+    if code or (raw and not raw.endswith(b"\0")) or len(present) != len(paths) or not present <= entries.keys():
+        raise KnowledgeStorageError("git", "staged changes could not be verified", code="git-delivery-indeterminate")
+    return present
+
+
+def _index(root: Path, *, staged: bool = False) -> _Index:
     code, output = _command(root, ["ls-files", "--stage", "-z"])
     if code or (output and not output.endswith(b"\0")):
         raise KnowledgeStorageError(
             "git", "index inspection failed", code="git-delivery-indeterminate"
         )
-    entries: dict[bytes, list[tuple[bytes, bytes, bytes]]] = {}
+    entries: _IndexEntries = {}
     for row in output[:-1].split(b"\0") if output else []:
         head, separator, name = row.partition(b"\t")
         fields = head.split(b" ")
         if (
             not separator
+            or not name
             or len(fields) != 3
+            or fields[0] not in {b"100644", b"100755", b"120000", b"160000"}
             or not _OID.fullmatch(fields[1])
             or fields[2] not in {b"0", b"1", b"2", b"3"}
         ):
@@ -88,6 +124,19 @@ def _index(root: Path) -> tuple[bytes, dict[bytes, list[tuple[bytes, bytes, byte
                 "git", "invalid index entry", code="git-delivery-indeterminate"
             )
         entries.setdefault(name, []).append((fields[0], fields[1], fields[2]))
+    if staged:
+        # ls-files shows identical rows for an intent-to-add placeholder and a
+        # genuine empty blob. Compare against Git's empty tree so the proof also
+        # covers unchanged paths and unborn repositories. No object is written.
+        code, raw = _command(root, ["hash-object", "-t", "tree", "--no-filters", "--stdin"])
+        tree = raw.removesuffix(b"\n")
+        if code or not _OID.fullmatch(tree):
+            raise KnowledgeStorageError("git", "empty tree ID unavailable", code="git-delivery-indeterminate")
+        present = _cached_paths(root, tree.decode("ascii"), entries)
+        entries = {
+            path: rows for path, rows in entries.items()
+            if path in present or len(rows) != 1 or rows[0][2] != b"0"
+        }
     return output, entries
 
 
@@ -99,14 +148,15 @@ def _blobs(root: Path, identities: set[bytes]) -> dict[bytes, bytes]:
         root,
         ["cat-file", "--batch"],
         data=b"\n".join(ordered) + b"\n",
-        maximum=MAX_DELIVERY_BYTES,
+        # The content bound excludes Git's object ID, size and framing.
+        maximum=MAX_DELIVERY_BYTES + 96 * len(ordered),
     )
     if code:
         raise KnowledgeStorageError(
             "git", "staged objects are unavailable", code="git-delivery-indeterminate"
         )
     result = {}
-    offset = 0
+    offset = total = 0
     for identity in ordered:
         end = output.find(b"\n", offset)
         fields = output[offset:end].split(b" ") if end >= 0 else []
@@ -121,6 +171,8 @@ def _blobs(root: Path, identities: set[bytes]) -> dict[bytes, bytes]:
                 code="git-delivery-indeterminate",
             )
         size = int(fields[2])
+        total += size
+        _check_limit("staged blob bytes", total, MAX_DELIVERY_BYTES)
         offset = end + 1
         if (
             size > MAX_DELIVERY_BYTES
@@ -154,9 +206,7 @@ def _require_absent_authority(root: Path, paths: set[str]) -> None:
         )
 
 
-def _staged(
-    root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str]
-):
+def _require_local_objects(root: Path) -> None:
     code, partial = _command(
         root,
         [
@@ -173,7 +223,14 @@ def _staged(
             "staged proof requires a complete local object database",
             code="git-delivery-indeterminate",
         )
-    before, entries = _index(root)
+
+
+def _staged(
+    root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str], *, index: _Index | None = None,
+):
+    _require_local_objects(root)
+    index = _index(root, staged=True) if index is None else index
+    _, entries = index
     unexpected = sorted(path for path in absent if path.encode("utf-8") in entries)
     selected = {}
     missing, mismatched = [], []
@@ -201,7 +258,7 @@ def _staged(
             same = hashlib.sha256(actual).digest() == hashlib.sha256(current).digest()
         if not same:
             mismatched.append(path)
-    return before, {
+    return index, {
         "status": "incomplete" if missing or mismatched or unexpected else "complete",
         "missing": len(missing),
         "mismatched": len(mismatched),
@@ -210,6 +267,222 @@ def _staged(
         "unexpected": len(unexpected),
         "unexpected_samples": unexpected[:SAMPLE_LIMIT],
     }
+
+
+def _check_limit(quantity: str, actual: int, limit: int = 0) -> None:
+    if actual > limit:
+        raise KnowledgeStorageError("git", f"{quantity} {actual}, limit {limit}", code="git-delivery-limit")
+
+
+def _delivery_name(path: str) -> str:
+    if not is_portable_relative_path(path):
+        raise KnowledgeStorageError("git", "invalid relative path in the proposed wiki")
+    return path
+
+
+def _assets(state: KnowledgeLoadResult) -> set[str]:
+    if state.knowledge is None or state.surface is None:
+        raise KnowledgeStorageError("git", "a verified proposal is required")
+    return {_delivery_name(name) for name in state.surface["assets"]["referenced"]}
+
+
+def _required_snapshot(prefix: Path, state: KnowledgeLoadResult, session: StorageReadSession) -> _RequiredSnapshot:
+    """Read each referenced asset in the same bounded session as native files."""
+    assets = _assets(state)
+    assert state.knowledge is not None
+    _check_limit("required files", len(session.observations.keys() | assets), MAX_DELIVERY_FILES)
+    size = sum(len(row.content) for row in session.observations.values())
+    _check_limit("required bytes", size, MAX_DELIVERY_BYTES)
+    for relative in sorted(assets - session.observations.keys()):
+        try:
+            asset_size = _absolute_path(session.root / relative).stat().st_size
+            _check_limit("required bytes", size + asset_size, MAX_DELIVERY_BYTES)
+            size += len(session.read(relative, MAX_DELIVERY_BYTES - size))
+        except OSError as exc:
+            raise KnowledgeStorageError("asset", f"referenced asset {relative!r} is unavailable",
+                                        code="storage-missing") from exc
+        except KnowledgeStorageError as exc:
+            raise KnowledgeStorageError(
+                "asset", f"referenced asset {relative!r} after {size} required bytes: {exc.message}",
+                code="git-delivery-limit" if exc.code == "storage-limit" else exc.code,
+            ) from exc
+    expected = {
+        (prefix / relative).as_posix(): row.content
+        for relative, row in session.observations.items()
+    }
+    absent = {
+        (prefix / name).as_posix()
+        for name in (ADOPTION_FILENAME, GOVERNANCE_FILENAME)
+        if name not in session.observations
+    }
+    markdown = {(prefix / concept.document.canonical_path).as_posix() for concept in state.knowledge.concepts}
+    return _RequiredSnapshot(expected, markdown, absent)
+
+
+def _head(repository: Path) -> str | None:
+    code, raw = _command(repository, ["rev-parse", "--verify", "--quiet", "HEAD"])
+    if not code and _OID.fullmatch(raw.removesuffix(b"\n")):
+        return raw.strip().decode("ascii")
+    # A new repository can have neither an index nor a first commit. A
+    # damaged checked-out commit must never receive this exemption.
+    code, branch = _command(repository, ["symbolic-ref", "--quiet", "HEAD"])
+    if not code and branch.startswith(b"refs/heads/"):
+        ref = branch.removesuffix(b"\n").decode("utf-8")
+        if _command(repository, ["show-ref", "--verify", "--quiet", ref])[0] == 1:
+            return None
+    raise KnowledgeStorageError("git", "HEAD could not be verified")
+
+
+def _proposal_index(repository: Path, head: str | None, *, staged: bool) -> _Index:
+    if head is not None or "GIT_INDEX_FILE" in _git_environment(preserve_index=True):
+        code, raw = _command(repository, ["rev-parse", "--git-path", "index"])
+        if code or not (repository / raw.removesuffix(b"\n").decode("utf-8")).is_file():
+            raise KnowledgeStorageError("git", "active index is unavailable")
+    before, entries = _index(repository, staged=staged)
+    _check_limit("unresolved index paths", sum(
+        len(rows) != 1 or rows[0][2] != b"0" for rows in entries.values()
+    ))
+    return before, entries
+
+
+def _outgoing_blobs(repository: Path, head: str, entries: _IndexEntries) -> frozenset[bytes]:
+    """Include added and changed blobs even when outside the wiki."""
+    paths = _cached_paths(repository, head, entries)
+    return frozenset(entries[path][0][1] for path in paths if entries[path][0][0] != b"160000")
+
+
+def _check_blob(name: str, size: int, warnings: list[str]) -> None:
+    if size >= GIT_FAILURE_BYTES:
+        raise KnowledgeStorageError(
+            "git", f"blob {name!r} is {size} bytes, exclusive limit {GIT_FAILURE_BYTES}. "
+            "Keep a recovery reference and correct the oversized content in every outgoing commit",
+            code="git-delivery-limit",
+        )
+    if size > GIT_WARNING_BYTES:
+        warnings.append(f"Git blob {name!r} is {size} bytes, above the warning threshold {GIT_WARNING_BYTES}.")
+
+
+def _check_handoff(
+    repository: Path, prefix: Path, session: StorageReadSession, snapshot: _RequiredSnapshot, index: _Index,
+    delivery: GitDelivery, warnings: list[str],
+) -> None:
+    expected, markdown, absent = snapshot
+    _, entries = index
+    environment = _git_environment(preserve_index=True)
+    # Inspect the actual commit DAG, including any otherwise hidden parents.
+    environment.pop("GIT_SHALLOW_FILE", None)
+    environment["GIT_GRAFT_FILE"] = os.devnull
+    report = inspect_git_range(
+        repository, base=delivery.base, head=delivery.head, environment=environment,
+        staged_blobs=_outgoing_blobs(repository, delivery.head, entries),
+    )
+    if not report["complete"]:
+        raise KnowledgeStorageError("git", report["error"]["message"], code="git-check-incomplete")
+    if (report["base_commit"], report["head_commit"]) != (delivery.base, delivery.head):
+        raise KnowledgeStorageError("git", "outgoing commits differ from the requested identities")
+    for blob in (*report["failures"], *report["warnings"]):
+        _check_blob(blob["object_id"], blob["bytes"], warnings)
+
+    # The validated session enumerates required *current* files. A retired
+    # page still present in the index cannot be detected from them alone.
+    start = b"" if prefix == Path(".") else prefix.as_posix().encode("utf-8") + b"/"
+    unexpected = set(absent)
+    for raw in entries:
+        if not raw.startswith(start):
+            continue
+        path = raw.decode("utf-8")
+        if path not in expected:
+            relative = _delivery_name(raw[len(start):].decode("utf-8"))
+            if not _absolute_path(session.root / relative).is_file():
+                unexpected.add(path)
+    _, status = _staged(repository, expected, markdown, unexpected, index=index)
+    for quantity in ("missing", "mismatched", "unexpected"):
+        _check_limit(f"{quantity} staged files", status[quantity])
+
+
+def _check_proposal(
+    live: Path, state: KnowledgeLoadResult, session: StorageReadSession, delivery: GitDelivery | None,
+) -> tuple[str, ...]:
+    if delivery is not None and (
+        not isinstance(delivery, GitDelivery)
+        or any(not isinstance(oid, str) or not _OID.fullmatch(oid.encode("utf-8"))
+               for oid in (delivery.base, delivery.head))
+    ):
+        raise KnowledgeStorageError("git", "explicit full base and head commit IDs are required")
+    cwd = next(directory for directory in (live, *live.parents) if directory.is_dir())
+    policy = classify_wiki_git_policy(live, cwd=cwd)
+    repository = policy.repository_root
+    if repository is None or policy.disposition == WikiGitDisposition.INDETERMINATE:
+        if (delivery is None and policy.reason in {"not-repository", "git-unavailable"}
+                and not any((parent / ".git").exists() for parent in (cwd, *cwd.parents))):
+            session.recheck()
+            return ()
+        raise KnowledgeStorageError("git", f"target repository is indeterminate ({policy.reason})")
+
+    if delivery is not None:
+        _require_local_objects(repository)
+    head = _head(repository)
+    if delivery is not None and head != delivery.head:
+        raise KnowledgeStorageError("git", "requested head differs from the checked-out HEAD")
+    prefix = live.relative_to(repository)
+    absent_authority = {ADOPTION_FILENAME, GOVERNANCE_FILENAME} - session.observations.keys()
+    _require_absent_authority(session.root, absent_authority)
+    names = session.observations.keys() | _assets(state)
+    paths = sorted((prefix / name).as_posix() for name in names)
+    ignored = _ignored(repository, paths)
+    index = _proposal_index(repository, head, staged=delivery is not None)
+    _, entries = index
+    warnings: list[str] = []
+    if delivery is None and len(ignored) == len(paths):
+        # A new ignore rule cannot turn a tracked wiki into a local-only one,
+        # even if a pending deletion has removed it from the active index.
+        start = b"" if prefix == Path(".") else prefix.as_posix().encode("utf-8") + b"/"
+        _check_limit("ignored tracked index paths", sum(path.startswith(start) for path in entries))
+        if head:
+            _require_local_objects(repository)
+            args = ["ls-tree", "-r", "--name-only", "-z", head, "--"]
+            if prefix != Path("."):
+                args.append(":(literal)" + prefix.as_posix())
+            code, tracked = _command(repository, args)
+            if code or (tracked and not tracked.endswith(b"\0")):
+                raise KnowledgeStorageError("git", "tracked wiki paths could not be verified")
+            _check_limit("ignored tracked HEAD paths", tracked.count(b"\0"))
+    else:
+        _check_limit("ignored required files", len(ignored))
+        _check_limit("ineligible index paths", sum(
+            rows[0][0] not in {b"100644", b"100755"}
+            for path in paths if (rows := entries.get(path.encode("utf-8")))
+        ))
+        snapshot = _required_snapshot(prefix, state, session)
+        for path, content in snapshot.expected.items():
+            _check_blob(path, len(content), warnings)
+        if delivery is not None:
+            _check_handoff(repository, prefix, session, snapshot, index, delivery, warnings)
+    if (ignored != _ignored(repository, paths) or index != _proposal_index(repository, head, staged=delivery is not None)
+            or head != _head(repository)):
+        raise KnowledgeStorageError("git", "Git policy, index or HEAD changed", code="git-delivery-mutation")
+    session.recheck()
+    _require_absent_authority(session.root, absent_authority)
+    return tuple(warnings)
+
+
+def check_proposed_delivery(
+    live_wiki: str | Path, state: KnowledgeLoadResult, session: StorageReadSession, *,
+    delivery: GitDelivery | None = None,
+) -> tuple[str, ...]:
+    """Check a private proposal against the live target's Git policy without writes.
+
+    Ordinary sync need not have staged future files. An explicit handoff also
+    proves the actual index and all outgoing Git objects against pinned commits.
+    No upstream or default branch is inferred.
+    """
+    try:
+        return _check_proposal(_absolute_path(Path(live_wiki)), state, session, delivery)
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise KnowledgeStorageError(
+            "Git delivery", f"{exc}. Preserve the accepted wiki, verify the target policy, "
+            "index and local objects, then retry.", code=getattr(exc, "code", "git-delivery-indeterminate"),
+        ) from exc
 
 
 def inspect_wiki_git_delivery(
@@ -248,34 +521,8 @@ def inspect_wiki_git_delivery(
             return result
         repository = policy.repository_root
         state, session, _ = _committed_inputs(root)
-        assert state.knowledge is not None and state.surface is not None
-        markdown = {
-            concept.document.canonical_path for concept in state.knowledge.concepts
-        }
-        for relative in state.surface["assets"]["referenced"]:
-            session.read(relative, MAX_DELIVERY_BYTES)
-        if (
-            len(session.observations) > MAX_DELIVERY_FILES
-            or sum(len(row.content) for row in session.observations.values())
-            > MAX_DELIVERY_BYTES
-        ):
-            raise KnowledgeStorageError(
-                "snapshot",
-                "delivery inspection exceeds its bound",
-                code="git-delivery-limit",
-            )
-        prefix = root.relative_to(repository)
-        expected = {
-            (prefix / relative).as_posix(): row.content
-            for relative, row in session.observations.items()
-        }
-        absent = {
-            (prefix / name).as_posix()
-            for name in (ADOPTION_FILENAME, GOVERNANCE_FILENAME)
-            if name not in session.observations
-        }
+        expected, markdown, absent = _required_snapshot(root.relative_to(repository), state, session)
         _require_absent_authority(repository, absent)
-        markdown = {(prefix / relative).as_posix() for relative in markdown}
         paths = sorted(expected)
         ignored = _ignored(repository, paths)
         delivery = (
@@ -303,7 +550,7 @@ def inspect_wiki_git_delivery(
                 delivery == "git-eligible" and result["staged"]["status"] == "complete"
             )
         if ignored != _ignored(repository, paths) or (
-            staged and index_before != _index(repository)[0]
+            staged and index_before != _index(repository, staged=True)
         ):
             raise KnowledgeStorageError(
                 "git",

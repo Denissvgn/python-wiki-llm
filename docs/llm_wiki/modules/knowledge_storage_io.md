@@ -10,7 +10,7 @@ Reads complete files and exact ranges through bounded request-owned handles and 
 
 | Source | Symbols |
 |--------|---------|
-| `.knowledge_storage` | `KnowledgeStorageError`, `MAX_EXPANDED_BYTES` |
+| `.knowledge_storage` | `KnowledgeStorageError`, `MAX_EXPANDED_BYTES`, `_fail_limit` |
 | `__future__` | `annotations` |
 | `contextlib` | `ExitStack`, `contextmanager` |
 | `dataclasses` | `dataclass` |
@@ -43,10 +43,10 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `integrations` (2) |
-| Inbound | `src` (62) |
+| Inbound | `src` (63) |
 | Outbound | `src` (4) |
 
-> All 68 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 69 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

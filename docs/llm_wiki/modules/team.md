@@ -32,6 +32,7 @@ Text-conflict discovery skips immutable content-addressed storage objects, inclu
 | `llm_wiki_engine.knowledge_storage_io` | `_absolute_path` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `is_storage_path` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.request_json` | `parse_request` |
 | `llm_wiki_engine.source_selection` | `with_source_selection_generation_input`, `SourceSelectionError`, `resolve_source_selection`, `validate_persisted_source_selection_identity` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest`, `SyncManifest`, `MANIFEST_STATE_UNAVAILABLE`, `SyncManifest`, `prune_manifest_for_source_selection`, `retained_concept_page_paths`, `MANIFEST_VERSION`, `SyncManifest`, `SyncManifestError`, `SyncManifest` |
 | `llm_wiki_engine.validation` | `require_exact_fields`, `require_portable_relative_path`, `require_string_list`, `resolve_portable_workspace_path` |
@@ -58,19 +59,19 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (5) |
-| Outbound | `src` (16) |
+| Inbound | `src` (7) |
+| Outbound | `src` (17) |
 
-> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [TeamConfigError](../entities/TeamConfigError.md) | 79 | `ValueError` | Raised when `.llm-wiki/team.json` is invalid. |
-| [WikiOwnership](../entities/WikiOwnership.md) | 84 | — | Which branches may write generated wiki state. |
-| [TeamPolicyContext](../entities/TeamPolicyContext.md) | 193 | — | One command's resolved policy and project-anchored wiki identity. |
-| [TeamConventionRequest](../entities/TeamConventionRequest.md) | 202 | — | Inputs needed to check wiki files against team conventions. |
+| [TeamConfigError](../entities/TeamConfigError.md) | 80 | `ValueError` | Raised when `.llm-wiki/team.json` is invalid. |
+| [WikiOwnership](../entities/WikiOwnership.md) | 85 | — | Which branches may write generated wiki state. |
+| [TeamPolicyContext](../entities/TeamPolicyContext.md) | 212 | — | One command's resolved policy and project-anchored wiki identity. |
+| [TeamConventionRequest](../entities/TeamConventionRequest.md) | 221 | — | Inputs needed to check wiki files against team conventions. |
 
 ## Functions
 
@@ -80,6 +81,8 @@ flowchart LR
 | `_validate_authored_path` | `(relative: str) -> None` | — | — |
 | `_validate_ownership` | `(value: Any) -> None` | — | — |
 | `wiki_ownership` | `(config: Any) -> WikiOwnership` | — | Return the ownership a validated team config declares. |
+| `ownership_root` | `(value: str) -> str` | — | Canonicalize redundant POSIX separators and dots while rejecting traversal. |
+| `accepted_ownership` | `(raw: bytes \| None, *, wiki_dir: str) -> WikiOwnership` | — | Resolve only a verified Git blob or its proven absence, never the worktree. |
 | `default_team_config` | `(wiki_dir: str = DEFAULT_WIKI_DIR, *, ownership: dict[str, Any] \| None = None) -> dict[str, Any]` | — | — |
 | `team_config_path` | `(root: str \| Path = '.') -> Path` | — | — |
 | `write_default_team_config` | `(wiki_dir: str = DEFAULT_WIKI_DIR, *, root: str \| Path = '.', ownership: dict[str, Any] \| None = None) -> Path` | — | — |

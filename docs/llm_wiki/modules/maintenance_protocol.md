@@ -15,7 +15,7 @@ Immutable adoption detection and guarded maintenance publication basis.
 | `.knowledge_storage` | `canonical_bytes`, `digest`, `MAX_EXPANDED_BYTES`, `object_path` |
 | `.knowledge_storage_io` | `read_guarded`, `_absolute_path` |
 | `.layout` | `DEFAULT_LAYOUT` |
-| `.maintenance_recovery` | `check_managed_recovery_catalog`, `save_recovery_catalog`, `recovery_catalog_key`, `mark_recovery_complete`, `retain_recovery_catalogs` |
+| `.maintenance_recovery` | `_MAX_FILES`, `check_managed_recovery_catalog`, `publication_journal`, `save_recovery_catalog`, `recovery_catalog_key`, `mark_recovery_complete`, `retain_recovery_catalogs` |
 | `.maintenance_state` | `validate_maintenance_adoption`, `maintenance_state_hash`, `validate_maintenance_state` |
 | `.manifest_storage` | `object_path` |
 | `.storage_spool` | `ByteSpool` |
@@ -66,8 +66,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [MaintenanceProtocolError](../entities/MaintenanceProtocolError.md) | 40 | `ValueError` | — |
-| [_StorageStagingAuthority](../entities/StorageStagingAuthority.md) | 215 | — | — |
-| [WikiWriteBasis](../entities/WikiWriteBasis.md) | 237 | — | — |
+| [_StorageStagingAuthority](../entities/StorageStagingAuthority.md) | 220 | — | — |
+| [WikiWriteBasis](../entities/WikiWriteBasis.md) | 242 | — | — |
 
 ## Functions
 

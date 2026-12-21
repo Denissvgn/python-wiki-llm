@@ -11,7 +11,7 @@ Stores indexed manifests as a bounded commit root plus immutable catalogs under 
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_artifacts` | `_decode_json_object` |
-| `.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `canonical_bytes`, `decode_bytes`, `digest`, `logical_digest`, `_hash` |
+| `.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `canonical_bytes`, `decode_bytes`, `digest`, `logical_digest`, `_hash`, `_fail_limit` |
 | `.knowledge_storage_io` | `read_guarded` |
 | `.layout` | `DEFAULT_LAYOUT` |
 | `.maintenance_state` | `validate_maintenance_adoption`, `LIMITS`, `maintenance_state_hash` |
@@ -56,8 +56,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [ManifestStore](../entities/ManifestStore.md) | 122 | — | — |
-| [ManifestStoreReader](../entities/ManifestStoreReader.md) | 193 | — | — |
-| [ValidatedManifestHeader](../entities/ValidatedManifestHeader.md) | 298 | — | Policy and artifact commitments only; never a complete sync manifest. |
+| [ManifestStoreReader](../entities/ManifestStoreReader.md) | 198 | — | — |
+| [ValidatedManifestHeader](../entities/ValidatedManifestHeader.md) | 307 | — | Policy and artifact commitments only; never a complete sync manifest. |
 
 ## Functions
 

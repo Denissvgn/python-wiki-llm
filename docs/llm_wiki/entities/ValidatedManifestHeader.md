@@ -1,6 +1,6 @@
 # ValidatedManifestHeader
 
-**Location:** `src/llm_wiki_engine/manifest_storage.py:298`
+**Location:** `src/llm_wiki_engine/manifest_storage.py:307`
 **Kind:** Class
 **Bases:** —
 **Module:** [manifest_storage](../modules/manifest_storage.md)

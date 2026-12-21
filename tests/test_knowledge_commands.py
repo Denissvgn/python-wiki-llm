@@ -652,17 +652,19 @@ def test_stranded_evidence_repair_failure_cannot_partially_promote(
     before_markdown = _markdown_tree_bytes(wiki_dir)
     sentinel = RuntimeError("injected module regeneration failure")
 
+    def fail_after_unchanged_entity(ctx, _diff, result, *_args, **_kwargs):
+        assert ctx.wiki_dir.resolve() != wiki_dir.resolve()
+        assert result.skipped == 1
+        assert result.regenerated_evidence_page_paths == {"entities/User.md"}
+        raise sentinel
+
     with monkeypatch.context() as failed_render:
-        failed_render.setattr(
-            sync_cmd,
-            "_apply_module_page",
-            lambda *_args, **_kwargs: (_ for _ in ()).throw(sentinel),
-        )
+        failed_render.setattr(sync_cmd, "_apply_module_page", fail_after_unchanged_entity)
         with pytest.raises(RuntimeError) as exc_info:
             sync_cmd.run(_sync_args(project, wiki_dir))
 
     assert exc_info.value is sentinel
-    assert "SKIP entity (unchanged): User" in capsys.readouterr().out
+    assert "Sync complete:" not in capsys.readouterr().out
     assert _artifact_bytes(wiki_dir) == before_artifacts
     assert _markdown_tree_bytes(wiki_dir) == before_markdown
     failed = load_knowledge_state(wiki_dir)
@@ -1230,10 +1232,11 @@ def test_clean_git_sync_dry_run_matches_apply_artifact_bytes(
 
     sync_cmd.run(_sync_args(project, wiki_dir, **cache_args))
 
-    assert len(captured) == 2
-    assert captured[1][0] is False
-    assert captured[1][1] is WorkingTreeState.CLEAN
-    assert captured[1][2] == captured[0][2]
+    preview, preflight, applied = captured
+    assert preflight == preview
+    assert applied[0] is False
+    assert applied[1] is WorkingTreeState.CLEAN
+    assert applied[2] == preview[2]
     assert load_knowledge_state(wiki_dir).status is KnowledgeLoadState.VALID
 
 

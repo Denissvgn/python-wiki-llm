@@ -1,6 +1,6 @@
 # WikiWriteBasis
 
-**Location:** `src/llm_wiki_engine/maintenance_protocol.py:237`
+**Location:** `src/llm_wiki_engine/maintenance_protocol.py:242`
 **Kind:** Class
 **Bases:** —
 **Module:** [maintenance_protocol](../modules/maintenance_protocol.md)
@@ -52,17 +52,23 @@ flowchart LR
     n3["_staged_write_basis (src/llm_wiki_cli/services/sync_runtime.py)"]
     n4["check_planned_recovery (src/llm_wiki_engine/maintenance_protocol.py)"]
     n5["maintenance_write_operation (src/llm_wiki_engine/maintenance_protocol.py)"]
+    n6["planned_recovery_bytes (src/llm_wiki_engine/maintenance_recovery.py)"]
+    n7["src/llm_wiki_engine/sync_recovery.py"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
+    n6 --> n0
+    n7 --> n0
     click n0 "../modules/maintenance_protocol.md"
     click n1 "../modules/bootstrap_recovery.md"
     click n2 "../modules/maintenance_service.md"
     click n3 "../modules/sync_runtime.md"
     click n4 "../modules/maintenance_protocol.md"
     click n5 "../modules/maintenance_protocol.md"
+    click n6 "../modules/maintenance_recovery.md"
+    click n7 "../modules/sync_recovery.md"
 ```
 
 ### Summary
@@ -80,3 +86,5 @@ flowchart LR
 | `_staged_write_basis` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `check_planned_recovery` | call | [maintenance_protocol](../modules/maintenance_protocol.md) | 1 |
 | `maintenance_write_operation` | call | [maintenance_protocol](../modules/maintenance_protocol.md) | 1 |
+| `planned_recovery_bytes` | call | [maintenance_recovery](../modules/maintenance_recovery.md) | 1 |
+| `sync_recovery` | import | [sync_recovery](../modules/sync_recovery.md) | — |

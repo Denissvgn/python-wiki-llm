@@ -314,7 +314,10 @@ def test_nonregular_retired_page_is_rejected_before_live_renames(tmp_path, monke
 
 
 @pytest.mark.parametrize("failure", ["generation", "metadata"])
-def test_command_failure_retains_backups_without_publishing_success_metadata(tmp_path, monkeypatch, capsys, failure):
+@pytest.mark.parametrize("in_preview", [False, True])
+def test_command_failure_retains_backups_without_publishing_success_metadata(
+    tmp_path, monkeypatch, capsys, failure, in_preview,
+):
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"model.py": _draft_source("Original.")})
     _author_description(wiki / "entities/Draft.md", "Original.", "AUTHORED: keep this original.")
     before = _snapshot(wiki)
@@ -324,22 +327,31 @@ def test_command_failure_retains_backups_without_publishing_success_metadata(tmp
         real = sync_cmd._apply_module_page
 
         def fail_module(ctx, diff, result, filepath, *args):
-            if filepath == "pkg/fakes.py":
+            if filepath == "pkg/fakes.py" and (ctx.wiki_dir.resolve() != wiki.resolve()) == in_preview:
                 raise OSError("Injected generation failure")
             return real(ctx, diff, result, filepath, *args)
 
         monkeypatch.setattr(sync_cmd, "_apply_module_page", fail_module)
     else:
+        finalize = sync_cmd.finalize_runtime_knowledge
+
         def fail_metadata(*args, **kwargs):
-            raise OSError("Injected metadata failure")
+            if kwargs["dry_run"] == in_preview:
+                raise OSError("Injected metadata failure")
+            return finalize(*args, **kwargs)
 
         monkeypatch.setattr(sync_cmd, "finalize_runtime_knowledge", fail_metadata)
     capsys.readouterr()
     with pytest.raises(OSError, match=f"Injected {failure} failure"):
         _sync(wiki)
     captured = capsys.readouterr()
-    assert "Page transition recovery data retained" in captured.err
     assert "Sync complete:" not in captured.out
+    if in_preview:
+        assert "Page transition preview failed" in captured.err
+        assert _snapshot(wiki) == before
+        assert not list(wiki.glob(f"{execution.RECOVERY_PREFIX}*"))
+        return
+    assert "Page transition recovery data retained" in captured.err
     _assert_originals(wiki, before)
     for name in [".llm-wiki-manifest.json", ".llm-wiki-knowledge.json", ".llm-wiki-surface.json"]:
         assert (wiki / name).read_bytes() == before[name][0]

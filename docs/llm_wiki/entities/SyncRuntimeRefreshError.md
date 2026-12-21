@@ -1,6 +1,6 @@
 # SyncRuntimeRefreshError
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:362`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:363`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [sync_runtime](../modules/sync_runtime.md)

@@ -9,10 +9,10 @@
 1. `knowledge_storage.KnowledgeStorageError`
 2. `sync_manifest.SyncManifest.from_payload`
 3. `canonical_json.canonical_chunks`
-4. `knowledge_storage.KnowledgeStorageError`
+4. `knowledge_storage._fail_limit`
 5. `knowledge_storage.logical_digest`
 6. `knowledge_storage.canonical_bytes`
-7. `knowledge_storage.KnowledgeStorageError`
+7. `knowledge_storage._fail_limit`
 8. `immutable.freeze`
 
 ## Touches

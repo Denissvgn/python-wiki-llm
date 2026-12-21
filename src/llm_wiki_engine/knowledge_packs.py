@@ -21,7 +21,7 @@ from .knowledge_storage import (
     COLLECTIONS, MAX_EXPANDED_BYTES, MAX_OBJECT_BYTES, MAX_READ_OBJECTS, MAX_ROOT_BYTES,
     OBJECT_SCHEMA, KnowledgeStorageError, KnowledgeStorePlan,
     KnowledgeStoreReader, build_knowledge_store, canonical_bytes, decode_bytes, digest,
-    parse_store_root, _fields, _hash, _integer,
+    parse_store_root, _fields, _hash, _integer, _fail_limit,
 )
 from llm_wiki_engine.progress import observed_phase
 
@@ -361,7 +361,8 @@ def _pack_logical(logical, compression, prior, objects, profile="standard"):
                 pack(child, prefix + bit)
             return
         if upper_size > MAX_PACK_BYTES:
-            _fail(next(iter(group)), "member and ZIP headers exceed the 8 MiB pack ceiling", "storage-limit")
+            _fail_limit(next(iter(group)), "member and ZIP headers exceed the 8 MiB pack ceiling (bytes)",
+                        upper_size, MAX_PACK_BYTES)
         encoded = {name: logical.objects[path] for name, path in group.items()}
         previous = {name: location for name, content in encoded.items()
                     if (location := previous_member(name, content)) is not None}
@@ -385,7 +386,7 @@ def _pack_logical(logical, compression, prior, objects, profile="standard"):
             raw, coordinates = _zip_bytes(encoded, compression)
         reused_members += len(previous)
         if len(raw) > MAX_PACK_BYTES:
-            _fail("pack", "encoded pack exceeds the 8 MiB ceiling", "storage-limit")
+            _fail_limit("pack", "encoded pack exceeds the 8 MiB ceiling (bytes)", len(raw), MAX_PACK_BYTES)
         descriptor = {"hash": digest(raw), "bytes": len(raw), "bucket": prefix,
                       "members": len(group), "expanded_bytes": sum(sizes[name] for name in group)}
         files[pack_path(descriptor)] = raw
@@ -430,10 +431,13 @@ def _pack_logical(logical, compression, prior, objects, profile="standard"):
                                         "objects": len(locations), "packs": pack_count,
                                         **({"profile": profile} if local else {})}})
     parse_packed_root(root)
-    if len(files) > MAX_READ_OBJECTS or sum(map(len, files.values())) > MAX_EXPANDED_BYTES:
-        _fail("packing", "physical store exceeds its object/byte bound", "storage-limit")
+    if len(files) > MAX_READ_OBJECTS:
+        _fail_limit("packing", "physical store exceeds its object bound", len(files), MAX_READ_OBJECTS)
+    physical_bytes = sum(map(len, files.values()))
+    if physical_bytes > MAX_EXPANDED_BYTES:
+        _fail_limit("packing", "physical store exceeds its byte bound", physical_bytes, MAX_EXPANDED_BYTES)
     return KnowledgeStorePlan(root, files, {"packs": pack_count, "indexes": len(files) - pack_count,
-        "objects": len(locations), "physical_bytes": sum(map(len, files.values())),
+        "objects": len(locations), "physical_bytes": physical_bytes,
         "logical_object_bytes": sum(sizes.values()),
         "reused_packs": reused_packs, "reused_members": reused_members,
         "encoded_members": len(locations) - reused_members})
@@ -607,6 +611,9 @@ def decode_member(raw: bytes, position: list[Any], compression: str, commitment:
             content = decoder.decompress(body, expanded + 1)
         except zlib.error as exc:
             raise KnowledgeStorageError("member", "invalid DEFLATE member") from exc
+        if len(content) > expanded:
+            _fail_limit("member", "DEFLATE stream exceeds its declared expansion (at least, bytes)",
+                        len(content), expanded)
         if len(content) != expanded or not decoder.eof or decoder.unconsumed_tail or decoder.unused_data:
             _fail("member", "DEFLATE stream exceeds or differs from its declared expansion", "storage-limit")
     else:
@@ -657,7 +664,7 @@ def _pack_structure(raw: bytes, descriptor: dict[str, Any], compression: str,
                 previous_name, offset = name, end
                 expanded_total += info.file_size
                 if expanded_total > MAX_PACK_BYTES:
-                    _fail("pack", "expanded pack exceeds its ceiling", "storage-limit")
+                    _fail_limit("pack", "expanded pack exceeds its ceiling (bytes)", expanded_total, MAX_PACK_BYTES)
     except (zipfile.BadZipFile, zlib.error, struct.error, UnicodeError) as exc:
         raise KnowledgeStorageError("pack", "invalid ZIP archive") from exc
     if offset != start or expanded_total != descriptor["expanded_bytes"]:
@@ -733,8 +740,12 @@ class PackedKnowledgeStoreReader(KnowledgeStoreReader):
 
     def _physical(self, path: str, size: int) -> bytes:
         if path not in self.physical_objects:
-            if self._physical_bytes + size > self.max_bytes or len(self.physical_objects) >= self.max_objects:
-                _fail("read", "physical storage budget exhausted", "storage-budget-exhausted")
+            if self._physical_bytes + size > self.max_bytes:
+                _fail_limit("read", "physical storage budget exhausted (bytes)",
+                            self._physical_bytes + size, self.max_bytes, budget=True)
+            if len(self.physical_objects) >= self.max_objects:
+                _fail_limit("read", "physical storage budget exhausted (objects)",
+                            len(self.physical_objects) + 1, self.max_objects, budget=True)
             raw = self.read_file(path, size)
             if not isinstance(raw, bytes):
                 _fail(path, "physical reads must return immutable bytes")

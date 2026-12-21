@@ -6,6 +6,7 @@
 > Bind both complete endpoint trees and an independently accepted policy.
 
 Explicit policy paths are required, repository-relative opaque inputs.
+The team policy is always captured if present, even outside source_root.
 Selection paths are relative to the selected source root. The accepted
 controls always come from policy_sha, even for an endpoint that edits them.
 Required specs are repository-relative paths checked on both endpoints.

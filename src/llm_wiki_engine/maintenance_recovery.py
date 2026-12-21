@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import time
 
 from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes, ensure_guarded_directory, fresh_no_follow_stat, remove_guarded_tree, unlink_guarded_bytes
@@ -29,6 +30,10 @@ _MAX_SCAN_BYTES = 64 * 1024 * 1024
 _MAX_FILES = 100_000
 _SIDECARS = {CATALOG_FILENAME, COMPLETION_FILENAME, "publication-journal.json"}
 _LOCK_FILENAME = "maintenance-recovery.lock"
+# On BSD filesystems a successful access(2) check does not establish that
+# rename or unlink is allowed. Other platforms may not expose st_flags.
+_WRITE_FLAGS = stat.UF_IMMUTABLE | stat.SF_IMMUTABLE | stat.UF_APPEND | stat.SF_APPEND
+_REPLACE_FLAGS = _WRITE_FLAGS | stat.UF_NOUNLINK | stat.SF_NOUNLINK
 # A catalog whose wiki no longer exists can never be restored to its owner.
 # The wait covers a volume or checkout that is only briefly absent.
 ORPHAN_RETIREMENT_NS = 7 * 24 * 60 * 60 * 1_000_000_000
@@ -148,6 +153,12 @@ def _immutable_write(path: Path, raw: bytes) -> None:
 
 
 def _encode_catalog(commitments, *, marker, kind, owner_root, blob_store):
+    if len(commitments) > _MAX_FILES:
+        raise _invalid(
+            f"The {kind} recovery catalog requires {len(commitments)} files, "
+            f"above the {_MAX_FILES}-file limit. Review eligible storage cleanup "
+            "separately or move unrelated files outside the wiki before retrying."
+        )
     metadata = {
         "schema_version": CATALOG_SCHEMA, "marker": marker, "kind": kind,
         "files": commitments, "owner": _owner(owner_root, marker), "blob_store": blob_store,
@@ -175,12 +186,198 @@ def check_managed_recovery_catalog(commitments, *, marker, kind, owner_root):
     _encode_catalog(commitments, marker=marker, kind=kind, owner_root=owner_root, blob_store=_SHARED_STORE)
 
 
+def publication_journal(preimage_hash, images) -> bytes:
+    return canonical_bytes({
+        "schema_version": "llm-wiki-maintenance-publication/v1",
+        "preimage_metadata_hash": preimage_hash, "eligible_images": images,
+    })
+
+
+def _completion(owner, raw, completed_ns):
+    return canonical_bytes({
+        "schema_version": _COMPLETION_SCHEMA, "owner": owner,
+        "catalog_hash": digest(raw), "completed_ns": completed_ns,
+    })
+
+
+def _blocked(path, problem):
+    return _invalid(
+        f"Unsafe recovery destination {path}. {problem}. Preserve the wiki and recovery "
+        "evidence and restore the expected directory layout and access before retrying."
+    )
+
+
+class _Destinations:
+    """Read-only preflight for guarded writes, with one walk per directory.
+
+    A missing leaf says nothing about whether its parents can be created.
+    Stop only at ENOENT. Check every existing component without following a
+    link, then check access where the first new entry would be created.
+    Publication still uses the guarded writer and its current-file checks.
+    """
+
+    def __init__(self):
+        self._parents: dict[Path, Path] = {}
+
+    def existing_parent(self, path: Path) -> Path:
+        if path not in self._parents:
+            current = Path(path.anchor)
+            for name in path.parts[1:]:
+                child = current / name
+                try:
+                    info = fresh_no_follow_stat(child)
+                except FileNotFoundError:
+                    break
+                except OSError as exc:
+                    raise _blocked(child, f"Cannot inspect directory ({exc.strerror})") from exc
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                    raise _blocked(child, "Expected a directory without links or reparse points")
+                if not os.access(child, os.R_OK | os.X_OK):
+                    raise _blocked(child, "Cannot read or traverse this directory")
+                current = child
+            self._parents[path] = current
+        return self._parents[path]
+
+    def check(self, path: Path, *, replace=False, exclusive=False, lock=False) -> bool:
+        """Return whether a safe file exists. Exclusive destinations must be absent."""
+        parent = self.existing_parent(path.parent)
+        info = None
+        if parent == path.parent:
+            try:
+                info = fresh_no_follow_stat(path)
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                raise _blocked(path, f"Cannot inspect target ({exc.strerror})") from exc
+        if info is not None:
+            if exclusive:
+                raise _blocked(path, "The new transaction destination is already occupied")
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise _blocked(path, "Expected one regular file without links or reparse points")
+            if replace and getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_READONLY:
+                raise _blocked(path, "Cannot replace a read-only file")
+            flags = getattr(info, "st_flags", 0)
+            if (replace and flags & _REPLACE_FLAGS) or (lock and flags & _WRITE_FLAGS):
+                raise _blocked(path, f"File flags {flags:#x} prevent modifying this entry")
+            if lock and not os.access(path, os.R_OK | os.W_OK):
+                raise _blocked(path, "The recovery lock requires read and write access")
+        if replace or info is None:
+            # Atomic publication needs to create and rename entries in this
+            # directory, even when the final file does not exist yet.
+            try:
+                directory = fresh_no_follow_stat(parent)
+            except OSError as exc:
+                raise _blocked(parent, f"Cannot inspect directory ({exc.strerror})") from exc
+            flags = getattr(directory, "st_flags", 0)
+            if flags & _WRITE_FLAGS:
+                raise _blocked(parent, f"Directory flags {flags:#x} prevent atomic publication")
+            if not os.access(parent, os.W_OK | os.X_OK):
+                raise _blocked(parent, "Cannot create or replace entries in this directory")
+            if (info is not None and os.name == "posix" and directory.st_mode & stat.S_ISVTX
+                    and os.geteuid() not in {0, directory.st_uid, info.st_uid}):
+                raise _blocked(path, "The directory's sticky bit prevents replacement by this user")
+        return info is not None
+
+    def read(self, path: Path, maximum: int, *, replace=False) -> bytes | None:
+        if not self.check(path, replace=replace):
+            return None
+        try:
+            return read_guarded(path, maximum).content
+        except (ValueError, OSError) as exc:
+            raise _blocked(path, f"Cannot verify existing file ({exc})") from exc
+
+
+def _check_sidecar(targets: _Destinations, path: Path, owner, catalog: bytes) -> None:
+    """Only let a retry replace evidence belonging to this exact generation."""
+    from .knowledge_evidence import is_valid_sha256
+
+    completion = path.name == COMPLETION_FILENAME
+    old = targets.read(path, _MAX_CATALOG_BYTES if completion else MAX_EXPANDED_BYTES, replace=True)
+    if old is None:
+        return
+    try:
+        record = json.loads(old)
+        if isinstance(record, dict):
+            if completion:
+                stamp = record.get("completed_ns")
+                if type(stamp) is int and stamp >= 0 and old == _completion(owner, catalog, stamp):
+                    return
+            else:
+                images = record.get("eligible_images")
+                if (isinstance(images, dict) and old == publication_journal(digest(catalog), images)
+                        and all(_portable_name(name) and isinstance(rows, list) and rows
+                                and all(value is None or is_valid_sha256(value) for value in rows)
+                                for name, rows in images.items())):
+                    return
+    except (ValueError, RecursionError):
+        pass
+    raise _blocked(path, "The existing record does not verify against the planned recovery catalog")
+
+
+def planned_recovery_bytes(root, marker, basis, images) -> int:
+    """Verify reused immutable bytes and budget the two catalogs and their journals."""
+    from .knowledge_governance import _governance_lock_root
+    from .maintenance_protocol import _recovery_parent, WikiWriteBasis
+
+    if not isinstance(basis.preimages, ByteSpool) or not isinstance(basis.expected, ByteSpool):
+        raise _invalid("An adopted preview requires complete spooled recovery inputs")
+    # A dropped file in the copy must never shrink the live preimage catalog.
+    WikiWriteBasis(root, basis.preimages).assert_current()
+    original, proposed = basis.preimages.file_commitments(), basis.expected.file_commitments()
+    store = _recovery_parent(root) / "maintenance-preimages"
+    targets = _Destinations()
+    targets.existing_parent(store)
+    lock = _governance_lock_root(store) / _LOCK_FILENAME
+    targets.check(lock, lock=True)
+    needed = 0
+    seen = set()
+    for kind, files in (("captured-preimage", original), ("committed", proposed)):
+        metadata, raw = _encode_catalog(files, marker=marker, kind=kind,
+                                        owner_root=root, blob_store=_SHARED_STORE)
+        key = recovery_catalog_key(root, marker, {name: info["hash"] for name, info in files.items()})
+        directory = store / key
+        if kind == "committed":
+            directory /= "committed"
+        else:
+            _check_sidecar(targets, directory / "publication-journal.json", metadata["owner"], raw)
+            eligible = {name: [info["hash"]] for name, info in original.items()}
+            for name, changes in images.items():
+                values = eligible.setdefault(name, [None])
+                values.extend(changes.difference(values))
+            needed += 2 * len(publication_journal(digest(raw), eligible))
+        # Completion is replaced even if this generation previously existed.
+        _check_sidecar(targets, directory / COMPLETION_FILENAME, metadata["owner"], raw)
+        needed += len(_completion(metadata["owner"], raw, 2**64 - 1))
+        catalog = directory / CATALOG_FILENAME
+        stored = targets.read(catalog, _MAX_CATALOG_BYTES)
+        if stored is not None:
+            if stored != raw:
+                raise _blocked(catalog, f"Existing {kind} catalog differs from its commitment")
+        else:
+            needed += len(raw)
+        for info in files.values():
+            key = info["hash"]
+            if key in seen:
+                continue
+            seen.add(key)
+            path = _blob_path(directory, metadata, key)
+            existing = targets.read(path, max(1, info["bytes"]))
+            if existing is not None:
+                if len(existing) != info["bytes"] or digest(existing) != key:
+                    raise _blocked(path, "Recovery blob differs from its commitment")
+            else:
+                needed += info["bytes"]
+    return needed
+
+
 def save_recovery_catalog(directory, files: Mapping[str, bytes], *, marker, kind="committed", owner_root):
     """Publish complete file commitments after all exact immutable blobs exist."""
     root = _absolute_path(Path(directory))
     store = _managed_store(root)
     if len(files) > _MAX_FILES:
-        raise _invalid("Recovery file inventory exceeds its bound")
+        raise _invalid(f"Recovery file inventory exceeds its bound ({len(files)} files, "
+                       f"limit {_MAX_FILES}). Review storage maintenance before retrying.")
     if isinstance(files, ByteSpool):
         files = files.fork()
         commitments = files.file_commitments()
@@ -252,10 +449,7 @@ def _mark_recovery_complete(preimage_directory, committed_directory):
     completed_ns = time.time_ns()
     for root, raw, metadata in observed:
         path = root / COMPLETION_FILENAME
-        completion = canonical_bytes({
-            "schema_version": _COMPLETION_SCHEMA, "owner": metadata["owner"],
-            "catalog_hash": digest(raw), "completed_ns": completed_ns,
-        })
+        completion = _completion(metadata["owner"], raw, completed_ns)
         previous = read_guarded(path, _MAX_CATALOG_BYTES).content if path.exists() or path.is_symlink() else None
         atomic_write_guarded_bytes(path, completion, expected_existing=previous)
 
@@ -340,12 +534,21 @@ def _retain_recovery_catalogs(root, *, owner_root, marker, newest_committed, kee
     for candidates in eligible.values():
         candidates.sort(key=lambda row: (row[0], str(row[1])), reverse=True)
         retirable.extend(candidates[keep_successful:])
+    destinations = _Destinations()
     for _completed, candidate, raw, completion_raw in retirable:
         if candidate == newest:
             continue
         journal = candidate / "publication-journal.json"
-        if journal.exists() or journal.is_symlink():
-            journal_raw = read_guarded(journal, MAX_EXPANDED_BYTES).content
+        # A protected older catalog stays pinned. Check the entire removal
+        # set before deleting any part of it during post-commit retention.
+        try:
+            destinations.check(candidate / CATALOG_FILENAME, replace=True)
+            destinations.check(candidate / COMPLETION_FILENAME, replace=True)
+            journal_raw = destinations.read(journal, MAX_EXPANDED_BYTES, replace=True)
+        except (ValueError, OSError):
+            skipped += 1
+            continue
+        if journal_raw is not None:
             unlink_guarded_bytes(journal, expected=journal_raw)
         unlink_guarded_bytes(candidate / COMPLETION_FILENAME, expected=completion_raw)
         unlink_guarded_bytes(candidate / CATALOG_FILENAME, expected=raw)

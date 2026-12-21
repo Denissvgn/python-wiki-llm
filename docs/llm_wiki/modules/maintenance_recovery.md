@@ -10,10 +10,11 @@ Complete maintenance recovery catalogs backed by immutable deduplicated bytes.
 
 | Source | Symbols |
 |--------|---------|
-| `.knowledge_governance` | `governance_lock` |
+| `.knowledge_evidence` | `is_valid_sha256` |
+| `.knowledge_governance` | `governance_lock`, `_governance_lock_root` |
 | `.knowledge_storage` | `MAX_EXPANDED_BYTES`, `canonical_bytes`, `digest` |
 | `.knowledge_storage_io` | `_absolute_path`, `read_guarded` |
-| `.maintenance_protocol` | `MaintenanceProtocolError` |
+| `.maintenance_protocol` | `MaintenanceProtocolError`, `_recovery_parent`, `WikiWriteBasis` |
 | `.maintenance_state` | `validate_maintenance_adoption`, `validate_maintenance_adoption` |
 | `.paths` | `render_shell_command` |
 | `.storage_spool` | `ByteSpool` |
@@ -27,6 +28,7 @@ Complete maintenance recovery catalogs backed by immutable deduplicated bytes.
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `re` | `re` |
+| `stat` | `stat` |
 | `time` | `time` |
 
 ## Local dependency map
@@ -34,82 +36,29 @@ Complete maintenance recovery catalogs backed by immutable deduplicated bytes.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/maintenance_service.py"]
-    n1["src/llm_wiki_engine/filesystem_guard.py"]
-    n2["src/llm_wiki_engine/knowledge_governance.py"]
-    n3["src/llm_wiki_engine/knowledge_storage.py"]
-    n4["src/llm_wiki_engine/knowledge_storage_io.py"]
-    n5["src/llm_wiki_engine/maintenance_protocol.py"]
-    n6["src/llm_wiki_engine/maintenance_recovery.py"]
-    n7["src/llm_wiki_engine/maintenance_state.py"]
-    n8["src/llm_wiki_engine/paths.py"]
-    n9["src/llm_wiki_engine/request_json.py"]
-    n10["src/llm_wiki_engine/storage_spool.py"]
-    n11["src/llm_wiki_engine/validation.py"]
+    n0["src"]
+    n1["src/llm_wiki_engine/maintenance_recovery.py"]
     n0 --> n1
-    n0 --> n2
-    n0 --> n3
-    n0 --> n4
-    n0 --> n5
-    n0 --> n6
-    n0 --> n7
-    n0 --> n9
-    n0 --> n11
-    n2 --> n11
-    n4 --> n1
-    n4 --> n3
-    n4 --> n11
-    n5 --> n1
-    n5 --> n2
-    n5 --> n3
-    n5 --> n4
-    n5 --> n6
-    n5 --> n7
-    n5 --> n9
-    n5 --> n10
-    n6 --> n1
-    n6 --> n2
-    n6 --> n3
-    n6 --> n4
-    n6 --> n5
-    n6 --> n7
-    n6 --> n8
-    n6 --> n9
-    n6 --> n10
-    n6 --> n11
-    n7 --> n3
-    n7 --> n11
-    n10 --> n3
-    click n0 "../modules/maintenance_service.md"
-    click n1 "../modules/filesystem_guard.md"
-    click n2 "../modules/knowledge_governance.md"
-    click n3 "../modules/knowledge_storage.md"
-    click n4 "../modules/knowledge_storage_io.md"
-    click n5 "../modules/maintenance_protocol.md"
-    click n6 "../modules/maintenance_recovery.md"
-    click n7 "../modules/maintenance_state.md"
-    click n8 "../modules/paths.md"
-    click n9 "../modules/request_json.md"
-    click n10 "../modules/storage_spool.md"
-    click n11 "../modules/validation.md"
+    n1 --> n0
+    click n1 "../modules/maintenance_recovery.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [maintenance_service](../modules/maintenance_service.md) |
-| Inbound | [maintenance_protocol](../modules/maintenance_protocol.md) |
-| Outbound | [filesystem_guard](../modules/filesystem_guard.md) |
-| Outbound | [knowledge_governance](../modules/knowledge_governance.md) |
-| Outbound | [knowledge_storage](../modules/knowledge_storage.md) |
-| Outbound | [knowledge_storage_io](../modules/knowledge_storage_io.md) |
-| Outbound | [maintenance_protocol](../modules/maintenance_protocol.md) |
-| Outbound | [maintenance_state](../modules/maintenance_state.md) |
-| Outbound | [paths](../modules/paths.md) |
-| Outbound | [request_json](../modules/request_json.md) |
-| Outbound | [storage_spool](../modules/storage_spool.md) |
-| Outbound | [validation](../modules/validation.md) |
+| Inbound | `src` (3) |
+| Outbound | `src` (11) |
+
+> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+
+## Classes
+
+| Class | Line | Bases | Description |
+|-------|------|-------|-------------|
+| [_Destinations](../entities/Destinations.md) | 210 | — | Read-only preflight for guarded writes, with one walk per directory. |
 
 ## Functions
 
@@ -128,6 +77,11 @@ flowchart LR
 | `_immutable_write` | `(path: Path, raw: bytes) -> None` | — | — |
 | `_encode_catalog` | `(commitments, *, marker, kind, owner_root, blob_store)` | — | — |
 | `check_managed_recovery_catalog` | `(commitments, *, marker, kind, owner_root)` | — | Check the exact bytes a managed catalog would occupy without opening its store. |
+| `publication_journal` | `(preimage_hash, images) -> bytes` | — | — |
+| `_completion` | `(owner, raw, completed_ns)` | — | — |
+| `_blocked` | `(path, problem)` | — | — |
+| `_check_sidecar` | `(targets: _Destinations, path: Path, owner, catalog: bytes) -> None` | — | Only let a retry replace evidence belonging to this exact generation. |
+| `planned_recovery_bytes` | `(root, marker, basis, images) -> int` | — | Verify reused immutable bytes and budget the two catalogs and their journals. |
 | `save_recovery_catalog` | `(directory, files: Mapping[str, bytes], *, marker, kind = 'committed', owner_root)` | — | Publish complete file commitments after all exact immutable blobs exist. |
 | `load_recovery_catalog` | `(directory, metadata) -> dict[str, bytes]` | — | Verify complete exact bytes before the caller validates their semantics. |
 | `_load_recovery_catalog` | `(root, metadata)` | — | — |

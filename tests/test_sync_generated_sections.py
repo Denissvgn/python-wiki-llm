@@ -175,12 +175,17 @@ def test_dry_run_and_failed_finalization_keep_recovery_contract(project, monkeyp
     sync(dry_run=True)
     assert snapshots() == before
     marker = Path("wiki/.llm-wiki-manifest.json").read_bytes()
+    finalize = sync_cmd.finalize_runtime_knowledge
+
+    def interrupt_live_commit(*args, **kwargs):
+        if kwargs["dry_run"]:
+            assert snapshots() == before
+            return finalize(*args, **kwargs)
+        assert page.read_bytes() != before[page][0]
+        raise RuntimeError("interrupted")
+
     with monkeypatch.context() as m:
-        m.setattr(
-            sync_cmd,
-            "finalize_runtime_knowledge",
-            lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("interrupted")),
-        )
+        m.setattr(sync_cmd, "finalize_runtime_knowledge", interrupt_live_commit)
         with pytest.raises(RuntimeError, match="interrupted"):
             sync()
     assert Path("wiki/.llm-wiki-manifest.json").read_bytes() == marker

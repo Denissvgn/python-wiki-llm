@@ -91,6 +91,25 @@ def test_engine_sync_streams_to_its_host_and_starts_no_process(project: Path, mo
     assert "Sync complete" in out.getvalue() or "CREATE" in out.getvalue()
 
 
+def test_git_handoff_requires_a_capable_host_before_writes(project: Path, monkeypatch) -> None:
+    from tests.test_change_selection import git
+
+    git(project, "init", "-q")
+    _add_refund(project)
+    before = _wiki_digest(project)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("NoProcessHost must prevent ambient Git invocations")
+
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    engine = Engine(host=NoProcessHost(stdout=io.StringIO(), stderr=io.StringIO()))
+    with pytest.raises(SyncError, match="git-unavailable") as stopped:
+        engine.sync(SyncRequest(source_root="src", wiki_root="wiki", plugins=False, force=True))
+    assert stopped.value.exit_code == 2
+    assert _wiki_digest(project) == before
+
+
 def test_engine_sync_raises_typed_errors_with_the_reported_reason(project: Path) -> None:
     err = io.StringIO()
     engine = Engine(host=NoProcessHost(stdout=io.StringIO(), stderr=err))

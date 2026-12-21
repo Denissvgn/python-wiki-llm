@@ -5,7 +5,8 @@
 
 > Compare actual bytes on both sides, using the accepted base rendering policy.
 
-Use the result after the snapshot context exits successfully. Incomplete
+Full scope includes untouched generated pages, even those with no known
+source owner. Use the result after the snapshot context exits. Incomplete
 evidence cannot establish freshness, even when there are no mismatches.
 
 ## Sequence

@@ -1,6 +1,6 @@
 # _GitResult
 
-**Location:** `src/llm_wiki_cli/services/wiki_git_policy.py:67`
+**Location:** `src/llm_wiki_cli/services/wiki_git_policy.py:69`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_git_policy](../modules/wiki_git_policy.md)

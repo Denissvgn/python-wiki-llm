@@ -501,7 +501,11 @@ def test_partial_reuse_rebuilds_graph_with_exact_sidecars(primed, monkeypatch, c
     monkeypatch.setattr(sync_cmd, '_build_sync_graph_observations', builder)
     with patch.object(knowledge_generation, 'materialize_typed_graph', wraps=knowledge_generation.materialize_typed_graph) as materialize:
         sync()
-    assert seen and materialize.call_count == 1
+    # Source analysis runs once. Each isolated storage plan materializes
+    # its graph from those same observations and page coordinates.
+    assert seen == [True]
+    preflight, live = materialize.call_args_list
+    assert preflight == live
     output = capsys.readouterr().out
     assert 'coverage=inventory' in output
     assert 'Sync graph reuse: miss (inventory-only-capture)' in output

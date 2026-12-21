@@ -86,4 +86,4 @@ flowchart LR
 | `compare_openapi` | call | [drift_openapi](../modules/drift_openapi.md) | 1 |
 | `compare_openapi` | type_reference | [drift_openapi](../modules/drift_openapi.md) | — |
 
-> References: showing 12 of 22 logical references; 10 omitted by the 12-row generated summary limit.
+> References: showing 12 of 25 logical references; 13 omitted by the 12-row generated summary limit.
