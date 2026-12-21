@@ -62,13 +62,14 @@ flowchart LR
     n0["SyncRequest (src/llm_wiki_cli/services/sync_service.py)"]
     n1["sync_wiki (src/llm_wiki_cli/api.py)"]
     n2["Engine.sync (src/llm_wiki_cli/engine/__init__.py)"]
-    n3["_job_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["_sync_run_options_from_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_verify_written_wiki (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["execute_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["sync_request_from_args (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_legacy_seed_sync_request (src/llm_wiki_cli/services/upgrade_runtime.py)"]
+    n3["_dry_run (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n4["_job_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["_sync_run_options_from_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n6["_verify_written_wiki (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["execute_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["sync_request_from_args (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_legacy_seed_sync_request (src/llm_wiki_cli/services/upgrade_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -78,16 +79,18 @@ flowchart LR
     n7 --> n0
     n8 --> n0
     n9 --> n0
+    n10 --> n0
     click n0 "../modules/sync_service.md"
     click n1 "../modules/api.md"
     click n2 "../modules/engine___init__.md"
-    click n3 "../modules/sync_runtime.md"
+    click n3 "../modules/large_draft_preview.md"
     click n4 "../modules/sync_runtime.md"
     click n5 "../modules/sync_runtime.md"
     click n6 "../modules/sync_runtime.md"
     click n7 "../modules/sync_runtime.md"
     click n8 "../modules/sync_runtime.md"
-    click n9 "../modules/upgrade_runtime.md"
+    click n9 "../modules/sync_runtime.md"
+    click n10 "../modules/upgrade_runtime.md"
 ```
 
 ### Summary
@@ -102,6 +105,7 @@ flowchart LR
 |---|---|---|---:|
 | `sync_wiki` | call | [api](../modules/api.md) | 1 |
 | `Engine.sync` | type_reference | [engine___init__](../modules/engine___init__.md) | — |
+| `_dry_run` | call | [large_draft_preview](../modules/large_draft_preview.md) | 1 |
 | `_job_request` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_sync_run_options_from_request` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_verify_written_wiki` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |

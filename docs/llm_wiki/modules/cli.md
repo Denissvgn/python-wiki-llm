@@ -33,6 +33,7 @@ and strict validation; help text grants no extra write or setup authority.
 | `.services` | `bootstrap_runtime`, `context_metadata_export`, `context_service`, `extraction_service`, `lint_service` |
 | `.services.helper_runtime` | `current_helper_configuration`, `helper_operation` |
 | `.services.resource_diagnostics` | `resource_failure_hint` |
+| `.services.sync_service` | `uses_sync_check_options` |
 | `contextlib` | `contextmanager` |
 | `llm_wiki_engine.analysis_compatibility` | `comparison_scope` |
 | `llm_wiki_engine.progress` | `Progress` |
@@ -57,9 +58,9 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Outbound | `src` (42) |
+| Outbound | `src` (43) |
 
-> All 42 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 43 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 

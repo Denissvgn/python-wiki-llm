@@ -26,39 +26,46 @@ producer nor authorizes a write.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_facts.py"]
-    n1["src/llm_wiki_cli/services/drift_history.py"]
-    n2["src/llm_wiki_cli/services/drift_ownership.py"]
-    n3["src/llm_wiki_cli/services/drift_render.py"]
-    n4["src/llm_wiki_cli/services/drift_report.py"]
-    n5["src/llm_wiki_engine/canonical_json.py"]
-    n6["src/llm_wiki_engine/validation.py"]
+    n0["src/llm_wiki_cli/services/drift_check.py"]
+    n1["src/llm_wiki_cli/services/drift_facts.py"]
+    n2["src/llm_wiki_cli/services/drift_history.py"]
+    n3["src/llm_wiki_cli/services/drift_ownership.py"]
+    n4["src/llm_wiki_cli/services/drift_render.py"]
+    n5["src/llm_wiki_cli/services/drift_report.py"]
+    n6["src/llm_wiki_engine/canonical_json.py"]
+    n7["src/llm_wiki_engine/validation.py"]
+    n0 --> n1
+    n0 --> n3
     n0 --> n4
-    n0 --> n6
-    n1 --> n4
+    n0 --> n5
     n1 --> n5
-    n1 --> n6
-    n2 --> n0
-    n2 --> n4
+    n1 --> n7
+    n2 --> n5
     n2 --> n6
-    n3 --> n4
+    n2 --> n7
+    n3 --> n1
     n3 --> n5
-    n3 --> n6
+    n3 --> n7
     n4 --> n5
     n4 --> n6
-    click n0 "../modules/drift_facts.md"
-    click n1 "../modules/drift_history.md"
-    click n2 "../modules/drift_ownership.md"
-    click n3 "../modules/drift_render.md"
-    click n4 "../modules/drift_report.md"
-    click n5 "../modules/canonical_json.md"
-    click n6 "../modules/validation.md"
+    n4 --> n7
+    n5 --> n6
+    n5 --> n7
+    click n0 "../modules/drift_check.md"
+    click n1 "../modules/drift_facts.md"
+    click n2 "../modules/drift_history.md"
+    click n3 "../modules/drift_ownership.md"
+    click n4 "../modules/drift_render.md"
+    click n5 "../modules/drift_report.md"
+    click n6 "../modules/canonical_json.md"
+    click n7 "../modules/validation.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [drift_check](../modules/drift_check.md) |
 | Inbound | [drift_facts](../modules/drift_facts.md) |
 | Inbound | [drift_history](../modules/drift_history.md) |
 | Inbound | [drift_ownership](../modules/drift_ownership.md) |

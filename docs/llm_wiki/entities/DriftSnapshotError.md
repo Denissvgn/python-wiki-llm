@@ -24,18 +24,18 @@ Missing, unsafe or unverifiable input. No comparison can be certified.
 flowchart LR
     n0["DriftSnapshotError (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1["ValueError"]
-    n2["_accepted_tree (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n3["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n4["_checked_inputs (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n5["_endpoint (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n6["_ExtractorHost.run (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n7["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n8["_NodeRuntime.capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n9["_Objects.__init__ (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n10["_Objects._git (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n11["_Objects.read (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n12["_Objects.tree (src/llm_wiki_cli/services/drift_snapshots.py)"]
-    n13["_validate_helper (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n2["_trusted_helpers (src/llm_wiki_cli/services/drift_check.py)"]
+    n3["_accepted_tree (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n4["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n5["_checked_inputs (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n6["_endpoint (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n7["_ExtractorHost.run (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n8["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n9["_NodeRuntime.capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n10["_Objects.__init__ (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n11["_Objects._git (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n12["_Objects.read (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n13["_Objects.tree (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -50,7 +50,7 @@ flowchart LR
     n12 --> n0
     n13 --> n0
     click n0 "../modules/drift_snapshots.md"
-    click n2 "../modules/drift_snapshots.md"
+    click n2 "../modules/drift_check.md"
     click n3 "../modules/drift_snapshots.md"
     click n4 "../modules/drift_snapshots.md"
     click n5 "../modules/drift_snapshots.md"
@@ -80,6 +80,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_trusted_helpers` | call | [drift_check](../modules/drift_check.md) | 2 |
 | `_accepted_tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
 | `_checked_inputs` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
@@ -91,6 +92,5 @@ flowchart LR
 | `_Objects._git` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_Objects.read` | call | [drift_snapshots](../modules/drift_snapshots.md) | 7 |
 | `_Objects.tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 6 |
-| `_validate_helper` | call | [drift_snapshots](../modules/drift_snapshots.md) | 2 |
 
-> References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.
+> References: showing 12 of 18 logical references; 6 omitted by the 12-row generated summary limit.

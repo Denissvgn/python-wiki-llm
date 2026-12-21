@@ -36,14 +36,14 @@ Keep the expected collector roster independent of the returned rows.
 ```mermaid
 flowchart LR
     n0["RuleFacts (src/llm_wiki_cli/services/drift_facts.py)"]
-    n1["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n2["compare_dependencies (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n3["_scope_evidence (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n4["discover_dependents (src/llm_wiki_cli/services/drift_dependents.py)"]
-    n5["_bindings (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n6["_identities (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n7["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n8["compare_openapi (src/llm_wiki_cli/services/drift_openapi.py)"]
+    n1["_gap (src/llm_wiki_cli/services/drift_check.py)"]
+    n2["_local_policy (src/llm_wiki_cli/services/drift_check.py)"]
+    n3["_preview_inputs (src/llm_wiki_cli/services/drift_check.py)"]
+    n4["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n5["compare_dependencies (src/llm_wiki_cli/services/drift_dependencies.py)"]
+    n6["_scope_evidence (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n7["discover_dependents (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n8["_bindings (src/llm_wiki_cli/services/drift_mapping.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -53,14 +53,14 @@ flowchart LR
     n7 --> n0
     n8 --> n0
     click n0 "../modules/drift_facts.md"
-    click n1 "../modules/drift_content.md"
-    click n2 "../modules/drift_dependencies.md"
-    click n3 "../modules/drift_dependents.md"
-    click n4 "../modules/drift_dependents.md"
-    click n5 "../modules/drift_mapping.md"
-    click n6 "../modules/drift_mapping.md"
-    click n7 "../modules/drift_mapping.md"
-    click n8 "../modules/drift_openapi.md"
+    click n1 "../modules/drift_check.md"
+    click n2 "../modules/drift_check.md"
+    click n3 "../modules/drift_check.md"
+    click n4 "../modules/drift_content.md"
+    click n5 "../modules/drift_dependencies.md"
+    click n6 "../modules/drift_dependents.md"
+    click n7 "../modules/drift_dependents.md"
+    click n8 "../modules/drift_mapping.md"
 ```
 
 ### Summary
@@ -73,6 +73,11 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_gap` | call | [drift_check](../modules/drift_check.md) | 1 |
+| `_gap` | type_reference | [drift_check](../modules/drift_check.md) | — |
+| `_local_policy` | call | [drift_check](../modules/drift_check.md) | 2 |
+| `_local_policy` | type_reference | [drift_check](../modules/drift_check.md) | — |
+| `_preview_inputs` | call | [drift_check](../modules/drift_check.md) | 1 |
 | `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `compare_dependencies` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
 | `compare_dependencies` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
@@ -80,10 +85,5 @@ flowchart LR
 | `_scope_evidence` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
 | `discover_dependents` | call | [drift_dependents](../modules/drift_dependents.md) | 1 |
 | `_bindings` | call | [drift_mapping](../modules/drift_mapping.md) | 1 |
-| `_bindings` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
-| `_identities` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
-| `map_affected_sections` | call | [drift_mapping](../modules/drift_mapping.md) | 1 |
-| `compare_openapi` | call | [drift_openapi](../modules/drift_openapi.md) | 1 |
-| `compare_openapi` | type_reference | [drift_openapi](../modules/drift_openapi.md) | — |
 
-> References: showing 12 of 25 logical references; 13 omitted by the 12-row generated summary limit.
+> References: showing 12 of 30 logical references; 18 omitted by the 12-row generated summary limit.

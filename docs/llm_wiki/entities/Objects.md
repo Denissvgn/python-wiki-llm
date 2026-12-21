@@ -1,6 +1,6 @@
 # _Objects
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:118`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:122`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -32,11 +32,14 @@ flowchart LR
     n0["_Objects (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n2["_endpoint (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n3["read_commit_entries (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/drift_snapshots.md"
     click n2 "../modules/drift_snapshots.md"
+    click n3 "../modules/drift_snapshots.md"
 ```
 
 ### Summary
@@ -51,3 +54,4 @@ flowchart LR
 |---|---|---|---:|
 | `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_endpoint` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
+| `read_commit_entries` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |

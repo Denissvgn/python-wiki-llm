@@ -2,7 +2,7 @@
 
 **Entry point:** `main` (`process`)
 **Source:** [cli](../modules/cli.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [cli](../modules/cli.md), [cli_declarations](../modules/cli_declarations.md), [helper_runtime](../modules/helper_runtime.md), and 2 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [cli](../modules/cli.md), [cli_declarations](../modules/cli_declarations.md), [helper_runtime](../modules/helper_runtime.md), and 3 more
 
 **Complete modules touched:**
 
@@ -12,8 +12,9 @@
 - [helper_runtime](../modules/helper_runtime.md)
 - [progress](../modules/progress.md)
 - [resource_diagnostics](../modules/resource_diagnostics.md)
+- [sync_service](../modules/sync_service.md)
 
-**Related modules:** [analysis_compatibility](../modules/analysis_compatibility.md), [cli_declarations](../modules/cli_declarations.md), [commands___init__](../modules/commands___init__.md), [config](../modules/config.md), and 4 more
+**Related modules:** [analysis_compatibility](../modules/analysis_compatibility.md), [cli_declarations](../modules/cli_declarations.md), [commands___init__](../modules/commands___init__.md), [config](../modules/config.md), and 5 more
 
 **Complete related modules:**
 
@@ -25,6 +26,7 @@
 - [progress](../modules/progress.md)
 - [resource_diagnostics](../modules/resource_diagnostics.md)
 - [runtime_output](../modules/runtime_output.md)
+- [sync_service](../modules/sync_service.md)
 
 ## Call sequence
 
@@ -40,28 +42,28 @@ sequenceDiagram
     participant p4 as comparison_scope
     participant p5 as _dispatch_command
     participant p6 as helper_operation
-    participant p7 as _register_commands
-    participant p8 as _add_helper_preparation_arguments
-    participant p9 as resource_failure_hint
-    participant p10 as _add_init_command
-    participant p11 as _add_extract_command
-    participant p12 as _add_lint_command
-    participant p13 as _add_prepare_extractors_command
-    participant p14 as _add_ci_check_command
-    participant p15 as _add_knowledge_command
-    participant p16 as _add_team_command
-    participant p17 as _add_trigger_agent_command
-    participant p18 as _add_bootstrap_command
-    participant p19 as _add_generate_prompt_command
-    participant p20 as _add_metrics_command
-    participant p21 as _add_review_command
-    participant p22 as _add_search_command
-    participant p23 as _add_status_command
-    participant p24 as _add_queue_command
-    participant p25 as _add_maintenance_command
-    participant p26 as _add_query_command
-    participant p27 as _add_task_context_command
-    participant p28 as _add_mcp_command
+    participant p7 as uses_sync_check_options
+    participant p8 as _register_commands
+    participant p9 as _add_helper_preparation_arguments
+    participant p10 as resource_failure_hint
+    participant p11 as _add_init_command
+    participant p12 as _add_extract_command
+    participant p13 as _add_lint_command
+    participant p14 as _add_prepare_extractors_command
+    participant p15 as _add_ci_check_command
+    participant p16 as _add_knowledge_command
+    participant p17 as _add_team_command
+    participant p18 as _add_trigger_agent_command
+    participant p19 as _add_bootstrap_command
+    participant p20 as _add_generate_prompt_command
+    participant p21 as _add_metrics_command
+    participant p22 as _add_review_command
+    participant p23 as _add_search_command
+    participant p24 as _add_status_command
+    participant p25 as _add_queue_command
+    participant p26 as _add_maintenance_command
+    participant p27 as _add_query_command
+    participant p28 as _add_task_context_command
     participant p29 as getattr (src/llm_wiki_cli/cli.py:main)
     participant p30 as parser.parse_args
     p0->>p1: _build_parser
@@ -70,35 +72,35 @@ sequenceDiagram
     p0->>p4: comparison_scope
     p0->>p5: _dispatch_command
     p0->>p6: helper_operation
-    p1->>p7: _register_commands
-    p1->>p8: _add_helper_preparation_arguments
-    p2->>p9: resource_failure_hint
-    p7->>p10: _add_init_command
-    p7->>p11: _add_extract_command
-    p7->>p12: _add_lint_command
-    p7->>p13: _add_prepare_extractors_command
-    p7->>p14: _add_ci_check_command
-    p7->>p15: _add_knowledge_command
-    p7->>p16: _add_team_command
-    p7->>p17: _add_trigger_agent_command
-    p7->>p18: _add_bootstrap_command
-    p7->>p19: _add_generate_prompt_command
-    p7->>p20: _add_metrics_command
-    p7->>p21: _add_review_command
-    p7->>p22: _add_search_command
-    p7->>p23: _add_status_command
-    p7->>p24: _add_queue_command
-    p7->>p25: _add_maintenance_command
-    p7->>p26: _add_query_command
-    p7->>p27: _add_task_context_command
-    p7->>p28: _add_mcp_command
+    p0->>p7: uses_sync_check_options
+    p1->>p8: _register_commands
+    p1->>p9: _add_helper_preparation_arguments
+    p2->>p10: resource_failure_hint
+    p8->>p11: _add_init_command
+    p8->>p12: _add_extract_command
+    p8->>p13: _add_lint_command
+    p8->>p14: _add_prepare_extractors_command
+    p8->>p15: _add_ci_check_command
+    p8->>p16: _add_knowledge_command
+    p8->>p17: _add_team_command
+    p8->>p18: _add_trigger_agent_command
+    p8->>p19: _add_bootstrap_command
+    p8->>p20: _add_generate_prompt_command
+    p8->>p21: _add_metrics_command
+    p8->>p22: _add_review_command
+    p8->>p23: _add_search_command
+    p8->>p24: _add_status_command
+    p8->>p25: _add_queue_command
+    p8->>p26: _add_maintenance_command
+    p8->>p27: _add_query_command
+    p8->>p28: _add_task_context_command
     p0-->>p29: getattr (src/llm_wiki_cli/cli.py:main)(args, 'comparison_policy', 'auto')
     p0-->>p30: parser.parse_args
 ```
 
-> Call sequence diagram shows 30 of 895 interactions; 865 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 904 interactions; 874 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 57 (56 omitted); unresolved 1 of 674 (673 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 61 (60 omitted); unresolved 1 of 678 (677 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -106,13 +108,13 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_cli/cli_declarations.py:_build_parser` | 2 | - | external | 1 |
 | `src/llm_wiki_cli/cli_declarations.py:_build_parser` | 2 | - | unresolved | 2 |
-| `src/llm_wiki_cli/cli_declarations.py:_register_commands` | 6 | [src/llm_wiki_cli/cli_declarations.py](../modules/cli_declarations.md) | internal | 18 |
+| `src/llm_wiki_cli/cli_declarations.py:_register_commands` | 6 | [src/llm_wiki_cli/cli_declarations.py](../modules/cli_declarations.md) | internal | 19 |
 | `src/llm_wiki_cli/cli_declarations.py:_add_reference_command` | 7 | - | unresolved | 9 |
 | `src/llm_wiki_cli/cli_declarations.py:_add_init_command` | 17 | - | unresolved | 9 |
 | `src/llm_wiki_cli/cli_declarations.py:_add_init_command` | 17 | [src/llm_wiki_cli/cli_declarations.py](../modules/cli_declarations.md) | internal | 2 |
 | `src/llm_wiki_cli/cli_declarations.py:_add_helper_cache_argument` | 24 | - | unresolved | 1 |
 | `src/llm_wiki_cli/cli_declarations.py:_add_source_selection_argument` | 29 | - | unresolved | 1 |
-> Omission summary shows 8 of 118 groups; 110 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 120 groups; 112 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -123,9 +125,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 165; effect analysis evaluated: 162, partial: 2, unavailable: 1. Counts include steps omitted from the displayed trace.
+Source steps: 166; effect analysis evaluated: 163, partial: 2, unavailable: 1. Counts include steps omitted from the displayed trace.
 
-Collector observations for 164 source steps with known totals: observed: 420, emitted: 403, omitted: 17. Unavailable totals are excluded.
+Collector observations for 165 source steps with known totals: observed: 423, emitted: 406, omitted: 17. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -133,7 +135,7 @@ Collector observations for 164 source steps with known totals: observed: 420, em
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `main` | `available` | `evaluated` | `available` | `1` | `1` | `0` |
+| `main` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `_build_parser` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `argparse.ArgumentParser` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `parser.add_argument (src/llm_wiki_cli/cli_declarations.py:_build_parser)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -181,7 +183,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `main` | - | - | `args.helper_preparation` | - |
+| `main` | - | - | `args.helper_preparation` | `none` |
 | `_build_parser` | - | `__version__` | - | `parser` |
 | `argparse.ArgumentParser` | - | - | - | - |
 | `parser.add_argument (src/llm_wiki_cli/cli_declarations.py:_build_parser)` | - | - | - | - |
@@ -204,11 +206,11 @@ flowchart LR
 | _build_parser | parser.add_subparsers (src/llm_wiki_cli/cli_declarations.py:_build_parser) | 225 | `parser.add_subparsers(dest='command', required=True)` |
 | _build_parser | _register_commands | 226 | `_register_commands(subparsers)` |
 | _register_commands | _add_reference_command | 283 | `_add_reference_command(subparsers)` |
-| _add_reference_command | subparsers.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2775 | `subparsers.add_parser('reference', help='Export deterministic command and behavior reference data')` |
-| _add_reference_command | parser.add_subparsers (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2778 | `parser.add_subparsers(dest='reference_action', required=True)` |
-| _add_reference_command | actions.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2779 | `actions.add_parser('cli', help='Export the installed llm-wiki command contract')` |
-| _add_reference_command | actions.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2782 | `actions.add_parser('behavior', help='Export installed package, setup, storage, task and skill declarations')` |
-| _add_reference_command | behavior.add_argument | 2786 | `behavior.add_argument('--input', help='Render a saved behavior facts contract')` |
+| _add_reference_command | subparsers.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2790 | `subparsers.add_parser('reference', help='Export deterministic command and behavior reference data')` |
+| _add_reference_command | parser.add_subparsers (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2793 | `parser.add_subparsers(dest='reference_action', required=True)` |
+| _add_reference_command | actions.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2794 | `actions.add_parser('cli', help='Export the installed llm-wiki command contract')` |
+| _add_reference_command | actions.add_parser (src/llm_wiki_cli/cli_decl…py:_add_reference_command) | 2797 | `actions.add_parser('behavior', help='Export installed package, setup, storage, task and skill declarations')` |
+| _add_reference_command | behavior.add_argument | 2801 | `behavior.add_argument('--input', help='Render a saved behavior facts contract')` |
 
 ### Boundary effects
 
@@ -221,11 +223,11 @@ flowchart LR
 | external_call | `_build_parser` | `argparse.ArgumentParser` | 221 |
 | unresolved_call | `_build_parser` | `parser.add_argument` | 222 |
 | unresolved_call | `_build_parser` | `parser.add_subparsers` | 225 |
-| unresolved_call | `_add_reference_command` | `subparsers.add_parser` | 2775 |
-| unresolved_call | `_add_reference_command` | `parser.add_subparsers` | 2778 |
-| unresolved_call | `_add_reference_command` | `actions.add_parser` | 2779 |
-| unresolved_call | `_add_reference_command` | `actions.add_parser` | 2782 |
-| unresolved_call | `_add_reference_command` | `behavior.add_argument` | 2786 |
+| unresolved_call | `_add_reference_command` | `subparsers.add_parser` | 2790 |
+| unresolved_call | `_add_reference_command` | `parser.add_subparsers` | 2793 |
+| unresolved_call | `_add_reference_command` | `actions.add_parser` | 2794 |
+| unresolved_call | `_add_reference_command` | `actions.add_parser` | 2797 |
+| unresolved_call | `_add_reference_command` | `behavior.add_argument` | 2801 |
 | step_limit | `main` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -1,6 +1,6 @@
 # _PrivateHost
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:421`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:425`
 **Kind:** Class
 **Bases:** `NoProcessHost`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -30,13 +30,16 @@ flowchart LR
     n1["NoProcessHost (src/llm_wiki_engine/host.py)"]
     n2["_ExtractorHost (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n3["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n4["_dry_run (src/llm_wiki_cli/services/large_draft_preview.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
+    n4 --> n0
     click n0 "../modules/drift_snapshots.md"
     click n1 "../modules/host.md"
     click n2 "../modules/drift_snapshots.md"
     click n3 "../modules/drift_snapshots.md"
+    click n4 "../modules/large_draft_preview.md"
 ```
 
 ### Summary
@@ -57,3 +60,4 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `open_drift_snapshots` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
+| `_dry_run` | call | [large_draft_preview](../modules/large_draft_preview.md) | 1 |

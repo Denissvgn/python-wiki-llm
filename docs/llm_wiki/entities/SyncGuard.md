@@ -38,15 +38,14 @@ One measurement. Ratio thresholds are whole percentages of the prior count.
 ```mermaid
 flowchart LR
     n0["SyncGuard (src/llm_wiki_cli/services/sync_guards.py)"]
-    n1["size_guards (src/llm_wiki_cli/services/sync_guards.py)"]
-    n2["SyncGuardPlan.failed (src/llm_wiki_cli/services/sync_guards.py)"]
-    n3["SyncGuardPlan.reasons (src/llm_wiki_cli/services/sync_guards.py)"]
-    n4["SyncGuardPlan.uncovered_reasons (src/llm_wiki_cli/services/sync_guards.py)"]
-    n5["_exit_if_large_unforced_diff (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["_failed_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_record_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_size_message (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_sync_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n1["_assess (src/llm_wiki_cli/services/large_draft_policy.py)"]
+    n2["_known_measurements (src/llm_wiki_cli/services/large_draft_policy.py)"]
+    n3["_output_guards (src/llm_wiki_cli/services/large_draft_policy.py)"]
+    n4["_dry_run (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n5["_preview (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n6["size_guards (src/llm_wiki_cli/services/sync_guards.py)"]
+    n7["SyncGuardPlan.failed (src/llm_wiki_cli/services/sync_guards.py)"]
+    n8["SyncGuardPlan.reasons (src/llm_wiki_cli/services/sync_guards.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -55,17 +54,15 @@ flowchart LR
     n6 --> n0
     n7 --> n0
     n8 --> n0
-    n9 --> n0
     click n0 "../modules/sync_guards.md"
-    click n1 "../modules/sync_guards.md"
-    click n2 "../modules/sync_guards.md"
-    click n3 "../modules/sync_guards.md"
-    click n4 "../modules/sync_guards.md"
-    click n5 "../modules/sync_runtime.md"
-    click n6 "../modules/sync_runtime.md"
-    click n7 "../modules/sync_runtime.md"
-    click n8 "../modules/sync_runtime.md"
-    click n9 "../modules/sync_runtime.md"
+    click n1 "../modules/large_draft_policy.md"
+    click n2 "../modules/large_draft_policy.md"
+    click n3 "../modules/large_draft_policy.md"
+    click n4 "../modules/large_draft_preview.md"
+    click n5 "../modules/large_draft_preview.md"
+    click n6 "../modules/sync_guards.md"
+    click n7 "../modules/sync_guards.md"
+    click n8 "../modules/sync_guards.md"
 ```
 
 ### Summary
@@ -78,17 +75,17 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_assess` | type_reference | [large_draft_policy](../modules/large_draft_policy.md) | — |
+| `_known_measurements` | type_reference | [large_draft_policy](../modules/large_draft_policy.md) | — |
+| `_output_guards` | call | [large_draft_policy](../modules/large_draft_policy.md) | 2 |
+| `_output_guards` | type_reference | [large_draft_policy](../modules/large_draft_policy.md) | — |
+| `_dry_run` | call | [large_draft_preview](../modules/large_draft_preview.md) | 1 |
+| `_dry_run` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
+| `_preview` | call | [large_draft_preview](../modules/large_draft_preview.md) | 11 |
 | `size_guards` | call | [sync_guards](../modules/sync_guards.md) | 2 |
 | `size_guards` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
 | `SyncGuardPlan.failed` | call | [sync_guards](../modules/sync_guards.md) | 1 |
 | `SyncGuardPlan.failed` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
 | `SyncGuardPlan.reasons` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
-| `SyncGuardPlan.uncovered_reasons` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
-| `_exit_if_large_unforced_diff` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_failed_guard_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_record_guard_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_size_message` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_sync_guard_plan` | call | [sync_runtime](../modules/sync_runtime.md) | 25 |
-| `_sync_guard_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.
+> References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.
