@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 import json
+import os
+import stat
 import shutil
 from types import SimpleNamespace
 
@@ -484,3 +486,161 @@ def test_staged_copy_cannot_hide_a_linked_live_write_target(tmp_path, monkeypatc
         diagnostic = capsys.readouterr().err
         assert str(target) in diagnostic and "retry" in diagnostic
         assert _wiki_bytes(wiki) == original and target.samefile(alias)
+
+
+def _file_flag(monkeypatch, protected, flag):
+    """Expose native stat flags at one real destination, including on non-BSD hosts."""
+    original = maintenance_recovery.fresh_no_follow_stat
+
+    def flagged(path):
+        result = original(path)
+        if path != protected:
+            return result
+        return SimpleNamespace(
+            st_mode=result.st_mode, st_nlink=result.st_nlink, st_uid=result.st_uid,
+            st_flags=getattr(stat, flag), st_file_attributes=0,
+        )
+
+    monkeypatch.setattr(maintenance_recovery, "fresh_no_follow_stat", flagged)
+
+
+@pytest.mark.parametrize("flag", [
+    "UF_IMMUTABLE", "SF_IMMUTABLE", "UF_APPEND", "SF_APPEND", "UF_NOUNLINK", "SF_NOUNLINK",
+])
+def test_native_flags_block_replacement_but_allow_reusing_exact_existing_bytes(tmp_path, monkeypatch, flag):
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
+    target = tmp_path / "receipt"
+    target.write_bytes(b"reusable")
+    _file_flag(monkeypatch, target, flag)
+    targets = maintenance_recovery._Destinations()
+    assert targets.read(target, 8) == b"reusable"
+    with pytest.raises(MaintenanceProtocolError, match="receipt.*flag.*retry") as stopped:
+        targets.check(target, replace=True)
+    assert stopped.value.reason == "recovery-invalid"
+
+
+@pytest.mark.parametrize("flag", ["UF_IMMUTABLE", "SF_IMMUTABLE", "UF_APPEND", "SF_APPEND"])
+def test_locked_destination_directory_rejects_replacement_and_creation(tmp_path, monkeypatch, flag):
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
+    parent = tmp_path / "destination"
+    parent.mkdir()
+    existing = parent / "existing"
+    existing.write_bytes(b"reusable")
+    _file_flag(monkeypatch, parent, flag)
+    targets = maintenance_recovery._Destinations()
+    assert targets.read(existing, 8) == b"reusable"
+    for path in (existing, parent / "new", parent / "new-shard" / "new"):
+        with pytest.raises(MaintenanceProtocolError, match="destination.*flag.*retry"):
+            targets.check(path, replace=True)
+    assert list(parent.iterdir()) == [existing]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX atomic replacement uses parent directory access")
+def test_read_only_file_mode_does_not_prevent_posix_atomic_replacement(tmp_path):
+    receipt = tmp_path / "receipt"
+    receipt.write_bytes(b"previous")
+    receipt.chmod(0o444)
+    assert maintenance_recovery._Destinations().read(receipt, 8, replace=True) == b"previous"
+    recovery.atomic_write_guarded_bytes(receipt, b"new", expected_existing=b"previous")
+    assert receipt.read_bytes() == b"new"
+
+
+@pytest.mark.skipif(not hasattr(os, "chflags"), reason="requires native BSD file flags")
+def test_locked_committed_receipt_blocks_preview_and_force_then_permits_retry(tmp_path, monkeypatch, capsys):
+    from llm_wiki_engine.maintenance_protocol import _recovery_parent
+
+    monkeypatch.chdir(tmp_path)
+    source, wiki = tmp_path / "src", tmp_path / "wiki"
+    source.mkdir()
+    module = source / "catalog.py"
+    module.write_text("def items(code):\n    return [code]\n")
+    api.bootstrap_wiki(source, wiki, knowledge_format="v1", skip_flows=True, skip_workflows=True)
+    api.adopt_maintenance(str(source), str(wiki), recovery_dir=tmp_path / "adoption")
+    original = snapshot_wiki(wiki)
+    module.write_text("def items(code):\n    return [code, code]\n")
+    _sync(wiki, src_dir=str(source), force=True)
+    proposed = snapshot_wiki(wiki)
+    store = _recovery_parent(wiki) / "maintenance-preimages"
+    receipt, = store.glob("*/committed/" + maintenance_recovery.COMPLETION_FILENAME)
+    catalog = receipt.parent / maintenance_recovery.CATALOG_FILENAME
+    assert maintenance_recovery.load_recovery_catalog(receipt.parent, json.loads(catalog.read_bytes())) == proposed
+
+    # Revisit a genuine generation without changing the existing recovery store.
+    assert original.keys() == proposed.keys()
+    for name, raw in original.items():
+        if raw != proposed[name]:
+            (wiki / name).write_bytes(raw)
+    _committed_inputs(wiki)
+    baseline = snapshot_wiki(store)
+    chflags = getattr(os, "chflags")
+    flags = receipt.stat().st_flags
+    try:
+        chflags(receipt, flags | stat.UF_IMMUTABLE)
+        for preview in (True, False):
+            with pytest.raises(SyncAborted) as error:
+                _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
+            assert error.value.code == 2
+            diagnostic = capsys.readouterr().err
+            assert str(receipt) in diagnostic and "flag" in diagnostic and "retry" in diagnostic
+            assert snapshot_wiki(wiki) == original and snapshot_wiki(store) == baseline
+    finally:
+        chflags(receipt, flags)
+    # The catalog itself is immutable content and can safely stay locked.
+    flags = catalog.stat().st_flags
+    try:
+        chflags(catalog, flags | stat.UF_IMMUTABLE)
+        _sync(wiki, src_dir=str(source), force=True)
+        assert snapshot_wiki(wiki) == proposed
+    finally:
+        chflags(catalog, flags)
+
+
+def test_locked_older_catalog_remains_intact_during_retention(tmp_path, monkeypatch):
+    from llm_wiki_engine.maintenance_state import new_identity
+    from tests.test_maintenance_recovery_catalogs import _generation
+
+    marker = {
+        "schema_version": "llm-wiki-maintenance-adoption/v1",
+        "adoption_id": new_identity(), "min_manifest_version": 7,
+        "features": {"implementation_evidence": 1, "maintenance_state": 1, "ordinary_acknowledgment": 1},
+    }
+    store = tmp_path / "maintenance-preimages"
+    wiki = tmp_path / "wiki"
+    wiki.mkdir()
+    _, old, _ = _generation(store, wiki, marker, 1)
+    _, current, _ = _generation(store, wiki, marker, 2)
+    protected = snapshot_wiki(old)
+    _file_flag(monkeypatch, old / maintenance_recovery.CATALOG_FILENAME, "UF_IMMUTABLE")
+    report = maintenance_recovery.retain_recovery_catalogs(
+        store, owner_root=wiki, marker=marker, newest_committed=current, keep_successful=1,
+    )
+    assert report["skipped_catalogs"] == 1
+    assert snapshot_wiki(old) == protected
+
+
+def test_recovery_lock_requires_an_openable_file_even_when_replacement_is_unnecessary(tmp_path, monkeypatch):
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
+    lock = tmp_path / "maintenance-recovery.lock"
+    lock.touch()
+    _file_flag(monkeypatch, lock, "UF_APPEND")
+    with pytest.raises(MaintenanceProtocolError, match="flag.*retry"):
+        maintenance_recovery._Destinations().check(lock, lock=True)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX sticky directories restrict removal by other users")
+def test_sticky_directory_denies_replacement_for_unrelated_owner(tmp_path, monkeypatch):
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
+
+    directory = tmp_path / "sticky"
+    directory.mkdir()
+    directory.chmod(0o1777)
+    target = directory / "other-owner"
+    target.touch()
+    monkeypatch.setattr(os, "geteuid", lambda: target.stat().st_uid + 1)
+    targets = maintenance_recovery._Destinations()
+    assert not targets.check(directory / "new")
+    with pytest.raises(MaintenanceProtocolError, match="sticky bit.*retry"):
+        targets.check(target, replace=True)

@@ -30,6 +30,10 @@ _MAX_SCAN_BYTES = 64 * 1024 * 1024
 _MAX_FILES = 100_000
 _SIDECARS = {CATALOG_FILENAME, COMPLETION_FILENAME, "publication-journal.json"}
 _LOCK_FILENAME = "maintenance-recovery.lock"
+# On BSD filesystems a successful access(2) check does not establish that
+# rename or unlink is allowed. Other platforms may not expose st_flags.
+_WRITE_FLAGS = stat.UF_IMMUTABLE | stat.SF_IMMUTABLE | stat.UF_APPEND | stat.SF_APPEND
+_REPLACE_FLAGS = _WRITE_FLAGS | stat.UF_NOUNLINK | stat.SF_NOUNLINK
 # A catalog whose wiki no longer exists can never be restored to its owner.
 # The wait covers a volume or checkout that is only briefly absent.
 ORPHAN_RETIREMENT_NS = 7 * 24 * 60 * 60 * 1_000_000_000
@@ -234,7 +238,7 @@ class _Destinations:
             self._parents[path] = current
         return self._parents[path]
 
-    def check(self, path: Path, *, replace=False, exclusive=False) -> bool:
+    def check(self, path: Path, *, replace=False, exclusive=False, lock=False) -> bool:
         """Return whether a safe file exists. Exclusive destinations must be absent."""
         parent = self.existing_parent(path.parent)
         info = None
@@ -253,8 +257,26 @@ class _Destinations:
                 raise _blocked(path, "Expected one regular file without links or reparse points")
             if replace and getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_READONLY:
                 raise _blocked(path, "Cannot replace a read-only file")
-        if (replace or info is None) and not os.access(parent, os.W_OK | os.X_OK):
-            raise _blocked(parent, "Cannot create or replace entries in this directory")
+            flags = getattr(info, "st_flags", 0)
+            if (replace and flags & _REPLACE_FLAGS) or (lock and flags & _WRITE_FLAGS):
+                raise _blocked(path, f"File flags {flags:#x} prevent modifying this entry")
+            if lock and not os.access(path, os.R_OK | os.W_OK):
+                raise _blocked(path, "The recovery lock requires read and write access")
+        if replace or info is None:
+            # Atomic publication needs to create and rename entries in this
+            # directory, even when the final file does not exist yet.
+            try:
+                directory = fresh_no_follow_stat(parent)
+            except OSError as exc:
+                raise _blocked(parent, f"Cannot inspect directory ({exc.strerror})") from exc
+            flags = getattr(directory, "st_flags", 0)
+            if flags & _WRITE_FLAGS:
+                raise _blocked(parent, f"Directory flags {flags:#x} prevent atomic publication")
+            if not os.access(parent, os.W_OK | os.X_OK):
+                raise _blocked(parent, "Cannot create or replace entries in this directory")
+            if (info is not None and os.name == "posix" and directory.st_mode & stat.S_ISVTX
+                    and os.geteuid() not in {0, directory.st_uid, info.st_uid}):
+                raise _blocked(path, "The directory's sticky bit prevents replacement by this user")
         return info is not None
 
     def read(self, path: Path, maximum: int, *, replace=False) -> bytes | None:
@@ -307,8 +329,7 @@ def planned_recovery_bytes(root, marker, basis, images) -> int:
     targets = _Destinations()
     targets.existing_parent(store)
     lock = _governance_lock_root(store) / _LOCK_FILENAME
-    if targets.check(lock) and not os.access(lock, os.R_OK | os.W_OK):
-        raise _blocked(lock, "The recovery lock requires read and write access")
+    targets.check(lock, lock=True)
     needed = 0
     seen = set()
     for kind, files in (("captured-preimage", original), ("committed", proposed)):
@@ -513,12 +534,21 @@ def _retain_recovery_catalogs(root, *, owner_root, marker, newest_committed, kee
     for candidates in eligible.values():
         candidates.sort(key=lambda row: (row[0], str(row[1])), reverse=True)
         retirable.extend(candidates[keep_successful:])
+    destinations = _Destinations()
     for _completed, candidate, raw, completion_raw in retirable:
         if candidate == newest:
             continue
         journal = candidate / "publication-journal.json"
-        if journal.exists() or journal.is_symlink():
-            journal_raw = read_guarded(journal, MAX_EXPANDED_BYTES).content
+        # A protected older catalog stays pinned. Check the entire removal
+        # set before deleting any part of it during post-commit retention.
+        try:
+            destinations.check(candidate / CATALOG_FILENAME, replace=True)
+            destinations.check(candidate / COMPLETION_FILENAME, replace=True)
+            journal_raw = destinations.read(journal, MAX_EXPANDED_BYTES, replace=True)
+        except (ValueError, OSError):
+            skipped += 1
+            continue
+        if journal_raw is not None:
             unlink_guarded_bytes(journal, expected=journal_raw)
         unlink_guarded_bytes(candidate / COMPLETION_FILENAME, expected=completion_raw)
         unlink_guarded_bytes(candidate / CATALOG_FILENAME, expected=raw)
