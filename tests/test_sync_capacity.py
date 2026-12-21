@@ -575,7 +575,7 @@ def test_locked_committed_receipt_blocks_preview_and_force_then_permits_retry(tm
     _committed_inputs(wiki)
     baseline = snapshot_wiki(store)
     chflags = getattr(os, "chflags")
-    flags = receipt.stat().st_flags
+    flags = getattr(receipt.stat(), "st_flags")
     try:
         chflags(receipt, flags | stat.UF_IMMUTABLE)
         for preview in (True, False):
@@ -588,7 +588,7 @@ def test_locked_committed_receipt_blocks_preview_and_force_then_permits_retry(tm
     finally:
         chflags(receipt, flags)
     # The catalog itself is immutable content and can safely stay locked.
-    flags = catalog.stat().st_flags
+    flags = getattr(catalog.stat(), "st_flags")
     try:
         chflags(catalog, flags | stat.UF_IMMUTABLE)
         _sync(wiki, src_dir=str(source), force=True)
