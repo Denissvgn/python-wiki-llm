@@ -284,7 +284,12 @@ def test_command_metadata_failure_retains_historical_page_originals(tmp_path, mo
     (project / "pkg/composer.py").write_text(_draft_source("Added."), encoding="utf-8")
     before = _snapshot(wiki)
 
+    finalize = sync_cmd.finalize_runtime_knowledge
+
     def fail_metadata(*args, **kwargs):
+        if kwargs["dry_run"]:
+            assert _snapshot(wiki) == before
+            return finalize(*args, **kwargs)
         raise OSError("Injected metadata failure")
 
     monkeypatch.setattr(sync_cmd, "finalize_runtime_knowledge", fail_metadata)
