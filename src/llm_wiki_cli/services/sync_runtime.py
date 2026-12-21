@@ -6065,6 +6065,12 @@ def _exit_code(exc: SystemExit) -> int:
 
 def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) -> None:
     """Run one sync for a command: output goes to the host, stops raise SyncAborted."""
+    if delivery is not None and request.prune_storage:
+        # Cleanup removes objects after the sync proposal has been verified.
+        # Those removals require a new stage and a separate delivery proof.
+        emit("Error: run --prune-storage separately, then stage the resulting wiki before checking Git delivery.",
+             stream="stderr")
+        raise SyncRequestAborted(2)
     options = _sync_run_options_from_request(request)
     if delivery is not None:
         if options.release_historical_pages:

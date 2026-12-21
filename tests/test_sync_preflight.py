@@ -169,3 +169,46 @@ def test_fresh_trunk_writer_still_needs_complete_staged_delivery(tmp_path, monke
     assert stopped.value.guard_plan.disposition(size_limits={"source-count": 100}) == "blocked"
     assert git(tmp_path, "ls-files", "--stage") == index
     assert snapshot_wiki(Path(_WIKI)) == before
+
+
+def test_explicit_delivery_cannot_prune_after_proving_the_index(tmp_path, monkeypatch):
+    from llm_wiki_cli.services.sync_service import SyncRequestError
+    from llm_wiki_cli.services.wiki_git_delivery import GitDelivery
+    from llm_wiki_engine.knowledge_storage_diagnostics import storage_report
+    from tests.test_change_selection import git
+    from tests.test_exact_change_ranges import _commit, _write
+
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "core.autocrlf", "false")
+    git(tmp_path, "config", "core.longpaths", "true")
+    wiki = tmp_path / "wiki"
+    _write(tmp_path, "src/app.py", "def lookup(n: int) -> int: return n\n")
+    api.bootstrap_wiki("src", "wiki", knowledge_format="packed-v4-deflate", skip_flows=True, skip_workflows=True)
+    base = _commit(tmp_path, "initial packed wiki")
+    request = SyncRequest(source_root=Path("src"), wiki_root="wiki", cache=False, plugins=False, force=True)
+    _write(tmp_path, "src/app.py", "def lookup(n: str) -> str: return n\n")
+    runtime.execute_sync(request)
+    proof = GitDelivery(base=base, head=_commit(tmp_path, "replace packed objects"))
+    before = snapshot_wiki(wiki)
+    index = (tmp_path / ".git/index").read_bytes()
+    orphans = storage_report(wiki, full=True)["unreferenced_objects"]
+    assert orphans
+    runtime.execute_sync(replace(request, dry_run=True), delivery=proof)
+
+    for preview in (True, False):
+        with pytest.raises(SyncRequestError, match="prune-storage") as blocked:
+            runtime.execute_sync(replace(request, dry_run=preview, prune_storage=True), delivery=proof)
+        assert blocked.value.exit_code == 2
+        assert snapshot_wiki(wiki) == before
+        assert (tmp_path / ".git/index").read_bytes() == index
+
+    # Cleanup remains an independent, explicit operation. A new stage is
+    # required before the resulting snapshot can pass a delivery check.
+    outcome = runtime.execute_sync(replace(request, prune_storage=True))
+    assert outcome.storage_cleanup is not None
+    assert sorted(outcome.storage_cleanup["removed"]) == sorted(orphans)
+    with pytest.raises(SyncError, match="unexpected staged files"):
+        runtime.execute_sync(replace(request, dry_run=True), delivery=proof)
+    git(tmp_path, "add", "-u", "--", "wiki")
+    runtime.execute_sync(replace(request, dry_run=True), delivery=proof)
