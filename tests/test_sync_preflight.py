@@ -127,3 +127,45 @@ def test_explicit_delivery_checks_the_index_even_for_a_noop(git_project, tmp_pat
     assert stopped.value.exit_code == 2
     assert snapshot_wiki(Path("wiki")) == before
     assert git(tmp_path, "ls-files", "--stage") == index
+
+
+def test_fresh_trunk_writer_still_needs_complete_staged_delivery(tmp_path, monkeypatch):
+    from llm_wiki_cli.services.wiki_git_delivery import GitDelivery
+    from tests.test_change_selection import git
+    from tests.test_drift_ownership import _BRANCH, _NEW, _OLD, _WIKI, _decide, _exit, _trunk
+    from tests.test_exact_change_ranges import _commit, _write
+
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-q", "-b", _BRANCH)
+    git(tmp_path, "config", "core.autocrlf", "false")
+    git(tmp_path, "config", "core.longpaths", "true")
+    _write(tmp_path, "src/app.py", _OLD)
+    api.bootstrap_wiki("src", _WIKI)
+    _trunk(tmp_path)
+    baseline = _commit(tmp_path, "accepted policy and generated wiki")
+    _write(tmp_path, "src/app.py", _NEW)
+    target = _commit(tmp_path, "source change awaiting trunk refresh")
+    pending = _decide(tmp_path, base=baseline)
+    _exit(pending, 0)
+    assert pending.pending_refresh and not pending.verified_writer
+
+    request = SyncRequest(source_root=Path("src"), wiki_root=_WIKI, cache=False, plugins=False, force=True)
+    runtime.execute_sync(request)
+    candidate = _commit(tmp_path, "trunk refresh")
+    fresh = _decide(tmp_path, base=target, writer=True)
+    _exit(fresh, 0)
+    assert fresh.verified_writer and not fresh.pending_refresh
+    assert fresh.report["writer"]["disposition"] == "not-evaluated"
+
+    proof = GitDelivery(base=target, head=candidate)
+    runtime.execute_sync(replace(request, dry_run=True), delivery=proof)
+    before = snapshot_wiki(Path(_WIKI))
+    git(tmp_path, "rm", "--cached", "-q", f"{_WIKI}/modules/app.md")
+    index = git(tmp_path, "ls-files", "--stage")
+    with pytest.raises(SyncError, match="missing staged files") as stopped:
+        runtime.execute_sync(request, delivery=proof)
+    assert stopped.value.exit_code == 2
+    assert stopped.value.guard_plan is not None
+    assert stopped.value.guard_plan.disposition(size_limits={"source-count": 100}) == "blocked"
+    assert git(tmp_path, "ls-files", "--stage") == index
+    assert snapshot_wiki(Path(_WIKI)) == before
