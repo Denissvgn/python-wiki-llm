@@ -148,6 +148,12 @@ def _immutable_write(path: Path, raw: bytes) -> None:
 
 
 def _encode_catalog(commitments, *, marker, kind, owner_root, blob_store):
+    if len(commitments) > _MAX_FILES:
+        raise _invalid(
+            f"The {kind} recovery catalog requires {len(commitments)} files, "
+            f"above the {_MAX_FILES}-file limit. Review eligible storage cleanup "
+            "separately or move unrelated files outside the wiki before retrying."
+        )
     metadata = {
         "schema_version": CATALOG_SCHEMA, "marker": marker, "kind": kind,
         "files": commitments, "owner": _owner(owner_root, marker), "blob_store": blob_store,
@@ -175,12 +181,75 @@ def check_managed_recovery_catalog(commitments, *, marker, kind, owner_root):
     _encode_catalog(commitments, marker=marker, kind=kind, owner_root=owner_root, blob_store=_SHARED_STORE)
 
 
+def publication_journal(preimage_hash, images) -> bytes:
+    return canonical_bytes({
+        "schema_version": "llm-wiki-maintenance-publication/v1",
+        "preimage_metadata_hash": preimage_hash, "eligible_images": images,
+    })
+
+
+def _completion(owner, raw, completed_ns):
+    return canonical_bytes({
+        "schema_version": _COMPLETION_SCHEMA, "owner": owner,
+        "catalog_hash": digest(raw), "completed_ns": completed_ns,
+    })
+
+
+def planned_recovery_bytes(root, marker, basis, images) -> int:
+    """Verify reused immutable bytes and budget the two catalogs and their journals."""
+    from .maintenance_protocol import _recovery_parent, WikiWriteBasis
+
+    if not isinstance(basis.preimages, ByteSpool) or not isinstance(basis.expected, ByteSpool):
+        raise _invalid("An adopted preview requires complete spooled recovery inputs")
+    # A dropped file in the copy must never shrink the live preimage catalog.
+    WikiWriteBasis(root, basis.preimages).assert_current()
+    original, proposed = basis.preimages.file_commitments(), basis.expected.file_commitments()
+    store = _recovery_parent(root) / "maintenance-preimages"
+    needed = 0
+    seen = set()
+    for kind, files in (("captured-preimage", original), ("committed", proposed)):
+        metadata, raw = _encode_catalog(files, marker=marker, kind=kind,
+                                        owner_root=root, blob_store=_SHARED_STORE)
+        key = recovery_catalog_key(root, marker, {name: info["hash"] for name, info in files.items()})
+        directory = store / key
+        if kind == "committed":
+            directory /= "committed"
+        else:
+            eligible = {name: [info["hash"]] for name, info in original.items()}
+            for name, changes in images.items():
+                values = eligible.setdefault(name, [None])
+                values.extend(changes.difference(values))
+            needed += 2 * len(publication_journal(digest(raw), eligible))
+        # Completion is replaced even if this generation previously existed.
+        needed += len(_completion(metadata["owner"], raw, 2**64 - 1))
+        catalog = directory / CATALOG_FILENAME
+        if catalog.exists() or catalog.is_symlink():
+            if read_guarded(catalog, _MAX_CATALOG_BYTES).content != raw:
+                raise _invalid(f"Existing {kind} catalog differs. Restore the recovery store before retrying.")
+        else:
+            needed += len(raw)
+        for info in files.values():
+            key = info["hash"]
+            if key in seen:
+                continue
+            seen.add(key)
+            path = _blob_path(directory, metadata, key)
+            if path.exists() or path.is_symlink():
+                existing = read_guarded(path, max(1, info["bytes"])).content
+                if len(existing) != info["bytes"] or digest(existing) != key:
+                    raise _invalid("Recovery blob differs. Restore the recovery store before retrying.")
+            else:
+                needed += info["bytes"]
+    return needed
+
+
 def save_recovery_catalog(directory, files: Mapping[str, bytes], *, marker, kind="committed", owner_root):
     """Publish complete file commitments after all exact immutable blobs exist."""
     root = _absolute_path(Path(directory))
     store = _managed_store(root)
     if len(files) > _MAX_FILES:
-        raise _invalid("Recovery file inventory exceeds its bound")
+        raise _invalid(f"Recovery file inventory exceeds its bound ({len(files)} files, "
+                       f"limit {_MAX_FILES}). Review storage maintenance before retrying.")
     if isinstance(files, ByteSpool):
         files = files.fork()
         commitments = files.file_commitments()
@@ -252,10 +321,7 @@ def _mark_recovery_complete(preimage_directory, committed_directory):
     completed_ns = time.time_ns()
     for root, raw, metadata in observed:
         path = root / COMPLETION_FILENAME
-        completion = canonical_bytes({
-            "schema_version": _COMPLETION_SCHEMA, "owner": metadata["owner"],
-            "catalog_hash": digest(raw), "completed_ns": completed_ns,
-        })
+        completion = _completion(metadata["owner"], raw, completed_ns)
         previous = read_guarded(path, _MAX_CATALOG_BYTES).content if path.exists() or path.is_symlink() else None
         atomic_write_guarded_bytes(path, completion, expected_existing=previous)
 

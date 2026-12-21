@@ -16,7 +16,7 @@ from llm_wiki_engine.filesystem_guard import (
     _open_windows_directory_guard, _close_windows_handle,
 )
 from llm_wiki_engine.io import first_unsafe_path_component
-from .knowledge_storage import KnowledgeStorageError, MAX_EXPANDED_BYTES
+from .knowledge_storage import KnowledgeStorageError, MAX_EXPANDED_BYTES, _fail_limit
 from llm_wiki_engine.validation import is_portable_relative_path
 
 
@@ -109,7 +109,7 @@ class _ReadPhase:
             self.validate()
             self.close()
         if len(paths) + 1 > self.maximum_handles:
-            raise KnowledgeStorageError("read", "ancestor chain exceeds the handle budget", code="storage-limit")
+            _fail_limit("read", "ancestor chain exceeds the handle budget", len(paths) + 1, self.maximum_handles)
         for path in paths:
             if path not in self.directories:
                 if os.name == "nt":
@@ -178,7 +178,7 @@ class _ReadPhase:
                 raise KnowledgeStorageError(target.name, "must be one regular file without links")
             if length is None:
                 if before.st_size > maximum:
-                    raise KnowledgeStorageError(target.name, "file exceeds byte limit", code="storage-limit")
+                    _fail_limit(target.name, "file exceeds byte limit", before.st_size, maximum)
                 count = before.st_size
             else:
                 count = length
@@ -244,7 +244,7 @@ def read_guarded(path: Path, maximum: int, *, offset: int = 0,
             raise KnowledgeStorageError(target.name, "must be one regular file without hard links")
         if length is None:
             if before.st_size > maximum:
-                raise KnowledgeStorageError(target.name, "file exceeds byte limit", code="storage-limit")
+                _fail_limit(target.name, "file exceeds byte limit", before.st_size, maximum)
             return stream.read(before.st_size + 1)
         if before.st_size != file_bytes or offset + length > before.st_size:
             raise KnowledgeStorageError(target.name, "pack size or range differs from its commitment")
@@ -299,7 +299,7 @@ def read_guarded(path: Path, maximum: int, *, offset: int = 0,
                         raise KnowledgeStorageError(target.name, "parent changed during read", code="storage-mutation")
                 directories = tuple(directories_list)
         if len(content) > maximum:
-            raise KnowledgeStorageError(target.name, "file exceeds byte limit", code="storage-limit")
+            _fail_limit(target.name, "file exceeds byte limit", len(content), maximum)
         if (after.st_nlink != 1 or current.st_nlink != 1
                 or _identity(before) != _identity(after) or _identity(after) != _identity(current)):
             raise KnowledgeStorageError(target.name, "file changed during read", code="storage-mutation")
@@ -371,7 +371,10 @@ class StorageReadSession:
             observed = self._read_guarded(self.root / relative, min(maximum, remaining))
         except KnowledgeStorageError as exc:
             if exc.code == "storage-limit" and remaining < maximum:
-                raise KnowledgeStorageError("read", "inspection budget exhausted", code="storage-budget-exhausted") from exc
+                raise KnowledgeStorageError(
+                    "read", f"inspection budget exhausted ({self.bytes_read} bytes read, "
+                    f"limit {self.maximum}). {exc.message}", code="storage-budget-exhausted",
+                ) from exc
             raise
         self.bytes_read += len(observed.content)
         self.reads += 1
@@ -397,8 +400,11 @@ class StorageReadSession:
         """Read and retain an authenticated member range, without reading its whole pack."""
         _require_relative_name(relative)
         key = (relative, offset, length, file_bytes)
-        if type(length) is not int or length < 0 or length > self._available(key not in self.range_observations):
+        if type(length) is not int or length < 0:
             raise KnowledgeStorageError("read", "inspection budget exhausted", code="storage-budget-exhausted")
+        available = self._available(key not in self.range_observations)
+        if length > available:
+            _fail_limit("read", "inspection budget exhausted (range bytes)", length, available, budget=True)
         observed = self._read_guarded(self.root / relative, length, offset=offset, length=length, file_bytes=file_bytes)
         self.bytes_read += len(observed.content)
         self.reads += 1
@@ -431,7 +437,8 @@ class StorageReadSession:
             end = group[-1][1] + group[-1][2]
             length = end - start
             if length > self.maximum - self.bytes_read:
-                raise KnowledgeStorageError("read", "inspection budget exhausted", code="storage-budget-exhausted")
+                _fail_limit("read", "inspection budget exhausted (bytes)",
+                            self.bytes_read + length, self.maximum, budget=True)
             observed = self._read_guarded(self.root / relative, length, offset=start, length=length, file_bytes=size)
             self.bytes_read += len(observed.content)
             self.reads += 1

@@ -272,6 +272,7 @@ from .sync_service import (
 
 if TYPE_CHECKING:
     from .drift_projection import SyncProjection
+    from .wiki_git_delivery import GitDelivery
 
 # Historical private aliases are imported by downstream integrations.
 _hash_file = hash_file
@@ -1822,6 +1823,7 @@ class _SyncRunOptions:
     release_historical_pages: tuple[str, ...] = ()
     expected_historical_release: str | None = None
     log_date: str = field(default_factory=lambda: current_host().today().isoformat())
+    delivery: GitDelivery | None = None
 
 
 @dataclass(frozen=True)
@@ -5424,12 +5426,12 @@ def _finalize_prepared_sync(
     def check_plan(plan, governance):
         if prepared.repair_boundary is not None:
             prepared.repair_boundary.validate_plan(plan)
-        if dry_run and plan.maintenance_adoption is not None:
-            from llm_wiki_engine.maintenance_protocol import check_planned_recovery
-            from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
+        if dry_run:
+            from llm_wiki_engine.sync_recovery import check_sync_capacity
 
             ledger = {GOVERNANCE_FILENAME: governance.to_bytes()} if governance is not None else {}
-            check_planned_recovery(target, plan, ACTIVE_WRITE_BASIS.get(), ledger)
+            state, session, _ = check_sync_capacity(target, options.wiki_dir, plan, ledger)
+            _preflight_delivery(target, options.delivery, proposal=(state, session))
 
     def check_publication():
         if retired_sources:
@@ -5674,7 +5676,10 @@ def _simulate_sync_dry_run(
             return ()
         return {GOVERNANCE_LOCK_FILENAME, STORAGE_LOCK_FILENAME}.intersection(names)
 
+    from llm_wiki_engine.sync_recovery import check_staging_space
+
     with tempfile.TemporaryDirectory(prefix="llm-wiki-sync-preview-") as temp_dir:
+        check_staging_space(options.wiki_dir, Path(temp_dir))
         staged_wiki = Path(temp_dir) / "wiki"
         if options.wiki_dir.exists():
             shutil.copytree(
@@ -5879,7 +5884,15 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
         if dry_run and target_wiki_dir is not None and prepared.page_transitions is not None
         and (prepared.manifest.maintenance_state is not None or guarded_pages) else nullcontext(None)
     )
-    with prior_pages, boundary as execution:
+    from llm_wiki_engine.sync_recovery import preflight_sync_pages
+
+    # Charge each new page write, including intermediate images, against the
+    # live baseline. The observer never persists recovery data for a preview.
+    journal = (
+        preflight_sync_pages(target_wiki_dir, options.wiki_dir, prepared.source_snapshot, prepared.manifest)
+        if dry_run and target_wiki_dir is not None else nullcontext()
+    )
+    with journal, prior_pages, boundary as execution:
         active = replace(prepared, transition_execution=execution)
         result = _apply_prepared_sync(options, active)
         _finalize_prepared_sync(
@@ -5889,6 +5902,26 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
     if not dry_run:
         _record_outcome("synced", result)
     return result
+
+
+def _preflight_delivery(target: Path, delivery: GitDelivery | None, *, proposal=None) -> None:
+    """Check proposed bytes, or the committed snapshot on an explicit no-op handoff."""
+    from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
+    from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
+    from .wiki_git_delivery import check_proposed_delivery
+
+    if proposal is None and delivery is None:
+        return
+    try:
+        if proposal is None:
+            state, session, _ = _committed_inputs(target)
+        else:
+            state, session = proposal
+        for warning in check_proposed_delivery(target, state, session, delivery=delivery):
+            emit(f"Warning: {warning}", stream="stderr")
+    except KnowledgeStorageError as exc:
+        emit(f"Error: {exc}", stream="stderr")
+        raise SyncAborted(2) from exc
 
 
 def _preflight_on_staged_copy(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None:
@@ -5923,6 +5956,7 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
                   "Repeat strict validation afterward; scoped success does not certify the whole wiki.")
             if not prepared.evidence_refresh_sources:
                 prepared.repair_boundary.assert_current()
+                _preflight_delivery(options.wiki_dir, options.delivery)
                 emit("Requested sources have no captured invalid evidence to refresh; no scoped publication performed.")
                 return
         if options.dry_run:
@@ -5932,16 +5966,14 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
         if prepared.repair_boundary is not None:
             emit("Preflighting global reconciliation on an isolated wiki copy.")
             prepared.repair_boundary.assert_current()
-            with discarding_stdout():
-                _run_sync_dry_run(options, prepared)
-            prepared.repair_boundary.assert_current()
         elif prepared.manifest.maintenance_state is not None:
-            # With maintenance adopted, pages and machine state must agree. The
-            # same run on a staged copy first, so a refusal from planning
-            # (an unverifiable transfer, an unreadable page) leaves the wiki
-            # untouched instead of after some pages were rewritten.
             emit("Preflighting the sync on an isolated wiki copy.")
-            _preflight_on_staged_copy(options, prepared)
+        # Every writer can create pages and publish a new storage generation.
+        # Check the whole proposal before the first live edit, including when
+        # a caller has explicitly accepted a large change.
+        _preflight_on_staged_copy(options, prepared)
+        if prepared.repair_boundary is not None:
+            prepared.repair_boundary.assert_current()
         from llm_wiki_engine.wiki_write_basis import ACTIVE_WRITE_BASIS
         basis = ACTIVE_WRITE_BASIS.get()
         if basis is not None:
@@ -5985,7 +6017,7 @@ def _failed_guard_plan(plan: SyncGuardPlan | None, exc: BaseException) -> SyncGu
     return plan.failed("invalid", "sync-incomplete", "valid-sync-inputs", "resolve-diagnostics")
 
 
-def execute_sync(request: SyncRequest) -> SyncOutcome:
+def execute_sync(request: SyncRequest, *, delivery: GitDelivery | None = None) -> SyncOutcome:
     """Run one sync without argparse or process exits.
 
     Progress and diagnostics go to the active host's streams. A stopped sync
@@ -5999,7 +6031,7 @@ def execute_sync(request: SyncRequest) -> SyncOutcome:
     try:
         with recording_errors() as errors:
             try:
-                run_request(request)
+                run_request(request, delivery=delivery)
             except PathValidationError as exc:
                 raise SyncRequestError(str(exc), exit_code=1, guard_plan=_failed_guard_plan(recorder.guard_plan, exc)) from exc
             except SyncRequestAborted as exc:
@@ -6031,9 +6063,14 @@ def _exit_code(exc: SystemExit) -> int:
     return exc.code if isinstance(exc.code, int) else 1
 
 
-def run_request(request: SyncRequest) -> None:
+def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) -> None:
     """Run one sync for a command: output goes to the host, stops raise SyncAborted."""
     options = _sync_run_options_from_request(request)
+    if delivery is not None:
+        if options.release_historical_pages:
+            emit("Error: historical release has its own write protocol. Check Git delivery in a separate sync.", stream="stderr")
+            raise SyncRequestAborted(2)
+        options = replace(options, delivery=delivery)
     from llm_wiki_engine.maintenance_protocol import maintenance_write_operation, MaintenanceProtocolError
 
     prune = request.prune_storage
@@ -6189,10 +6226,12 @@ def _run_sync_options(options, write_basis=None) -> None:
         emit(f"Error: {exc}", stream="stderr")
         raise SyncAborted(2) from exc
     if prepared is None:
+        _preflight_delivery(options.wiki_dir, options.delivery)
         return
     if isinstance(prepared, _ReusedSync):
         sync_analysis_cache.report_capture(options, "skipped", "unchanged-knowledge")
         _record_guard_plan(options, prepared.guard_plan)
+        _preflight_delivery(options.wiki_dir, options.delivery)
         _record_outcome("up-to-date")
         _print_sync_artifact_actions(prepared.artifacts)
         emit(

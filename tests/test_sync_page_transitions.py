@@ -421,30 +421,43 @@ def test_qualified_peer_pages_preserve_only_their_own_maintenance_records(tmp_pa
     assert committed == SyncManifest.load(wiki).maintenance_state
 
 
-@pytest.mark.parametrize("body_fails", [False, True])
-def test_changed_live_page_never_publishes_a_successful_preview(tmp_path, monkeypatch, capsys, body_fails):
+@pytest.mark.parametrize("when", ["during-apply", "apply-fails", "after-capacity"])
+def test_changed_live_page_never_publishes_a_successful_preview(tmp_path, monkeypatch, capsys, when):
     from llm_wiki_cli.services.maintenance_service import adopt_maintenance_authority
     from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
+    from llm_wiki_engine.maintenance_protocol import MaintenanceProtocolError
 
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"alpha.py": _draft_source("Original prose.")})
     adopt_maintenance_authority(project, wiki, recovery_dir=tmp_path / "owner-recovery")
     (project / "moved").mkdir()
     (project / "pkg/alpha.py").rename(project / "moved/alpha.py")
     page = wiki / "modules/alpha.md"
-    apply_stage = sync_cmd._apply_prepared_sync
+    method = "_finalize_prepared_sync" if when == "after-capacity" else "_apply_prepared_sync"
+    apply_stage = getattr(sync_cmd, method)
     outcomes = []
-    def edit_during_simulation(*args):
-        result = apply_stage(*args)
+
+    def edit_during_simulation(*args, **kwargs):
+        result = apply_stage(*args, **kwargs)
         page.write_text("A concurrent edit.\n")
-        if body_fails:
+        if when == "apply-fails":
             raise RuntimeError("original simulation failure")
         return result
-    monkeypatch.setattr(sync_cmd, "_apply_prepared_sync", edit_during_simulation)
+
+    monkeypatch.setattr(sync_cmd, method, edit_during_simulation)
     monkeypatch.setattr(sync_cmd, "_record_outcome", lambda status, result=None: outcomes.append(status))
     capsys.readouterr()
-    error = pytest.raises(RuntimeError, match="original simulation failure") if body_fails else pytest.raises(KnowledgeStorageError)
-    with error:
-        _sync(wiki, dry_run=True)
+    if when == "apply-fails":
+        with pytest.raises(RuntimeError, match="original simulation failure"):
+            _sync(wiki, dry_run=True)
+    elif when == "during-apply":
+        with pytest.raises(sync_cmd.SyncAborted) as stopped:
+            _sync(wiki, dry_run=True)
+        assert stopped.value.code == 2
+        assert isinstance(stopped.value.__cause__, MaintenanceProtocolError)
+        assert stopped.value.__cause__.reason == "wiki-changed"
+    else:
+        with pytest.raises(KnowledgeStorageError, match="prior page changed during preview"):
+            _sync(wiki, dry_run=True)
     stdout = capsys.readouterr().out
     assert "Sync dry-run plan:" not in stdout and "DRY-RUN:" not in stdout and "Preview completed." not in stdout
     assert "synced" not in outcomes and page.read_text() == "A concurrent edit.\n"
@@ -693,7 +706,7 @@ def test_undecodable_maintained_page_is_refused_by_name(tmp_path, monkeypatch, c
     assert _wiki_bytes(wiki_dir) == before
 
 
-def test_adopted_writing_sync_preflights_once_and_plain_sync_does_not(tmp_path, monkeypatch):
+def test_writing_sync_preflights_once_for_plain_and_adopted_wikis(tmp_path, monkeypatch):
     from llm_wiki_cli import api
     from llm_wiki_cli.services import sync_runtime
 
@@ -710,7 +723,9 @@ def test_adopted_writing_sync_preflights_once_and_plain_sync_does_not(tmp_path, 
     monkeypatch.setattr(sync_runtime, "_run_sync_dry_run", counted)
     (project / "pkg/model.py").write_text(_draft_source("Changed once."), encoding="utf-8")
     _sync(wiki_dir)
-    assert calls == []
+    assert calls == [False]
+    assert "Changed once." in read_md(wiki_dir / "entities/Draft.md")
+    calls.clear()
     api.adopt_maintenance(".", "docs/llm_wiki", recovery_dir=tmp_path / "recovery")
     (project / "pkg/model.py").write_text(_draft_source("Changed twice."), encoding="utf-8")
     _sync(wiki_dir)
@@ -879,6 +894,10 @@ def test_transition_preflight_rechecks_occupied_targets_at_application(tmp_path,
 
     def occupy_after_preparation(options, prepared):
         assert prepared.page_transitions is not None
+        # The destination becomes occupied after the successful private
+        # preflight, immediately before the live transition attempts it.
+        if options.wiki_dir.resolve() != wiki_dir.resolve():
+            return real_apply(options, prepared)
         (wiki_dir / "entities/model_Draft.md").write_text("Late authored destination.", encoding="utf-8")
         with monkeypatch.context() as held_lock:
             held_lock.setattr(Path, "read_bytes", locked_read)

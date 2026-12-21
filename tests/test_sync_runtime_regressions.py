@@ -445,12 +445,16 @@ def test_legacy_manifest_refreshes_package_facts_before_adopting_provenance(
     )
 
     real_finalize = sync_cmd.finalize_runtime_knowledge
-    finalized_after_refresh: list[bool] = []
+    original_module = module_path.read_bytes()
+    live_refreshes: list[bool] = []
 
     def finalize_after_module_refresh(*args, **kwargs):
-        refreshed = "| python | 1 | 0 |" in module_path.read_text(encoding="utf-8")
-        finalized_after_refresh.append(refreshed)
-        assert refreshed
+        preview = kwargs["dry_run"]
+        live_refreshes.append(not preview)
+        if preview:
+            assert module_path.read_bytes() == original_module
+        else:
+            assert "| python | 1 | 0 |" in module_path.read_text(encoding="utf-8")
         return real_finalize(*args, **kwargs)
 
     monkeypatch.setattr(
@@ -462,7 +466,7 @@ def test_legacy_manifest_refreshes_package_facts_before_adopting_provenance(
 
     sync_cmd.run(_sync_args(src_dir=str(project), wiki_dir=str(wiki_dir)))
 
-    assert finalized_after_refresh == [True]
+    assert live_refreshes == [False, True]
     assert "| python | 1 | 0 |" in module_path.read_text(encoding="utf-8")
     adopted = SyncManifest.load(wiki_dir)
     assert adopted.artifact_hashes is not None
@@ -472,7 +476,7 @@ def test_legacy_manifest_refreshes_package_facts_before_adopting_provenance(
 
     sync_cmd.run(_sync_args(src_dir=str(project), wiki_dir=str(wiki_dir)))
 
-    assert finalized_after_refresh == [True]
+    assert live_refreshes == [False, True]
     assert _wiki_bytes(wiki_dir) == first_tree
     assert "Wiki is up to date." in capsys.readouterr().out
 

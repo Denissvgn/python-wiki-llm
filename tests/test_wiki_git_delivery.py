@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -18,10 +19,10 @@ from llm_wiki_engine.knowledge_loader import (
     load_knowledge_state,
 )
 from llm_wiki_engine.knowledge_model import KnowledgeLoadState
-from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
+from llm_wiki_engine.knowledge_storage import GIT_FAILURE_BYTES, GIT_WARNING_BYTES, KnowledgeStorageError
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
 from llm_wiki_engine.paths import shell_quote
-from llm_wiki_engine.knowledge_storage_lifecycle import migrate_knowledge_storage
+from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs, migrate_knowledge_storage
 from llm_wiki_cli.services.wiki_git_policy import (
     classify_wiki_git_policy,
     WikiGitDisposition,
@@ -559,3 +560,249 @@ def test_git_path_resolution_cannot_bypass_native_root_guards(
     result = delivery.inspect_wiki_git_delivery(unsafe, staged=True)
     assert not result["ok"] and result["delivery_state"] == "indeterminate"
     assert result["staged"]["status"] == "indeterminate"
+
+
+def _proposal(tmp_path, monkeypatch, layout="packed-v4-deflate"):
+    root, live = project(tmp_path, monkeypatch, layout)
+    staged = shutil.copytree(live, tmp_path / "private")
+    monkeypatch.chdir(tmp_path)  # Neither CWD nor the private proposal is the Git target.
+    return root, live, staged
+
+
+def _check(live, staged, handoff=None):
+    state, session, _ = _committed_inputs(staged)
+    return delivery.check_proposed_delivery(live, state, session, delivery=handoff)
+
+
+def _commit(root):
+    git(root, "commit", "--allow-empty", "-qm", "delivery fixture")
+    return git(root, "rev-parse", "HEAD").decode().strip()
+
+
+@pytest.mark.parametrize("layout", ["v1", "packed-v4-deflate"])
+def test_preflight_separates_local_work_from_explicit_handoff(tmp_path, monkeypatch, layout):
+    root, live, staged = _proposal(tmp_path, monkeypatch, layout)
+    outside = tmp_path / "standalone"
+    monkeypatch.chdir(root)
+    before = hashes(root)
+    assert _check(outside, staged) == ()
+    assert _check(live, staged) == ()  # Unborn, unstaged.
+    assert not outside.exists() and hashes(root) == before
+    (root / ".gitignore").write_text("wiki/\n")
+    before = hashes(root)
+    assert _check(live, staged) == ()
+    for path in (outside, live):
+        with pytest.raises(KnowledgeStorageError, match="Git.*retry"):
+            _check(path, staged, delivery.GitDelivery("1" * 40, "2" * 40))
+    assert hashes(root) == before
+
+
+def test_preflight_honors_target_rules_for_proposed_files_including_assets(tmp_path, monkeypatch):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    asset = next(iter(one_module_two_entities_fixture().assets))
+    for relative in (next(staged.rglob("*.zip")).relative_to(staged).as_posix(), asset):
+        (live / relative).unlink()  # Present only in the private proposal.
+        (root / ".gitignore").write_text(f"wiki/{relative}\n")
+        before = hashes(root)
+        with pytest.raises(KnowledgeStorageError, match=r"ignored.*1.*0.*retry"):
+            _check(live, staged)
+        assert hashes(root) == before
+    (root / ".gitignore").write_text("")
+    assert _check(live, staged) == ()
+    (staged / asset).unlink()
+    with pytest.raises(KnowledgeStorageError, match="asset.*retry"):
+        _check(live, staged)
+
+
+@pytest.mark.parametrize("index", ["tracked", "staged-deletion", "missing", "corrupt", "unmerged"])
+def test_preflight_refuses_unprovable_or_ignored_tracked_index(tmp_path, monkeypatch, index):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    git(root, "add", "wiki")
+    _commit(root)
+    if index in {"tracked", "staged-deletion"}:
+        (root / ".gitignore").write_text("wiki/\n")
+        if index == "staged-deletion":
+            git(root, "rm", "--cached", "-rq", "wiki")
+    elif index == "unmerged":
+        oid = git(root, "rev-parse", ":wiki/index.md").strip()
+        git(root, "update-index", "--force-remove", "wiki/index.md")
+        git(root, "update-index", "--index-info", data=b"100644 " + oid + b" 2\twiki/index.md\n")
+    elif index == "missing":
+        (root / ".git/index").unlink()
+    else:
+        (root / ".git/index").write_bytes(b"invalid index")
+    before = hashes(root)
+    with pytest.raises(KnowledgeStorageError, match="Git.*retry"):
+        _check(live, staged)
+    assert hashes(root) == before
+
+
+@pytest.mark.parametrize("size", [GIT_WARNING_BYTES, GIT_WARNING_BYTES + 1, GIT_FAILURE_BYTES - 1, GIT_FAILURE_BYTES])
+def test_eligible_proposal_uses_exact_git_blob_thresholds(tmp_path, monkeypatch, size):
+    root, live, staged = _proposal(tmp_path, monkeypatch, "v1")
+    with (staged / next(iter(one_module_two_entities_fixture().assets))).open("wb") as stream:
+        stream.truncate(size)
+    before = hashes(root)
+    if size >= GIT_FAILURE_BYTES:
+        with pytest.raises(KnowledgeStorageError, match=f"blob.*{size}.*{GIT_FAILURE_BYTES}.*retry"):
+            _check(live, staged)
+    else:
+        warnings = _check(live, staged)
+        assert len(warnings) == int(size > GIT_WARNING_BYTES)
+        if warnings:
+            assert str(size) in warnings[0] and str(GIT_WARNING_BYTES) in warnings[0]
+    assert hashes(root) == before
+
+
+def test_candidate_delivery_bounds_include_required_assets(tmp_path, monkeypatch):
+    _, live, staged = _proposal(tmp_path, monkeypatch)
+    _, session, _ = _committed_inputs(staged)
+    size = sum(len(row.content) for row in session.observations.values())
+    size += sum(map(len, one_module_two_entities_fixture().assets.values()))
+    count = len(session.observations) + len(one_module_two_entities_fixture().assets)
+    monkeypatch.setattr(delivery, "MAX_DELIVERY_FILES", count)
+    monkeypatch.setattr(delivery, "MAX_DELIVERY_BYTES", size)
+    assert _check(live, staged) == ()
+    for field, measured in (("MAX_DELIVERY_FILES", count), ("MAX_DELIVERY_BYTES", size)):
+        with monkeypatch.context() as patch:
+            patch.setattr(delivery, field, measured - 1)
+            with pytest.raises(KnowledgeStorageError, match=f"{measured}.*{measured - 1}.*retry"):
+                _check(live, staged)
+
+
+def test_explicit_delivery_checks_real_index_and_retirements(tmp_path, monkeypatch):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    (live / "retired.md").write_text("retired\n")
+    git(root, "add", "wiki")
+    base = _commit(root)
+    request = delivery.GitDelivery(base, _commit(root))
+    assert _check(live, staged) == ()  # Ordinary sync plans the deletion.
+    with pytest.raises(KnowledgeStorageError, match="unexpected.*1.*0.*retry"):
+        _check(live, staged, request)
+    git(root, "rm", "--cached", "wiki/retired.md")
+    assert _check(live, staged, request) == ()
+    alternate = tmp_path / "alternate"
+    monkeypatch.setenv("GIT_INDEX_FILE", str(alternate))
+    git(root, "read-tree", "--empty")
+    before = hashes(root), alternate.read_bytes()
+    with pytest.raises(KnowledgeStorageError, match="missing.*retry"):
+        _check(live, staged, request)
+    assert (hashes(root), alternate.read_bytes()) == before
+    git(root, "add", "wiki")
+    git(root, "rm", "--cached", "wiki/retired.md")
+    (live / "index.md").write_text("# wrong\n")
+    git(root, "add", "wiki/index.md")
+    with pytest.raises(KnowledgeStorageError, match="mismatched.*1.*0.*retry"):
+        _check(live, staged, request)
+
+
+@pytest.mark.parametrize("failure", ["stale", "partial", "shallow", "invalid", "unknown", "symbolic", "malformed"])
+def test_explicit_delivery_requires_complete_pinned_local_evidence(tmp_path, monkeypatch, failure):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    base = _commit(root)
+    git(root, "add", "wiki")
+    head = _commit(root)
+    if failure == "stale":
+        _commit(root)
+    elif failure == "partial":
+        git(root, "config", "remote.origin.promisor", "true")
+        monkeypatch.setattr(delivery, "_blobs", lambda *_: pytest.fail("partial Git object request"))
+    elif failure == "shallow":
+        (root / ".git/shallow").write_text(head + "\n")
+    elif failure == "invalid":
+        base = ""
+    elif failure == "unknown":
+        base = "0" * len(head)
+    elif failure == "symbolic":
+        head = "HEAD"
+    before = hashes(root)
+    with pytest.raises(KnowledgeStorageError, match="Git.*retry"):
+        _check(live, staged, object() if failure == "malformed" else delivery.GitDelivery(base, head))
+    assert hashes(root) == before
+
+
+@pytest.mark.parametrize("intermediate", [False, True])
+def test_outgoing_oversize_staged_or_deleted_historical_blob(tmp_path, monkeypatch, intermediate):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    git(root, "add", "wiki")
+    base = head = _commit(root)
+    with (root / "outgoing.bin").open("wb") as stream:
+        stream.truncate(GIT_FAILURE_BYTES)
+    git(root, "add", "outgoing.bin")
+    if intermediate:
+        _commit(root)
+        git(root, "rm", "outgoing.bin")
+        head = _commit(root)
+        grafts = tmp_path / "grafts"
+        grafts.write_text(f"{head} {base}\n")
+        monkeypatch.setenv("GIT_GRAFT_FILE", str(grafts))
+    before = hashes(root)
+    with pytest.raises(KnowledgeStorageError, match=f"blob.*{GIT_FAILURE_BYTES}.*{GIT_FAILURE_BYTES}.*retry"):
+        _check(live, staged, delivery.GitDelivery(base, head))
+    assert hashes(root) == before
+
+
+def test_explicit_delivery_rechecks_head_after_the_range_proof(tmp_path, monkeypatch):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    git(root, "add", "wiki")
+    base, head = _commit(root), _commit(root)
+    original = delivery.inspect_git_range
+
+    def moved(*args, **kwargs):
+        report = original(*args, **kwargs)
+        _commit(root)
+        return report
+
+    monkeypatch.setattr(delivery, "inspect_git_range", moved)
+    with pytest.raises(KnowledgeStorageError, match="HEAD.*retry"):
+        _check(live, staged, delivery.GitDelivery(base, head))
+
+
+def test_local_only_preflight_does_not_apply_delivery_budgets(tmp_path, monkeypatch):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    (root / ".gitignore").write_text("wiki/\n")
+    git(root, "add", ".gitignore")
+    _commit(root)
+    monkeypatch.setattr(delivery, "MAX_DELIVERY_BYTES", 1)
+    assert _check(live, staged) == ()
+
+
+def test_preflight_cannot_treat_broken_git_or_non_file_index_as_local(tmp_path, monkeypatch):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    git(root, "add", "wiki")
+    _commit(root)
+    oid = git(root, "hash-object", "-w", "--stdin", data=b"target").decode().strip()
+    git(root, "update-index", "--cacheinfo", "120000", oid, "wiki/index.md")
+    with pytest.raises(KnowledgeStorageError, match="ineligible.*1.*0.*retry"):
+        _check(live, staged)
+    (root / ".git/HEAD").write_text("broken\n")
+    with pytest.raises(KnowledgeStorageError, match="indeterminate.*retry"):
+        _check(live, staged)
+
+
+@pytest.mark.parametrize("changed", ["policy", "index", "asset"])
+def test_explicit_delivery_rechecks_policy_index_and_proposal(tmp_path, monkeypatch, changed):
+    root, live, staged = _proposal(tmp_path, monkeypatch)
+    git(root, "add", "wiki")
+    base, head = _commit(root), _commit(root)
+    proof = delivery.GitDelivery(base, head)
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "other"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path))
+    assert _check(live, staged, proof) == ()
+    monkeypatch.delenv("GIT_DIR")
+    monkeypatch.delenv("GIT_WORK_TREE")
+    original = delivery._blobs
+
+    def race(*args):
+        blobs = original(*args)
+        if changed == "policy":
+            (root / ".gitignore").write_text("*.zip\n")
+        elif changed == "index":
+            git(root, "update-index", "--force-remove", "wiki/index.md")
+        else:
+            (staged / next(iter(one_module_two_entities_fixture().assets))).write_bytes(b"bad")
+        return blobs
+
+    monkeypatch.setattr(delivery, "_blobs", race)
+    with pytest.raises(KnowledgeStorageError, match="Git.*retry"):
+        _check(live, staged, proof)

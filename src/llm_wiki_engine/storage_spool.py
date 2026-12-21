@@ -15,7 +15,7 @@ from collections import OrderedDict
 import tempfile
 from typing import Any
 
-from .knowledge_storage import MAX_OBJECT_BYTES, MAX_EXPANDED_BYTES, KnowledgeStorageError
+from .knowledge_storage import MAX_OBJECT_BYTES, MAX_EXPANDED_BYTES, KnowledgeStorageError, _fail_limit
 
 
 class ByteSpool(MutableMapping[str, bytes]):
@@ -48,11 +48,13 @@ class ByteSpool(MutableMapping[str, bytes]):
         if not isinstance(key, str) or not isinstance(value, bytes):
             raise TypeError("spool entries require string keys and bytes")
         if len(value) > self.entry_maximum:
-            raise KnowledgeStorageError("spool", "entry exceeds spill limit", code="storage-limit")
+            _fail_limit("spool", "entry exceeds spill limit (bytes)", len(value), self.entry_maximum)
         extra = 0 if key in self._index else len(key.encode("utf-8")) + 128
         offset = self._file.seek(0, 2)
-        if offset + len(value) > self.maximum or self.index_bytes + extra > self.index_maximum:
-            raise KnowledgeStorageError("spool", "private spill quota exhausted", code="storage-limit")
+        if offset + len(value) > self.maximum:
+            _fail_limit("spool", "private spill quota exhausted (bytes)", offset + len(value), self.maximum)
+        if self.index_bytes + extra > self.index_maximum:
+            _fail_limit("spool", "private spill quota exhausted (index bytes)", self.index_bytes + extra, self.index_maximum)
         self._file.write(value)
         self._index[key] = offset, len(value), hashlib.sha256(value).digest()
         self.bytes_written = offset + len(value)

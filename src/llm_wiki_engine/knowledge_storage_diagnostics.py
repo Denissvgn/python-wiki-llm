@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import base64
 import binascii
+from functools import partial
 import heapq
 from pathlib import Path
 import re
@@ -41,19 +42,21 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
     command = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-C", str(root), *arguments]
     buffers = [bytearray(), bytearray()]
     exceeded = Event()
+    observed = [0, 0]
     try:
         with current_host().popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, env=env) as process:
             assert process.stdout is not None and process.stderr is not None and process.stdin is not None
             stdin = process.stdin
 
-            def drain(stream, buffer):
+            def drain(stream, buffer, index):
                 try:
                     while True:
                         chunk = stream.read(65_536)
                         if not chunk:
                             return
-                        if len(buffer) + len(chunk) > maximum:
+                        observed[index] += len(chunk)
+                        if observed[index] > maximum:
                             exceeded.set()
                             process.kill()
                             return
@@ -69,8 +72,8 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
                 except (BrokenPipeError, OSError, ValueError):
                     pass
 
-            workers = [Thread(target=drain, args=(process.stdout, buffers[0]), daemon=True),
-                       Thread(target=drain, args=(process.stderr, buffers[1]), daemon=True),
+            workers = [Thread(target=drain, args=(process.stdout, buffers[0], 0), daemon=True),
+                       Thread(target=drain, args=(process.stderr, buffers[1], 1), daemon=True),
                        Thread(target=feed, daemon=True)]
             for worker in workers:
                 worker.start()
@@ -84,46 +87,60 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
                 for worker in workers:
                     worker.join(timeout=2)
             if exceeded.is_set() or any(worker.is_alive() for worker in workers):
-                raise KnowledgeStorageError("git", "range inspection exceeded its output bound", code="git-check-incomplete")
+                raise KnowledgeStorageError("git", f"range inspection did not complete (observed at least "
+                                            f"{max(observed)} bytes, limit {maximum})", code="git-check-incomplete")
             return code, bytes(buffers[0])
     except OSError as exc:
         raise KnowledgeStorageError("git", "Git is unavailable", code="git-check-incomplete") from exc
 
 
-def inspect_git_range(project: str | Path, *, base: str, head: str) -> dict[str, Any]:
-    """Inspect every blob in head minus base, including subsequently deleted files."""
+def inspect_git_range(
+    project: str | Path, *, base: str, head: str, environment: dict[str, str] | None = None,
+    staged_blobs: frozenset[bytes] = frozenset(),
+) -> dict[str, Any]:
+    """Inspect head minus base, including deleted blobs and any pending staged blobs.
+
+    An internal handoff can supply its sanitized Git environment and the added
+    or modified blob IDs of its pinned active index. Both share one work bound.
+    """
     for name, ref in (("base", base), ("head", head)):
         if not isinstance(ref, str) or not ref or len(ref.encode("utf-8")) > 1024 or "\0" in ref:
             raise KnowledgeStorageError(name, "an explicit bounded Git reference is required")
     root = _absolute_path(Path(project))
+    git = partial(_git, root, environment=environment)
     report: dict[str, Any] = {"base": base, "head": head, "complete": False,
                               "warnings": [], "failures": [], "objects": 0, "blobs": 0,
                               "git_history_changed": False, "network_used": False}
     try:
-        code, shallow = _git(root, ["rev-parse", "--is-shallow-repository"])
+        code, shallow = git(["rev-parse", "--is-shallow-repository"])
         if code or shallow.strip() != b"false":
             raise KnowledgeStorageError("git", "a complete local Git repository is required", code="git-check-incomplete")
-        code, promisor = _git(root, ["config", "--local", "--name-only", "--get-regexp",
-                                    r"(^extensions\.partialclone$|^remote\..*\.promisor$)"])
+        code, promisor = git(["config", "--includes", "--name-only", "--get-regexp",
+                              r"(^extensions\.partialclone$|^remote\..*\.promisor$)"])
         if code not in {0, 1} or promisor.strip():
             raise KnowledgeStorageError("git", "partial/promisor repositories require a separately completed local object database",
                                         code="git-check-incomplete")
         revisions = []
         for ref in (base, head):
-            code, output = _git(root, ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"])
+            code, output = git(["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"])
             if code or not re.fullmatch(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?\n", output):
                 raise KnowledgeStorageError("git", "base/head does not resolve to a local commit", code="git-check-incomplete")
             revisions.append(output.strip().decode("ascii"))
-        code, listed = _git(root, ["rev-list", "--objects", "--no-object-names", "--missing=print",
-                                  revisions[1], "^" + revisions[0], "--"])
+        code, listed = git(["rev-list", "--objects", "--no-object-names", "--missing=print",
+                            revisions[1], "^" + revisions[0], "--"])
         object_ids = listed.splitlines()
-        if code or len(object_ids) > 100_000 or any(not re.fullmatch(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?", oid) for oid in object_ids):
-            raise KnowledgeStorageError("git", "range traversal is missing objects or exceeds its bound", code="git-check-incomplete")
-        object_ids = sorted(set(object_ids))
+        observed = max(len(object_ids), len(staged_blobs))
+        if observed <= 100_000:
+            object_ids = sorted(set(object_ids).union(staged_blobs))
+            observed = len(object_ids)
+        if observed > 100_000:
+            raise KnowledgeStorageError("git", f"outgoing objects {observed}, limit 100000", code="git-check-incomplete")
+        if code or any(not re.fullmatch(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?", oid) for oid in object_ids):
+            raise KnowledgeStorageError("git", "range traversal is missing objects", code="git-check-incomplete")
         report["objects"] = len(object_ids)
         if object_ids:
-            code, output = _git(root, ["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
-                                input_bytes=b"\n".join(object_ids) + b"\n")
+            code, output = git(["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                               input_bytes=b"\n".join(object_ids) + b"\n")
             lines = output.splitlines()
             if code or len(lines) != len(object_ids):
                 raise KnowledgeStorageError("git", "object metadata check is incomplete", code="git-check-incomplete")
@@ -132,6 +149,8 @@ def inspect_git_range(project: str | Path, *, base: str, head: str) -> dict[str,
                 if len(parts) != 3 or parts[0] != expected or not parts[2].isdigit():
                     raise KnowledgeStorageError("git", "an object is missing or has invalid metadata", code="git-check-incomplete")
                 if parts[1] != b"blob":
+                    if expected in staged_blobs:
+                        raise KnowledgeStorageError("git", "staged object is not a blob", code="git-check-incomplete")
                     continue
                 report["blobs"] += 1
                 size = int(parts[2])

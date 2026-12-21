@@ -944,7 +944,8 @@ def _planned_write(
 ) -> PlannedArtifactWrite | SpooledArtifactWrite:
     if len(content) >= GIT_FAILURE_BYTES:
         raise KnowledgeArtifactError(relative_path,
-            "artifact exceeds the 95 MiB regular-Git file policy; use sharded-v2 storage or reduce the evaluated scope",
+            f"artifact reaches the 95 MiB regular-Git file policy ({len(content)} bytes, "
+            f"must be below {GIT_FAILURE_BYTES}). Use sharded-v2 storage or reduce the evaluated scope",
             code="storage-limit")
     exists = path.is_file()
     if guarded:
