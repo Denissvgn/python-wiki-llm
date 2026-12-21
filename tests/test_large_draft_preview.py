@@ -11,7 +11,7 @@ from llm_wiki_cli.services import extraction_service, team
 from llm_wiki_cli.services.drift_ownership import AcceptedPolicy, AuthenticatedWriter, Change
 from llm_wiki_cli.services.large_draft_policy import POLICY_PATH
 from llm_wiki_cli.services.large_draft_preview import (
-    DraftLease, StalePreview, _measure, preview_large_draft, revalidate_large_draft, wiki_digest,
+    DraftLease, StalePreview, _measure, _output_digest, preview_large_draft, revalidate_large_draft, wiki_digest,
 )
 from llm_wiki_engine.host import Host, current_host
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
@@ -28,7 +28,7 @@ def _event(target, head):
     return Change("repo", "main", "repo", BRANCH, head, AuthenticatedWriter("repo", BRANCH, "writer", head, target))
 
 
-def _build(repo, monkeypatch, *, enrollment: bytes | None = DRAFT, count=4):
+def _build(repo, monkeypatch, *, enrollment: bytes | None = DRAFT, count=4, stale_mode=False):
     monkeypatch.chdir(repo)
     git(repo, "init", "-q", "-b", "main")
     for index in range(10):
@@ -38,10 +38,21 @@ def _build(repo, monkeypatch, *, enrollment: bytes | None = DRAFT, count=4):
     _write(repo, team.TEAM_CONFIG_PATH, json.dumps(config))
     if enrollment is not None:
         _write(repo, POLICY_PATH, enrollment.decode())
+    if stale_mode:
+        # Set the Git mode independently of filesystem permissions, including
+        # when core.filemode is disabled or the checkout is on Windows.
+        git(repo, "config", "core.filemode", "false")
+        git(repo, "add", "-A")
+        git(repo, "update-index", "--chmod=+x", f"{WIKI}/modules/mod0.md")
+        git(repo, "commit", "-qm", "landed executable")
+        git(repo, "update-index", "--chmod=-x", f"{WIKI}/modules/mod0.md")
+    else:
+        _commit(repo, "landed")
+    landed = git(repo, "rev-parse", "HEAD")
     for index in range(count):
         _write(repo, f"src/mod{index}.py", f"def call_{index}(x: str): return x\n")
     tip = _commit(repo, "accepted sources, still pending refresh")
-    basis = wiki_digest(repo / WIKI)
+    basis = wiki_digest(repo, sha=landed, wiki_dir=WIKI)
     # Construct a historical candidate using the existing local manual operation.
     api.sync_wiki("src", WIKI, force=count > 3)
     head = _commit(repo, "candidate")
@@ -70,7 +81,7 @@ def test_draft_recomputes_fresh_v01_and_d09_on_accepted_bytes(tmp_path, monkeypa
     preview = preview_large_draft(tmp_path, read_lease=lambda: lease)
     assert preview.disposition == "draft-review", preview.plan.reasons
     assert {g.guard for g in preview.plan.reasons} == {"sources-ratio"}
-    assert preview.output_digest == wiki_digest(tmp_path / WIKI)
+    assert preview.output_digest == _output_digest(tmp_path / WIKI)
     next_day = date.fromisoformat(lease.log_date) + timedelta(days=1)
     monkeypatch.setattr(Host, "today", lambda _: next_day)
     assert preview == revalidate_large_draft(tmp_path, preview, read_lease=lambda: lease)
@@ -138,15 +149,62 @@ def test_revalidation_rejects_replaced_lease_forged_decision_and_changed_envelop
         revalidate_large_draft(tmp_path, saved, read_lease=lambda: changed)
 
 
-def test_mixed_mode_edit_and_failed_writer_identity_cannot_qualify(tmp_path, monkeypatch):
+@pytest.mark.parametrize("name,repository", [("mod0", "fork"), ("mod9", "repo")])
+def test_mode_only_or_mixed_edits_cannot_qualify(tmp_path, monkeypatch, name, repository):
     lease = _build(tmp_path, monkeypatch)
-    git(tmp_path, "update-index", "--chmod=+x", f"{WIKI}/modules/mod0.md")
+    git(tmp_path, "update-index", "--chmod=+x", f"{WIKI}/modules/{name}.md")
     git(tmp_path, "commit", "-qm", "also change executable bit")
     head = git(tmp_path, "rev-parse", "HEAD")
-    lease = replace(lease, change=replace(_event(lease.accepted.tip_sha, head), head_repository_id="fork"))
+    lease = replace(lease, change=replace(_event(lease.accepted.tip_sha, head), head_repository_id=repository))
     result = preview_large_draft(tmp_path, read_lease=lambda: lease)
     assert result.disposition == "blocked"
-    assert {"mode-change", "unverified-writer", "sources-ratio"} <= {g.guard for g in result.plan.reasons}
+    reasons = {g.guard for g in result.plan.reasons}
+    assert {"mode-change", "sources-ratio"} <= reasons
+    assert ("unverified-writer" in reasons) == (repository == "fork")
+
+
+def test_stale_historical_mode_is_detected_before_a_mode_preserving_proposal(tmp_path, monkeypatch):
+    lease = _build(tmp_path, monkeypatch, stale_mode=True)
+    tip = lease.accepted.tip_sha
+    landed = git(tmp_path, "rev-parse", f"{tip}~")
+    path = f"{WIKI}/modules/mod0.md"
+    old, current, proposed = (
+        git(tmp_path, "ls-tree", sha, "--", path).split()
+        for sha in (landed, tip, lease.change.head_sha)
+    )
+    assert old[2] == current[2] and old[0] == "100755" and current[0] == proposed[0] == "100644"
+    _write(tmp_path, path, "uncommitted corruption")
+    git(tmp_path, "update-index", "--chmod=+x", path)
+    assert wiki_digest(tmp_path, sha=landed, wiki_dir=WIKI) == lease.accepted_wiki_digest
+    current_basis = wiki_digest(tmp_path, sha=tip, wiki_dir=WIKI)
+    assert current_basis != lease.accepted_wiki_digest
+    result = preview_large_draft(tmp_path, read_lease=lambda: lease)
+    assert result.disposition == "blocked"
+    assert {g.guard for g in result.plan.reasons} == {"stale-basis", "sources-ratio"}
+    fresh = replace(lease, accepted_wiki_digest=current_basis)
+    assert preview_large_draft(tmp_path, read_lease=lambda: fresh).disposition == "draft-review"
+
+
+def test_landing_binds_exact_wiki_path_and_rejects_committed_root_locks(tmp_path):
+    git(tmp_path, "init", "-q")
+    path = DEFAULT_LAYOUT.storage_lock
+    _write(tmp_path, f"{WIKI}/index.md", "same")
+    _write(tmp_path, f"{WIKI}-other/index.md", "same")
+    first = _commit(tmp_path, "same bytes at different roots")
+    basis = wiki_digest(tmp_path, sha=first, wiki_dir=WIKI)
+    assert basis != wiki_digest(tmp_path, sha=first, wiki_dir=WIKI + "-other")
+    _write(tmp_path, f"{WIKI}-other/{path}", "outside")
+    second = _commit(tmp_path, "sibling lock")
+    assert basis == wiki_digest(tmp_path, sha=second, wiki_dir=WIKI)
+    _write(tmp_path, f"{WIKI}/inside/{path}", "authored")
+    third = _commit(tmp_path, "nested lock is an owned file")
+    assert basis != wiki_digest(tmp_path, sha=third, wiki_dir=WIKI)
+    _write(tmp_path, f"{WIKI}/{path}", "committed")
+    fourth = _commit(tmp_path, "root lock")
+    with pytest.raises(ValueError, match="committed writer lock"):
+        wiki_digest(tmp_path, sha=fourth, wiki_dir=WIKI)
+    with pytest.raises(ValueError, match="commit identity"):
+        wiki_digest(tmp_path, sha="HEAD", wiki_dir=WIKI)
 
 
 def test_expired_or_invalid_lease_cannot_begin_a_capture(tmp_path):
@@ -164,14 +222,14 @@ def test_missing_blob_information_and_changed_locks_are_never_discounted(tmp_pat
     base, head = tmp_path / "before", tmp_path / "after"
     _write(base, "unchanged.md", "old")
     _write(head, "unchanged.md", "old")
-    assert wiki_digest(base) == wiki_digest(head)
+    assert _output_digest(base) == _output_digest(head)
     _write(head, DEFAULT_LAYOUT.storage_lock, "private")
-    assert wiki_digest(base) == wiki_digest(head)
+    assert _output_digest(base) == _output_digest(head)
     for unknown in ("missing.md", DEFAULT_LAYOUT.storage_lock):
         with pytest.raises(ValueError, match="Incomplete"):
             _measure(base, head, frozenset({unknown}))
     _write(head, "inside/" + DEFAULT_LAYOUT.storage_lock, "human")
-    assert wiki_digest(base) != wiki_digest(head)
+    assert _output_digest(base) != _output_digest(head)
     with pytest.raises(ValueError, match="Incomplete"):
         _measure(base, head, frozenset())
 
