@@ -398,3 +398,13 @@ def test_prune_keeps_its_recovery_copy_for_uncommitted_objects(monkeypatch, caps
     assert "Storage recovery manifest" in output
     assert "committed at Git HEAD" not in output
     assert _recovery_copies(repository)
+
+
+def test_accepted_ownership_uses_the_supplied_policy_and_exact_wiki_root(repository):
+    policy = team.team_config_path(repository)
+    blob = policy.read_bytes()
+    policy.write_bytes(b"{}")
+    assert team.accepted_ownership(blob, wiki_dir=WIKI).trunk_owned
+    assert not team.accepted_ownership(None, wiki_dir=WIKI).trunk_owned
+    with pytest.raises(team.TeamConfigError):
+        team.accepted_ownership(blob, wiki_dir="other/wiki")

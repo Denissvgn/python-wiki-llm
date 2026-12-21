@@ -378,10 +378,12 @@ def verify_generated_content(
     manifests: Iterable[str] = (), lockfiles: Iterable[str] = (),
     page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(),
     graph_limits: GraphLimits = GraphLimits(),
+    full_scope: bool = False,
 ) -> ContentVerification:
     """Compare actual bytes on both sides, using the accepted base rendering policy.
 
-    Use the result after the snapshot context exits successfully. Incomplete
+    Full scope includes untouched generated pages, even those with no known
+    source owner. Use the result after the snapshot context exits. Incomplete
     evidence cannot establish freshness, even when there are no mismatches.
     """
     if wiki_dir != ".":
@@ -395,7 +397,9 @@ def verify_generated_content(
     changed = frozenset(
         canonical_path(PageKind.INDEX) if kind is PageKind.GUIDES else path
         for path, kind in {**prior.pages, **wiki.pages}.items()
-        if prefix + path in snapshots.changed_paths and kind is not PageKind.LOG
+        if kind is not PageKind.LOG and (
+            prefix + path in snapshots.changed_paths or (full_scope and path in wiki.pages)
+        )
     )
     log = canonical_path(PageKind.LOG)
     if (log in prior.pages) != (log in wiki.pages):
@@ -403,7 +407,7 @@ def verify_generated_content(
     mapping = map_affected_sections(
         snapshots, wiki_dir=wiki_dir, public_api=public_api, boundaries=boundaries,
         manifests=manifests, lockfiles=lockfiles, page_size=page_size, lookup_limits=lookup_limits,
-        graph_limits=graph_limits, changed_pages=changed,
+        graph_limits=graph_limits, changed_pages=changed, full_scope=full_scope,
     )
     prior = _with_ownership(prior, mapping.base)
     wiki = _with_ownership(wiki, mapping.head)

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..config import DEFAULT_WIKI_DIR
 from llm_wiki_engine.io import decode_markdown_bytes, read_md, write_json_atomic
+from llm_wiki_engine.request_json import parse_request
 from .plugins import PluginError, iter_components
 from llm_wiki_engine.validation import (
     require_exact_fields,
@@ -187,6 +188,19 @@ def wiki_ownership(config: Any) -> WikiOwnership:
             for path in declared.get("authored_paths", _DEFAULT_AUTHORED_PATHS)
         ),
     )
+
+
+def accepted_ownership(raw: bytes | None, *, wiki_dir: str) -> WikiOwnership:
+    """Resolve only a verified Git blob or its proven absence, never the worktree."""
+    if raw is None:
+        return WikiOwnership()
+    try:
+        config = validate_team_config(parse_request(raw))
+        if type(config["version"]) is not int or config["wiki_dir"] != wiki_dir:
+            raise TeamConfigError("Unexpected team policy version or wiki root")
+        return wiki_ownership(config)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise TeamConfigError("Invalid or incompatible accepted team policy") from exc
 
 
 @dataclass(frozen=True)

@@ -47,6 +47,7 @@ from .source_snapshot import (
     build_source_snapshot,
     source_snapshot_matches_current_files,
 )
+from .team import TEAM_CONFIG_PATH
 
 
 class DriftSnapshotError(ValueError):
@@ -85,6 +86,7 @@ class DriftSnapshots:
     provider: str
     helpers: Mapping[str, str]
     changed_paths: frozenset[str] = frozenset()  # Repository relative, including the wiki.
+    new_executables: frozenset[str] = frozenset()
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -93,6 +95,7 @@ _MAX_BYTES = 1 << 30
 _MAX_OBJECT_BYTES = 128 << 20
 _BATCH_BYTES = 8 << 20
 _OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+_TEAM = TEAM_CONFIG_PATH.as_posix()
 
 
 def _environment(work: Path) -> dict[str, str]:
@@ -211,7 +214,7 @@ class _Objects:
                 raise DriftSnapshotError("Unexpected trailing Git object data")
             start = end
 
-    def tree(self, sha: str) -> dict[str, str]:
+    def tree(self, sha: str, *, executable: set[str] | None = None) -> dict[str, str]:
         self.remaining = _MAX_BYTES
         commit, = self.read("commit", [sha])
         tree = commit.partition(b"\n")[0].removeprefix(b"tree ").decode("ascii")
@@ -243,11 +246,15 @@ class _Objects:
                         raise DriftSnapshotError("Unsafe or colliding Git tree entry")
                     if portable_path_key(component) == ".gitignore" and component != ".gitignore":
                         raise DriftSnapshotError("Ambiguous ignore control spelling")
+                    if key == _TEAM and (path != _TEAM or mode == b"40000"):
+                        raise DriftSnapshotError("Ambiguous team control path")
                     seen.add(key)
                     if mode == b"40000":
                         pending[path + "/"] = oid
                     elif mode in (b"100644", b"100755"):
                         files[path] = oid
+                        if executable is not None and mode == b"100755":
+                            executable.add(path)
                     else:
                         raise DriftSnapshotError("Snapshot contains a link, submodule or unknown mode")
         return files
@@ -346,9 +353,9 @@ def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dic
 def _endpoint(
     objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str | None,
     policy: Mapping[str, bytes], policy_ids: Mapping[str, str],
-    trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...],
+    trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...], executable: set[str],
 ) -> _Trees:
-    files = objects.tree(sha)
+    files = objects.tree(sha, executable=executable)
     prefix = "" if source_root == "." else source_root + "/"
     selection = source_selection or SOURCE_SELECTION_PATH
     controls = {path for path in files.keys() | policy.keys() if _control(path, prefix, selection)}
@@ -567,7 +574,7 @@ def _capture(
     objects = _Objects(repository, work, env, policy_sha, host, budget)
     policy_ids = {
         path: oid for path, oid in objects.tree(policy_sha).items()
-        if path in required or _control(path, prefix, selection_path)
+        if path == _TEAM or path in required or _control(path, prefix, selection_path)
     }
     if not required.issubset(policy_ids):
         raise DriftSnapshotError(
@@ -578,9 +585,13 @@ def _capture(
     policy = dict(zip(policy_ids, content, strict=True))
     digest = sha256_digest(compact_bytes({path: sha256_digest(data) for path, data in policy.items()}))
     components = {}
+    # An optional team policy is an ownership input. Its edits get independent
+    # review and cannot influence source selection. Explicit controls stay required.
+    controls = {p: data for p, data in policy.items() if p != _TEAM or p in required}
+    executable: dict[str, set[str]] = {"base": set(), "head": set()}
     endpoints = [
-        _endpoint(objects, sha, work / role, source_root, source_selection, policy, policy_ids,
-                  trees, include_tests)
+        _endpoint(objects, sha, work / role, source_root, source_selection, controls, policy_ids,
+                  trees, include_tests, executable[role])
         for role, sha in (("base", selection.base_sha), ("head", selection.head_sha))
     ]
     if not any(endpoint.source_present for endpoint in endpoints):
@@ -642,8 +653,9 @@ def _capture(
     )
     before, after = trees[base.root], trees[head.root]
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
+    changed |= executable["base"] ^ executable["head"]
     snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
-                               frozen_helpers, changed)
+                               frozen_helpers, changed, frozenset(executable["head"] - executable["base"]))
     return snapshots, node_runtime
 
 
@@ -686,6 +698,7 @@ def open_drift_snapshots(
     """Bind both complete endpoint trees and an independently accepted policy.
 
     Explicit policy paths are required, repository-relative opaque inputs.
+    The team policy is always captured if present, even outside source_root.
     Selection paths are relative to the selected source root. The accepted
     controls always come from policy_sha, even for an endpoint that edits them.
     Required specs are repository-relative paths checked on both endpoints.
