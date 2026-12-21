@@ -9,26 +9,27 @@
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `host.emit`
-2. `knowledge_storage_lifecycle._outside_tree`
-3. `host.emit`
-4. `wiki_git_delivery.ownership_write_refusal`
-5. `host.emit`
-6. `sync_ownership.SyncOwnershipError`
-7. `sync_guards.SyncGuardPlan`
-8. `host.emit`
-9. `maintenance_protocol.maintenance_write_operation`
-10. `sync_guards.SyncGuardPlan`
-11. `sync_guards.SyncGuard`
-12. `historical_release.run_release`
-13. `host.emit`
+2. `host.emit`
+3. `knowledge_storage_lifecycle._outside_tree`
+4. `host.emit`
+5. `wiki_git_delivery.ownership_write_refusal`
+6. `host.emit`
+7. `sync_ownership.SyncOwnershipError`
+8. `sync_guards.SyncGuardPlan`
+9. `host.emit`
+10. `maintenance_protocol.maintenance_write_operation`
+11. `sync_guards.SyncGuardPlan`
+12. `sync_guards.SyncGuard`
+13. `historical_release.run_release`
 14. `host.emit`
 15. `host.emit`
 16. `host.emit`
 17. `host.emit`
-18. `knowledge_storage_lifecycle.finalize_knowledge_storage`
-19. `host.emit`
+18. `host.emit`
+19. `knowledge_storage_lifecycle.finalize_knowledge_storage`
 20. `host.emit`
 21. `host.emit`
+22. `host.emit`
 
 ## Touches
 

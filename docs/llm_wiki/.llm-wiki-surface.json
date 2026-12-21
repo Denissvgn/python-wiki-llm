@@ -30997,6 +30997,7 @@
             "src/llm_wiki_cli/services/sync_service.py",
             "src/llm_wiki_engine/host.py",
             "src/llm_wiki_cli/services/sync_runtime.py",
+            "src/llm_wiki_engine/engine_events.py",
             "src/llm_wiki_cli/services/inventory_cache.py",
             "src/llm_wiki_engine/runtime_output.py",
             "src/llm_wiki_cli/services/extraction_jobs.py",
@@ -31079,7 +31080,7 @@
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_engine/knowledge_observability.py"
           ],
-          "step_count": 2797,
+          "step_count": 2803,
           "truncated": true
         }
       },
@@ -78599,6 +78600,7 @@
         "modules/canonical_json.md",
         "modules/common.md",
         "modules/data_flow.md",
+        "modules/engine_events.md",
         "modules/entrypoints.md",
         "modules/extraction_jobs.md",
         "modules/extraction_service.md",
@@ -82715,5 +82717,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:3fe295910b594e048c26e738419a37e0f6d66f774c4863da59e0bc6f841f6f6c"
+  "source_hash": "sha256:e53046338b5fb4556c0016095db986269fcbb310f59062cacc69bd41b92e21c1"
 }

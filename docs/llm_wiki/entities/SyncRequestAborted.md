@@ -60,4 +60,4 @@ flowchart LR
 | `_flow_category_args` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_surface_args` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_sync_run_options_from_request` | call | [sync_runtime](../modules/sync_runtime.md) | 4 |
-| `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |
+| `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 3 |
