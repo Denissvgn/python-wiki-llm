@@ -579,6 +579,127 @@ def _commit(root):
     return git(root, "rev-parse", "HEAD").decode().strip()
 
 
+def _intent_asset(root, asset):
+    git(root, "rm", "--cached", "-q", "--", asset)
+    git(root, "add", "-N", "--", asset)
+
+
+@pytest.mark.parametrize("handoff", [False, True], ids=("staged-diagnostic", "explicit-delivery"))
+@pytest.mark.parametrize("tracked", [False, True], ids=("new", "in-head"))
+def test_required_empty_asset_needs_real_tree_entry(tmp_path, monkeypatch, handoff, tracked):
+    root, wiki = project(tmp_path, monkeypatch, "v1")
+    asset = "wiki/" + next(iter(one_module_two_entities_fixture().assets))
+    (root / asset).write_bytes(b"")
+    if tracked:
+        git(root, "add", asset)
+    head = _commit(root)
+    proof = delivery.GitDelivery(head, head)
+    git(root, "add", "wiki")
+    staged = git(root, "ls-files", "--stage", "-z")
+    _intent_asset(root, asset)
+    assert git(root, "ls-files", "--stage", "-z") == staged
+
+    # write-tree is the independent oracle, used only inside this fixture.
+    tree = git(root, "write-tree").decode().strip()
+    assert not git(root, "ls-tree", "-r", tree, "--", asset)
+    before = hashes(root)
+    assert _check(wiki, wiki) == ()  # No staged proof for an ordinary sync.
+    if handoff:
+        with pytest.raises(KnowledgeStorageError, match="missing staged files 1.*0.*retry"):
+            _check(wiki, wiki, proof)
+    else:
+        result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+        assert not result["ok"] and result["staged"]["status"] == "incomplete"
+        assert result["staged"]["missing_samples"] == [asset]
+    assert hashes(root) == before
+
+    git(root, "add", "--", asset)
+    assert git(root, "ls-files", "--stage", "-z") == staged
+    tree = git(root, "write-tree").decode().strip()
+    assert git(root, "ls-tree", "-r", tree, "--", asset)
+    before = hashes(root)
+    if handoff:
+        assert _check(wiki, wiki, proof) == ()
+    else:
+        assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["ok"]
+    assert hashes(root) == before
+
+
+@pytest.mark.parametrize("handoff", [False, True], ids=("staged-diagnostic", "explicit-delivery"))
+def test_changing_only_intent_during_blob_proof_invalidates_the_result(tmp_path, monkeypatch, handoff):
+    root, wiki = project(tmp_path, monkeypatch, "v1")
+    head = _commit(root)
+    asset = "wiki/" + next(iter(one_module_two_entities_fixture().assets))
+    (root / asset).write_bytes(b"")
+    git(root, "add", "wiki")
+    before = git(root, "ls-files", "--stage", "-z")
+    original = delivery._blobs
+
+    def replace_empty_entry(*args):
+        blobs = original(*args)
+        _intent_asset(root, asset)
+        assert git(root, "ls-files", "--stage", "-z") == before
+        return blobs
+
+    monkeypatch.setattr(delivery, "_blobs", replace_empty_entry)
+    if handoff:
+        with pytest.raises(KnowledgeStorageError, match="index.*changed.*retry"):
+            _check(wiki, wiki, delivery.GitDelivery(head, head))
+    else:
+        result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+        assert not result["ok"] and result["reason"] == "git-delivery-mutation"
+    tree = git(root, "write-tree").decode().strip()
+    assert not git(root, "ls-tree", "-r", tree, "--", asset)
+
+
+def test_staged_proof_uses_active_index_without_running_filters(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch, "v1")
+    head = _commit(root)
+    proof = delivery.GitDelivery(head, head)
+    asset = "wiki/" + next(iter(one_module_two_entities_fixture().assets))
+    (root / asset).write_bytes(b"")
+    git(root, "add", "wiki")
+    (root / "unrelated.txt").write_bytes(b"")
+    git(root, "add", "-N", "--", "unrelated.txt")
+    alternate = tmp_path / "prospective-index"
+    shutil.copyfile(root / ".git/index", alternate)
+    monkeypatch.setenv("GIT_INDEX_FILE", str(alternate))
+    _intent_asset(root, asset)
+    (root / ".gitattributes").write_text("*.svg filter=probe diff=probe\n")
+    for key in ("filter.probe.clean", "diff.probe.textconv", "diff.external"):
+        git(root, "config", key, "echo called >> filter-ran")
+    before = hashes(root), alternate.read_bytes()
+    assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["staged"]["missing_samples"] == [asset]
+    with pytest.raises(KnowledgeStorageError, match="missing staged files 1"):
+        _check(wiki, wiki, proof)
+    monkeypatch.delenv("GIT_INDEX_FILE")
+    assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["ok"]
+    assert _check(wiki, wiki, proof) == ()
+    assert not (root / "filter-ran").exists()
+    assert (hashes(root), alternate.read_bytes()) == before
+
+
+def test_unavailable_tree_proof_fails_closed_only_for_staged_delivery(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch, "v1")
+    head = _commit(root)
+    git(root, "add", "wiki")
+    original = delivery._command
+
+    def unsupported(repo, args, **kwargs):
+        if "--ita-invisible-in-index" in args:
+            return 129, b""
+        return original(repo, args, **kwargs)
+
+    monkeypatch.setattr(delivery, "_command", unsupported)
+    before = hashes(root)
+    assert _check(wiki, wiki) == ()
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert not result["ok"] and result["staged"]["status"] == "indeterminate"
+    with pytest.raises(KnowledgeStorageError, match="staged changes.*retry"):
+        _check(wiki, wiki, delivery.GitDelivery(head, head))
+    assert hashes(root) == before
+
+
 @pytest.mark.parametrize("layout", ["v1", "packed-v4-deflate"])
 def test_preflight_separates_local_work_from_explicit_handoff(tmp_path, monkeypatch, layout):
     root, live, staged = _proposal(tmp_path, monkeypatch, layout)

@@ -89,7 +89,20 @@ def _ignored(root: Path, paths: list[str]) -> set[str]:
     return {probes[path] for path in rows}
 
 
-def _index(root: Path) -> _Index:
+def _cached_paths(root: Path, tree: str, entries: _IndexEntries) -> set[bytes]:
+    """Return real additions and changes relative to a tree, with no worktree diff."""
+    code, raw = _command(root, [
+        "diff-index", "--cached", "--ita-invisible-in-index", "--no-ext-diff", "--no-textconv",
+        "--no-renames", "--ignore-submodules=none", "--name-only", "--diff-filter=AMT", "-z", tree, "--",
+    ])
+    paths = raw[:-1].split(b"\0") if raw else []
+    present = set(paths)
+    if code or (raw and not raw.endswith(b"\0")) or len(present) != len(paths) or not present <= entries.keys():
+        raise KnowledgeStorageError("git", "staged changes could not be verified", code="git-delivery-indeterminate")
+    return present
+
+
+def _index(root: Path, *, staged: bool = False) -> _Index:
     code, output = _command(root, ["ls-files", "--stage", "-z"])
     if code or (output and not output.endswith(b"\0")):
         raise KnowledgeStorageError(
@@ -111,6 +124,19 @@ def _index(root: Path) -> _Index:
                 "git", "invalid index entry", code="git-delivery-indeterminate"
             )
         entries.setdefault(name, []).append((fields[0], fields[1], fields[2]))
+    if staged:
+        # ls-files shows identical rows for an intent-to-add placeholder and a
+        # genuine empty blob. Compare against Git's empty tree so the proof also
+        # covers unchanged paths and unborn repositories. No object is written.
+        code, raw = _command(root, ["hash-object", "-t", "tree", "--no-filters", "--stdin"])
+        tree = raw.removesuffix(b"\n")
+        if code or not _OID.fullmatch(tree):
+            raise KnowledgeStorageError("git", "empty tree ID unavailable", code="git-delivery-indeterminate")
+        present = _cached_paths(root, tree.decode("ascii"), entries)
+        entries = {
+            path: rows for path, rows in entries.items()
+            if path in present or len(rows) != 1 or rows[0][2] != b"0"
+        }
     return output, entries
 
 
@@ -203,7 +229,8 @@ def _staged(
     root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str], *, index: _Index | None = None,
 ):
     _require_local_objects(root)
-    before, entries = _index(root) if index is None else index
+    index = _index(root, staged=True) if index is None else index
+    _, entries = index
     unexpected = sorted(path for path in absent if path.encode("utf-8") in entries)
     selected = {}
     missing, mismatched = [], []
@@ -231,7 +258,7 @@ def _staged(
             same = hashlib.sha256(actual).digest() == hashlib.sha256(current).digest()
         if not same:
             mismatched.append(path)
-    return before, {
+    return index, {
         "status": "incomplete" if missing or mismatched or unexpected else "complete",
         "missing": len(missing),
         "mismatched": len(mismatched),
@@ -247,13 +274,16 @@ def _check_limit(quantity: str, actual: int, limit: int = 0) -> None:
         raise KnowledgeStorageError("git", f"{quantity} {actual}, limit {limit}", code="git-delivery-limit")
 
 
+def _delivery_name(path: str) -> str:
+    if not is_portable_relative_path(path):
+        raise KnowledgeStorageError("git", "invalid relative path in the proposed wiki")
+    return path
+
+
 def _assets(state: KnowledgeLoadResult) -> set[str]:
     if state.knowledge is None or state.surface is None:
         raise KnowledgeStorageError("git", "a verified proposal is required")
-    assets = set(state.surface["assets"]["referenced"])
-    if not all(is_portable_relative_path(path) for path in assets):
-        raise KnowledgeStorageError("asset", "invalid referenced asset path")
-    return assets
+    return {_delivery_name(name) for name in state.surface["assets"]["referenced"]}
 
 
 def _required_snapshot(prefix: Path, state: KnowledgeLoadResult, session: StorageReadSession) -> _RequiredSnapshot:
@@ -303,12 +333,12 @@ def _head(repository: Path) -> str | None:
     raise KnowledgeStorageError("git", "HEAD could not be verified")
 
 
-def _proposal_index(repository: Path, head: str | None) -> _Index:
+def _proposal_index(repository: Path, head: str | None, *, staged: bool) -> _Index:
     if head is not None or "GIT_INDEX_FILE" in _git_environment(preserve_index=True):
         code, raw = _command(repository, ["rev-parse", "--git-path", "index"])
         if code or not (repository / raw.removesuffix(b"\n").decode("utf-8")).is_file():
             raise KnowledgeStorageError("git", "active index is unavailable")
-    before, entries = _index(repository)
+    before, entries = _index(repository, staged=staged)
     _check_limit("unresolved index paths", sum(
         len(rows) != 1 or rows[0][2] != b"0" for rows in entries.values()
     ))
@@ -317,13 +347,7 @@ def _proposal_index(repository: Path, head: str | None) -> _Index:
 
 def _outgoing_blobs(repository: Path, head: str, entries: _IndexEntries) -> frozenset[bytes]:
     """Include added and changed blobs even when outside the wiki."""
-    code, raw = _command(repository, [
-        "diff-index", "--cached", "--no-ext-diff", "--no-renames", "--name-only",
-        "--diff-filter=AMT", "-z", head, "--",
-    ])
-    paths = raw[:-1].split(b"\0") if raw else []
-    if code or (raw and not raw.endswith(b"\0")) or any(path not in entries for path in paths):
-        raise KnowledgeStorageError("git", "staged changes could not be verified")
+    paths = _cached_paths(repository, head, entries)
     return frozenset(entries[path][0][1] for path in paths if entries[path][0][0] != b"160000")
 
 
@@ -368,8 +392,8 @@ def _check_handoff(
             continue
         path = raw.decode("utf-8")
         if path not in expected:
-            relative = raw[len(start):].decode("utf-8")
-            if not is_portable_relative_path(relative) or not _absolute_path(session.root / relative).is_file():
+            relative = _delivery_name(raw[len(start):].decode("utf-8"))
+            if not _absolute_path(session.root / relative).is_file():
                 unexpected.add(path)
     _, status = _staged(repository, expected, markdown, unexpected, index=index)
     for quantity in ("missing", "mismatched", "unexpected"):
@@ -406,8 +430,8 @@ def _check_proposal(
     names = session.observations.keys() | _assets(state)
     paths = sorted((prefix / name).as_posix() for name in names)
     ignored = _ignored(repository, paths)
-    index = _proposal_index(repository, head)
-    before, entries = index
+    index = _proposal_index(repository, head, staged=delivery is not None)
+    _, entries = index
     warnings: list[str] = []
     if delivery is None and len(ignored) == len(paths):
         # A new ignore rule cannot turn a tracked wiki into a local-only one,
@@ -434,7 +458,7 @@ def _check_proposal(
             _check_blob(path, len(content), warnings)
         if delivery is not None:
             _check_handoff(repository, prefix, session, snapshot, index, delivery, warnings)
-    if (ignored != _ignored(repository, paths) or before != _proposal_index(repository, head)[0]
+    if (ignored != _ignored(repository, paths) or index != _proposal_index(repository, head, staged=delivery is not None)
             or head != _head(repository)):
         raise KnowledgeStorageError("git", "Git policy, index or HEAD changed", code="git-delivery-mutation")
     session.recheck()
@@ -526,7 +550,7 @@ def inspect_wiki_git_delivery(
                 delivery == "git-eligible" and result["staged"]["status"] == "complete"
             )
         if ignored != _ignored(repository, paths) or (
-            staged and index_before != _index(repository)[0]
+            staged and index_before != _index(repository, staged=True)
         ):
             raise KnowledgeStorageError(
                 "git",
