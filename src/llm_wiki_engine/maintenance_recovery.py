@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import time
 
 from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes, ensure_guarded_directory, fresh_no_follow_stat, remove_guarded_tree, unlink_guarded_bytes
@@ -195,8 +196,106 @@ def _completion(owner, raw, completed_ns):
     })
 
 
+def _blocked(path, problem):
+    return _invalid(
+        f"Unsafe recovery destination {path}. {problem}. Preserve the wiki and recovery "
+        "evidence and restore the expected directory layout and access before retrying."
+    )
+
+
+class _Destinations:
+    """Read-only preflight for guarded writes, with one walk per directory.
+
+    A missing leaf says nothing about whether its parents can be created.
+    Stop only at ENOENT. Check every existing component without following a
+    link, then check access where the first new entry would be created.
+    Publication still uses the guarded writer and its current-file checks.
+    """
+
+    def __init__(self):
+        self._parents: dict[Path, Path] = {}
+
+    def existing_parent(self, path: Path) -> Path:
+        if path not in self._parents:
+            current = Path(path.anchor)
+            for name in path.parts[1:]:
+                child = current / name
+                try:
+                    info = fresh_no_follow_stat(child)
+                except FileNotFoundError:
+                    break
+                except OSError as exc:
+                    raise _blocked(child, f"Cannot inspect directory ({exc.strerror})") from exc
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                    raise _blocked(child, "Expected a directory without links or reparse points")
+                if not os.access(child, os.R_OK | os.X_OK):
+                    raise _blocked(child, "Cannot read or traverse this directory")
+                current = child
+            self._parents[path] = current
+        return self._parents[path]
+
+    def check(self, path: Path, *, replace=False, exclusive=False) -> bool:
+        """Return whether a safe file exists. Exclusive destinations must be absent."""
+        parent = self.existing_parent(path.parent)
+        info = None
+        if parent == path.parent:
+            try:
+                info = fresh_no_follow_stat(path)
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                raise _blocked(path, f"Cannot inspect target ({exc.strerror})") from exc
+        if info is not None:
+            if exclusive:
+                raise _blocked(path, "The new transaction destination is already occupied")
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise _blocked(path, "Expected one regular file without links or reparse points")
+            if replace and getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_READONLY:
+                raise _blocked(path, "Cannot replace a read-only file")
+        if (replace or info is None) and not os.access(parent, os.W_OK | os.X_OK):
+            raise _blocked(parent, "Cannot create or replace entries in this directory")
+        return info is not None
+
+    def read(self, path: Path, maximum: int, *, replace=False) -> bytes | None:
+        if not self.check(path, replace=replace):
+            return None
+        try:
+            return read_guarded(path, maximum).content
+        except (ValueError, OSError) as exc:
+            raise _blocked(path, f"Cannot verify existing file ({exc})") from exc
+
+
+def _check_sidecar(targets: _Destinations, path: Path, owner, catalog: bytes) -> None:
+    """Only let a retry replace evidence belonging to this exact generation."""
+    from .knowledge_evidence import is_valid_sha256
+
+    completion = path.name == COMPLETION_FILENAME
+    old = targets.read(path, _MAX_CATALOG_BYTES if completion else MAX_EXPANDED_BYTES, replace=True)
+    if old is None:
+        return
+    try:
+        record = json.loads(old)
+        if isinstance(record, dict):
+            if completion:
+                stamp = record.get("completed_ns")
+                if type(stamp) is int and stamp >= 0 and old == _completion(owner, catalog, stamp):
+                    return
+            else:
+                images = record.get("eligible_images")
+                if (isinstance(images, dict) and old == publication_journal(digest(catalog), images)
+                        and all(_portable_name(name) and isinstance(rows, list) and rows
+                                and all(value is None or is_valid_sha256(value) for value in rows)
+                                for name, rows in images.items())):
+                    return
+    except (ValueError, RecursionError):
+        pass
+    raise _blocked(path, "The existing record does not verify against the planned recovery catalog")
+
+
 def planned_recovery_bytes(root, marker, basis, images) -> int:
     """Verify reused immutable bytes and budget the two catalogs and their journals."""
+    from .knowledge_governance import _governance_lock_root
     from .maintenance_protocol import _recovery_parent, WikiWriteBasis
 
     if not isinstance(basis.preimages, ByteSpool) or not isinstance(basis.expected, ByteSpool):
@@ -205,6 +304,11 @@ def planned_recovery_bytes(root, marker, basis, images) -> int:
     WikiWriteBasis(root, basis.preimages).assert_current()
     original, proposed = basis.preimages.file_commitments(), basis.expected.file_commitments()
     store = _recovery_parent(root) / "maintenance-preimages"
+    targets = _Destinations()
+    targets.existing_parent(store)
+    lock = _governance_lock_root(store) / _LOCK_FILENAME
+    if targets.check(lock) and not os.access(lock, os.R_OK | os.W_OK):
+        raise _blocked(lock, "The recovery lock requires read and write access")
     needed = 0
     seen = set()
     for kind, files in (("captured-preimage", original), ("committed", proposed)):
@@ -215,17 +319,20 @@ def planned_recovery_bytes(root, marker, basis, images) -> int:
         if kind == "committed":
             directory /= "committed"
         else:
+            _check_sidecar(targets, directory / "publication-journal.json", metadata["owner"], raw)
             eligible = {name: [info["hash"]] for name, info in original.items()}
             for name, changes in images.items():
                 values = eligible.setdefault(name, [None])
                 values.extend(changes.difference(values))
             needed += 2 * len(publication_journal(digest(raw), eligible))
         # Completion is replaced even if this generation previously existed.
+        _check_sidecar(targets, directory / COMPLETION_FILENAME, metadata["owner"], raw)
         needed += len(_completion(metadata["owner"], raw, 2**64 - 1))
         catalog = directory / CATALOG_FILENAME
-        if catalog.exists() or catalog.is_symlink():
-            if read_guarded(catalog, _MAX_CATALOG_BYTES).content != raw:
-                raise _invalid(f"Existing {kind} catalog differs. Restore the recovery store before retrying.")
+        stored = targets.read(catalog, _MAX_CATALOG_BYTES)
+        if stored is not None:
+            if stored != raw:
+                raise _blocked(catalog, f"Existing {kind} catalog differs from its commitment")
         else:
             needed += len(raw)
         for info in files.values():
@@ -234,10 +341,10 @@ def planned_recovery_bytes(root, marker, basis, images) -> int:
                 continue
             seen.add(key)
             path = _blob_path(directory, metadata, key)
-            if path.exists() or path.is_symlink():
-                existing = read_guarded(path, max(1, info["bytes"])).content
+            existing = targets.read(path, max(1, info["bytes"]))
+            if existing is not None:
                 if len(existing) != info["bytes"] or digest(existing) != key:
-                    raise _invalid("Recovery blob differs. Restore the recovery store before retrying.")
+                    raise _blocked(path, "Recovery blob differs from its commitment")
             else:
                 needed += info["bytes"]
     return needed

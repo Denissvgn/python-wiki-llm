@@ -196,7 +196,11 @@ class NewPageJournal:
         raw = canonical_bytes(self.record)
         _bound("journal bytes", len(raw), MAX_FILE)
         if self.directory is None:
-            self.directory = _journal_base(self.root) / self.record["transaction_id"]
+            from .maintenance_recovery import _Destinations
+
+            directory = _journal_base(self.root) / self.record["transaction_id"]
+            _Destinations().check(directory, exclusive=True)
+            self.directory = directory
         assert self.directory is not None
         ensure_guarded_directory(self.directory, mode=0o700)
         path = self.directory / "sync-recovery.json"
@@ -389,7 +393,7 @@ def check_sync_capacity(live_wiki: Path, staged_wiki: Path, plan, ledger):
     """
     from .knowledge_storage_lifecycle import _committed_inputs
     from .maintenance_protocol import check_planned_recovery, _recovery_parent, WikiWriteBasis
-    from .maintenance_recovery import planned_recovery_bytes
+    from .maintenance_recovery import _Destinations, planned_recovery_bytes
     from .validation import is_portable_relative_path
 
     live, staged = _absolute_path(live_wiki), _absolute_path(staged_wiki)
@@ -421,10 +425,17 @@ def check_sync_capacity(live_wiki: Path, staged_wiki: Path, plan, ledger):
             ensure_guarded_directory(path.parent)
             atomic_write_guarded_bytes(path, artifact.content, expected_existing=artifact.previous_content)
 
+    # A copied file can lose a hard link or inherit different directory access.
+    # Check live destinations without creating the proposed paths there.
+    targets = _Destinations()
+    for name in observer.images:
+        targets.check(live / name, replace=True)
     allocations = [(live, observer.write_bytes)]
     if observer.journal_bytes:
+        journal_base = _journal_base(live)
+        targets.check(journal_base / observer.journal.record["transaction_id"], exclusive=True)
         # Atomic replacement can require the old and new journal simultaneously.
-        allocations.append((_journal_base(live), observer.journal.written_bytes + 2 * observer.journal_bytes))
+        allocations.append((journal_base, observer.journal.written_bytes + 2 * observer.journal_bytes))
     if basis is not None and basis.changed:
         recovery_bytes = planned_recovery_bytes(live, json.loads(plan.maintenance_adoption.content), basis, observer.images)
         allocations.append((_recovery_parent(live), recovery_bytes))

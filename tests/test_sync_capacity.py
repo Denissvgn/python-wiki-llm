@@ -19,7 +19,7 @@ from llm_wiki_engine.io import write_bytes_atomic
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
 from llm_wiki_engine.maintenance_protocol import snapshot_wiki
 from tests.knowledge_fixtures import one_module_two_entities_fixture
-from tests.test_sync_page_transitions import _sync
+from tests.test_sync_page_transitions import _sync, _wiki_bytes
 
 
 def _proposal(tmp_path, sources=1):
@@ -327,3 +327,160 @@ def test_spill_data_and_index_capacity_are_measured_separately():
             spool["x"] = b"d"
         with pytest.raises(storage.KnowledgeStorageError, match="index bytes.*258.*129"):
             spool["y"] = b""
+
+
+def test_blocked_proposed_only_recovery_shard_refuses_before_mutation_and_retries(tmp_path, monkeypatch, capsys):
+    from llm_wiki_engine.maintenance_protocol import _recovery_parent
+
+    source, wiki = _project(tmp_path, monkeypatch, "packed-v4-deflate")
+    api.adopt_maintenance(str(source), str(wiki), recovery_dir=tmp_path / "adoption")
+    original = snapshot_wiki(wiki)
+    proposed = {}
+    check = recovery.check_sync_capacity
+
+    def observe(live, staged, plan, ledger):
+        result = check(live, staged, plan, ledger)
+        proposed.update(snapshot_wiki(staged))
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery, "check_sync_capacity", observe)
+        _sync(wiki, src_dir=str(source), dry_run=True)
+    store = _recovery_parent(wiki) / "maintenance-preimages"
+    existing = {storage.digest(raw)[7:9] for raw in original.values()}
+    shard = next(store / ".objects" / storage.digest(raw)[7:9]
+                 for name, raw in sorted(proposed.items())
+                 if name.endswith(".md") and storage.digest(raw)[7:9] not in existing)
+    shard.parent.mkdir(parents=True, exist_ok=True)
+    shard.write_bytes(b"keep this evidence")
+    old_store = snapshot_wiki(store)
+    for preview in (True, False):
+        with pytest.raises(SyncAborted) as error:
+            _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
+        assert error.value.code == 2
+        diagnostic = capsys.readouterr().err
+        assert str(shard) in diagnostic and "directory" in diagnostic and "retry" in diagnostic
+        assert snapshot_wiki(wiki) == original and snapshot_wiki(store) == old_store
+    shard.rename(tmp_path / "preserved-evidence")
+    _sync(wiki, src_dir=str(source), force=True)
+    assert (wiki / "entities/New.md").is_file()
+    _committed_inputs(wiki)
+
+
+@pytest.mark.parametrize("where", [
+    "store", "object-parent", "committed-parent", "committed-catalog", "committed-completion",
+    "preimage-completion", "publication-journal", "linked-journal", "oversize-completion", "lock",
+    "unknown-completion", "unknown-journal", "redirected-shard",
+])
+def test_preflight_validates_each_recovery_destination_read_only(tmp_path, where):
+    from llm_wiki_engine.maintenance_protocol import (
+        MaintenanceProtocolError, WikiWriteBasis, _recovery_directory, captured_wiki_files,
+    )
+    from llm_wiki_engine.maintenance_state import new_identity
+
+    wiki = tmp_path / "wiki"
+    wiki.mkdir()
+    (wiki / "kept.md").write_bytes(b"before")
+    marker = {
+        "schema_version": "llm-wiki-maintenance-adoption/v1",
+        "adoption_id": new_identity(), "min_manifest_version": 7,
+        "features": {"implementation_evidence": 1, "maintenance_state": 1, "ordinary_acknowledgment": 1},
+    }
+    with captured_wiki_files(wiki) as files:
+        basis = WikiWriteBasis(wiki, files.fork())
+        basis.expected["extra.md"] = b"after"
+        preimage = _recovery_directory(wiki, files, marker)
+        committed = _recovery_directory(wiki, basis.expected, marker) / "committed"
+        store = preimage.parent
+        target = {
+            "store": store,
+            "object-parent": store / ".objects",
+            "committed-parent": committed.parent,
+            "committed-catalog": committed / maintenance_recovery.CATALOG_FILENAME,
+            "committed-completion": committed / maintenance_recovery.COMPLETION_FILENAME,
+            "preimage-completion": preimage / maintenance_recovery.COMPLETION_FILENAME,
+            "publication-journal": preimage / "publication-journal.json",
+            "linked-journal": preimage / "publication-journal.json",
+            "unknown-journal": preimage / "publication-journal.json",
+            "unknown-completion": committed / maintenance_recovery.COMPLETION_FILENAME,
+            "redirected-shard": store / ".objects" / storage.digest(b"after")[7:9],
+            "oversize-completion": committed / maintenance_recovery.COMPLETION_FILENAME,
+            "lock": store / "maintenance-recovery.lock",
+        }[where]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if where in {"store", "object-parent", "committed-parent"}:
+            target.write_bytes(b"cannot be a directory")
+        elif where == "oversize-completion":
+            target.write_bytes(b"x" * (8 * 1024 * 1024 + 1))
+        elif where == "linked-journal":
+            redirect = tmp_path / "unrelated"
+            redirect.write_bytes(b"must remain untouched")
+            target.hardlink_to(redirect)
+        elif where.startswith("unknown-"):
+            target.write_bytes(b'{"unrelated":true}\n')
+        elif where == "redirected-shard":
+            redirect = tmp_path / "external"
+            redirect.mkdir()
+            try:
+                target.symlink_to(redirect, target_is_directory=True)
+            except OSError as exc:
+                pytest.skip(f"Cannot create directory link on this platform: {exc}")
+        else:
+            target.mkdir()
+        old = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
+        with pytest.raises(MaintenanceProtocolError, match="recovery.*retry") as stopped:
+            maintenance_recovery.planned_recovery_bytes(wiki, marker, basis, {})
+        assert str(target) in str(stopped.value)
+        if where == "oversize-completion":
+            assert "8388609" in str(stopped.value) and "8388608" in str(stopped.value)
+        assert old == {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
+
+
+def test_new_page_journal_rejects_non_directory_ancestor_without_creating_scratch(tmp_path, monkeypatch, capsys):
+    source, wiki = _project(tmp_path, monkeypatch, "v1")
+    original = snapshot_wiki(wiki)
+    blocked = tmp_path / "journal-parent"
+    blocked.write_bytes(b"retain this file")
+    monkeypatch.setattr(recovery, "_journal_base", lambda _: blocked / "sync-new-pages")
+    for preview in (True, False):
+        with pytest.raises(SyncAborted) as stopped:
+            _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
+        assert stopped.value.code == 2
+        diagnostic = capsys.readouterr().err
+        assert str(blocked) in diagnostic and "retry" in diagnostic
+        assert snapshot_wiki(wiki) == original and blocked.read_bytes() == b"retain this file"
+
+
+def test_preview_rejects_occupied_new_page_scratch_before_touching_live_wiki(tmp_path, monkeypatch, capsys):
+    from uuid import uuid4
+
+    source, wiki = _project(tmp_path, monkeypatch, "v1")
+    original = snapshot_wiki(wiki)
+    transaction = uuid4()
+    base = tmp_path / "sync-new-pages"
+    occupied = base / str(transaction)
+    occupied.mkdir(parents=True)
+    (occupied / "sync-recovery.json").write_bytes(b"previous recovery")
+    prior = snapshot_wiki(base)
+    monkeypatch.setattr(recovery, "_journal_base", lambda _: base)
+    monkeypatch.setattr(recovery, "uuid4", lambda: transaction)
+    for preview in (True, False):
+        with pytest.raises(SyncAborted):
+            _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
+        diagnostic = capsys.readouterr().err
+        assert str(occupied) in diagnostic and "occupied" in diagnostic and "retry" in diagnostic
+        assert snapshot_wiki(wiki) == original and snapshot_wiki(base) == prior
+
+
+def test_staged_copy_cannot_hide_a_linked_live_write_target(tmp_path, monkeypatch, capsys):
+    source, wiki = _project(tmp_path, monkeypatch, "v1")
+    target = wiki / "entities/Existing.md"
+    alias = tmp_path / "other-owner.md"
+    alias.hardlink_to(target)
+    original = _wiki_bytes(wiki)
+    for preview in (True, False):
+        with pytest.raises(SyncAborted):
+            _sync(wiki, src_dir=str(source), dry_run=preview, force=not preview)
+        diagnostic = capsys.readouterr().err
+        assert str(target) in diagnostic and "retry" in diagnostic
+        assert _wiki_bytes(wiki) == original and target.samefile(alias)
