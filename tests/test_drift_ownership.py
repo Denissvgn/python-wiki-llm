@@ -1,6 +1,7 @@
 """Ownership decisions on cold Git captures, with out-of-band authority."""
 
 import json
+import subprocess
 from dataclasses import replace
 
 import pytest
@@ -27,7 +28,7 @@ _BRANCH = "docs/wiki-sync"
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    git(tmp_path, "init", "-q")
+    git(tmp_path, "init", "-q", "-b", "main")
     _write(tmp_path, "src/app.py", _OLD)
     _write(tmp_path, "src/other.py", "def other(): return 42\n")
     api.bootstrap_wiki("src", _WIKI)
@@ -435,3 +436,141 @@ def test_move_to_an_authored_destination_still_changes_the_generated_origin(repo
     _exit(result, 1)
     assert result.generated_paths == ("provenance.bin",)
     assert result.authored_paths == ("guides/manual.bin",)
+
+
+def test_pr_requires_the_unique_merge_base_and_writer_includes_accepted_tip(repo):
+    _trunk(repo)
+    common = _commit(repo, "common")
+    _write(repo, "src/app.py", _NEW)
+    api.sync_wiki("src", _WIKI)
+    tip = _commit(repo, "target advances with a synchronized wiki")
+    git(repo, "switch", "--detach", common)
+    _write(repo, "note.txt", "sibling")
+    sibling = _commit(repo, "does not include target")
+    assert git(repo, "merge-base", tip, sibling) == common
+    _exit(_decide(repo, base=common, tip=tip), 0)
+    for base in (common, tip):
+        stale = _decide(repo, base=base, tip=tip, writer=True)
+        _exit(stale, 2)
+        assert not stale.verified_writer
+    integration = git(repo, "commit-tree", f"{tip}^{{tree}}", "-p", tip, "-p", sibling, "-m", "integrate")
+    git(repo, "switch", "--detach", integration)
+    verified = _decide(repo, base=tip, tip=tip, writer=True)
+    _exit(verified, 0)
+    assert verified.verified_writer
+    git(repo, "switch", "--detach", tip)
+    _write(repo, f"{_WIKI}/payload.bin", "unapproved")
+    head = _commit(repo, "generated edit")
+    _exit(_decide(repo, base=tip), 1)
+    _exit(_decide(repo, base=head, tip=tip), 2)
+    _exit(_decide(repo, base=common, tip=tip), 2)
+
+
+def test_criss_cross_with_two_merge_bases_cannot_be_attributed(repo):
+    _trunk(repo)
+    start = _commit(repo, "baseline")
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+
+    def child(message, *parents):
+        args = [value for parent in parents for value in ("-p", parent)]
+        return git(repo, "commit-tree", tree, "-m", message, *args)
+
+    left = child("left", start)
+    right = child("right", start)
+    tip = child("tip", left, right)
+    head = child("head", right, left)
+    assert set(git(repo, "merge-base", "--all", tip, head).splitlines()) == {left, right}
+    git(repo, "switch", "--detach", head)
+    _exit(_decide(repo, base=left, tip=tip), 2)
+    _exit(_decide(repo, base=right, tip=tip), 2)
+
+
+@pytest.mark.parametrize("kind", ["shallow", "replace", "graft", "unrelated"])
+def test_pr_ancestry_cannot_be_fabricated_by_local_history_controls(repo, kind):
+    _trunk(repo)
+    base = _commit(repo, "base")
+    _write(repo, "target.txt", "accepted")
+    target = _commit(repo, "target")
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    parents = [] if kind == "unrelated" else ["-p", target if kind == "shallow" else base]
+    head = git(repo, "commit-tree", tree, "-m", kind, *parents)
+    git(repo, "switch", "--detach", head)
+    if kind == "shallow":
+        _write(repo, ".git/shallow", target + "\n")
+        assert git(repo, "rev-parse", "--is-shallow-repository") == "true"
+    elif kind == "replace":
+        git(repo, "replace", "--graft", head, target)
+        assert git(repo, "merge-base", head, target) == target
+    elif kind == "graft":
+        git(repo, "config", "advice.graftFileDeprecated", "false")
+        _write(repo, ".git/info/grafts", f"{head} {target}\n")
+        assert git(repo, "merge-base", head, target) == target
+    state = _state(repo)
+    result = _decide(repo, base=target, tip=target, writer=True)
+    _exit(result, 2)
+    assert not result.verified_writer and _state(repo) == state
+
+
+def test_missing_parent_does_not_invalidly_certify_a_pr_or_change_two_dot_ranges(repo):
+    _trunk(repo)
+    base = _commit(repo, "base")
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    who = "Fixture <fixture@example.invalid> 1700000000 +0000"
+    raw = f"tree {tree}\nparent {'a' * len(base)}\nauthor {who}\ncommitter {who}\n\nmissing parent\n"
+    head = subprocess.run(
+        ["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=repo,
+        input=raw, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    git(repo, "switch", "--detach", head)
+    selected = select_diff_range(repo, f"{base}..{head}", source_root="src")
+    with open_drift_snapshots(repo, selected, policy_sha=base) as snapshots:
+        assert not snapshots.changed_paths
+    _exit(_decide(repo, base=base, writer=True), 2)
+
+
+@pytest.mark.parametrize("rename", ["page", "parent", "wiki"])
+def test_case_only_rename_invalidates_required_narrative_destination(repo, rename):
+    from llm_wiki_cli.services.drift_ownership import AcceptedReview, NarrativeTopic
+
+    _trunk(repo)
+    relative = "guides/setup.md"
+    _write(repo, f"{_WIKI}/{relative}", _GUIDE)
+    start = _commit(repo, "baseline")
+    _write(repo, "src/app.py", _NEW)
+    _commit(repo, "source change")
+    topic = NarrativeTopic("calling", "docs", ("app.py",), relative, "calling", ("user:8",))
+    policy: dict = {"topics": (topic,), "required_analysis": ("narrative",)}
+    pending = _decide(repo, policy=policy)
+    finding, = [r for r in pending.report["findings"] if r["rule"] == "narrative"]
+    policy["reviews"] = (AcceptedReview("repo:1", "user:8", topic.topic, finding["expected_digest"]),)
+    path = {"page": f"{_WIKI}/{relative}", "parent": f"{_WIKI}/guides", "wiki": _WIKI}[rename]
+    alias = path.rpartition("/")[0] + "/" + path.rpartition("/")[2].capitalize()
+    git(repo, "mv", path, "intermediate")
+    git(repo, "mv", "intermediate", alias)
+    head = _commit(repo, "case-only rename")
+    assert f"{_WIKI}/{relative}" not in git(repo, "ls-tree", "-r", "--name-only", head).splitlines()
+    result = _decide(repo, base=start, policy=policy)
+    _exit(result, 2)
+    assert not result.reviewed_topics
+    assert any(row["rule"] == "narrative" and row["status"] == "partial" for row in result.report["coverage"])
+
+
+def test_trunk_policy_accepts_equivalent_relative_root_from_team_init(repo):
+    from tests.test_trunk_owned_wiki import _run
+
+    with pytest.MonkeyPatch.context() as patch:
+        assert _run(patch, repo, "team", "init", "--wiki-dir", "./" + _WIKI, "--ownership", "trunk") == 0
+    assert team.resolve_team_policy(_WIKI).wiki_dir == _WIKI
+    _commit(repo, "team init")
+    _write(repo, "src/app.py", _NEW)
+    _commit(repo, "ordinary source change")
+    result = _decide(repo)
+    _exit(result, 0)
+    assert result.pending_refresh
+
+
+@pytest.mark.parametrize("wiki_dir", ["Docs/wiki", "/docs/wiki", "docs/tmp/../wiki", "../docs/wiki", "C:/docs/wiki"])
+def test_team_path_normalization_preserves_exact_safe_repository_boundary(wiki_dir):
+    raw = json.dumps(team.default_team_config(wiki_dir)).encode()
+    with pytest.raises(team.TeamConfigError):
+        team.accepted_ownership(raw, wiki_dir=_WIKI)

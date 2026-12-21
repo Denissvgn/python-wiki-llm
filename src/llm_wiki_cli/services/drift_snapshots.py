@@ -14,9 +14,9 @@ import shutil
 import stat
 import subprocess
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
@@ -87,6 +87,10 @@ class DriftSnapshots:
     helpers: Mapping[str, str]
     changed_paths: frozenset[str] = frozenset()  # Repository relative, including the wiki.
     new_executables: frozenset[str] = frozenset()
+    head_paths: frozenset[str] = frozenset()  # Exact Git spelling, independent of host aliases.
+    # Only PR ownership requires topology. Explicit two-dot ranges need no
+    # common ancestor and must still work when history is unavailable.
+    pr_merge_base: Callable[[], str | None] | None = field(default=None, repr=False, compare=False)
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -132,13 +136,14 @@ class _Objects:
         metadata = repository / ".git"
         git_dir = metadata if metadata.exists() else repository
         lines = self._git(
-            f"--git-dir={git_dir}", "rev-parse", "--show-object-format",
+            f"--git-dir={git_dir}", "rev-parse", "--show-object-format", "--is-shallow-repository",
             "--path-format=absolute", "--git-path", "objects",
         ).splitlines()
         self.algorithm = "sha1" if len(sha) == 40 else "sha256"
-        if len(lines) != 2 or lines[0] != self.algorithm.encode():
+        if len(lines) != 3 or lines[0] != self.algorithm.encode():
             raise DriftSnapshotError("Unavailable or incompatible Git object database")
-        objects = Path(os.fsdecode(lines[1]))
+        self.shallow = lines[1] != b"false"
+        objects = Path(os.fsdecode(lines[2]))
         if not objects.is_absolute() or not objects.is_dir():
             raise DriftSnapshotError("Missing Git object database")
         self.env.update(GIT_DIR=str(self.directory), GIT_OBJECT_DIRECTORY=str(objects))
@@ -164,6 +169,20 @@ class _Objects:
     def _batch(self, option: str, ids: list[str]) -> bytes:
         data = ("\n".join(ids) + "\n").encode("ascii")
         return self._git("cat-file", option, data=data)
+
+    def unique_merge_base(self, target: str, head: str) -> str | None:
+        """Check pinned IDs in the private Git directory without refs or grafts."""
+        if self.shallow:
+            return None
+        try:
+            # The shared object database may also contain an untrusted
+            # commit graph. Read parents directly from the Git objects.
+            bases = self._git(
+                "-c", "core.commitGraph=false", "merge-base", "--all", target, head,
+            ).decode("ascii").splitlines()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        return bases[0] if len(bases) == 1 and _OID.fullmatch(bases[0]) else None
 
     def read(self, kind: str, ids: list[str]) -> Iterator[bytes]:
         if not ids:
@@ -654,8 +673,11 @@ def _capture(
     before, after = trees[base.root], trees[head.root]
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     changed |= executable["base"] ^ executable["head"]
-    snapshots = DriftSnapshots(base, head, policy_sha, MappingProxyType(policy), digest, provider,
-                               frozen_helpers, changed, frozenset(executable["head"] - executable["base"]))
+    snapshots = DriftSnapshots(
+        base, head, policy_sha, MappingProxyType(policy), digest, provider,
+        frozen_helpers, changed, frozenset(executable["head"] - executable["base"]),
+        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha),
+    )
     return snapshots, node_runtime
 
 

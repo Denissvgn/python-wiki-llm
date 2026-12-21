@@ -190,13 +190,18 @@ def wiki_ownership(config: Any) -> WikiOwnership:
     )
 
 
+def ownership_root(value: str) -> str:
+    """Canonicalize redundant POSIX separators and dots while rejecting traversal."""
+    return "." if value == "." else require_portable_relative_path(value, normalize_posix_spelling=True)
+
+
 def accepted_ownership(raw: bytes | None, *, wiki_dir: str) -> WikiOwnership:
     """Resolve only a verified Git blob or its proven absence, never the worktree."""
     if raw is None:
         return WikiOwnership()
     try:
         config = validate_team_config(parse_request(raw))
-        if type(config["version"]) is not int or config["wiki_dir"] != wiki_dir:
+        if type(config["version"]) is not int or ownership_root(config["wiki_dir"]) != ownership_root(wiki_dir):
             raise TeamConfigError("Unexpected team policy version or wiki root")
         return wiki_ownership(config)
     except (TypeError, ValueError, RecursionError) as exc:

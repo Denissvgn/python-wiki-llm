@@ -27,7 +27,7 @@ from .drift_report import build_drift_report
 from .drift_snapshots import DriftSnapshots
 from .publication_impact import publication_target_observation
 from .sync_analysis import compute_sync_diff
-from .team import TEAM_CONFIG_PATH, TeamConfigError, WikiOwnership, accepted_ownership
+from .team import TEAM_CONFIG_PATH, TeamConfigError, WikiOwnership, accepted_ownership, ownership_root
 
 
 def _identity(value: str) -> bool:
@@ -139,12 +139,15 @@ def _authority(
         return None, False
     if (policy.tip_sha != snapshots.policy_sha or policy.repository_id != change.target_repository_id
             or change.head_sha != snapshots.head.sha
-            or (snapshots.policy_sha == snapshots.head.sha and snapshots.head.sha != snapshots.base.sha)
+            or snapshots.policy_sha == snapshots.head.sha
             or policy.source_root != _source_root(snapshots)
             or not all(_identity(v) for v in (policy.repository_id, change.target_branch,
                                                change.head_repository_id, change.branch))
             or (owner.trunk_owned and owner.trunk != change.target_branch)):
         gaps.add("Event, accepted target and comparison identities disagree")
+        return owner, False
+    if snapshots.pr_merge_base is None or snapshots.pr_merge_base() != snapshots.base.sha:
+        gaps.add("PR comparison requires complete history and the unique target/head merge base")
         return owner, False
 
     attestation = change.writer
@@ -167,7 +170,8 @@ def _authority(
 def _wiki_changes(
     snapshots: DriftSnapshots, wiki_dir: str, owner: WikiOwnership | None,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    generated, authored = [], []
+    generated: set[str] = set()
+    authored: set[str] = set()
     prefix = "" if wiki_dir == "." else wiki_dir + "/"
     key = portable_path_key(prefix)
     for path in sorted(snapshots.changed_paths):
@@ -175,10 +179,12 @@ def _wiki_changes(
             continue
         relative = "/".join(path.split("/")[prefix.count("/"):])
         if owner and path.startswith(prefix) and owner.is_authored(relative):
-            authored.append(relative)
+            authored.add(relative)
         else:
-            generated.append(relative)
-    return tuple(generated), tuple(authored)
+            generated.add(relative)
+    # A case-only root rename can put both sides at the same relative
+    # destination. Keep the stricter obligation once per reported path.
+    return tuple(sorted(generated)), tuple(sorted(authored - generated))
 
 
 def _finding(
@@ -240,6 +246,8 @@ def _narratives(
                 for side in (before, after)
             )
             try:
+                if target not in snapshots.head_paths:
+                    raise ValueError("Missing exact committed narrative destination")
                 raw = session.read(path, MAX_OBJECT_BYTES)
                 observed = publication_target_observation({"wiki_page": path, "anchor": topic.anchor}, raw)
             except (OSError, ValueError):
@@ -288,7 +296,10 @@ def evaluate_ownership(
     This is a PR drift check. Native integrity and write admission remain
     independent requirements. In particular no disposition authorizes delivery.
     """
-    wiki = policy.wiki_dir if policy.wiki_dir == "." else _safe_diff_path(policy.wiki_dir)
+    wiki = ownership_root(policy.wiki_dir)
+    if wiki != ".":
+        wiki = _safe_diff_path(wiki)
+    policy = replace(policy, wiki_dir=wiki)
     gaps: set[str] = set()
     owner, writer = _authority(snapshots, policy, change, gaps)
     trusted = not gaps
