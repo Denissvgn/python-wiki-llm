@@ -1,6 +1,6 @@
 # _Objects
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:111`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:118`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -20,8 +20,9 @@ Read raw typed objects, verifying the hash chain from commit to bytes.
 | `__init__` | `(repository: Path, work: Path, env: dict[str, str], sha: str, host, budget)` | — | — |
 | `_git` | `(*args: str, data: bytes = b'') -> bytes` | — | — |
 | `_batch` | `(option: str, ids: list[str]) -> bytes` | — | — |
+| `unique_merge_base` | `(target: str, head: str) -> str \| None` | — | Check pinned IDs in the private Git directory without refs or grafts. |
 | `read` | `(kind: str, ids: list[str]) -> Iterator[bytes]` | — | — |
-| `tree` | `(sha: str) -> dict[str, str]` | — | — |
+| `tree` | `(sha: str, *, executable: set[str] \| None = None) -> dict[str, str]` | — | — |
 
 ## Relationships
 
@@ -42,7 +43,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_snapshots](../modules/drift_snapshots.md) | 5 | — |
+| [drift_snapshots](../modules/drift_snapshots.md) | 6 | — |
 
 ### References
 

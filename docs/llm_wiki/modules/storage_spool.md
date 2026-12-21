@@ -10,7 +10,7 @@ Provides request-owned byte and JSON spill buffers with bounded metadata and dis
 
 | Source | Symbols |
 |--------|---------|
-| `.knowledge_storage` | `MAX_OBJECT_BYTES`, `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `canonical_bytes` |
+| `.knowledge_storage` | `MAX_OBJECT_BYTES`, `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `_fail_limit`, `canonical_bytes` |
 | `__future__` | `annotations` |
 | `collections` | `OrderedDict` |
 | `collections.abc` | `Iterator`, `MutableMapping` |
@@ -92,9 +92,9 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [ByteSpool](../entities/ByteSpool.md) | 21 | `MutableMapping[str, bytes]` | One private file, bounded index and byte quota, with synchronous backpressure. |
-| [SpooledArtifactWrite](../entities/SpooledArtifactWrite.md) | 108 | — | Byte-compatible planned write whose buffers live in a request-owned spool. |
-| [JsonSpool](../entities/JsonSpool.md) | 144 | `MutableMapping` | JSON values backed by one explicitly owned byte spool. |
-| [DecodeCache](../entities/DecodeCache.md) | 167 | `MutableMapping` | Bound encoded cache weight; never reuse this cache across captures. |
+| [SpooledArtifactWrite](../entities/SpooledArtifactWrite.md) | 110 | — | Byte-compatible planned write whose buffers live in a request-owned spool. |
+| [JsonSpool](../entities/JsonSpool.md) | 146 | `MutableMapping` | JSON values backed by one explicitly owned byte spool. |
+| [DecodeCache](../entities/DecodeCache.md) | 169 | `MutableMapping` | Bound encoded cache weight; never reuse this cache across captures. |
 
 ## Functions
 

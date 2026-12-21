@@ -1,6 +1,6 @@
 # DriftSnapshotError
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:52`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:53`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
@@ -90,7 +90,7 @@ flowchart LR
 | `_Objects.__init__` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_Objects._git` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_Objects.read` | call | [drift_snapshots](../modules/drift_snapshots.md) | 7 |
-| `_Objects.tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 5 |
+| `_Objects.tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 6 |
 | `_validate_helper` | call | [drift_snapshots](../modules/drift_snapshots.md) | 2 |
 
 > References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.

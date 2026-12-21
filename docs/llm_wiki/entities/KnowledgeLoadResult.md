@@ -38,12 +38,14 @@ flowchart LR
     n2["_knowledge_error_view (src/llm_wiki_cli/services/context_service.py)"]
     n3["_full_records (src/llm_wiki_cli/services/drift_lookups.py)"]
     n4["_reliably_missing_source_paths (src/llm_wiki_cli/services/lint_service.py)"]
-    n5["_validate_load_result (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n6["build_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n7["load_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
-    n8["_load_once (src/llm_wiki_engine/knowledge_loader.py)"]
-    n9["load_knowledge_state (src/llm_wiki_engine/knowledge_loader.py)"]
-    n10["_degraded_snapshot_view (src/llm_wiki_engine/knowledge_observability.py)"]
+    n5["_assets (src/llm_wiki_cli/services/wiki_git_delivery.py)"]
+    n6["_check_proposal (src/llm_wiki_cli/services/wiki_git_delivery.py)"]
+    n7["_required_snapshot (src/llm_wiki_cli/services/wiki_git_delivery.py)"]
+    n8["check_proposed_delivery (src/llm_wiki_cli/services/wiki_git_delivery.py)"]
+    n9["_validate_load_result (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n10["build_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n11["load_knowledge_read_view (src/llm_wiki_engine/knowledge_consumption.py)"]
+    n12["_load_once (src/llm_wiki_engine/knowledge_loader.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -54,17 +56,21 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
+    n12 --> n0
     click n0 "../modules/knowledge_loader.md"
     click n1 "../modules/context_service.md"
     click n2 "../modules/context_service.md"
     click n3 "../modules/drift_lookups.md"
     click n4 "../modules/lint_service.md"
-    click n5 "../modules/knowledge_consumption.md"
-    click n6 "../modules/knowledge_consumption.md"
-    click n7 "../modules/knowledge_consumption.md"
-    click n8 "../modules/knowledge_loader.md"
-    click n9 "../modules/knowledge_loader.md"
-    click n10 "../modules/knowledge_observability.md"
+    click n5 "../modules/wiki_git_delivery.md"
+    click n6 "../modules/wiki_git_delivery.md"
+    click n7 "../modules/wiki_git_delivery.md"
+    click n8 "../modules/wiki_git_delivery.md"
+    click n9 "../modules/knowledge_consumption.md"
+    click n10 "../modules/knowledge_consumption.md"
+    click n11 "../modules/knowledge_consumption.md"
+    click n12 "../modules/knowledge_loader.md"
 ```
 
 ### Summary
@@ -81,13 +87,13 @@ flowchart LR
 | `_knowledge_error_view` | call | [context_service](../modules/context_service.md) | 2 |
 | `_full_records` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `_reliably_missing_source_paths` | type_reference | [lint_service](../modules/lint_service.md) | — |
+| `_assets` | type_reference | [wiki_git_delivery](../modules/wiki_git_delivery.md) | — |
+| `_check_proposal` | type_reference | [wiki_git_delivery](../modules/wiki_git_delivery.md) | — |
+| `_required_snapshot` | type_reference | [wiki_git_delivery](../modules/wiki_git_delivery.md) | — |
+| `check_proposed_delivery` | type_reference | [wiki_git_delivery](../modules/wiki_git_delivery.md) | — |
 | `_validate_load_result` | type_reference | [knowledge_consumption](../modules/knowledge_consumption.md) | — |
 | `build_knowledge_read_view` | type_reference | [knowledge_consumption](../modules/knowledge_consumption.md) | — |
 | `load_knowledge_read_view` | call | [knowledge_consumption](../modules/knowledge_consumption.md) | 1 |
 | `_load_once` | call | [knowledge_loader](../modules/knowledge_loader.md) | 13 |
-| `_load_once` | type_reference | [knowledge_loader](../modules/knowledge_loader.md) | — |
-| `load_knowledge_state` | call | [knowledge_loader](../modules/knowledge_loader.md) | 2 |
-| `load_knowledge_state` | type_reference | [knowledge_loader](../modules/knowledge_loader.md) | — |
-| `_degraded_snapshot_view` | call | [knowledge_observability](../modules/knowledge_observability.md) | 1 |
 
-> References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.
+> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.

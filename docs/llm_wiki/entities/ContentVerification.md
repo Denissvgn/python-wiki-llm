@@ -45,9 +45,12 @@ the comparison incomplete.
 flowchart LR
     n0["ContentVerification (src/llm_wiki_cli/services/drift_content.py)"]
     n1["verify_generated_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n2["_manifest_changed (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1 --> n0
+    n2 --> n0
     click n0 "../modules/drift_content.md"
     click n1 "../modules/drift_content.md"
+    click n2 "../modules/drift_ownership.md"
 ```
 
 ### Summary
@@ -62,3 +65,4 @@ flowchart LR
 |---|---|---|---:|
 | `verify_generated_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `verify_generated_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
+| `_manifest_changed` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |

@@ -9,12 +9,11 @@
 1. `knowledge_storage_io._absolute_path`
 2. `knowledge_storage_io._absolute_path`
 3. `canonical_json.sha256_digest`
-4. `knowledge_storage_io.read_guarded`
+4. `filesystem_guard.unlink_guarded_bytes`
 5. `filesystem_guard.unlink_guarded_bytes`
 6. `filesystem_guard.unlink_guarded_bytes`
-7. `filesystem_guard.unlink_guarded_bytes`
-8. `filesystem_guard.fresh_no_follow_stat`
-9. `filesystem_guard.remove_guarded_tree`
+7. `filesystem_guard.fresh_no_follow_stat`
+8. `filesystem_guard.remove_guarded_tree`
 
 ## Touches
 

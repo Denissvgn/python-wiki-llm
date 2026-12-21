@@ -44,10 +44,10 @@ flowchart LR
     n6["_History.__init__ (src/llm_wiki_cli/services/drift_history.py)"]
     n7["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
     n8["check_absent_authorities (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n9["SectionBudget.__init__ (src/llm_wiki_cli/services/drift_section_budget.py)"]
-    n10["_bound (src/llm_wiki_cli/services/drift_sections.py)"]
-    n11["_join (src/llm_wiki_cli/services/drift_sections.py)"]
-    n12["_owners (src/llm_wiki_cli/services/drift_sections.py)"]
+    n9["_narratives (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n10["SectionBudget.__init__ (src/llm_wiki_cli/services/drift_section_budget.py)"]
+    n11["_bound (src/llm_wiki_cli/services/drift_sections.py)"]
+    n12["_join (src/llm_wiki_cli/services/drift_sections.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -69,8 +69,8 @@ flowchart LR
     click n6 "../modules/drift_history.md"
     click n7 "../modules/drift_lookups.md"
     click n8 "../modules/drift_lookups.md"
-    click n9 "../modules/drift_section_budget.md"
-    click n10 "../modules/drift_sections.md"
+    click n9 "../modules/drift_ownership.md"
+    click n10 "../modules/drift_section_budget.md"
     click n11 "../modules/drift_sections.md"
     click n12 "../modules/drift_sections.md"
 ```
@@ -93,9 +93,9 @@ flowchart LR
 | `_History.__init__` | call | [drift_history](../modules/drift_history.md) | 1 |
 | `_Capture.__init__` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 | `check_absent_authorities` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
+| `_narratives` | call | [drift_ownership](../modules/drift_ownership.md) | 1 |
 | `SectionBudget.__init__` | call | [drift_section_budget](../modules/drift_section_budget.md) | 1 |
 | `_bound` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `_join` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
-| `_owners` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 
-> References: showing 12 of 53 logical references; 41 omitted by the 12-row generated summary limit.
+> References: showing 12 of 58 logical references; 46 omitted by the 12-row generated summary limit.

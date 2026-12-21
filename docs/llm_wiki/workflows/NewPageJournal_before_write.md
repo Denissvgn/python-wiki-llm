@@ -9,9 +9,8 @@
 1. `knowledge_storage_io._absolute_path`
 2. `knowledge_storage_io.read_guarded`
 3. `canonical_json.sha256_digest`
-4. `canonical_json.sha256_digest`
-5. `knowledge_storage_io.read_guarded`
-6. `filesystem_guard.atomic_write_guarded_bytes`
+4. `knowledge_storage_io.read_guarded`
+5. `filesystem_guard.atomic_write_guarded_bytes`
 
 ## Touches
 

@@ -92,4 +92,4 @@ flowchart LR
 | `call_collector` | call | [drift_evidence](../modules/drift_evidence.md) | 1 |
 | `call_collector` | type_reference | [drift_evidence](../modules/drift_evidence.md) | — |
 
-> References: showing 12 of 41 logical references; 29 omitted by the 12-row generated summary limit.
+> References: showing 12 of 43 logical references; 31 omitted by the 12-row generated summary limit.

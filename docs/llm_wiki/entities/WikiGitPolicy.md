@@ -1,6 +1,6 @@
 # WikiGitPolicy
 
-**Location:** `src/llm_wiki_cli/services/wiki_git_policy.py:51`
+**Location:** `src/llm_wiki_cli/services/wiki_git_policy.py:53`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_git_policy](../modules/wiki_git_policy.md)

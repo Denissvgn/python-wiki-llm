@@ -64,16 +64,16 @@ sequenceDiagram
     participant p18 as read_config
     participant p19 as validate_live_query_source_selection
     participant p20 as _validated_prompt_selection_and_diff
-    participant p21 as _indeterminate
-    participant p22 as _iso_now
+    participant p21 as _iso_now
+    participant p22 as _indeterminate
     participant p23 as _sanitize_metrics_value
     participant p24 as _template_values
-    participant p25 as _run_git
-    participant p26 as build_source_snapshot
-    participant p27 as _render_prompt_body
+    participant p25 as build_source_snapshot
+    participant p26 as _render_prompt_body
+    participant p27 as _run_git
     participant p28 as _render_repository_handoff
     participant p29 as getattr (src/llm_wiki_cli/commands…enerate_prompt_cmd.py:run)
-    participant p30 as read_config(…).get
+    participant p30 as current_host().cwd (src/llm_wiki_cli/services…:classify_wiki_git_policy)
     p0->>p1: validate_path
     p0->>p2: validate_source_root
     p0->>p3: team_prompt_template_default
@@ -94,21 +94,21 @@ sequenceDiagram
     p9->>p18: read_config
     p5->>p19: validate_live_query_source_selection
     p7->>p20: _validated_prompt_selection_and_diff
-    p4->>p21: _indeterminate
-    p10->>p22: _iso_now
+    p10->>p21: _iso_now
+    p4->>p22: _indeterminate
     p10->>p23: _sanitize_metrics_value
     p7->>p24: _template_values
-    p4->>p25: _run_git
-    p5->>p26: build_source_snapshot
-    p7->>p27: _render_prompt_body
+    p5->>p25: build_source_snapshot
+    p7->>p26: _render_prompt_body
+    p4->>p27: _run_git
     p7->>p28: _render_repository_handoff
     p0-->>p29: getattr (src/llm_wiki_cli/commands…enerate_prompt_cmd.py:run)(args, 'wiki_dir', DEFAULT_WIKI_DIR)
-    p9-->>p30: read_config(…).get('agent')
+    p4-->>p30: current_host().cwd (src/llm_wiki_cli/services…:classify_wiki_git_policy)
 ```
 
-> Call sequence diagram shows 30 of 1431 interactions; 1401 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1439 interactions; 1409 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 431 (430 omitted); unresolved 1 of 402 (401 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 429 (428 omitted); unresolved 1 of 405 (404 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -122,7 +122,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/path_policy.py:validate_source_root` | 17 | [src/llm_wiki_engine/path_policy.py](../modules/path_policy.md) | internal | 7 |
 | `src/llm_wiki_engine/path_policy.py:validate_source_root` | 17 | - | unresolved | 6 |
 | `src/llm_wiki_engine/path_policy.py:validate_source_root` | 17 | - | external | 10 |
-> Omission summary shows 8 of 414 groups; 406 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 420 groups; 412 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -135,9 +135,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 599; effect analysis evaluated: 379, partial: 22, unavailable: 198. Counts include steps omitted from the displayed trace.
+Source steps: 606; effect analysis evaluated: 387, partial: 22, unavailable: 197. Counts include steps omitted from the displayed trace.
 
-Collector observations for 401 source steps with known totals: observed: 2219, emitted: 2132, omitted: 87. Unavailable totals are excluded.
+Collector observations for 409 source steps with known totals: observed: 2253, emitted: 2166, omitted: 87. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

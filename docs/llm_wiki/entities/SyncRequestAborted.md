@@ -1,6 +1,6 @@
 # SyncRequestAborted
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:292`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:293`
 **Kind:** Class
 **Bases:** `SyncAborted`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -60,4 +60,4 @@ flowchart LR
 | `_flow_category_args` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_surface_args` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_sync_run_options_from_request` | call | [sync_runtime](../modules/sync_runtime.md) | 4 |
-| `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
+| `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |

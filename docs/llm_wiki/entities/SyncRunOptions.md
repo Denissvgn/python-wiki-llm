@@ -1,6 +1,6 @@
 # _SyncRunOptions
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1794`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1795`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -49,6 +49,7 @@ requires built-in producers and cannot request storage or surface-policy changes
 | `release_historical_pages` | `tuple[str, ...]` | `()` | — |
 | `expected_historical_release` | `str \| None` | `None` | — |
 | `log_date` | `str` | `field(default_factory=lambda: current_host().today().isoformat())` | — |
+| `delivery` | `GitDelivery \| None` | `None` | — |
 
 ## Methods
 
@@ -103,7 +104,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `allow_external_src`, `cache_options`, `cache_stats_enabled`, `capture_cache_options`, `clear_openapi_file`, `dry_run`, `exclude_tests`, `expected_historical_release`, `flow_categories`, `force`, `helper_cache_dir`, `include_plugins` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `allow_external_src`, `cache_options`, `cache_stats_enabled`, `capture_cache_options`, `clear_openapi_file`, `delivery`, `dry_run`, `exclude_tests`, `expected_historical_release`, `flow_categories`, `force`, `helper_cache_dir` |
 
 ### References
 

@@ -33,9 +33,12 @@ syncs discard only verified private scratch and retain unexpected contents.
 | `.knowledge_governance` | `_governance_lock_root` |
 | `.knowledge_storage` | `canonical_bytes`, `digest` |
 | `.knowledge_storage_io` | `_absolute_path`, `_identity`, `read_guarded` |
+| `.knowledge_storage_lifecycle` | `_committed_inputs` |
 | `.layout` | `DEFAULT_LAYOUT` |
-| `.maintenance_protocol` | `governance_writer_lock`, `storage_writer_lock` |
+| `.maintenance_protocol` | `governance_writer_lock`, `storage_writer_lock`, `check_planned_recovery`, `_recovery_parent`, `WikiWriteBasis` |
+| `.maintenance_recovery` | `_Destinations`, `_Destinations`, `planned_recovery_bytes` |
 | `.sync_manifest` | `SyncManifest` |
+| `.validation` | `is_portable_relative_path` |
 | `__future__` | `annotations` |
 | `contextlib` | `contextmanager` |
 | `dataclasses` | `dataclass`, `field` |
@@ -44,9 +47,11 @@ syncs discard only verified private scratch and retain unexpected contents.
 | `llm_wiki_engine.host` | `emit` |
 | `llm_wiki_engine.io` | `first_unsafe_path_component` |
 | `llm_wiki_engine.request_json` | `_pairs`, `_constant` |
-| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_SYNC_JOURNAL` |
+| `llm_wiki_engine.wiki_write_basis` | `ACTIVE_SYNC_JOURNAL`, `ACTIVE_WRITE_BASIS` |
 | `pathlib` | `Path`, `PurePosixPath` |
 | `re` | `re` |
+| `shutil` | `shutil` |
+| `stat` | `stat` |
 | `tempfile` | `tempfile` |
 | `typing` | `Any` |
 | `uuid` | `UUID`, `uuid4` |
@@ -70,21 +75,24 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (2) |
-| Outbound | `src` (11) |
+| Outbound | `src` (14) |
 
-> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 16 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncRecoveryError](../entities/SyncRecoveryError.md) | 46 | `ValueError` | A recovery proof or operation cannot be admitted safely. |
-| [NewPageJournal](../entities/NewPageJournal.md) | 142 | — | — |
+| [SyncRecoveryError](../entities/SyncRecoveryError.md) | 49 | `ValueError` | A recovery proof or operation cannot be admitted safely. |
+| [NewPageJournal](../entities/NewPageJournal.md) | 164 | — | — |
+| [_StagedWrites](../entities/StagedWrites.md) | 335 | — | Observe the writer's actual sequence without creating any recovery files. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `_bound` | `(quantity: str, actual: int, limit: int) -> None` | — | — |
+| `_journal_base` | `(root: Path) -> Path` | — | — |
 | `_safe` | `(path: Path) -> None` | — | — |
 | `_page` | `(name: str) -> str` | — | — |
 | `_authority` | `(root: Path)` | — | — |
@@ -92,5 +100,9 @@ flowchart LR
 | `_root_identity` | `(root: Path) -> list[int]` | — | — |
 | `_policy_inputs` | `(snapshot: SourceSnapshot) -> dict[str, str \| None]` | — | — |
 | `_owned_pages` | `(manifest) -> set[str]` | — | Missing pages with committed outgoing owners are never new-page writes. |
+| `_check_space` | `(*allocations: tuple[Path, int]) -> None` | — | Charge simultaneous writes together when their destinations share a disk. |
+| `check_staging_space` | `(live_wiki: Path, temp_root: Path) -> None` | — | Admit the initial private copy before generating any postimages. |
+| `preflight_sync_pages` | `(live_wiki: Path, staged_wiki: Path, snapshot, manifest)` | `@contextmanager` | Bind the staged writer to the real baseline, policy, source paths and owner. |
+| `check_sync_capacity` | `(live_wiki: Path, staged_wiki: Path, plan, ledger)` | — | Complete and independently reload the disposable tree before live publication. |
 | `capture_new_sync_pages` | `(wiki_dir, snapshot, manifest = None)` | `@contextmanager` | Retain rejected writes; never repair them implicitly. |
 | `recover_new_sync_pages` | `(wiki_dir, *, recovery_dir, expected_journal_hash, dry_run = False)` | — | Remove only unchanged transaction-created pages, preserving postimages. |

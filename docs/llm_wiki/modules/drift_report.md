@@ -28,26 +28,31 @@ producer nor authorizes a write.
 flowchart LR
     n0["src/llm_wiki_cli/services/drift_facts.py"]
     n1["src/llm_wiki_cli/services/drift_history.py"]
-    n2["src/llm_wiki_cli/services/drift_render.py"]
-    n3["src/llm_wiki_cli/services/drift_report.py"]
-    n4["src/llm_wiki_engine/canonical_json.py"]
-    n5["src/llm_wiki_engine/validation.py"]
-    n0 --> n3
-    n0 --> n5
-    n1 --> n3
+    n2["src/llm_wiki_cli/services/drift_ownership.py"]
+    n3["src/llm_wiki_cli/services/drift_render.py"]
+    n4["src/llm_wiki_cli/services/drift_report.py"]
+    n5["src/llm_wiki_engine/canonical_json.py"]
+    n6["src/llm_wiki_engine/validation.py"]
+    n0 --> n4
+    n0 --> n6
     n1 --> n4
     n1 --> n5
-    n2 --> n3
+    n1 --> n6
+    n2 --> n0
     n2 --> n4
-    n2 --> n5
+    n2 --> n6
     n3 --> n4
     n3 --> n5
+    n3 --> n6
+    n4 --> n5
+    n4 --> n6
     click n0 "../modules/drift_facts.md"
     click n1 "../modules/drift_history.md"
-    click n2 "../modules/drift_render.md"
-    click n3 "../modules/drift_report.md"
-    click n4 "../modules/canonical_json.md"
-    click n5 "../modules/validation.md"
+    click n2 "../modules/drift_ownership.md"
+    click n3 "../modules/drift_render.md"
+    click n4 "../modules/drift_report.md"
+    click n5 "../modules/canonical_json.md"
+    click n6 "../modules/validation.md"
 ```
 
 ### Internal neighbors
@@ -56,6 +61,7 @@ flowchart LR
 |---|---|
 | Inbound | [drift_facts](../modules/drift_facts.md) |
 | Inbound | [drift_history](../modules/drift_history.md) |
+| Inbound | [drift_ownership](../modules/drift_ownership.md) |
 | Inbound | [drift_render](../modules/drift_render.md) |
 | Outbound | [canonical_json](../modules/canonical_json.md) |
 | Outbound | [validation](../modules/validation.md) |

@@ -11,20 +11,24 @@ Read-only completeness of an owned native snapshot under effective Git policy.
 | Source | Symbols |
 |--------|---------|
 | `.team` | `TeamConfigError`, `load_team_config`, `team_config_path`, `wiki_ownership`, `TeamConfigError`, `load_team_config`, `wiki_ownership` |
-| `.wiki_git_policy` | `_git_environment`, `classify_wiki_git_policy` |
+| `.wiki_git_policy` | `_git_environment`, `classify_wiki_git_policy`, `WikiGitDisposition` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Mapping` |
+| `dataclasses` | `dataclass` |
 | `hashlib` | `hashlib` |
 | `llm_wiki_engine.io` | `decode_markdown_bytes` |
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME` |
-| `llm_wiki_engine.knowledge_storage` | `KnowledgeStorageError` |
-| `llm_wiki_engine.knowledge_storage_diagnostics` | `_git` |
-| `llm_wiki_engine.knowledge_storage_io` | `_absolute_path` |
+| `llm_wiki_engine.knowledge_loader` | `KnowledgeLoadResult` |
+| `llm_wiki_engine.knowledge_storage` | `GIT_FAILURE_BYTES`, `GIT_WARNING_BYTES`, `KnowledgeStorageError` |
+| `llm_wiki_engine.knowledge_storage_diagnostics` | `_git`, `inspect_git_range` |
+| `llm_wiki_engine.knowledge_storage_io` | `_absolute_path`, `StorageReadSession` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `_committed_inputs` |
 | `llm_wiki_engine.maintenance_protocol` | `ADOPTION_FILENAME` |
+| `llm_wiki_engine.validation` | `is_portable_relative_path` |
+| `os` | `os` |
 | `pathlib` | `Path` |
 | `re` | `re` |
-| `typing` | `Any` |
+| `typing` | `Any`, `NamedTuple` |
 
 ## Local dependency map
 
@@ -45,9 +49,16 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (3) |
-| Outbound | `src` (9) |
+| Outbound | `src` (11) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+
+## Classes
+
+| Class | Line | Bases | Description |
+|-------|------|-------|-------------|
+| [GitDelivery](../entities/GitDelivery.md) | 34 | — | Explicit outgoing commits for a handoff, separate from ordinary sync. |
+| [_RequiredSnapshot](../entities/RequiredSnapshot.md) | 41 | `NamedTuple` | — |
 
 ## Functions
 
@@ -55,10 +66,23 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_command` | `(root: Path, arguments: list[str], *, data: bytes \| None = None, maximum: int = MAX_GIT_METADATA_BYTES) -> tuple[int, bytes]` | — | — |
 | `_ignored` | `(root: Path, paths: list[str]) -> set[str]` | — | — |
-| `_index` | `(root: Path) -> tuple[bytes, dict[bytes, list[tuple[bytes, bytes, bytes]]]]` | — | — |
+| `_cached_paths` | `(root: Path, tree: str, entries: _IndexEntries) -> set[bytes]` | — | Return real additions and changes relative to a tree, with no worktree diff. |
+| `_index` | `(root: Path, *, staged: bool = False) -> _Index` | — | — |
 | `_blobs` | `(root: Path, identities: set[bytes]) -> dict[bytes, bytes]` | — | — |
 | `_require_absent_authority` | `(root: Path, paths: set[str]) -> None` | — | — |
-| `_staged` | `(root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str])` | — | — |
+| `_require_local_objects` | `(root: Path) -> None` | — | — |
+| `_staged` | `(root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str], *, index: _Index \| None = None)` | — | — |
+| `_check_limit` | `(quantity: str, actual: int, limit: int = 0) -> None` | — | — |
+| `_delivery_name` | `(path: str) -> str` | — | — |
+| `_assets` | `(state: KnowledgeLoadResult) -> set[str]` | — | — |
+| `_required_snapshot` | `(prefix: Path, state: KnowledgeLoadResult, session: StorageReadSession) -> _RequiredSnapshot` | — | Read each referenced asset in the same bounded session as native files. |
+| `_head` | `(repository: Path) -> str \| None` | — | — |
+| `_proposal_index` | `(repository: Path, head: str \| None, *, staged: bool) -> _Index` | — | — |
+| `_outgoing_blobs` | `(repository: Path, head: str, entries: _IndexEntries) -> frozenset[bytes]` | — | Include added and changed blobs even when outside the wiki. |
+| `_check_blob` | `(name: str, size: int, warnings: list[str]) -> None` | — | — |
+| `_check_handoff` | `(repository: Path, prefix: Path, session: StorageReadSession, snapshot: _RequiredSnapshot, index: _Index, delivery: GitDelivery, warnings: list[str]) -> None` | — | — |
+| `_check_proposal` | `(live: Path, state: KnowledgeLoadResult, session: StorageReadSession, delivery: GitDelivery \| None) -> tuple[str, ...]` | — | — |
+| `check_proposed_delivery` | `(live_wiki: str \| Path, state: KnowledgeLoadResult, session: StorageReadSession, *, delivery: GitDelivery \| None = None) -> tuple[str, ...]` | — | Check a private proposal against the live target's Git policy without writes. |
 | `inspect_wiki_git_delivery` | `(wiki_dir: str \| Path, *, staged: bool = False) -> dict[str, Any]` | — | Check every required native file; an explicit staged check gates handoff. |
 | `current_branch` | `(root: str \| Path = '.') -> str \| None` | — | Return the checked-out branch name, or ``None`` when HEAD is detached. |
 | `ownership_write_refusal` | `(root: str \| Path = '.') -> str \| None` | — | Explain why this checkout may not write generated wiki state. |

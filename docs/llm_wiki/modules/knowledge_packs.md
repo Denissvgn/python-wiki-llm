@@ -11,7 +11,7 @@ Stores logical knowledge objects in bounded indexed ZIP containers. V3 retains i
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_artifacts` | `require_validated_artifacts`, `validated_artifact_bytes` |
-| `.knowledge_storage` | `COLLECTIONS`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_READ_OBJECTS`, `MAX_ROOT_BYTES`, `OBJECT_SCHEMA`, `KnowledgeStorageError`, `KnowledgeStorePlan`, `KnowledgeStoreReader`, `build_knowledge_store`, `canonical_bytes`, `decode_bytes`, `digest`, `parse_store_root`, `_fields`, `_hash`, `_integer` |
+| `.knowledge_storage` | `COLLECTIONS`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_READ_OBJECTS`, `MAX_ROOT_BYTES`, `OBJECT_SCHEMA`, `KnowledgeStorageError`, `KnowledgeStorePlan`, `KnowledgeStoreReader`, `build_knowledge_store`, `canonical_bytes`, `decode_bytes`, `digest`, `parse_store_root`, `_fields`, `_hash`, `_integer`, `_fail_limit` |
 | `.storage_spool` | `ByteSpool` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
@@ -54,7 +54,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PackedKnowledgeStoreReader](../entities/PackedKnowledgeStoreReader.md) | 706 | `KnowledgeStoreReader` | — |
+| [PackedKnowledgeStoreReader](../entities/PackedKnowledgeStoreReader.md) | 713 | `KnowledgeStoreReader` | — |
 
 ## Functions
 

@@ -183,16 +183,16 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | validate_surface_index_bytes | _decode_json_object | 283 | `_decode_json_object(surface_index_bytes, 'surface_index_bytes')` |
-| _decode_json_object | isinstance (src/llm_wiki_engine/knowl…ts.py:_decode_json_object) | 1095 | `isinstance(content, bytes)` |
-| _decode_json_object | KnowledgeArtifactError | 1096 | `KnowledgeArtifactError(field, 'must be bytes')` |
-| _decode_json_object | content.decode | 1098 | `content.decode('utf-8')` |
-| _decode_json_object | KnowledgeArtifactError | 1100 | `KnowledgeArtifactError(field, 'must be valid UTF-8')` |
-| _decode_json_object | json.loads | 1102 | `json.loads(text, object_pairs_hook=..., parse_constant=...)` |
-| _decode_json_object | _unique_json_object | 1104 | `_unique_json_object(pairs, field)` |
-| _unique_json_object | KnowledgeArtifactError | 1123 | `KnowledgeArtifactError(field, ...)` |
-| _decode_json_object | _reject_json_constant | 1105 | `_reject_json_constant(value, field)` |
-| _reject_json_constant | KnowledgeArtifactError | 1129 | `KnowledgeArtifactError(field, ...)` |
-| _decode_json_object | isinstance (src/llm_wiki_engine/knowl…ts.py:_decode_json_object) | 1108 | `isinstance(exc, KnowledgeArtifactError)` |
+| _decode_json_object | isinstance (src/llm_wiki_engine/knowl…ts.py:_decode_json_object) | 1096 | `isinstance(content, bytes)` |
+| _decode_json_object | KnowledgeArtifactError | 1097 | `KnowledgeArtifactError(field, 'must be bytes')` |
+| _decode_json_object | content.decode | 1099 | `content.decode('utf-8')` |
+| _decode_json_object | KnowledgeArtifactError | 1101 | `KnowledgeArtifactError(field, 'must be valid UTF-8')` |
+| _decode_json_object | json.loads | 1103 | `json.loads(text, object_pairs_hook=..., parse_constant=...)` |
+| _decode_json_object | _unique_json_object | 1105 | `_unique_json_object(pairs, field)` |
+| _unique_json_object | KnowledgeArtifactError | 1124 | `KnowledgeArtifactError(field, ...)` |
+| _decode_json_object | _reject_json_constant | 1106 | `_reject_json_constant(value, field)` |
+| _reject_json_constant | KnowledgeArtifactError | 1130 | `KnowledgeArtifactError(field, ...)` |
+| _decode_json_object | isinstance (src/llm_wiki_engine/knowl…ts.py:_decode_json_object) | 1109 | `isinstance(exc, KnowledgeArtifactError)` |
 
 ### Boundary effects
 
@@ -202,10 +202,10 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_decode_json_object` | `isinstance` | 1095 |
-| unresolved_call | `_decode_json_object` | `content.decode` | 1098 |
-| external_call | `_decode_json_object` | `json.loads` | 1102 |
-| external_call | `_decode_json_object` | `isinstance` | 1108 |
+| external_call | `_decode_json_object` | `isinstance` | 1096 |
+| unresolved_call | `_decode_json_object` | `content.decode` | 1099 |
+| external_call | `_decode_json_object` | `json.loads` | 1103 |
+| external_call | `_decode_json_object` | `isinstance` | 1109 |
 | step_limit | `validate_surface_index_bytes` | `first 12 steps` | 0 |
 | truncated_flow | `validate_surface_index_bytes` | `depth limit` | 0 |
 

@@ -38,17 +38,20 @@ flowchart LR
     n0["PythonExport (src/llm_wiki_cli/services/drift_python.py)"]
     n1["verify_generated_content (src/llm_wiki_cli/services/drift_content.py)"]
     n2["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n3["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
-    n4["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
+    n3["src/llm_wiki_cli/services/drift_ownership.py"]
+    n4["_extract_symbol (src/llm_wiki_cli/services/drift_python.py)"]
+    n5["compare_python (src/llm_wiki_cli/services/drift_python.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
+    n5 --> n0
     click n0 "../modules/drift_python.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_mapping.md"
-    click n3 "../modules/drift_python.md"
+    click n3 "../modules/drift_ownership.md"
     click n4 "../modules/drift_python.md"
+    click n5 "../modules/drift_python.md"
 ```
 
 ### Summary
@@ -63,5 +66,6 @@ flowchart LR
 |---|---|---|---:|
 | `verify_generated_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
+| `drift_ownership` | import | [drift_ownership](../modules/drift_ownership.md) | — |
 | `_extract_symbol` | type_reference | [drift_python](../modules/drift_python.md) | — |
 | `compare_python` | type_reference | [drift_python](../modules/drift_python.md) | — |

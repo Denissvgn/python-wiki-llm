@@ -55,8 +55,8 @@ flowchart LR
     n8["collect_drift_lookups (src/llm_wiki_cli/services/drift_lookups.py)"]
     n9["exhaust_lookup_pages (src/llm_wiki_cli/services/drift_lookups.py)"]
     n10["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n11["SectionBudget.__init__ (src/llm_wiki_cli/services/drift_section_budget.py)"]
-    n12["SectionBudget.begin (src/llm_wiki_cli/services/drift_section_budget.py)"]
+    n11["_narratives (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n12["evaluate_ownership (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -80,8 +80,8 @@ flowchart LR
     click n8 "../modules/drift_lookups.md"
     click n9 "../modules/drift_lookups.md"
     click n10 "../modules/drift_mapping.md"
-    click n11 "../modules/drift_section_budget.md"
-    click n12 "../modules/drift_section_budget.md"
+    click n11 "../modules/drift_ownership.md"
+    click n12 "../modules/drift_ownership.md"
 ```
 
 ### Summary
@@ -104,7 +104,7 @@ flowchart LR
 | `collect_drift_lookups` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `exhaust_lookup_pages` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
-| `SectionBudget.__init__` | type_reference | [drift_section_budget](../modules/drift_section_budget.md) | — |
-| `SectionBudget.begin` | type_reference | [drift_section_budget](../modules/drift_section_budget.md) | — |
+| `_narratives` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `evaluate_ownership` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 
-> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.
+> References: showing 12 of 26 logical references; 14 omitted by the 12-row generated summary limit.

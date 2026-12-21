@@ -2,7 +2,7 @@
 
 **Entry point:** `sync_wiki` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 79 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 81 more
 
 **Complete modules touched:**
 
@@ -38,6 +38,7 @@
 - [knowledge_governance](../modules/knowledge_governance.md)
 - [knowledge_index](../modules/knowledge_index.md)
 - [knowledge_links](../modules/knowledge_links.md)
+- [knowledge_loader](../modules/knowledge_loader.md)
 - [knowledge_model](../modules/knowledge_model.md)
 - [knowledge_observability](../modules/knowledge_observability.md)
 - [knowledge_orchestration](../modules/knowledge_orchestration.md)
@@ -50,6 +51,7 @@
 - [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md)
 - [knowledge_verification](../modules/knowledge_verification.md)
 - [lint_service](../modules/lint_service.md)
+- [maintenance_projection](../modules/maintenance_projection.md)
 - [maintenance_protocol](../modules/maintenance_protocol.md)
 - [maintenance_recovery](../modules/maintenance_recovery.md)
 - [maintenance_state](../modules/maintenance_state.md)
@@ -127,7 +129,7 @@ sequenceDiagram
     participant p27 as current_branch
     participant p28 as storage_writer_lock
     participant p29 as str (src/llm_wiki_cli/api.py:sync_wiki)
-    participant p30 as current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)
+    participant p30 as current_host().with_output
     p0->>p1: discarding_output
     p0->>p2: execute_sync
     p0->>p3: SyncRequest
@@ -157,12 +159,12 @@ sequenceDiagram
     p11->>p27: current_branch
     p13->>p28: storage_writer_lock
     p0-->>p29: str (src/llm_wiki_cli/api.py:sync_wiki)(exc)
-    p1-->>p30: current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)(stdout=_Discard(...), stderr=_Discard(...))
+    p1-->>p30: current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))
 ```
 
-> Call sequence diagram shows 30 of 2753 interactions; 2723 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2796 interactions; 2766 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 737 (736 omitted); unresolved 1 of 731 (730 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 747 (746 omitted); unresolved 1 of 732 (731 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -176,7 +178,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | [src/llm_wiki_cli/services/sync_runtime.py](../modules/sync_runtime.md) | internal | 6 |
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | unresolved | 4 |
 | `src/llm_wiki_engine/host.py:recording_errors` | 19 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 3 |
-> Omission summary shows 8 of 735 groups; 727 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 751 groups; 743 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -189,9 +191,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1286; effect analysis evaluated: 894, partial: 76, unavailable: 316. Counts include steps omitted from the displayed trace.
+Source steps: 1318; effect analysis evaluated: 915, partial: 81, unavailable: 322. Counts include steps omitted from the displayed trace.
 
-Collector observations for 970 source steps with known totals: observed: 6594, emitted: 6154, omitted: 440. Unavailable totals are excluded.
+Collector observations for 996 source steps with known totals: observed: 6864, emitted: 6404, omitted: 460. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -207,7 +209,7 @@ Collector observations for 970 source steps with known totals: observed: 6594, e
 | `TypeError (src/llm_wiki_engine/host.py:using_host)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_ACTIVE.set` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_ACTIVE.reset` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
-| `current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
+| `current_host().with_output` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `current_host` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `_ACTIVE.get` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `_Discard` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
@@ -222,7 +224,7 @@ flowchart LR
     s6["6. TypeError (src/llm_wiki_engine/host.py:using_host)"]
     s7["7. _ACTIVE.set"]
     s8["8. _ACTIVE.reset"]
-    s9["9. current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)"]
+    s9["9. current_host().with_output"]
     s10["10. current_host"]
     s11["11. _ACTIVE.get"]
     s12["12. _Discard"]
@@ -233,7 +235,7 @@ flowchart LR
     s4 -. "TypeError (src/llm_wiki_engine/host.py:using_host)('host must be a Host instance')" .-> s6
     s4 -. "_ACTIVE.set(host)" .-> s7
     s4 -. "_ACTIVE.reset(token)" .-> s8
-    s3 -. "current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)(stdout=_Discard(...), stderr=_Discard(...))" .-> s9
+    s3 -. "current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))" .-> s9
     s3 -->|"current_host(data not statically known)"| s10
     s10 -. "_ACTIVE.get(data not statically known)" .-> s11
     s3 -->|"_Discard(data not statically known)"| s12
@@ -257,7 +259,7 @@ flowchart LR
 | `TypeError (src/llm_wiki_engine/host.py:using_host)` | - | - | - | - |
 | `_ACTIVE.set` | - | - | - | - |
 | `_ACTIVE.reset` | - | - | - | - |
-| `current_host().with_output (src/llm_wiki_engine/host.py:discarding_output)` | - | - | - | - |
+| `current_host().with_output` | - | - | - | - |
 | `current_host` | - | `_DEFAULT` | - | `...` |
 | `_ACTIVE.get` | - | - | - | - |
 | `_Discard` | - | - | - | - |
@@ -273,7 +275,7 @@ flowchart LR
 | using_host | TypeError (src/llm_wiki_engine/host.py:using_host) | 174 | `TypeError('host must be a Host instance')` |
 | using_host | _ACTIVE.set | 175 | `_ACTIVE.set(host)` |
 | using_host | _ACTIVE.reset | 179 | `_ACTIVE.reset(token)` |
-| discarding_output | current_host().with_output (src/llm_wiki_engine/host.py:discarding_output) | 282 | `current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))` |
+| discarding_output | current_host().with_output | 282 | `current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))` |
 | discarding_output | current_host | 282 | `current_host(data not statically known)` |
 | current_host | _ACTIVE.get | 167 | `_ACTIVE.get(data not statically known)` |
 | discarding_output | _Discard | 282 | `_Discard(data not statically known)` |

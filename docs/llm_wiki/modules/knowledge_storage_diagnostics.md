@@ -31,6 +31,7 @@ Logical review continuations bind both snapshot commitments, native root locatio
 | `__future__` | `annotations` |
 | `base64` | `base64` |
 | `binascii` | `binascii` |
+| `functools` | `partial` |
 | `heapq` | `heapq` |
 | `json` | `json` |
 | `llm_wiki_engine.contracts` | `TYPED_GRAPH_EXTENSION_KEY`, `SECTION_OWNERSHIP_EXTENSION_KEY` |
@@ -70,7 +71,7 @@ flowchart LR
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_git` | `(root: Path, arguments: list[str], *, input_bytes: bytes \| None = None, maximum: int = 16777216, environment: dict[str, str] \| None = None) -> tuple[int, bytes]` | — | Drain both pipes with hard byte/time bounds; never invoke a shell. |
-| `inspect_git_range` | `(project: str \| Path, *, base: str, head: str) -> dict[str, Any]` | — | Inspect every blob in head minus base, including subsequently deleted files. |
+| `inspect_git_range` | `(project: str \| Path, *, base: str, head: str, environment: dict[str, str] \| None = None, staged_blobs: frozenset[bytes] = frozenset()) -> dict[str, Any]` | — | Inspect head minus base, including deleted blobs and any pending staged blobs. |
 | `storage_report` | `(wiki_dir: str \| Path, *, full: bool = False, git_base: str \| None = None, git_head: str \| None = None, require_referenced: bool = False) -> dict[str, Any]` | — | — |
 | `_referenced_storage_report` | `(root, report, *, git_base, git_head)` | — | Audit a stable generation and namespace without performing cleanup. |
 | `_retention_recovery` | `(root: Path) -> dict[str, Any]` | — | Offer the maintained preview route, never a size-based cleanup decision. |

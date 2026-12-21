@@ -17,7 +17,6 @@ exact bytes. No source inventory, setup, Git writes or network calls occur.
 3. `wiki_git_policy.classify_wiki_git_policy`
 4. `knowledge_storage_lifecycle._committed_inputs`
 5. `knowledge_storage.KnowledgeStorageError`
-6. `knowledge_storage.KnowledgeStorageError`
 
 ## Touches
 
