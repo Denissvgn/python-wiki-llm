@@ -91,6 +91,10 @@ class DriftSnapshots:
     # Only PR ownership requires topology. Explicit two-dot ranges need no
     # common ancestor and must still work when history is unavailable.
     pr_merge_base: Callable[[], str | None] | None = field(default=None, repr=False, compare=False)
+    changed_modes: frozenset[str] = frozenset()
+    # File permissions on a private materialization do not represent Git modes.
+    base_blob_ids: Mapping[str, str] = field(default_factory=dict, repr=False)
+    base_executables: frozenset[str] | None = None
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -672,11 +676,13 @@ def _capture(
     )
     before, after = trees[base.root], trees[head.root]
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
-    changed |= executable["base"] ^ executable["head"]
+    changed_modes = frozenset(executable["base"] ^ executable["head"])
+    changed |= changed_modes
     snapshots = DriftSnapshots(
         base, head, policy_sha, MappingProxyType(policy), digest, provider,
         frozen_helpers, changed, frozenset(executable["head"] - executable["base"]),
-        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha),
+        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha), changed_modes,
+        MappingProxyType(before), frozenset(executable["base"]),
     )
     return snapshots, node_runtime
 
@@ -700,6 +706,22 @@ def _checked_inputs():
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, MemoryError,
             subprocess.SubprocessError) as exc:
         raise DriftSnapshotError("Cannot verify all drift snapshot inputs") from exc
+
+
+def read_commit_entries(repository: Path, sha: str) -> tuple[Mapping[str, str], frozenset[str]]:
+    """Read verified blob IDs and executable paths without consulting a checkout."""
+    if type(sha) is not str or not _OID.fullmatch(sha) or not sha.strip("0"):
+        raise DriftSnapshotError("Expected a complete verified Git commit identity")
+    with _checked_inputs():
+        repo = Path(repository).resolve(strict=True)
+        parent = (Path("/tmp") if os.name == "posix" else Path(tempfile.gettempdir())).resolve(strict=True)
+        if parent.is_relative_to(repo):
+            raise DriftSnapshotError("Private scratch must be outside the repository")
+        with tempfile.TemporaryDirectory(prefix="wiki-tree-", dir=parent) as directory:
+            work = Path(directory)
+            objects = _Objects(repo, work, _environment(work), sha, current_host(), CaptureBudget(None))
+            executable: set[str] = set()
+            return MappingProxyType(objects.tree(sha, executable=executable)), frozenset(executable)
 
 
 @contextmanager

@@ -42,6 +42,7 @@ a branch name, a digest nor a successful decision confers write authority.
 flowchart LR
     n0["src"]
     n1["src/llm_wiki_cli/services/drift_ownership.py"]
+    n0 --> n1
     n1 --> n0
     click n1 "../modules/drift_ownership.md"
 ```
@@ -52,9 +53,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
+| Inbound | `src` (2) |
 | Outbound | `src` (18) |
 
-> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

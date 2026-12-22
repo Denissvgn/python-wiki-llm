@@ -34,11 +34,14 @@ flowchart LR
     n0["Change (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1["_authority (src/llm_wiki_cli/services/drift_ownership.py)"]
     n2["evaluate_ownership (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n3["src/llm_wiki_cli/services/large_draft_preview.py"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/drift_ownership.md"
     click n1 "../modules/drift_ownership.md"
     click n2 "../modules/drift_ownership.md"
+    click n3 "../modules/large_draft_preview.md"
 ```
 
 ### Summary
@@ -53,3 +56,4 @@ flowchart LR
 |---|---|---|---:|
 | `_authority` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 | `evaluate_ownership` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `large_draft_preview` | import | [large_draft_preview](../modules/large_draft_preview.md) | — |

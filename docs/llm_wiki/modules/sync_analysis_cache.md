@@ -78,7 +78,7 @@ Ordinary maintenance can reuse qualified structural observations, bound to its i
 | `dataclasses` | `asdict`, `fields` |
 | `json` | `json` |
 | `llm_wiki_engine.contracts` | `SECTION_OWNERSHIP_EXTENSION_KEY` |
-| `llm_wiki_engine.host` | `emit` |
+| `llm_wiki_engine.host` | `current_host`, `emit` |
 | `llm_wiki_engine.io` | `first_unsafe_path_component`, `write_bytes_atomic` |
 | `llm_wiki_engine.knowledge_envelope` | `hash_inventory`, `INVENTORY_HASH_EXTENSION` |
 | `llm_wiki_engine.knowledge_evidence` | `hash_json`, `sha256_bytes` |
@@ -89,7 +89,6 @@ Ordinary maintenance can reuse qualified structural observations, bound to its i
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.runtime_output` | `warn` |
 | `llm_wiki_engine.section_ownership` | `observe_page_sections` |
-| `pathlib` | `Path` |
 
 ## Local dependency map
 
@@ -118,7 +117,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAnalysisMutationError](../entities/SyncAnalysisMutationError.md) | 32 | `ValueError` | A matched static-input snapshot changed before publication. |
+| [SyncAnalysisMutationError](../entities/SyncAnalysisMutationError.md) | 31 | `ValueError` | A matched static-input snapshot changed before publication. |
 
 ## Functions
 

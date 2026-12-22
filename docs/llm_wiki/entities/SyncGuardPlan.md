@@ -40,13 +40,15 @@ a numeric exception still need independent policy and candidate validation.
 ```mermaid
 flowchart LR
     n0["SyncGuardPlan (src/llm_wiki_cli/services/sync_guards.py)"]
-    n1["SyncGuardPlan.failed (src/llm_wiki_cli/services/sync_guards.py)"]
-    n2["_failed_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n3["_record_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["_sync_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_unverified_owner (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["SyncError.__init__ (src/llm_wiki_cli/services/sync_service.py)"]
+    n1["_assess (src/llm_wiki_cli/services/large_draft_policy.py)"]
+    n2["_known_measurements (src/llm_wiki_cli/services/large_draft_policy.py)"]
+    n3["_dry_run (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n4["preview_large_draft (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n5["SyncGuardPlan.failed (src/llm_wiki_cli/services/sync_guards.py)"]
+    n6["_failed_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_record_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_sync_guard_plan (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_unverified_owner (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -54,14 +56,18 @@ flowchart LR
     n5 --> n0
     n6 --> n0
     n7 --> n0
+    n8 --> n0
+    n9 --> n0
     click n0 "../modules/sync_guards.md"
-    click n1 "../modules/sync_guards.md"
-    click n2 "../modules/sync_runtime.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/sync_runtime.md"
-    click n5 "../modules/sync_runtime.md"
+    click n1 "../modules/large_draft_policy.md"
+    click n2 "../modules/large_draft_policy.md"
+    click n3 "../modules/large_draft_preview.md"
+    click n4 "../modules/large_draft_preview.md"
+    click n5 "../modules/sync_guards.md"
     click n6 "../modules/sync_runtime.md"
-    click n7 "../modules/sync_service.md"
+    click n7 "../modules/sync_runtime.md"
+    click n8 "../modules/sync_runtime.md"
+    click n9 "../modules/sync_runtime.md"
 ```
 
 ### Summary
@@ -74,6 +80,11 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_assess` | type_reference | [large_draft_policy](../modules/large_draft_policy.md) | — |
+| `_known_measurements` | type_reference | [large_draft_policy](../modules/large_draft_policy.md) | — |
+| `_dry_run` | call | [large_draft_preview](../modules/large_draft_preview.md) | 3 |
+| `_dry_run` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
+| `preview_large_draft` | call | [large_draft_preview](../modules/large_draft_preview.md) | 1 |
 | `SyncGuardPlan.failed` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
 | `_failed_guard_plan` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_failed_guard_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
@@ -81,5 +92,5 @@ flowchart LR
 | `_sync_guard_plan` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_sync_guard_plan` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_unverified_owner` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |
-| `SyncError.__init__` | type_reference | [sync_service](../modules/sync_service.md) | — |
+
+> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.

@@ -1,6 +1,6 @@
 # _GuardInputs
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1910`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1911`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

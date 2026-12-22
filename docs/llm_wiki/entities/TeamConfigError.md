@@ -27,15 +27,15 @@ flowchart LR
     n2["src/llm_wiki_cli/commands/generate_prompt_cmd.py"]
     n3["_run_check (src/llm_wiki_cli/commands/team_cmd.py)"]
     n4["src/llm_wiki_cli/commands/trigger_cmd.py"]
-    n5["src/llm_wiki_cli/services/drift_ownership.py"]
-    n6["src/llm_wiki_cli/services/lint_service.py"]
-    n7["_ensure_string_list (src/llm_wiki_cli/services/team.py)"]
-    n8["_reject_unknown_keys (src/llm_wiki_cli/services/team.py)"]
-    n9["_required_path_states (src/llm_wiki_cli/services/team.py)"]
-    n10["_resolve_required_path (src/llm_wiki_cli/services/team.py)"]
-    n11["_validate_authored_path (src/llm_wiki_cli/services/team.py)"]
-    n12["_validate_branch_name (src/llm_wiki_cli/services/team.py)"]
-    n13["_validate_ownership (src/llm_wiki_cli/services/team.py)"]
+    n5["src/llm_wiki_cli/services/drift_check.py"]
+    n6["src/llm_wiki_cli/services/drift_ownership.py"]
+    n7["src/llm_wiki_cli/services/lint_service.py"]
+    n8["_ensure_string_list (src/llm_wiki_cli/services/team.py)"]
+    n9["_reject_unknown_keys (src/llm_wiki_cli/services/team.py)"]
+    n10["_required_path_states (src/llm_wiki_cli/services/team.py)"]
+    n11["_resolve_required_path (src/llm_wiki_cli/services/team.py)"]
+    n12["_validate_authored_path (src/llm_wiki_cli/services/team.py)"]
+    n13["_validate_branch_name (src/llm_wiki_cli/services/team.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -53,9 +53,9 @@ flowchart LR
     click n2 "../modules/generate_prompt_cmd.md"
     click n3 "../modules/team_cmd.md"
     click n4 "../modules/trigger_cmd.md"
-    click n5 "../modules/drift_ownership.md"
-    click n6 "../modules/lint_service.md"
-    click n7 "../modules/team.md"
+    click n5 "../modules/drift_check.md"
+    click n6 "../modules/drift_ownership.md"
+    click n7 "../modules/lint_service.md"
     click n8 "../modules/team.md"
     click n9 "../modules/team.md"
     click n10 "../modules/team.md"
@@ -83,6 +83,7 @@ flowchart LR
 | `generate_prompt_cmd` | import | [generate_prompt_cmd](../modules/generate_prompt_cmd.md) | — |
 | `_run_check` | call | [team_cmd](../modules/team_cmd.md) | 1 |
 | `trigger_cmd` | import | [trigger_cmd](../modules/trigger_cmd.md) | — |
+| `drift_check` | import | [drift_check](../modules/drift_check.md) | — |
 | `drift_ownership` | import | [drift_ownership](../modules/drift_ownership.md) | — |
 | `lint_service` | import | [lint_service](../modules/lint_service.md) | — |
 | `_ensure_string_list` | call | [team](../modules/team.md) | 1 |
@@ -91,6 +92,5 @@ flowchart LR
 | `_resolve_required_path` | call | [team](../modules/team.md) | 2 |
 | `_validate_authored_path` | call | [team](../modules/team.md) | 1 |
 | `_validate_branch_name` | call | [team](../modules/team.md) | 1 |
-| `_validate_ownership` | call | [team](../modules/team.md) | 2 |
 
-> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.
+> References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.

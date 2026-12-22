@@ -30,15 +30,18 @@ flowchart LR
     n2["_capture (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n3["_inventory (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n4["open_drift_snapshots (src/llm_wiki_cli/services/drift_snapshots.py)"]
+    n5["read_commit_entries (src/llm_wiki_cli/services/drift_snapshots.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
+    n5 --> n0
     click n0 "../modules/drift_admission.md"
     click n1 "../modules/drift_admission.md"
     click n2 "../modules/drift_snapshots.md"
     click n3 "../modules/drift_snapshots.md"
     click n4 "../modules/drift_snapshots.md"
+    click n5 "../modules/drift_snapshots.md"
 ```
 
 ### Summary
@@ -55,3 +58,4 @@ flowchart LR
 | `_capture` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `_inventory` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
 | `open_drift_snapshots` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
+| `read_commit_entries` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |

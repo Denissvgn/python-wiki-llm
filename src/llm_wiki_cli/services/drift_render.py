@@ -190,10 +190,21 @@ def _status(report: dict) -> str:
 def _baseline_gap(report: dict) -> str | None:
     comparison = report["comparison"]
     baseline = comparison["baseline"]
+    if comparison["mode"] == "source-only":
+        if baseline == "missing":
+            return (
+                "Bootstrap the wiki only if it has not been initialized. Otherwise, "
+                "choose a base commit with a verified wiki baseline."
+            )
+        if baseline in {"verified", "unavailable"}:
+            return "This preview covers source changes only. Run sync --check against the committed wiki."
+    if baseline == "missing" and comparison["mode"] == "range":
+        return (
+            "Choose a base commit with a verified wiki baseline, or check the "
+            "intended head commit on its own with sync --check."
+        )
     if baseline in _BASELINE_REMEDIES:
         return f"{_BASELINE_REMEDIES[baseline]} Wiki baseline {baseline}."
-    if comparison["mode"] == "source-only":
-        return "Run a check against a verified wiki baseline. Source-only comparison."
     return None
 
 

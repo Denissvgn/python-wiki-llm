@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 918 | [Open section](#entities) |
-| Modules | 355 | [Open section](#modules) |
-| Workflows | 399 | [Open section](#workflows) |
+| Entities | 925 | [Open section](#entities) |
+| Modules | 358 | [Open section](#modules) |
+| Workflows | 406 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 516 | [Open section](#entry-point-flows) |
+| Entry-point flows | 518 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -211,6 +211,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DocumentationWorkItem](entities/DocumentationWorkItem.md)
 - [DocumentationWorklist](entities/DocumentationWorklist.md)
 - [DocumentationWorklistError](entities/DocumentationWorklistError.md)
+- [DraftLease](entities/DraftLease.md)
+- [DraftPreview](entities/DraftPreview.md)
 - [DriftEndpoint](entities/DriftEndpoint.md)
 - [DriftLookups](entities/DriftLookups.md)
 - [DriftRenderings](entities/DriftRenderings.md)
@@ -360,6 +362,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ImplementationReport](entities/ImplementationReport.md)
 - [InboundRouteKind](entities/InboundRouteKind.md)
 - [Incomplete](entities/Incomplete.md)
+- [IncompleteOutput](entities/IncompleteOutput.md)
 - [IndexValidationOperation](entities/IndexValidationOperation.md)
 - [IndexValidationProof](entities/IndexValidationProof.md)
 - [InfrastructureResult](entities/InfrastructureResult.md)
@@ -566,6 +569,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [Origin](entities/Origin.md)
 - [OriginValidationMiddleware](entities/OriginValidationMiddleware.md)
 - [OutcomeRecorder](entities/OutcomeRecorder.md)
+- [Output](entities/Output.md)
 - [OutputModal](entities/OutputModal.md)
 - [OwnedPage](entities/OwnedPage.md)
 - [OwnedSection](entities/OwnedSection.md)
@@ -740,6 +744,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SiteExportReport](entities/SiteExportReport.md)
 - [SitePublicationReceipt](entities/SitePublicationReceipt.md)
 - [SitePublicationSelection](entities/SitePublicationSelection.md)
+- [SizeAssessment](entities/SizeAssessment.md)
 - [SkillOperation](entities/SkillOperation.md)
 - [SkillSelection](entities/SkillSelection.md)
 - [SkillsError](entities/SkillsError.md)
@@ -769,6 +774,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SpooledArtifactWrite](entities/SpooledArtifactWrite.md)
 - [StagedPageMove](entities/StagedPageMove.md)
 - [StagedWrites](entities/StagedWrites.md)
+- [StalePreview](entities/StalePreview.md)
 - [StaticCallQueryOptions](entities/StaticCallQueryOptions.md)
 - [StorageReadSession](entities/StorageReadSession.md)
 - [StorageStagingAuthority](entities/StorageStagingAuthority.md)
@@ -785,6 +791,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SurfaceRole](entities/SurfaceRole.md)
 - [SyncAborted](entities/SyncAborted.md)
 - [SyncAnalysisMutationError](entities/SyncAnalysisMutationError.md)
+- [SyncCheckRequest](entities/SyncCheckRequest.md)
 - [SyncDiff](entities/SyncDiff.md)
 - [SyncEntryPointAnalysis](entities/SyncEntryPointAnalysis.md)
 - [SyncError](entities/SyncError.md)
@@ -1008,6 +1015,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
 - [drift_admission](modules/drift_admission.md) - Reconcile a cold drift capture against the selected paths and helper batches.
+- [drift_check](modules/drift_check.md) - Local drift checks over pinned Git objects, without write or PR authority.
 - [drift_comparison](modules/drift_comparison.md) - Read-only comparison of trusted renderings with observed Markdown.
 - [drift_content](modules/drift_content.md) - Verify generated Markdown inside a pair of immutable drift snapshots.
 - [drift_dependencies](modules/drift_dependencies.md) - Compare verified Python boundary edges and explicitly selected dependency files.
@@ -1119,6 +1127,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [knowledge_stream_audit](modules/knowledge_stream_audit.md) - Complete storage/routing audit without constructing a complete native model.
 - [knowledge_validators](modules/knowledge_validators.md) - The checks every parsed knowledge index must pass, as one registry.
 - [knowledge_verification](modules/knowledge_verification.md) - Read-only machine-verification evaluation for native knowledge sessions.
+- [large_draft_policy](modules/large_draft_policy.md) - Private size policy for review. No result grants authority to write.
+- [large_draft_preview](modules/large_draft_preview.md) - Private, read-only eligibility for a pinned, prospective wiki commit.
 - [layout](modules/layout.md) - The names a wiki and its machine state use on disk.
 - [legacy_hooks](modules/legacy_hooks.md) - Recognize and retire historical LLM Wiki Git hooks without installing hooks.
 - [lint_request](modules/lint_request.md) - Typed lint inputs shared by the CLI, the Python API and engines.
@@ -1430,6 +1440,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
 - [current_coverage](workflows/current_coverage.md) - entry: `metrics.current_coverage`
 - [current_markdown](workflows/current_markdown.md) - entry: `knowledge_loader._current_markdown`
+- [current_wiki_evidence](workflows/current_wiki_evidence.md) - entry: `drift_check._current_wiki_evidence`
 - [deprecate_existing_page](workflows/deprecate_existing_page.md) - entry: `sync_runtime._deprecate_existing_page`
 - [deprecate_removed_files](workflows/deprecate_removed_files.md) - entry: `sync_runtime._deprecate_removed_files`
 - [detect_sync_entry_points](workflows/detect_sync_entry_points.md) - entry: `sync_runtime._detect_sync_entry_points`
@@ -1440,6 +1451,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [discover_views](workflows/discover_views.md) - entry: `drift_views.discover_views`
 - [doctor_cmd_flow](workflows/doctor_cmd_flow.md) - entry: `doctor_cmd.run`
 - [documents](workflows/documents.md) - entry: `publication._documents`
+- [dry_run](workflows/dry_run.md) - entry: `large_draft_preview._dry_run`
 - [ensure_legacy_gitignore](workflows/ensure_legacy_gitignore.md) - entry: `migrate_runtime._ensure_legacy_gitignore`
 - [evaluate_knowledge_freshness](workflows/evaluate_knowledge_freshness.md) - entry: `knowledge_freshness.evaluate_knowledge_freshness`
 - [evaluate_ownership](workflows/evaluate_ownership.md) - entry: `drift_ownership.evaluate_ownership`
@@ -1502,6 +1514,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [load_owners](workflows/load_owners.md) - entry: `drift_sections._load_owners`
 - [load_recovery_snapshot](workflows/load_recovery_snapshot.md) - entry: `maintenance_service._load_recovery_snapshot`
 - [load_snapshot_knowledge_observability](workflows/load_snapshot_knowledge_observability.md) - entry: `knowledge_observability.load_snapshot_knowledge_observability`
+- [local_policy](workflows/local_policy.md) - entry: `drift_check._local_policy`
 - [main](workflows/main.md) - entry: `cli.main`
 - [maintenance](workflows/maintenance.md) - entry: `publication_maintenance._maintenance`
 - [maintenance_cmd_flow](workflows/maintenance_cmd_flow.md) - entry: `maintenance_cmd.run`
@@ -1560,7 +1573,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [prepare_sync_page_maps](workflows/prepare_sync_page_maps.md) - entry: `sync_runtime._prepare_sync_page_maps`
 - [prepare_sync_run](workflows/prepare_sync_run.md) - entry: `sync_runtime._prepare_sync_run`
 - [prepare_typescript](workflows/prepare_typescript.md) - entry: `extractor_helpers.prepare_typescript`
+- [preview](workflows/preview.md) - entry: `large_draft_preview._preview`
+- [preview_inputs](workflows/preview_inputs.md) - entry: `drift_check._preview_inputs`
+- [preview_large_draft](workflows/preview_large_draft.md) - entry: `large_draft_preview.preview_large_draft`
 - [preview_maintenance_preimages](workflows/preview_maintenance_preimages.md) - entry: `sync_transition_execution.preview_maintenance_preimages`
+- [preview_source_facts](workflows/preview_source_facts.md) - entry: `drift_check._preview_source_facts`
 - [print_managed_lifecycle](workflows/print_managed_lifecycle.md) - entry: `status_cmd._print_managed_lifecycle`
 - [prior_ownership](workflows/prior_ownership.md) - entry: `sync_transitions._prior_ownership`
 - [process_move](workflows/process_move.md) - entry: `drift_history._process_move`
@@ -2102,6 +2119,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-summarize_knowledge_view](flows/api-summarize_knowledge_view.md) - entry: `summarize_knowledge_view`
 - [api-supplied_paths_from_unified_diff](flows/api-supplied_paths_from_unified_diff.md) - entry: `supplied_paths_from_unified_diff`
 - [api-sync](flows/api-sync.md) - entry: `sync`
+- [api-sync_check_request_from_args](flows/api-sync_check_request_from_args.md) - entry: `sync_check_request_from_args`
 - [api-sync_guidance](flows/api-sync_guidance.md) - entry: `sync_guidance`
 - [api-sync_wiki](flows/api-sync_wiki.md) - entry: `sync_wiki`
 - [api-table_description_cells](flows/api-table_description_cells.md) - entry: `table_description_cells`
@@ -2117,6 +2135,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-use_p0_calibration_host_broker_authenticator](flows/api-use_p0_calibration_host_broker_authenticator.md) - entry: `use_p0_calibration_host_broker_authenticator`
 - [api-uses_builtin_context_source](flows/api-uses_builtin_context_source.md) - entry: `uses_builtin_context_source`
 - [api-uses_default_pack](flows/api-uses_default_pack.md) - entry: `uses_default_pack`
+- [api-uses_sync_check_options](flows/api-uses_sync_check_options.md) - entry: `uses_sync_check_options`
 - [api-using_kinds](flows/api-using_kinds.md) - entry: `using_kinds`
 - [api-using_pack](flows/api-using_pack.md) - entry: `using_pack`
 - [api-using_publication_targets](flows/api-using_publication_targets.md) - entry: `using_publication_targets`

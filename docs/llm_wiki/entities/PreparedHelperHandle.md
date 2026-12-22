@@ -45,6 +45,8 @@ flowchart LR
     n8["HelperOperation.handles (src/llm_wiki_cli/services/helper_runtime.py)"]
     n9["pinned_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
     n10["prepared_helper_operation (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n11["_preview (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n12["preview_large_draft (src/llm_wiki_cli/services/large_draft_preview.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -55,6 +57,8 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
+    n12 --> n0
     click n0 "../modules/helper_runtime.md"
     click n1 "../modules/domain_pack.md"
     click n2 "../modules/drift_snapshots.md"
@@ -66,6 +70,8 @@ flowchart LR
     click n8 "../modules/helper_runtime.md"
     click n9 "../modules/helper_runtime.md"
     click n10 "../modules/helper_runtime.md"
+    click n11 "../modules/large_draft_preview.md"
+    click n12 "../modules/large_draft_preview.md"
 ```
 
 ### Summary
@@ -88,3 +94,7 @@ flowchart LR
 | `HelperOperation.handles` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `pinned_helper` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `prepared_helper_operation` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
+| `_preview` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
+| `preview_large_draft` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
+
+> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.

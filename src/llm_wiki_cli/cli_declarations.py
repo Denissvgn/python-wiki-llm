@@ -2095,6 +2095,21 @@ def _add_sync_command(subparsers):
         'Never force automatically. Re-anchor semantic changes, then run strict lint and ci-check.',
     )
     _add_progress_arguments(sync_parser)
+    sync_parser.add_argument(
+        "--check", action="store_true",
+        help=(
+            "Check generated wiki content at HEAD or across --diff without writing. "
+            "Paths start at the Git root. Extraction runs on one worker."
+        ),
+    )
+    sync_parser.add_argument(
+        "--diff", metavar="BASE..HEAD", default=None,
+        help="Compare two exact local Git commits with --check, or use --dry-run for a read-only source preview",
+    )
+    sync_parser.add_argument(
+        "--format", choices=("json", "markdown"), default=None,
+        help="Report format for --check or --diff with --dry-run (default: markdown)",
+    )
     sync_parser.add_argument("--release-historical-page", action="append", metavar="PAGE",
                              help="Release an enrolled canonical page to ordinary checks without changing source pages")
     sync_parser.add_argument("--expected-historical-release", metavar="SHA256",

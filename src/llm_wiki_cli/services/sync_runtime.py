@@ -268,6 +268,7 @@ from .sync_service import (
     SyncRequest,
     SyncRequestError,
     SyncStatus,
+    uses_sync_check_options,
 )
 
 if TYPE_CHECKING:
@@ -2556,6 +2557,8 @@ def _linked_api_contracts(
 def sync_request_from_args(args) -> SyncRequest:
     """Translate an argparse-compatible namespace into a typed sync request."""
 
+    if uses_sync_check_options(args):
+        raise SyncRequestError("Read-only drift options cannot be used for writing sync", exit_code=2)
     return SyncRequest(
         source_root=getattr(args, "src_dir", "."),
         wiki_root=getattr(args, "wiki_dir", DEFAULT_LAYOUT.wiki_dir),
@@ -5656,6 +5659,8 @@ def _run_sync_dry_run(
 def _simulate_sync_dry_run(
     options: _SyncRunOptions, prepared: _PreparedSyncRun, *,
     capture_projection: Callable[[SyncProjection], None] | None = None,
+    visit_staged: Callable[[Path], None] | None = None,
+    scratch_parent: Path | None = None,
 ) -> SyncResult:
     """Optionally expose source expectations and actual pages from a successful preview."""
     unsafe_symlink = _unsafe_dry_run_symlink(options.wiki_dir)
@@ -5678,7 +5683,7 @@ def _simulate_sync_dry_run(
 
     from llm_wiki_engine.sync_recovery import check_staging_space
 
-    with tempfile.TemporaryDirectory(prefix="llm-wiki-sync-preview-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="llm-wiki-sync-preview-", dir=scratch_parent) as temp_dir:
         check_staging_space(options.wiki_dir, Path(temp_dir))
         staged_wiki = Path(temp_dir) / "wiki"
         if options.wiki_dir.exists():
@@ -5704,6 +5709,8 @@ def _simulate_sync_dry_run(
                 )
             if prepared.repair_boundary is not None:
                 prepared.repair_boundary.validate_markdown(staged_wiki)
+            if visit_staged is not None:
+                visit_staged(staged_wiki)
             if capture_projection is not None:
                 from .drift_projection import SyncProjection, project_inventory, staged_source_pages
 
@@ -5987,6 +5994,10 @@ def _run_prepared_sync(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> 
 
 def run(args) -> None:
     """CLI entry point: sync from argparse options, exiting like the command."""
+    if uses_sync_check_options(args):
+        from .drift_check import run_check_cli
+        run_check_cli(args)
+        return
     run_request(sync_request_from_args(args))
 
 

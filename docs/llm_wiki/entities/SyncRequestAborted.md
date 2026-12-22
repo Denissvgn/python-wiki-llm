@@ -1,6 +1,6 @@
 # SyncRequestAborted
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:293`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:294`
 **Kind:** Class
 **Bases:** `SyncAborted`
 **Module:** [sync_runtime](../modules/sync_runtime.md)

@@ -63,10 +63,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (16) |
+| Inbound | `src` (18) |
 | Outbound | `src` (17) |
 
-> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 35 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -76,11 +76,11 @@ flowchart LR
 | [DriftSource](../entities/DriftSource.md) | 60 | — | — |
 | [DriftEndpoint](../entities/DriftEndpoint.md) | 67 | — | — |
 | [DriftSnapshots](../entities/DriftSnapshots.md) | 80 | — | — |
-| [_Objects](../entities/Objects.md) | 118 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 321 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 421 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 442 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 456 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [_Objects](../entities/Objects.md) | 122 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 325 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 425 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 446 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 460 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 
@@ -98,4 +98,5 @@ flowchart LR
 | `_inventory` | `(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime, budget: CaptureBudget) -> DriftSource` | — | — |
 | `_capture` | `(repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...], source_selection: str \| None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees, required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget) -> tuple[DriftSnapshots, _NodeRuntime \| None]` | — | — |
 | `_checked_inputs` | `()` | `@contextmanager` | — |
+| `read_commit_entries` | `(repository: Path, sha: str) -> tuple[Mapping[str, str], frozenset[str]]` | — | Read verified blob IDs and executable paths without consulting a checkout. |
 | `open_drift_snapshots` | `(repository: str \| Path, selection: GitRangeSelection, *, policy_sha: str, policy_paths: tuple[str, ...] = (), source_selection: str \| None = None, include_tests: tuple[str, ...] = (), trusted_helpers: tuple[PreparedHelperHandle, ...] = (), scratch_parent: Path \| None = None, required_specs: tuple[str, ...] = (), allow_partial: bool = False, timeout_seconds: float \| None = None) -> Iterator[DriftSnapshots]` | `@contextmanager` | Bind both complete endpoint trees and an independently accepted policy. |
