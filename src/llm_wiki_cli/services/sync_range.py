@@ -16,8 +16,7 @@ from llm_wiki_engine.analysis_compatibility import producer_contracts
 from llm_wiki_engine.host import current_host, discarding_output, using_host
 from llm_wiki_engine.io import read_md
 from llm_wiki_engine.knowledge_artifacts import KnowledgeCommitResult
-from llm_wiki_engine.knowledge_evidence import hash_file
-from llm_wiki_engine.knowledge_model import WorkingTreeState
+from llm_wiki_engine.knowledge_evidence import hash_file, hash_json
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.progress import with_progress
 from llm_wiki_engine.section_ownership import SectionObservation, observe_page_sections
@@ -65,6 +64,7 @@ class SyncRangePlan:
     requested_base: str
     landed_sha: str
     head_sha: str
+    branch: str | None = None
     guards: SyncGuardPlan = SyncGuardPlan(())
     profile: str = ""
     fallbacks: tuple[str, ...] = ()
@@ -135,7 +135,22 @@ def _inventory(source: DriftSource, prior: SyncManifest):
     return _generator_inventory(source, retained)
 
 
-def _basis(pair: DriftSnapshots, root: Path, wiki: str) -> tuple[SyncManifest, list[str]]:
+def _branch(repository: Path, head_sha: str) -> str | None:
+    """Bind the full symbolic reference to the same commit, without Git's short-name guessing."""
+    try:
+        ref = change_selection._range_git(
+            repository, "symbolic-ref", "--quiet", "--no-recurse", "HEAD",
+            error="Cannot identify the current branch",
+        ).decode("utf-8").rstrip("\r\n")
+        if (ref.startswith("refs/heads/")
+                and change_selection._resolve_endpoint(repository, ref, "branch") == head_sha):
+            return ref.removeprefix("refs/heads/")
+    except ValueError:
+        pass
+    return None
+
+
+def _verified_landing_basis(pair: DriftSnapshots, root: Path) -> tuple[SyncManifest, list[str]]:
     prior = SyncManifest.load(root)
     state = capture_committed_knowledge(root, prior)
     if state.artifacts is None:
@@ -145,14 +160,29 @@ def _basis(pair: DriftSnapshots, root: Path, wiki: str) -> tuple[SyncManifest, l
     source = pair.base.accepted
     inventory = _inventory(source, prior)
     hashes = source.snapshot.hashes_for(inventory)
+    export = sync._manifest_openapi_path(prior)
+    if export is not None:
+        # JSON exports need not be ordinary source-snapshot members. Verify the
+        # bytes before the runtime hash can merge a persisted explicit input.
+        path = (source.snapshot.root / export).relative_to(pair.base.root).as_posix()
+        if path not in pair.base.specs or not pair.base.specs[path].complete:
+            raise ValueError("Unverified OpenAPI export at the landing")
+        recorded = prior.generation_inputs["openapi"]
+        if not isinstance(recorded, Mapping) or recorded.get("sha256") != hash_file(pair.base.root / path):
+            raise ValueError("The landing does not cover its explicit OpenAPI export")
+    markdown, assets = knowledge_reuse.wiki_input_hashes(root)
+    reuse = knowledge.extensions.get(knowledge_reuse.REUSE_EXTENSION_KEY)
+    if isinstance(reuse, Mapping):
+        if (markdown, assets) != (reuse.get("markdown_snapshot_hash"), reuse.get("assets_hash")):
+            raise ValueError("Unverified landing wiki or asset contents")
+    elif assets != hash_json({}) or state.artifacts.surface_payload["counts"]["assets"]["total"]:
+        raise ValueError("The landing lacks asset commitments")
     if (hashes != {path: record.get("hash") for path, record in prior.sources.items()}
             or runtime_source_snapshot_hash(source.snapshot, generation_inputs=prior.generation_inputs)
             != baseline.source_snapshot_hash
-            or knowledge_reuse.wiki_input_hashes(root)[0] != baseline.markdown_snapshot_hash):
+            or markdown != baseline.markdown_snapshot_hash):
         raise ValueError("The landing does not cover its sources and wiki")
-    accepted_ownership(pair.policy.get(TEAM_CONFIG_PATH.as_posix()), wiki_dir=wiki)
     reasons = []
-    reuse = prior.generation_inputs.get(knowledge_reuse.REUSE_INPUT_KEY)
     components = source.inventory.analysis_components or {}
     if (knowledge.bundle.producer.plugins
             or any(not record or name not in components
@@ -166,7 +196,9 @@ def _basis(pair: DriftSnapshots, root: Path, wiki: str) -> tuple[SyncManifest, l
     return prior, reasons
 
 
-def _options(source: DriftSource, root: Path, selection: str | None) -> sync._SyncRunOptions:
+def _range_sync_options(
+    source: DriftSource, root: Path, selection: str | None, revision: str, writer_refused: bool,
+) -> sync._SyncRunOptions:
     return sync._SyncRunOptions(
         src_dir=str(source.snapshot.root), wiki_dir=root, source_selection=selection,
         allow_external_src=False, cache_options=InventoryCacheOptions(enabled=False),
@@ -174,21 +206,24 @@ def _options(source: DriftSource, root: Path, selection: str | None) -> sync._Sy
         plan_reporter=None, helper_cache_dir=None, include_tests=source.snapshot.include_tests,
         force=False, preserve_semantic=True, initialize_surfaces=frozenset(), flow_categories=None,
         exclude_tests=False, dry_run=True, include_plugins=False, openapi_file=None, clear_openapi_file=False,
+        captured_revision=revision, writer_refused=writer_refused,
     )
 
 
 _FAILURES = (ValueError, KeyError, TypeError, OSError, RuntimeError, OverflowError, MemoryError, sync.SyncAborted)
 
 
-def _plan(pair: DriftSnapshots, plan: SyncRangePlan, wiki: str, selection: str | None,
-          full_scope: bool) -> SyncRangePlan:
+def _plan_captured_range(
+    pair: DriftSnapshots, plan: SyncRangePlan, wiki: str, selection: str | None, full_scope: bool,
+) -> SyncRangePlan:
+    writer_refused = any(item.guard == "unverified-owner" for item in plan.guards.reasons)
     if pair.pr_merge_base is None or pair.pr_merge_base() != pair.base.sha:
         return plan.blocked("unverified-history", "restore-complete-ancestry")
     if not pair.base.source_present or not pair.head.source_present:
         return plan.blocked("missing-source-root", "restore-source-root")
     root = pair.base.root / wiki
     try:
-        prior, reasons = _basis(pair, root, wiki)
+        prior, reasons = _verified_landing_basis(pair, root)
     except _FAILURES:
         return plan.blocked("unverified-landing", "restore-verified-wiki-and-source", category="ownership")
 
@@ -217,33 +252,33 @@ def _plan(pair: DriftSnapshots, plan: SyncRangePlan, wiki: str, selection: str |
     source = pair.head.accepted
     inventory = _inventory(source, prior)
     plan = replace(plan, inventory=frozenset(inventory), profile=pair.head.profile, fallbacks=tuple(reasons))
-    options = _options(source, root, selection)
+    options = _range_sync_options(source, root, selection, pair.head.sha, writer_refused)
     try:
         prepared = sync._prepare_sync_run(options, captured=replace(source.inventory, inventory=inventory))
     except _FAILURES as exc:
         return replace(plan, guards=sync._failed_guard_plan(plan.guards, exc))
-    if not isinstance(prepared, sync._PreparedSyncRun) or prepared.repair_only or prepared.seed_manifest:
+    if prepared is None:
         return plan.blocked("missing-baseline", "restore-verified-landing")
-
-    # The private tree has no .git directory. Its complete immutable Git
-    # contents are rechecked on exit. Never use the caller's worktree state.
-    prepared = replace(prepared, repository_evidence=replace(
-        prepared.repository_evidence, evaluated_revision=pair.head.sha, working_tree=WorkingTreeState.CLEAN,
-    ))
-
-    guards = sync._sync_guard_plan(options, prepared)
+    if isinstance(prepared, sync._ReusedSync):
+        guards = prepared.guard_plan
+    else:
+        if prepared.repair_only or prepared.seed_manifest:
+            return plan.blocked("missing-baseline", "restore-verified-landing")
+        guards = sync._sync_guard_plan(options, prepared)
+        transitions = prepared.page_transitions
+        plan = replace(plan, pending=prepared.application_diff.affected_sources,
+                       removed=frozenset(prepared.diff.removed_files),
+                       transitions=transitions.transitions if transitions else (),
+                       candidates=transitions.affected_paths if transitions else frozenset(),
+                       workflow_moves=prepared.surface_plan.workflow_moves)
+    if writer_refused:
+        guards = sync._unverified_owner(guards)
     if policy_changed:
-        policy = SyncGuard("policy", "accepted-policy-change", "policy", 1, next_action="review-policy")
-        guards = replace(guards, checks=(*guards.checks, policy))
+        change = SyncGuard("policy", "accepted-policy-change", "policy", 1, next_action="review-policy")
+        guards = replace(guards, checks=(*guards.checks, change))
     if any(check.category == "migration" for check in guards.reasons):
         reasons.append("migration")
-    pending = prepared.application_diff.affected_sources
-    transitions = prepared.page_transitions
-    plan = replace(plan, guards=guards, pending=pending, removed=frozenset(prepared.diff.removed_files),
-                   transitions=transitions.transitions if transitions else (),
-                   candidates=transitions.affected_paths if transitions else frozenset(),
-                   workflow_moves=prepared.surface_plan.workflow_moves,
-                   fallbacks=tuple(reasons))
+    plan = replace(plan, guards=guards, fallbacks=tuple(reasons))
     if wiki_changed:
         # Never charge against a head-supplied manifest or overwrite intervening prose.
         return plan.blocked("changed-wiki", "verify-intervening-wiki-landing", category="ownership")
@@ -254,12 +289,13 @@ def _plan(pair: DriftSnapshots, plan: SyncRangePlan, wiki: str, selection: str |
     # With that reconstruction verified, selective attribution is still sound.
     try:
         content = verify_generated_content(
-            pair, wiki_dir=wiki, full_scope=bool(set(reasons) - {"analysis-cache-miss"}),
+            pair, wiki_dir=wiki, full_scope=isinstance(prepared, sync._ReusedSync)
+            or bool(set(reasons) - {"analysis-cache-miss"}),
         )
     except _FAILURES:
         return plan.blocked("unavailable-sections", "restore-section-evidence", category="ownership")
     mapping = content.mapping
-    affected = mapping.base.paths | mapping.head.paths | pending
+    affected = mapping.base.paths | mapping.head.paths | plan.pending
     if any(not fact.complete for fact in mapping.analysis):
         reasons.append("uncertain-dependencies")
         affected |= prior.sources.keys() | inventory.keys()
@@ -272,6 +308,11 @@ def _plan(pair: DriftSnapshots, plan: SyncRangePlan, wiki: str, selection: str |
                    fallbacks=tuple(reasons))
     if not content.complete or content.unclassified:
         plan = plan.blocked("incomplete-section-evidence", "resolve-source-and-section-ownership", category="ownership")
+    if isinstance(prepared, sync._ReusedSync):
+        # Storage reuse cannot discharge independent structural obligations.
+        if obligations:
+            plan = plan.blocked("unresolved-sections", "review-generated-sections", category="ownership")
+        return replace(plan, storage=_storage(prepared.artifacts), tombstones=frozenset(prior.tombstones))
     captures = []
     pages = []
     try:
@@ -317,16 +358,37 @@ def plan_sync_range(
             return plan.blocked("git-identity-mismatch", "verify-commit-identities")
     except ValueError:
         return plan.blocked("missing-history", "restore-local-commits")
+
+    def landed_specs(base: Path, policy: Mapping[str, bytes]) -> tuple[str, ...]:
+        # Preserve a refusal even when a later input or helper fails admission.
+        nonlocal plan
+        try:
+            owner = accepted_ownership(policy.get(TEAM_CONFIG_PATH.as_posix()), wiki_dir=wiki)
+        except ValueError:
+            plan = replace(plan, guards=sync._unverified_owner(plan.guards))
+            raise
+        if not owner.may_write(plan.branch):
+            plan = replace(plan, guards=sync._unverified_owner(plan.guards))
+        export = sync._manifest_openapi_path(SyncManifest.load(base / wiki))
+        if not export:
+            return ()
+        path = change_selection._safe_diff_path(export)
+        return (path if source_root == "." else f"{source_root}/{path}",)
+
+    plan = replace(plan, branch=_branch(repository, plan.head_sha))
     try:
         with open_drift_snapshots(
             repository, effective, policy_sha=landed_sha, source_selection=source_selection,
             include_tests=include_tests, trusted_helpers=trusted_helpers, capture_implementation=True,
+            required_specs_from_base=landed_specs,
         ) as pair, using_host(_PrivateHost(pair.head.root, dict(current_host().environ))), discarding_output():
-            result = with_progress(None, _plan, pair, plan, wiki, source_selection, full_scope)
+            result = with_progress(None, _plan_captured_range, pair, plan, wiki, source_selection, full_scope)
     except _FAILURES:
         return plan.blocked("incomplete-capture", "verify-source-providers-and-committed-inputs")
     try:
         if result.head_sha == change_selection._resolve_endpoint(repository, "HEAD", "current"):
+            if result.branch != _branch(repository, result.head_sha):
+                return replace(result, guards=sync._unverified_owner(result.guards))
             return result
     except ValueError:
         pass

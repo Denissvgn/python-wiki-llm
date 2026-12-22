@@ -256,3 +256,140 @@ def test_pending_work_crosses_ratio_without_authorizing_protected_retirement(tmp
     assert {"sources-ratio", "surface-retirement", "authored-behavior"} <= _guards(plan)
     assert plan.guards.disposition(size_limits={"sources-ratio": 40}) == "hold"
     assert page.read_bytes() == before
+
+
+def _trunk_landing(repo):
+    import json
+    from llm_wiki_cli.services.team import default_team_config
+
+    branch = git(repo, "symbolic-ref", "--short", "HEAD")
+    policy = default_team_config("wiki", ownership={"mode": "trunk", "trunk": branch})
+    _write(repo, sync_range.TEAM_CONFIG_PATH.as_posix(), json.dumps(policy))
+    landed = _land(repo)
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "earlier edit")
+    _write(repo, "src/consumer.py", "def main(): pass\n")
+    head = _commit(repo, "latest edit")
+    return landed, head
+
+
+def _feature(repo, head):
+    git(repo, "switch", "--no-track", "-c", "feature/local", head)
+    assert git(repo, "status", "-sb").startswith("## feature/local")
+    assert git(repo, "for-each-ref", "--format=%(upstream:short)", "refs/heads/feature/local") == ""
+
+
+def test_accepted_ownership_follows_branch_even_at_same_sha(repo):
+    landed, head = _trunk_landing(repo)
+    allowed = _plan(repo, landed)
+    assert allowed.complete and "unverified-owner" not in _guards(allowed)
+    _feature(repo, head)
+    for detached in (False, True):
+        if detached:
+            git(repo, "switch", "--detach", head)
+        ordinary = sync_runtime.execute_sync(SyncRequest("src", "wiki", dry_run=True, cache=False, plugins=False))
+        plan = _plan(repo, landed)
+        assert not plan.complete and plan.guards.disposition() == "blocked"
+        assert plan.guards == ordinary.guard_plan
+        assert "unverified-owner" in _guards(plan)
+        assert plan.pending == {"provider.py", "consumer.py"} and plan.head_sha == head
+
+
+def test_branch_rechecked_after_private_preview(repo, monkeypatch):
+    landed, head = _trunk_landing(repo)
+    original = sync_range.open_drift_snapshots
+
+    @contextmanager
+    def switch_branch(*args, **kwargs):
+        with original(*args, **kwargs) as pair:
+            yield pair
+        _feature(repo, head)
+
+    monkeypatch.setattr(sync_range, "open_drift_snapshots", switch_branch)
+    plan = _plan(repo, landed)
+    assert not plan.complete and "unverified-owner" in _guards(plan)
+
+
+def test_head_policy_cannot_grant_authority_or_hide_preparation_refusal(repo, monkeypatch):
+    import json
+    from llm_wiki_cli.services.team import default_team_config
+
+    landed, head = _trunk_landing(repo)
+    _feature(repo, head)
+    _write(repo, sync_range.TEAM_CONFIG_PATH.as_posix(), json.dumps(default_team_config("wiki")))
+    _commit(repo, "proposed policy loosening")
+    plan = _plan(repo, landed)
+    assert {"accepted-policy-change", "unverified-owner"} <= _guards(plan)
+    assert not plan.complete
+
+    _write(repo, "src/provider.py", "def service(:\n")
+    _commit(repo, "invalid source")
+    rejected = _plan(repo, landed)
+    assert {"incomplete-capture", "unverified-owner"} <= _guards(rejected)
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "restore parseable source")
+
+    def stop(*args, **kwargs):
+        raise OSError("no staging space")
+
+    monkeypatch.setattr(sync_runtime, "_prepare_sync_run", stop)
+    failed = _plan(repo, landed)
+    assert {"unverified-owner", "storage-failure"} <= _guards(failed)
+    assert not failed.complete and not failed.storage
+
+
+def test_explicit_openapi_from_landing_bound_to_both_commits(repo):
+    from tests.test_drift_openapi import _operation, _spec
+
+    _spec(repo, {"/records": {"get": _operation()}}, "src/spec.json")
+    api.bootstrap_wiki("src", "wiki", api_contracts=True, openapi_file="spec.json")
+    landed = _commit(repo, "wiki for JSON export")
+    _spec(repo, {"/items": {"get": _operation()}}, "src/spec.json")
+    stale_landing = _commit(repo, "earlier export change")
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "later source change")
+    _write(repo, "src/spec.json", "ignored uncommitted data")
+    plan = _plan(repo, landed)
+    assert plan.complete and not plan.incomplete_rules
+    assert {"api-contracts.md", "modules/provider.md"} <= {item.path for item in plan.obligations}
+    assert "api-contracts.md" in {item.path for item in plan.pages}
+    stale = _plan(repo, stale_landing)
+    assert not stale.complete and "unverified-landing" in _guards(stale)
+    assert not stale.storage
+    (repo / "src/spec.json").unlink()
+    _commit(repo, "delete required export")
+    missing = _plan(repo, landed)
+    assert not missing.complete and not missing.storage
+
+
+def test_stale_referenced_asset_cannot_establish_landing(repo):
+    _land(repo)
+    asset = "wiki/assets/guides/help/sample.png"
+    _write(repo, "wiki/guides/help.md", "# Help\n\n![Example](../assets/guides/help/sample.png)\n")
+    _write(repo, asset, "first")
+    api.sync_wiki("src", "wiki")
+    good = _commit(repo, "commit referenced asset and wiki")
+    assert _plan(repo, good, "HEAD..HEAD").complete
+    _write(repo, asset, "second")
+    stale = _commit(repo, "replace only referenced asset")
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "last change")
+    plan = _plan(repo, stale)
+    assert not plan.complete and "unverified-landing" in _guards(plan)
+    assert not plan.storage
+
+
+def test_verified_noop_reuses_ordinary_storage_after_empty_commit(repo):
+    _land(repo)
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "source change")
+    api.sync_wiki("src", "wiki")
+    landed = _commit(repo, "land ordinary refresh")
+    git(repo, "commit", "--allow-empty", "-qm", "identical tree")
+    ordinary = sync_runtime.execute_sync(SyncRequest("src", "wiki", dry_run=True, plugins=False, cache=False))
+    plan = _plan(repo, landed)
+    assert ordinary.status == "up-to-date"
+    assert plan.complete and plan.guards.disposition() == "skip"
+    assert plan.guards == ordinary.guard_plan
+    assert not plan.pages and not plan.pending and not plan.obligations
+    assert plan.storage and not any(item.needs_write for item in plan.storage)

@@ -577,6 +577,7 @@ def _capture(
     source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
     required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget,
     implementation: bool = False,
+    required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
 ) -> tuple[DriftSnapshots, _NodeRuntime | None]:
     _validate_providers(repository)
     helpers = {}
@@ -621,6 +622,12 @@ def _capture(
     ]
     if not any(endpoint.source_present for endpoint in endpoints):
         raise DriftSnapshotError("Source root is absent from both Git commits")
+    if required_specs_from_base is not None:
+        # A writer's export selector can be persisted in the landed wiki.
+        # Resolve it once, before admission or profile construction, exclusively
+        # from verified base bytes. Admit the same path on both endpoints.
+        selected = required_specs_from_base(endpoints[0].root, MappingProxyType(policy))
+        specs = tuple(sorted(set(specs) | {_safe_diff_path(path) for path in selected}))
     node_runtime = None
     if "typescript" in helpers and any(
         view.files_by_language.get("typescript")
@@ -739,6 +746,7 @@ def open_drift_snapshots(
     trusted_helpers: tuple[PreparedHelperHandle, ...] = (),
     scratch_parent: Path | None = None,
     required_specs: tuple[str, ...] = (),
+    required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
     allow_partial: bool = False,
     capture_implementation: bool = False,
     timeout_seconds: float | None = None,
@@ -750,6 +758,8 @@ def open_drift_snapshots(
     Selection paths are relative to the selected source root. The accepted
     controls always come from policy_sha, even for an endpoint that edits them.
     Required specs are repository-relative paths checked on both endpoints.
+    A trusted selector can add paths from the verified base root and accepted
+    policy before admission. It must not read the caller's checkout.
     With allow_partial, consult each source's admission and the endpoint's specs
     before interpreting missing records. The timeout covers both captures.
     Use the result only after a successful context exit verifies the trees.
@@ -791,7 +801,7 @@ def open_drift_snapshots(
                 result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
-                    tuple(required_specs), allow_partial, budget, capture_implementation,
+                    tuple(required_specs), allow_partial, budget, capture_implementation, required_specs_from_base,
                 )
             yield result
             with _checked_inputs():

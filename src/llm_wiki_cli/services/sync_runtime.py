@@ -1803,6 +1803,7 @@ class _SyncRunOptions:
     clear_openapi_file: bool
     source_selection: str | Path | None
     writer_refused: bool = False
+    captured_revision: str | None = None
     rebuild_knowledge: bool = False
     knowledge_format: str | None = None
     capture_cache_options: InventoryCacheOptions | None = None
@@ -4124,6 +4125,21 @@ def _sync_reuse_input_basis(
     )
 
 
+def _sync_repository_evidence(options, source_snapshot, committed_state):
+    # Private Git snapshots have no .git directory. They are materialized from
+    # the pinned commit and rechecked on exit. Use the same evidence for the
+    # initial evaluation and the final check of a potential no-op.
+    if options.captured_revision is not None:
+        from llm_wiki_engine.knowledge_model import WorkingTreeState
+
+        evidence = RepositoryEvidence(evaluated_revision=options.captured_revision, working_tree=WorkingTreeState.CLEAN)
+    else:
+        evidence = collect_runtime_repository_evidence(
+            options.src_dir, options.wiki_dir, source_snapshot=source_snapshot,
+        )
+    return retain_recorded_repository_identity(evidence, committed_state)
+
+
 @observed_phase("knowledge_reuse")
 def _try_sync_knowledge_reuse(
     options: _SyncRunOptions,
@@ -4204,12 +4220,7 @@ def _try_sync_knowledge_reuse(
         raise SyncRuntimeRefreshError(
             "wiki inputs changed while checking knowledge reuse"
         )
-    current_repository, _ = retain_recorded_repository_identity(
-        collect_runtime_repository_evidence(
-            options.src_dir, options.wiki_dir, source_snapshot=source_snapshot
-        ),
-        committed_state,
-    )
+    current_repository, _ = _sync_repository_evidence(options, source_snapshot, committed_state)
     if (
         knowledge_reuse.repository_input_hash(
             build_repository_record(evidence=current_repository)
@@ -4328,6 +4339,8 @@ def _prepare_sync_run(
     # A range preview already admitted and rechecks every path in its private
     # Git snapshot. Never run helper setup, consult caches or accept a partial
     # inventory in place of that capture.
+    if (captured is None) != (options.captured_revision is None):
+        raise SyncOwnershipError("A private Git preview requires both inventory and revision")
     if captured is not None and (
         not options.dry_run or options.include_plugins or options.force
         or captured.failed or captured.source_snapshot is None
@@ -4641,19 +4654,11 @@ def _prepare_sync_run(
         api_contracts=contracts,
         dependency_analysis=surface_plan.dependency_analysis,
     )
-    repository_evidence, identity_note = retain_recorded_repository_identity(
-        collect_runtime_repository_evidence(
-            options.src_dir,
-            options.wiki_dir,
-            source_snapshot=source_snapshot,
-        ),
-        committed_state,
-    )
+    repository_evidence, identity_note = _sync_repository_evidence(options, source_snapshot, committed_state)
     if identity_note is not None:
         emit(identity_note, flush=True)
     if (
-        captured is None
-        and not options.rebuild_knowledge
+        not options.rebuild_knowledge
         and not options.repair_paths
         and not options.retire_missing_sources
         and historical.INPUT not in baseline_manifest.generation_inputs
