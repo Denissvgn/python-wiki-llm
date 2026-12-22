@@ -174,6 +174,25 @@ def test_real_typescript_family_empty_and_partial_syntax_are_distinct(tmp_path, 
     assert not partial.failed and "keep.ts" in partial.inventory
     assert set(partial.extraction_cache_hashes) == {"keep.ts"}
 
+    # The recoverable AST has no parse error for TS annotations in JS.
+    # The compiler's per-file syntax pass must still reject that grammar.
+    annotated = "export function take(value: number) { return value }\n"
+    source.write_text(annotated)
+    (tmp_path / "view.jsx").write_text(annotated)
+    (tmp_path / "semantic.ts").write_text('export const answer: number = "wrong type";\n')
+    (tmp_path / "empty.js").write_text("// valid empty module\n")
+    invalid = {"view.jsx"} | ({source.name} if suffix != ".ts" else set())
+    valid = {"keep.ts", "semantic.ts"} | ({source.name} if suffix == ".ts" else set())
+    observed = get_inventory_result(tmp_path, deep=True, capture_path_outcomes=True, helper_cache_dir=HELPERS)
+    for path in invalid:
+        assert observed.path_outcomes[path] == {
+            "extraction_state": "failed", "reason": "syntax-error", "failure_scope": "file",
+        }
+    assert observed.path_outcomes["empty.js"]["extraction_state"] == "no-documentable-content"
+    for capture in (observed, ordinary()):
+        assert not capture.failed and set(capture.inventory) == valid
+        assert set(capture.extraction_cache_hashes) == valid | {"empty.js"}
+
 
 @pytest.mark.parametrize('suffix,valid,invalid', [('.go', 'package pilot\n', 'package\n'), ('.rs', '// valid empty\n', 'pub struct {\n')])
 def test_real_go_rust_empty_records_and_unqualified_failure(tmp_path, suffix, valid, invalid, require_prepared_diagnostics_helper):
