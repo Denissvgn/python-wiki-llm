@@ -572,20 +572,26 @@ def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, c
     return DriftSource(snapshot, result, admission)
 
 
-def _capture(
-    repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
-    source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
-    required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget,
-    implementation: bool = False,
-    required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
-) -> tuple[DriftSnapshots, _NodeRuntime | None]:
-    _validate_providers(repository)
+def _verified_helpers(repository: Path, trusted_helpers):
     helpers = {}
     for handle in trusted_helpers:
         _validate_helper(handle, repository)
         if handle.language in helpers:
             raise DriftSnapshotError("Duplicate prepared helper")
         helpers[handle.language] = handle
+    return helpers
+
+
+def _capture(
+    repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
+    source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
+    required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget,
+    implementation: bool = False,
+    required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
+    observe_team_policy: Callable[[bytes | None], None] | None = None,
+) -> tuple[DriftSnapshots, _NodeRuntime | None]:
+    _validate_providers(repository)
+    helpers = _verified_helpers(repository, trusted_helpers) if observe_team_policy is None else {}
     source_root = selection.source_root
     prefix = "" if source_root == "." else _safe_diff_path(source_root) + "/"
     selection_path = SOURCE_SELECTION_PATH if source_selection is None else _safe_diff_path(source_selection)
@@ -602,13 +608,23 @@ def _capture(
         path: oid for path, oid in objects.tree(policy_sha).items()
         if path == _TEAM or path in required or _control(path, prefix, selection_path)
     }
+    # A range preview can retain a proven refusal even if a different input
+    # fails. Observe only the team blob (or its verified absence) here, before
+    # checking other controls, helpers or either endpoint's source selection.
+    policy: dict[str, bytes] = {}
+    if observe_team_policy is not None:
+        if _TEAM in policy_ids:
+            policy[_TEAM], = objects.read("blob", [policy_ids[_TEAM]])
+        observe_team_policy(policy.get(_TEAM))
+        helpers = _verified_helpers(repository, trusted_helpers)
     if not required.issubset(policy_ids):
         raise DriftSnapshotError(
             f"Missing required accepted policy input {min(required - policy_ids.keys())!r}. "
             "Restore the accepted policy or review its configured path"
         )
-    content = objects.read("blob", list(policy_ids.values()))
-    policy = dict(zip(policy_ids, content, strict=True))
+    remaining = [path for path in policy_ids if path not in policy]
+    content = objects.read("blob", [policy_ids[path] for path in remaining])
+    policy.update(zip(remaining, content, strict=True))
     digest = sha256_digest(compact_bytes({path: sha256_digest(data) for path, data in policy.items()}))
     components = {}
     # An optional team policy is an ownership input. Its edits get independent
@@ -747,6 +763,7 @@ def open_drift_snapshots(
     scratch_parent: Path | None = None,
     required_specs: tuple[str, ...] = (),
     required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
+    observe_team_policy: Callable[[bytes | None], None] | None = None,
     allow_partial: bool = False,
     capture_implementation: bool = False,
     timeout_seconds: float | None = None,
@@ -758,8 +775,9 @@ def open_drift_snapshots(
     Selection paths are relative to the selected source root. The accepted
     controls always come from policy_sha, even for an endpoint that edits them.
     Required specs are repository-relative paths checked on both endpoints.
-    A trusted selector can add paths from the verified base root and accepted
-    policy before admission. It must not read the caller's checkout.
+    A trusted selector can add paths from the verified base root before
+    admission. The optional policy observer receives only the accepted team
+    blob or its verified absence. Neither may read the caller's checkout.
     With allow_partial, consult each source's admission and the endpoint's specs
     before interpreting missing records. The timeout covers both captures.
     Use the result only after a successful context exit verifies the trees.
@@ -801,7 +819,8 @@ def open_drift_snapshots(
                 result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
-                    tuple(required_specs), allow_partial, budget, capture_implementation, required_specs_from_base,
+                    tuple(required_specs), allow_partial, budget, capture_implementation,
+                    required_specs_from_base, observe_team_policy,
                 )
             yield result
             with _checked_inputs():

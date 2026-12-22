@@ -20,13 +20,14 @@ from llm_wiki_engine.knowledge_evidence import hash_file, hash_json
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.progress import with_progress
 from llm_wiki_engine.section_ownership import SectionObservation, observe_page_sections
+from llm_wiki_engine.source_selection import SourceSelectionError
 from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.wiki_surface import collect_wiki_pages
 
 from . import change_selection, knowledge_reuse, sync_analysis_cache, sync_runtime as sync
 from .drift_content import ContentMismatch, verify_generated_content
 from .drift_owners import _generator_inventory
-from .drift_snapshots import DriftSnapshots, DriftSource, _PrivateHost, open_drift_snapshots
+from .drift_snapshots import DriftSnapshotError, DriftSnapshots, DriftSource, _PrivateHost, open_drift_snapshots
 from .extraction_jobs import extraction_job_request_for
 from .helper_runtime import PreparedHelperHandle
 from .inventory_cache import InventoryCacheOptions
@@ -359,16 +360,17 @@ def plan_sync_range(
     except ValueError:
         return plan.blocked("missing-history", "restore-local-commits")
 
-    def landed_specs(base: Path, policy: Mapping[str, bytes]) -> tuple[str, ...]:
-        # Preserve a refusal even when a later input or helper fails admission.
+    def observe_team_policy(raw: bytes | None) -> None:
         nonlocal plan
         try:
-            owner = accepted_ownership(policy.get(TEAM_CONFIG_PATH.as_posix()), wiki_dir=wiki)
+            owner = accepted_ownership(raw, wiki_dir=wiki)
         except ValueError:
             plan = replace(plan, guards=sync._unverified_owner(plan.guards))
             raise
         if not owner.may_write(plan.branch):
             plan = replace(plan, guards=sync._unverified_owner(plan.guards))
+
+    def landed_specs(base: Path, _policy: Mapping[str, bytes]) -> tuple[str, ...]:
         export = sync._manifest_openapi_path(SyncManifest.load(base / wiki))
         if not export:
             return ()
@@ -380,10 +382,12 @@ def plan_sync_range(
         with open_drift_snapshots(
             repository, effective, policy_sha=landed_sha, source_selection=source_selection,
             include_tests=include_tests, trusted_helpers=trusted_helpers, capture_implementation=True,
-            required_specs_from_base=landed_specs,
+            required_specs_from_base=landed_specs, observe_team_policy=observe_team_policy,
         ) as pair, using_host(_PrivateHost(pair.head.root, dict(current_host().environ))), discarding_output():
             result = with_progress(None, _plan_captured_range, pair, plan, wiki, source_selection, full_scope)
-    except _FAILURES:
+    except _FAILURES as exc:
+        if isinstance(exc, DriftSnapshotError) and isinstance(exc.__cause__, SourceSelectionError):
+            return replace(plan, guards=sync._failed_guard_plan(plan.guards, exc.__cause__))
         return plan.blocked("incomplete-capture", "verify-source-providers-and-committed-inputs")
     try:
         if result.head_sha == change_selection._resolve_endpoint(repository, "HEAD", "current"):

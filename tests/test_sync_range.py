@@ -295,6 +295,31 @@ def test_accepted_ownership_follows_branch_even_at_same_sha(repo):
         assert plan.pending == {"provider.py", "consumer.py"} and plan.head_sha == head
 
 
+@pytest.mark.parametrize("writer", [True, False])
+def test_invalid_head_selection_retains_accepted_branch_guard(repo, writer):
+    from llm_wiki_engine.source_selection import SOURCE_SELECTION_PATH, SourceSelectionError
+
+    landed, head = _trunk_landing(repo)
+    if not writer:
+        _feature(repo, head)
+    _write(repo, f"src/{SOURCE_SELECTION_PATH}", "{ malformed JSON\n")
+    invalid = _commit(repo, "malformed proposed selection")
+    with pytest.raises(SourceSelectionError) as error:
+        sync_runtime.execute_sync(SyncRequest("src", "wiki", dry_run=True, plugins=False, cache=False))
+    # Neither a dirty checkout nor a different proposed policy can alter the
+    # ownership decision made from the verified landing.
+    (repo / "src" / SOURCE_SELECTION_PATH).unlink()
+    (repo / sync_range.TEAM_CONFIG_PATH).unlink()
+    before = _state(repo)
+    plan = _plan(repo, landed)
+    assert _state(repo) == before
+    assert plan.expanded and plan.head_sha == invalid
+    assert not plan.complete and not plan.storage and not plan.pages and not plan.removed
+    assert plan.guards.disposition() == "blocked"
+    assert _guards(plan) == ({"invalid-selection"} if writer else {"invalid-selection", "unverified-owner"})
+    assert plan.guards == getattr(error.value, "guard_plan")
+
+
 def test_branch_rechecked_after_private_preview(repo, monkeypatch):
     landed, head = _trunk_landing(repo)
     original = sync_range.open_drift_snapshots
