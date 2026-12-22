@@ -28,14 +28,14 @@ HELPERS = {
 PROVIDER = Path(__file__).resolve().parents[3]
 
 
-class DeliveryError(Exception):
+class DriftDeliveryError(Exception):
     """Fixed errors safe to report without exposing provider output or caller data."""
 
 
 def _remaining(deadline: float) -> float:
     seconds = deadline - monotonic()
     if seconds <= 0:
-        raise DeliveryError("the analysis time budget was exhausted")
+        raise DriftDeliveryError("the analysis time budget was exhausted")
     return seconds
 
 
@@ -58,18 +58,18 @@ def _capture(command: list[str], *, cwd: Path, env: dict[str, str], deadline: fl
             data = bytearray()
             pipe = process.stdout
             if pipe is None:
-                raise DeliveryError("the provider output pipe is unavailable")
+                raise DriftDeliveryError("the provider output pipe is unavailable")
             with selectors.DefaultSelector() as selector:
                 selector.register(pipe, selectors.EVENT_READ)
                 while True:
                     if not selector.select(_remaining(deadline)):
-                        raise DeliveryError("the analysis time budget was exhausted")
+                        raise DriftDeliveryError("the analysis time budget was exhausted")
                     block = os.read(pipe.fileno(), min(65536, limit + 1 - len(data)))
                     if not block:
                         break
                     data.extend(block)
                     if len(data) > limit:
-                        raise DeliveryError("the provider output exceeded its byte limit")
+                        raise DriftDeliveryError("the provider output exceeded its byte limit")
             return process.wait(timeout=_remaining(deadline)), bytes(data)
         except BaseException:
             _stop(process)
@@ -86,7 +86,7 @@ def _quiet(command: list[str], *, cwd: Path, env: dict[str, str], deadline: floa
             _stop(process)
             raise
         if result:
-            raise DeliveryError("trusted helper preparation failed")
+            raise DriftDeliveryError("trusted helper preparation failed")
 
 
 def _helper_languages(binding: dict[str, str], repo: Path, env: dict[str, str],
@@ -99,7 +99,7 @@ def _helper_languages(binding: dict[str, str], repo: Path, env: dict[str, str],
             command.extend(("--", binding["src_dir"]))
         code, raw = _capture(command, cwd=repo.parent, env=env, deadline=deadline, limit=MAX_TREE_BYTES)
         if code:
-            raise DeliveryError("cannot enumerate helper candidates")
+            raise DriftDeliveryError("cannot enumerate helper candidates")
         suffixes.update(path.rsplit(b".", 1)[-1].lower() for path in raw.split(b"\0") if b"." in path)
     # This is only a conservative provisioning hint. The analyzer makes the
     # actual source-selection decision for both endpoints and reports any gaps.
@@ -110,17 +110,17 @@ def _toolchain_paths(directory: Path, toolchain: Path, program_env: dict[str, st
     def within(value: str) -> Path:
         path = Path(value)
         if not path.is_absolute() or not path.resolve(strict=True).is_relative_to(toolchain.resolve()):
-            raise DeliveryError("unexpected toolchain path")
+            raise DriftDeliveryError("unexpected toolchain path")
         return path
 
     paths = [str(within(path)) for path in (directory / "paths").read_text(encoding="utf-8").splitlines()]
     if not paths:
-        raise DeliveryError("missing toolchain path")
+        raise DriftDeliveryError("missing toolchain path")
     values = {}
     for line in (directory / "env").read_text(encoding="utf-8").splitlines():
         key, value = line.split("=", 1)
         if key not in ("LLM_WIKI_GO", "LLM_WIKI_GHC") or key in values:
-            raise DeliveryError("unexpected toolchain environment")
+            raise DriftDeliveryError("unexpected toolchain environment")
         values[key] = str(within(value))
     program_env.update(values)
     program_env["PATH"] = os.pathsep.join([*reversed(paths), program_env["PATH"]])
@@ -135,7 +135,7 @@ def _prepare_helpers(binding: dict[str, str], repo: Path, env: dict[str, str], d
     preparation_deadline = min(deadline - 60, monotonic() + HELPER_BUDGET_SECONDS)
     try:
         languages = _helper_languages(binding, repo, env, min(preparation_deadline, monotonic() + 30))
-    except (OSError, DeliveryError, subprocess.SubprocessError):
+    except (OSError, DriftDeliveryError, subprocess.SubprocessError):
         print("Could not plan trusted extractor preparation. The provider will report missing evidence.")
         return cache
     for language in languages:
@@ -156,7 +156,7 @@ def _prepare_helpers(binding: dict[str, str], repo: Path, env: dict[str, str], d
                     "from llm_wiki_cli.services.helper_cache import ensure_helper; import sys; "
                     "ensure_helper(sys.argv[1], sys.argv[2], sys.argv[3])",
                     language, str(source), str(cache)], cwd=source, env=env, deadline=attempt_deadline)
-        except (OSError, ValueError, DeliveryError, subprocess.SubprocessError):
+        except (OSError, ValueError, DriftDeliveryError, subprocess.SubprocessError):
             # Preserve Python and other independently verifiable evidence. The
             # installed analyzer owns selection and missing-helper findings.
             print(f"Trusted {language} helper unavailable. The provider will report any required gap.")
@@ -274,7 +274,7 @@ def _installed_provider() -> None:
     if sys.prefix == sys.base_prefix or not all(
             module.__file__ is not None and Path(module.__file__).resolve().is_relative_to(installed)
             for module in (llm_wiki_cli, llm_wiki_engine)):
-        raise DeliveryError("installed provider provenance could not be verified")
+        raise DriftDeliveryError("installed provider provenance could not be verified")
 
 
 def main() -> int:
@@ -302,7 +302,7 @@ def main() -> int:
                                                       for name, value in arguments.items())]
         status, raw = _capture(command, cwd=repo.parent, env=env, deadline=deadline, limit=MAX_REPORT_BYTES)
         return _deliver(raw, status, arguments, runner=runner, output=output, summary=summary)
-    except (DeliveryError, ImportError, OSError, ValueError, TypeError, KeyError, RecursionError,
+    except (DriftDeliveryError, ImportError, OSError, ValueError, TypeError, KeyError, RecursionError,
             subprocess.SubprocessError):
         # Never print arbitrary provider stderr, exception text, or a rejected document.
         print("::error::LLM Wiki drift incomplete. No valid bound report was produced within the delivery budget.")
@@ -315,7 +315,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     def cancelled(_signal, _frame):
-        raise DeliveryError("the drift job was cancelled")
+        raise DriftDeliveryError("the drift job was cancelled")
 
     signal.signal(signal.SIGTERM, cancelled)
     signal.signal(signal.SIGINT, cancelled)

@@ -76,10 +76,10 @@ def test_live_process_capture_checks_bytes_and_status(tmp_path, runner):
     result = capture([sys.executable, "-I", "-c", "import sys; sys.stdout.write('1234'); sys.exit(1)"],
                      cwd=tmp_path, env=env, deadline=monotonic() + 10, limit=4)
     assert result == (1, b"1234")
-    with pytest.raises(runner["DeliveryError"], match="byte limit"):
+    with pytest.raises(runner["DriftDeliveryError"], match="byte limit"):
         capture([sys.executable, "-I", "-c", "print('x' * 10000)"], cwd=tmp_path, env=env,
                 deadline=monotonic() + 10, limit=4)
-    with pytest.raises(runner["DeliveryError"], match="time budget"):
+    with pytest.raises(runner["DriftDeliveryError"], match="time budget"):
         capture([sys.executable, "-I", "-c", "import time; time.sleep(10)"], cwd=tmp_path, env=env,
                 deadline=monotonic() + 0.1, limit=10)
 
@@ -96,7 +96,7 @@ def test_live_timeout_reaps_provider_descendants(tmp_path, runner, boundary):
             bind["_run"](command, cwd=tmp_path, env={"PATH": os.defpath}, timeout=0.15, check=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        with pytest.raises(runner["DeliveryError"], match="time budget"):
+        with pytest.raises(runner["DriftDeliveryError"], match="time budget"):
             runner["_capture"](command, cwd=tmp_path, env={"PATH": os.defpath},
                                deadline=monotonic() + 0.15, limit=100)
     sleep(1)
