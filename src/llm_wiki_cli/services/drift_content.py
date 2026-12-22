@@ -16,7 +16,8 @@ from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorage
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
-from llm_wiki_engine.sync_manifest import SyncManifest, TOMBSTONE_SOURCE_MISSING
+from llm_wiki_engine.source_selection import locate_exact_repository_path
+from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest, TOMBSTONE_SOURCE_MISSING
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
 
@@ -97,6 +98,12 @@ class _Wiki:
     pages: Mapping[str, PageKind]
     manifest: SyncManifest | None
     gaps: tuple[str, ...]
+
+
+def manifest_present(endpoint: DriftEndpoint, wiki: str) -> bool:
+    """Distinguish a missing initial baseline from an unreadable existing one."""
+    path = MANIFEST_FILENAME if wiki == "." else f"{wiki}/{MANIFEST_FILENAME}"
+    return locate_exact_repository_path(endpoint.root, path) is not None
 
 
 def _committed_wiki(
@@ -411,6 +418,9 @@ def verify_generated_content(
     )
     prior = _with_ownership(prior, mapping.base)
     wiki = _with_ownership(wiki, mapping.head)
+    # A first wiki can describe its own current surfaces. It cannot prove a
+    # historical roster, a retirement or when a mismatch first appeared.
+    first_wiki = wiki.manifest is not None and not manifest_present(snapshots.base, wiki_dir)
     retained = frozenset(
         owner.source_path for owner in prior.manifest.page_source_mappings.values() if owner.scope == "module"
     ) if prior.manifest else frozenset()
@@ -418,13 +428,15 @@ def verify_generated_content(
         snapshots.base, mapping.base, "base", retained, prior=snapshots.base,
         wiki_dir=wiki_dir, wiki=prior, limits=lookup_limits,
     )
-    survivors = retained.union(_generator_inventory(snapshots.base.accepted, retained))
+    basis = wiki if first_wiki else prior
+    previous_endpoint = snapshots.head if first_wiki else snapshots.base
+    survivors = retained.union(_generator_inventory(previous_endpoint.accepted, retained))
     after = _expected_content(
-        snapshots.head, mapping.head, "head", survivors, prior=snapshots.base,
-        wiki_dir=wiki_dir, wiki=prior, limits=lookup_limits,
+        snapshots.head, mapping.head, "head", survivors, prior=previous_endpoint,
+        wiki_dir=wiki_dir, wiki=basis, limits=lookup_limits,
     )
     retired: dict[str, OwnedPage | ViewPage] = {}
-    for path, owner in before.owners.items():
+    for path, owner in (() if first_wiki else before.owners.items()):
         if isinstance(owner, OwnedPage):
             if path not in after.owners and after.rules[0].complete and snapshots.head.accepted.admission.complete:
                 retired[path] = owner
@@ -448,8 +460,9 @@ def verify_generated_content(
     }
     unbound = {path for path, bound in mapping.head.bindings.items() if not bound}
     candidate = _inspect_content(
-        "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, previous=before.pages, split=split,
-        previous_actual=baseline.observed, unowned=changed - after.owners.keys() - retired.keys() - migrated,
+        "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, split=split,
+        previous=None if first_wiki else before.pages, previous_actual=None if first_wiki else baseline.observed,
+        unowned=changed - after.owners.keys() - retired.keys() - migrated,
         unbound=unbound if mapping.head.lookup.evidence.complete else frozenset(),
     )
     debt = set(baseline.mismatches)
@@ -468,6 +481,9 @@ def verify_generated_content(
     previous = set(before.owners)
     introduced, inherited, unknown = [], [], []
     for item in candidate.mismatches:
+        if first_wiki:
+            unknown.append(item)
+            continue
         remaining = _row_mismatches(item) if item.difference.reason == "obsolete-section" else ()
         earlier = by_section.get(obligation(item), absent.get(item.path))
         comparable = baseline.covers(item)
@@ -492,7 +508,7 @@ def verify_generated_content(
     unresolved = {path for path, _, _ in outstanding}
     resolved = tuple(
         item for item in baseline.mismatches
-        if baseline.covers(item) and candidate.covers(item) and item.path not in whole_page
+        if not first_wiki and baseline.covers(item) and candidate.covers(item) and item.path not in whole_page
         and obligation(item) not in outstanding
         and (item.path, item.difference.locator, None) not in outstanding
         and (item.difference.heading_path or item.path not in unresolved)

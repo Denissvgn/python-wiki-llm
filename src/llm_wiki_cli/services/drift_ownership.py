@@ -17,7 +17,7 @@ from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from llm_wiki_engine.validation import portable_path_key
 
 from .change_selection import _safe_diff_path
-from .drift_content import ContentMismatch, ContentVerification, verify_generated_content
+from .drift_content import ContentMismatch, ContentVerification, manifest_present, verify_generated_content
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
@@ -379,6 +379,8 @@ def evaluate_ownership(
     rules[authority.rule] = authority.definition(required=True)
     facts = (*content.rules, *content.analysis, authority, narrative)
     baseline = "verified" if content.mapping.base.manifest else "unavailable"
+    if not manifest_present(snapshots.base, wiki):
+        baseline = "missing"
     incomplete = baseline != "verified" or any(
         not fact.complete and rules[fact.rule]["required"] for fact in facts
     )

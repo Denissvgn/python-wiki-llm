@@ -9,10 +9,8 @@ import shutil
 import sys
 
 from llm_wiki_engine.knowledge_evidence import hash_json
-from llm_wiki_engine.source_selection import locate_exact_repository_path
-from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from . import change_selection, helper_cache
-from .drift_content import verify_generated_content
+from .drift_content import manifest_present, verify_generated_content
 from .drift_dependencies import compare_dependencies
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
@@ -135,11 +133,6 @@ def _local_policy(snapshots, wiki: str) -> tuple[RuleFacts, list[dict]]:
             "reason": "Proposed team policy change", "repair": "Review the policy separately",
         })
     return evidence, findings
-
-
-def _manifest_present(endpoint, wiki: str) -> bool:
-    path = MANIFEST_FILENAME if wiki == "." else f"{wiki}/{MANIFEST_FILENAME}"
-    return locate_exact_repository_path(endpoint.root, path) is not None
 
 
 def _preview_finding(rule, entity, source, before, after, *, remark):
@@ -283,9 +276,9 @@ def _verify_without_historical_manifest(snapshots, selection, wiki, policy, find
 
 def _verify(snapshots, selection, wiki, mode, *, source_only: bool):
     policy, findings = _local_policy(snapshots, wiki)
-    missing = not _manifest_present(snapshots.base, wiki)
+    missing = not manifest_present(snapshots.base, wiki)
     if source_only or missing:
-        head_present = _manifest_present(snapshots.head, wiki) if missing else True
+        head_present = manifest_present(snapshots.head, wiki) if missing else True
         if source_only or not head_present:
             return _preview(snapshots, selection, wiki, policy, findings, missing=missing, head_present=head_present)
         return _verify_without_historical_manifest(snapshots, selection, wiki, policy, findings)
