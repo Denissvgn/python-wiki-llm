@@ -322,6 +322,11 @@ To check committed wiki content without writing, run the installed CLI from a
 Git checkout. Install the CLI and engine outside that checkout. Prepare any
 required extractor helpers separately in a trusted cache outside it.
 
+The following check and range options are available from the source checkout
+described in the [wiki guide](wiki-guide.md#working-from-source). They are not
+available in the published 6.5.0 CLI. Use the checkout's
+`.venv/bin/llm-wiki` in place of `llm-wiki` after installing the CLI and engine.
+
 ```bash
 llm-wiki sync --check --src-dir . --wiki-dir docs/llm_wiki
 llm-wiki sync --check --diff HEAD~1..HEAD --format json
@@ -364,11 +369,13 @@ Cross-file class classification is recalculated after cached and fresh files
 are combined.
 
 A cache hit does not mean that all analysis was avoided. Read the fresh-file
-counters and extractor phases as well as the hit count. Invocations that capture
-Python implementation observations still perform fresh Python extraction;
-ordinary inventory reuse and committed sync-analysis reuse have different work
-and qualification scopes. Source content, rather than size or modification time
-alone, determines whether a per-file entry matches.
+counters and extractor phases as well as the hit count. In the source checkout,
+ordinary extraction verifies cached files against hashes kept in a private
+temporary directory. If those hashes are missing, it extracts the files again.
+For Python implementation evidence, sync requires matching hashes from a
+validated wiki snapshot. Use `--cache-stats` to distinguish helper builds and
+reuse, file extraction and whole-snapshot reuse. A file must match both its
+source content and the extraction settings.
 
 After a successful sync records its generation inputs, an unchanged run can
 reuse the validated knowledge snapshot without rebuilding the graph or
@@ -786,6 +793,11 @@ cannot establish known inventory evidence; unclassified scopes remain possible
 startup dependencies unless a separate qualification guarantees erasure.
 Go `_test.go` files are omitted unless `--include-tests go` is supplied; Python
 test files remain part of normal Python extraction.
+Extraction detail controls which facts are collected. Bootstrap's `--depth`
+selects shallow or full page detail. Flow diagrams and queries have separate traversal and
+display bounds. Omitted rows or unresolved calls remain evidence gaps, even
+when all captured rows fit in the diagram.
+
 Python deep extraction can capture a bounded static subset of nested helpers.
 A unique, unconditional, undecorated helper with no lexical free variables can
 resolve direct calls after its definition when its binding is neither reassigned
@@ -2145,7 +2157,7 @@ Manual workflow conflicts are left for humans to resolve.
 
 ### Wiki ownership
 
-By default every branch syncs its own copy of the generated wiki. Two branches
+The default `branch` mode lets each branch sync its own generated wiki. Two branches
 that both sync change the same index and manifest files, so the second one to
 merge conflicts and has to sync again. A team with several open pull requests
 can avoid this by giving the wiki one writer:

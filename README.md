@@ -12,7 +12,7 @@ and guides that static analysis cannot provide.
 The PyPI package is `agent-wiki-cli`, the command is `llm-wiki`, and the Python
 import package is `llm_wiki_cli`.
 
-[Quick start](#quick-start) · [Examples](examples/README.md) · [Command reference](docs/cli-reference.md) ·
+[Quick start](#quick-start) · [Coverage](#supported-inputs) · [Examples](examples/README.md) · [Command reference](docs/cli-reference.md) ·
 [Standalone documentation](docs/standalone-documentation.md)
 
 ## Installation
@@ -26,6 +26,18 @@ all use the Python 3.11+ package baseline.
 ```bash
 pip install agent-wiki-cli
 ```
+
+Pin the distribution to run a specific release with uv.
+
+```bash
+uvx --from agent-wiki-cli==6.5.0 llm-wiki --version
+```
+
+Use the same pinned provider for subsequent commands. The source checkout can
+be installed separately with the [source setup](docs/wiki-guide.md#working-from-source).
+Checkout-only interfaces may be newer than the published package.
+The [drift workflow](docs/automation.md#preview-the-read-only-drift-workflow)
+is advisory. Use the integrity gate for blocking validation.
 
 For MCP support, install `pip install "agent-wiki-cli[mcp]"`.
 [Installation options](docs/wiki-guide.md#installation) cover source checkouts
@@ -97,21 +109,25 @@ for [Obsidian](docs/cli-reference.md#obsidian) or a
 
 ## Supported Inputs
 
-| Area | Implementation | Runtime requirement |
+| Area | Coverage | Runtime requirement |
 |---|---|---|
-| Python | stdlib `ast` | Python 3.11+ |
-| TypeScript / JavaScript / TSX / JSX | `ts-morph` | prepared Node.js dependencies |
-| Go | `go/ast` | prepared helper binary |
-| Rust | `syn` | prepared helper binary |
-| Haskell | GHC parser, syntax-only inventory | prepared helper binary |
-| Docker / Compose | Dockerfile parser / bounded YAML parser | included with the package |
-| Infrastructure / runtime YAML | structured format summaries | included with the package |
-| OpenAPI 3.0/3.1 JSON / YAML | `json` / PyYAML safe loader | included with the package |
+| Python | `ast` modules, declarations and bounded static calls | Python 3.11+ |
+| TypeScript / JavaScript / TSX / JSX | `ts-morph` syntax and supported static bindings | Node.js and npm |
+| Go | `go/ast` packages, declarations and supported HTTP registrations | Go |
+| Rust | `syn` syntax and declaration inventory | Cargo |
+| Haskell | GHC parser, syntax-only module and declaration inventory | Supported GHC |
+| Docker / Compose | Dockerfile and bounded YAML summaries | Included |
+| Infrastructure / runtime YAML | Supported structured summaries | Included |
+| OpenAPI 3.0/3.1 JSON / YAML | Exported HTTP contracts | Included |
 
 Discovery honors `.gitignore`. Use a
 [source-selection profile](docs/wiki-guide.md#source-selection) to restrict the
 source boundary. See [input details](docs/wiki-guide.md#supported-inputs) for
-helper requirements and language-specific behavior.
+helper requirements and language-specific behavior. Static evidence has
+language-specific limits and does not establish runtime execution.
+Use `llm-wiki prepare-extractors --plan` to see which helpers are needed.
+Preparation builds or downloads dependencies into a managed cache and requires
+the corresponding toolchains. See [helper setup](docs/cli-reference.md#prepare-extractors).
 
 ## Agent Support
 
