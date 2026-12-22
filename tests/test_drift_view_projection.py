@@ -588,6 +588,93 @@ def test_infrastructure_index_is_verified_against_source_and_prior_roster(repo):
         assert after.active is not None
 
 
+def _action_source(*, revised=False) -> str:
+    second_input = "  added:\n    required: false\n" if revised else ""
+    second_output = "  digest:\n    description: Verification digest\n" if revised else ""
+    step = "Verify the binding" if revised else "Bind revisions"
+    use = "owner/verify@v2" if revised else "owner/verify@v1"
+    return (
+        "name: Verify\ninputs:\n  provider-sha:\n    required: true\n" + second_input
+        + "outputs:\n  decision:\n    description: Decision\n" + second_output
+        + f"runs:\n  using: composite\n  steps:\n    - name: {step}\n      uses: {use}\n"
+    )
+
+
+def test_changed_existing_github_action_projects_stale_and_repaired_sections(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    source = "integrations/wiki-integrity/drift/action.yml"
+    destination = "infrastructure/integrations_wiki-integrity_drift_action_yml.md"
+    _write(repo, "src/" + source, _action_source())
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    page = repo / "wiki" / destination
+    notes = "Operators should review the bound event before retrying."
+    _write(repo, "wiki/" + destination, page.read_text().split("## Notes\n\n")[0] + "## Notes\n\n" + notes + "\n")
+    base = _commit(repo, "accepted Action and authored notes")
+    _write(repo, "src/" + source, _action_source(revised=True))
+    _commit(repo, "updated Action without matching wiki edit")
+    with _views(repo) as (project, _):
+        after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
+    assert after.evidence.complete, after.evidence.limitations
+    owner, = after.infrastructure
+    assert (owner.path, owner.source, owner.kind) == (destination, source, PageKind.INFRASTRUCTURE)
+    expected = after.pages[destination]
+    assert "## Inputs\n\n- `provider-sha`\n- `added`" in expected
+    assert "## Outputs\n\n- `decision`\n- `digest`" in expected
+    assert "## Runtime\n\n- `composite`" in expected
+    assert "## Steps\n\n- `Verify the binding`" in expected
+    assert "## Action references\n\n- `owner/verify@v2`" in expected
+    assert f"]({destination})" in after.pages["index.md"]
+    stale = _check_infrastructure(repo, base)
+    assert stale.complete, [(rule.rule, rule.limitations) for rule in stale.rules if not rule.complete]
+    headings = {item.difference.heading_path[-1] for item in stale.introduced if item.path == destination}
+    assert headings == {"Inputs", "Outputs", "Steps", "Action references"}
+
+    _write(repo, "wiki/" + destination, page.read_text().replace("## Runtime\n\n- `composite`", "## Runtime\n\n- `node22`"))
+    _commit(repo, "stale runtime section")
+    runtime = _check_infrastructure(repo, base)
+    assert runtime.complete and any(item.path == destination and item.difference.heading_path[-1:] == ("Runtime",)
+                                    for item in runtime.introduced)
+
+    api.sync_wiki("src", "wiki")
+    _commit(repo, "regenerated Action documentation")
+    assert notes in page.read_text() and page.read_text().count(notes) == 1
+    repaired = _check_infrastructure(repo, base)
+    assert repaired.complete and not repaired.introduced and not repaired.base_debt and not repaired.unclassified
+
+
+def test_changed_github_action_with_new_colliding_destination_remains_incomplete(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    _write(repo, "src/caller_tools/action.yml", _action_source())
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "unique accepted Action")
+    _write(repo, "src/caller_tools/action.yml", _action_source(revised=True))
+    _write(repo, "src/caller/tools/action.yml", _action_source())
+    _commit(repo, "changed Action and destination collision")
+    with _views(repo) as (project, _):
+        after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
+    assert not after.evidence.complete and not after.infrastructure
+    assert {"infrastructure", "surface overview"} <= after.excluded_headings
+    assert not _check_infrastructure(repo, base).complete
+
+
+@pytest.mark.parametrize("header", ["**Path:** `other/action.yml`", "**Path:** `action.yml`\n**Path:** `other/action.yml`"],
+                         ids=["wrong-path", "duplicate-path"])
+def test_changed_github_action_without_accepted_page_binding_remains_incomplete(repo, header):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    _write(repo, "src/action.yml", _action_source())
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    destination = "infrastructure/action_yml.md"
+    page = repo / "wiki" / destination
+    _write(repo, "wiki/" + destination, page.read_text().replace("**Path:** `action.yml`", header))
+    base = _commit(repo, "mismatched accepted Action page header")
+    _write(repo, "src/action.yml", _action_source(revised=True))
+    _commit(repo, "changed Action with unverifiable historical custody")
+    with _views(repo) as (project, _):
+        after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
+    assert not after.evidence.complete and destination not in after.pages
+    assert not _check_infrastructure(repo, base).complete
+
+
 def _check_infrastructure(repo, base):
     selection = select_diff_range(repo, f"{base}..HEAD", source_root="src")
     with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
