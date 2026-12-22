@@ -823,7 +823,12 @@ def ensure_helper(language: str, src_dir: str | Path = ".", cache_dir: str | Non
                     ready = _slot_handle(root, language, destination)
                     if ready is None:
                         raise HelperPreparationError(language, "published helper failed receipt verification")
-                    return _with_runtime(ready, profile.executables)
+                    from .helper_runtime import current_helper_operation
+                    handle = _with_runtime(ready, profile.executables)
+                    operation = current_helper_operation()
+                    if operation is not None:
+                        operation.record_build(handle)
+                    return handle
                 finally:
                     shutil.rmtree(staging)
     except HelperPreparationError as error:

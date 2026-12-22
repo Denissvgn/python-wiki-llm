@@ -80,6 +80,15 @@ class PageTransitionPlan:
     retained_page_repairs: tuple[RetainedPageRepair, ...] = ()
     released_inputs: ReleasedPageInputs | None = field(default=None, repr=False, compare=False)
 
+    @property
+    def affected_paths(self) -> frozenset[str]:
+        """Include vacated names and retained pages that need link or header repairs."""
+        paths = {repair.path for repair in self.retained_page_repairs}
+        for item in self.transitions:
+            if item.action != "retain":
+                paths.update(path for path in (item.old_path, item.source_path, item.final_path) if path)
+        return frozenset(paths)
+
 
 def _retained_page_repairs(
     wiki_dir: Path,

@@ -632,19 +632,7 @@ def _governance_moves_for_sync(
 
 
 def _affected_source_files(diff: SyncDiff) -> set[str]:
-    affected = (
-        set(diff.new_files)
-        | set(diff.changed_files)
-        | set(diff.metadata_only_files)
-        | set(diff.removed_files)
-    )
-    for old_path, new_path in diff.moved_entities.values():
-        affected.add(old_path)
-        affected.add(new_path)
-    for _, filepath, _ in diff.entity_page_renames:
-        affected.add(filepath)
-    affected.update(diff.renamed_module_pages)
-    return affected
+    return set(diff.affected_sources)
 
 
 def _source_guards(diff: SyncDiff, manifest: SyncManifest, *, applicable: bool = True):
@@ -2805,7 +2793,7 @@ def _extract_current_inventory(
     )
 
 
-def _qualify_surviving_module_inventory(options, snapshot, manifest, result):
+def _qualify_surviving_module_inventory(options, snapshot, manifest, result, *, observations=None):
     """Resolve prior-owned sparse paths through attributable parser observations."""
     from ..config import EXTRACTOR_REGISTRY
     from llm_wiki_engine.knowledge_evidence import module_observation_hash
@@ -2828,7 +2816,7 @@ def _qualify_surviving_module_inventory(options, snapshot, manifest, result):
     if not paths:
         return result
     emit(f"Qualifying surviving module inputs: {len(paths)} path(s).")
-    retry = get_inventory_result(
+    retry = observations if observations is not None else get_inventory_result(
         options.src_dir, deep=True, only_files=paths, source_snapshot=snapshot,
         include_empty=True, capture_path_outcomes=True,
         helper_cache_dir=options.helper_cache_dir, include_tests=options.include_tests,
@@ -4334,7 +4322,18 @@ def _plan_source_page_transitions(
 
 def _prepare_sync_run(
     options: _SyncRunOptions,
+    *,
+    captured: InventoryResult | None = None,
 ) -> _PreparedSyncRun | _ReusedSync | None:
+    # A range preview already admitted and rechecks every path in its private
+    # Git snapshot. Never run helper setup, consult caches or accept a partial
+    # inventory in place of that capture.
+    if captured is not None and (
+        not options.dry_run or options.include_plugins or options.force
+        or captured.failed or captured.source_snapshot is None
+        or captured.source_snapshot.root != Path(options.src_dir)
+    ):
+        raise SyncOwnershipError("Invalid source capture for a private sync preview")
     assert_no_pending_page_moves(options.wiki_dir)
     manifest, seed_manifest = _load_or_seed_manifest(options)
     if manifest is None and options.retire_missing_sources:
@@ -4369,11 +4368,12 @@ def _prepare_sync_run(
     )
     emit(f"Syncing wiki from source: {options.src_dir}")
     emit(f"Wiki directory: {options.wiki_dir}")
-    source_snapshot = build_source_snapshot(
+    source_snapshot = captured.source_snapshot if captured is not None else build_source_snapshot(
         options.src_dir,
         include_tests=options.include_tests,
         source_selection=options.source_selection,
     )
+    assert source_snapshot is not None
     source_selection_prune = prune_manifest_for_source_selection(
         baseline_manifest,
         source_snapshot.source_selection_policy,
@@ -4390,19 +4390,22 @@ def _prepare_sync_run(
         baseline_manifest,
         source_snapshot,
     )
-    from .extraction_service import InventoryRequest, prepare_inventory_helpers
-    prepare_inventory_helpers(InventoryRequest(
-        src_dir=options.src_dir, source_snapshot=source_snapshot,
-        source_selection=options.source_selection,
-        helper_cache_dir=options.helper_cache_dir,
-        include_tests=options.include_tests,
-        include_plugins=options.include_plugins,
-    ))
-    cached_analysis = sync_analysis_cache.load(
-        options, source_snapshot, baseline_manifest, generation_inputs, committed_state,
-    ) if manifest is not None and not _invalid_manifest_hash_paths(manifest) else None
+    cached_analysis = None
+    if captured is None:
+        from .extraction_service import InventoryRequest, prepare_inventory_helpers
+        prepare_inventory_helpers(InventoryRequest(
+            src_dir=options.src_dir, source_snapshot=source_snapshot,
+            source_selection=options.source_selection,
+            helper_cache_dir=options.helper_cache_dir,
+            include_tests=options.include_tests,
+            include_plugins=options.include_plugins,
+        ))
+        if manifest is not None and not _invalid_manifest_hash_paths(manifest):
+            cached_analysis = sync_analysis_cache.load(
+                options, source_snapshot, baseline_manifest, generation_inputs, committed_state,
+            )
     cached_wiki_inputs = knowledge_reuse.wiki_input_hashes(options.wiki_dir) if cached_analysis is not None else None
-    extracted = (
+    extracted = _ExtractedSyncInventory(captured, source_snapshot) if captured is not None else (
         _ExtractedSyncInventory(
             sync_analysis_cache.inventory_result(cached_analysis, source_snapshot, options), source_snapshot,
         ) if cached_analysis is not None else _extract_current_inventory(
@@ -4412,7 +4415,9 @@ def _prepare_sync_run(
     )
     inventory_result = extracted.result
     source_snapshot = extracted.source_snapshot
-    inventory_result = _qualify_surviving_module_inventory(options, source_snapshot, baseline_manifest, inventory_result)
+    inventory_result = _qualify_surviving_module_inventory(
+        options, source_snapshot, baseline_manifest, inventory_result, observations=captured,
+    )
     if inventory_result.inventory != extracted.result.inventory:
         cached_analysis = None
     inventory = inventory_result.inventory
@@ -4647,7 +4652,8 @@ def _prepare_sync_run(
     if identity_note is not None:
         emit(identity_note, flush=True)
     if (
-        not options.rebuild_knowledge
+        captured is None
+        and not options.rebuild_knowledge
         and not options.repair_paths
         and not options.retire_missing_sources
         and historical.INPUT not in baseline_manifest.generation_inputs
@@ -5660,6 +5666,7 @@ def _simulate_sync_dry_run(
     options: _SyncRunOptions, prepared: _PreparedSyncRun, *,
     capture_projection: Callable[[SyncProjection], None] | None = None,
     visit_staged: Callable[[Path], None] | None = None,
+    capture_artifacts: Callable[[KnowledgeCommitResult], None] | None = None,
     scratch_parent: Path | None = None,
 ) -> SyncResult:
     """Optionally expose source expectations and actual pages from a successful preview."""
@@ -5706,6 +5713,7 @@ def _simulate_sync_dry_run(
                     staged_options, prepared,
                     target_wiki_dir=options.wiki_dir,
                     dry_run=True,
+                    capture_artifacts=capture_artifacts,
                 )
             if prepared.repair_boundary is not None:
                 prepared.repair_boundary.validate_markdown(staged_wiki)
@@ -5866,7 +5874,7 @@ def _enforce_sync_write_safety(
         raise _GuardRefusal(1)
 
 
-def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=False) -> SyncResult:
+def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=False, capture_artifacts=None) -> SyncResult:
     if dry_run and target_wiki_dir is None:
         raise ValueError("A staged preview requires its original wiki directory")
     file_history = historical.read_records(prepared.surface_plan.generation_inputs)
@@ -5902,9 +5910,11 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
     with journal, prior_pages, boundary as execution:
         active = replace(prepared, transition_execution=execution)
         result = _apply_prepared_sync(options, active)
-        _finalize_prepared_sync(
+        artifacts = _finalize_prepared_sync(
             options, active, result, target_wiki_dir=target_wiki_dir, dry_run=dry_run
         )
+        if dry_run and capture_artifacts is not None:
+            capture_artifacts(artifacts)
     historical_plan.confirm_absence(prepared.source_snapshot, {row["owner"]["source_path"] for row in file_history.values()})
     if not dry_run:
         _record_outcome("synced", result)

@@ -1,0 +1,286 @@
+"""Per-file analysis is evidence only for the path and inputs that produced it."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from llm_wiki_cli.services import inventory_cache
+from llm_wiki_cli.services.extraction_service import InventoryRequest, get_inventory_result
+from llm_wiki_cli.services.imports import build_module_path_resolver
+from llm_wiki_cli.services.inventory_cache import CACHE_FILENAME, InventoryCacheOptions
+from llm_wiki_cli.services.source_snapshot import build_source_snapshot
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    root = Path("src")
+    root.mkdir()
+    (root / "a.py").write_text("class A: pass\n")
+    (root / "b.py").write_text("from a import A\nclass B(A): pass\n")
+    return root
+
+
+def extract(root, *, cache="cache", enabled=True, **kwargs):
+    return get_inventory_result(InventoryRequest(
+        root, deep=True, include_plugins=False,
+        cache_options=InventoryCacheOptions(enabled=enabled, cache_dir=cache),
+        **kwargs,
+    ))
+
+
+def facts(result):
+    assert not result.failed and result.source_snapshot
+    return (result.inventory, result.statuses, result.source_snapshot.all_source_paths,
+            result.source_snapshot.hashes_for(), result.data_effect_observations,
+            result.import_observations, result.extraction_cache_hashes)
+
+
+@pytest.mark.parametrize("damage", ["invented", "partial", "swapped", "missing", "legacy"])
+def test_writable_cache_cannot_certify_itself(project, damage):
+    expected = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    payload = json.loads(cache.read_bytes())
+    entry = payload["files"]["a.py"]
+    if damage == "invented":
+        entry["inventory"]["classes"][0]["name"] = "Pretend"
+    elif damage == "partial":
+        entry["inventory"] = {}
+    elif damage == "swapped":
+        entry["inventory"] = payload["files"]["b.py"]["inventory"]
+    elif damage == "missing":
+        del payload["files"]["a.py"]
+    else:
+        payload.pop("raw_fact_schema", None)
+    cache.write_text(json.dumps(payload))
+    actual = extract(project)
+    assert facts(actual) == facts(expected) == facts(extract(project, enabled=False))
+    assert actual.cache_stats and actual.cache_stats.hits == (0 if damage == "legacy" else 1)
+    assert actual.cache_stats.fresh_extracted == 2 - actual.cache_stats.hits
+
+
+def test_cache_transplant_lacks_an_independent_witness(project):
+    expected = extract(project)
+    Path("copy").mkdir()
+    Path("copy", CACHE_FILENAME).write_bytes(Path("cache", CACHE_FILENAME).read_bytes())
+    actual = extract(project, cache="copy")
+    assert facts(actual) == facts(expected)
+    assert actual.cache_stats and actual.cache_stats.fresh_extracted == 2
+
+
+def test_partial_snapshot_does_not_prune_full_scope(project):
+    expected = extract(project)
+    before = Path("cache", CACHE_FILENAME).read_bytes()
+    subset = build_source_snapshot(project, only_files=["b.py"])
+    result = extract(project, source_snapshot=subset)
+    assert set(result.inventory) == {"b.py"}
+    assert Path("cache", CACHE_FILENAME).read_bytes() == before
+    assert facts(extract(project)) == facts(expected)
+
+
+def test_merge_relinks_changed_and_removed_providers_and_resolver(project):
+    for package in ("one", "two"):
+        (project / package).mkdir()
+    marker = project / "pyproject.toml"
+    marker.write_text('[project]\nname="sample"\n[tool.setuptools.package-dir]\n""="one"\n')
+    provider = project / "one" / "model.py"
+    provider.write_text("from pydantic import BaseModel\nclass Model(BaseModel): pass\n")
+    other = project / "two" / "model.py"
+    other.write_text("class Model: pass\n")
+    (project / "b.py").write_text("from model import Model\nclass B(Model): pass\n")
+    options: dict[str, Any] = dict(capture_import_observations=True, capture_data_effect_observations=True)
+    first = extract(project, **options)
+    assert first.inventory["b.py"]["classes"][0]["model_kind"] == "pydantic"
+    marker.write_text(marker.read_text().replace('"one"', '"two"'))
+    second = extract(project, **options)
+    assert facts(second) == facts(extract(project, enabled=False, **options))
+    assert second.cache_stats and second.cache_stats.hits == 4
+    assert build_module_path_resolver(second.inventory).candidates("model", "b.py") == {"two/model.py"}
+    assert "model_kind" not in second.inventory["b.py"]["classes"][0]
+    other.write_text(provider.read_text())
+    provider.unlink()
+    third = extract(project, **options)
+    assert facts(third) == facts(extract(project, enabled=False, **options))
+    assert third.inventory["b.py"]["classes"][0]["model_kind"] == "pydantic"
+    assert third.cache_stats and (third.cache_stats.hits, third.cache_stats.changed, third.cache_stats.deleted) == (2, 1, 1)
+    other.unlink()
+    last = extract(project, **options)
+    assert facts(last) == facts(extract(project, enabled=False, **options))
+    assert "model_kind" not in last.inventory["b.py"]["classes"][0]
+    assert set(json.loads(Path("cache", CACHE_FILENAME).read_bytes())["files"]) == {"a.py", "b.py"}
+
+
+def test_richer_sidecar_cache_preserves_clean_raw_hashes_on_simple_request(project):
+    rich = extract(project, capture_import_observations=True, capture_data_effect_observations=True)
+    simple = extract(project)
+    assert simple.cache_stats and simple.cache_stats.hits == 2
+    assert rich.extraction_cache_hashes != simple.extraction_cache_hashes
+    assert facts(simple) == facts(extract(project, enabled=False))
+
+
+def test_mixed_scope_only_reextracts_the_foreign_row(project):
+    extract(project, cache="other", include_empty=True)
+    donor = json.loads(Path("other", CACHE_FILENAME).read_bytes())
+    original = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    payload = json.loads(cache.read_bytes())
+    payload["files"]["a.py"] = donor["files"]["a.py"]
+    cache.write_text(json.dumps(payload))
+    result = extract(project)
+    assert result.cache_stats and result.cache_stats.hits == result.cache_stats.stale == 1
+    assert facts(result) == facts(original) == facts(extract(project, enabled=False))
+    assert donor["files"]["a.py"]["scope"] != json.loads(cache.read_bytes())["files"]["a.py"]["scope"]
+
+
+def test_receipt_directory_redirect_or_inside_source_is_not_used(project, tmp_path, monkeypatch):
+    from llm_wiki_cli.services import inventory_trust
+
+    expected = extract(project, enabled=False)
+    redirect = tmp_path / "redirect"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    redirect.symlink_to(outside, target_is_directory=True)
+    for private in (redirect, project.resolve() / "receipts"):
+        monkeypatch.setattr(inventory_trust, "_private_directory", lambda: private)
+        for _ in range(2):
+            result = extract(project)
+            assert result.cache_stats and result.cache_stats.fresh_extracted == 2
+            assert "receipts unavailable" in result.cache_stats.load_error
+            assert facts(result) == facts(expected)
+    assert not (project / "receipts").exists() and not list(outside.iterdir())
+
+
+def test_disabled_and_implementation_requests_never_touch_local_receipts(project, monkeypatch):
+    from llm_wiki_cli.services import inventory_trust
+
+    def unexpected(*args):
+        pytest.fail("ordinary receipt accessed outside its trust boundary")
+
+    monkeypatch.setattr(inventory_trust, "read_receipts", unexpected)
+    monkeypatch.setattr(inventory_trust, "write_receipts", unexpected)
+    extract(project, enabled=False)
+    extract(project, only_files=["a.py"])
+    extract(project, capture_path_outcomes=True)
+    assert not Path("cache", CACHE_FILENAME).exists()
+    for _ in range(2):
+        result = extract(project, capture_implementation_observations=True)
+        assert result.cache_stats and result.cache_stats.fresh_extracted == 2
+
+
+def test_bounded_inventory_read_miss_does_not_replace_with_an_unreadable_capture(project, monkeypatch):
+    result = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    data = cache.read_bytes()
+    monkeypatch.setattr(inventory_cache, "MAX_INVENTORY_BYTES", len(data))
+    exact = extract(project)
+    assert exact.cache_stats and exact.cache_stats.hits == 2
+    monkeypatch.setattr(inventory_cache, "MAX_INVENTORY_BYTES", len(data) - 1)
+    over = extract(project)
+    assert facts(over) == facts(result)
+    assert over.cache_stats and over.cache_stats.hits == 0 and over.cache_stats.fresh_extracted == 2
+    assert over.cache_stats.status == "save_failed" and cache.read_bytes() == data
+
+
+def test_reused_snapshot_and_per_file_reuse_are_counted_separately(project, monkeypatch):
+    from llm_wiki_cli.services import sync_analysis_cache
+    from tests.test_sync_analysis_cache import edit, sync
+    from llm_wiki_cli import api
+
+    (project / "a.py").rename(project / "app.py")
+    api.bootstrap_wiki("src", "wiki")
+    edit()
+    sync()
+    observed = []
+    restore = sync_analysis_cache.inventory_result
+
+    def inspect(*args):
+        result = restore(*args)
+        observed.append(result.cache_stats)
+        return result
+
+    monkeypatch.setattr(sync_analysis_cache, "inventory_result", inspect)
+    edit(text="Another authored line.")
+    sync()
+    stats, = observed
+    assert stats and stats.snapshot_hits == 1 and stats.snapshot_files == 2
+    assert stats.hits == stats.fresh_extracted == stats.helper_hits == 0
+    assert "whole snapshots reused: 1 (2 file(s))" in "\n".join(inventory_cache.format_cache_stats(stats))
+
+
+def test_changed_prepared_helper_rejects_mixed_rows_and_reports_builds(project, tmp_path, monkeypatch):
+    from llm_wiki_cli.services import extraction_service, helper_cache
+    from llm_wiki_cli.services.helper_runtime import helper_operation
+    from tests.test_helper_cache import _native_build, _profile
+
+    (project / "App.hs").write_text("module App where\n")
+    root = tmp_path / "helpers"
+    toolchain = "ghc 9.6.7"
+
+    class Extractor:
+        def extract(self, src_dir):
+            return {"App.hs": {"language": "haskell", "classes": [], "functions": []}}
+
+    original = extraction_service._load_extractor
+    monkeypatch.setattr(extraction_service, "_load_extractor",
+                        lambda entry: Extractor() if "haskell" in entry else original(entry))
+    monkeypatch.setattr(helper_cache, "_profile", lambda *args: _profile(*args, toolchain=toolchain))
+    monkeypatch.setattr(helper_cache, "_build", _native_build)
+    with helper_operation("auto", cache_dir=root):
+        first = extract(project)
+        second = extract(project)
+        assert first.cache_stats and first.cache_stats.helper_builds == 1 and first.cache_stats.helper_hits == 0
+        assert second.cache_stats and second.cache_stats.helper_hits == 1 and second.cache_stats.hits == 3
+    cache = Path("cache", CACHE_FILENAME)
+    donor = json.loads(cache.read_bytes())
+    toolchain = "ghc 9.8.4"
+    with helper_operation("auto", cache_dir=root):
+        changed = extract(project)
+        assert changed.cache_stats and changed.cache_stats.helper_builds == 1 and changed.cache_stats.hits == 0
+        payload = json.loads(cache.read_bytes())
+        payload["files"]["App.hs"] = donor["files"]["App.hs"]
+        cache.write_text(json.dumps(payload))
+        mixed = extract(project)
+        assert mixed.cache_stats and mixed.cache_stats.helper_hits == 1
+        assert (mixed.cache_stats.hits, mixed.cache_stats.fresh_extracted) == (2, 1)
+        assert facts(mixed) == facts(changed) == facts(extract(project, enabled=False))
+
+
+def test_reordered_transport_cannot_change_observed_mapping_order(project):
+    clean = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    payload = json.loads(cache.read_bytes(), object_pairs_hook=lambda pairs: dict(reversed(pairs)))
+    cache.write_text(json.dumps(payload))
+    restored = extract(project)
+    assert restored.cache_stats and restored.cache_stats.hits == 2
+    assert json.dumps(restored.inventory) == json.dumps(clean.inventory)
+
+
+def test_source_change_after_planning_invalidates_verified_hits(project):
+    from llm_wiki_cli.services.source_snapshot import SourceSnapshotMutationError
+
+    extract(project)
+    before = Path("cache", CACHE_FILENAME).read_bytes()
+
+    def change(_plan):
+        (project / "a.py").write_text("class Changed: pass\n")
+
+    with pytest.raises(SourceSnapshotMutationError, match="source changed"):
+        extract(project, plan_reporter=change)
+    assert Path("cache", CACHE_FILENAME).read_bytes() == before
+
+
+def test_unqualified_provider_falls_back_without_accepting_or_overwriting(project, monkeypatch):
+    from llm_wiki_cli.services import analysis_capture
+
+    expected = extract(project)
+    original = Path("cache", CACHE_FILENAME).read_bytes()
+    monkeypatch.setattr(analysis_capture, "capture_analysis", lambda *args, **kwargs: {})
+    fresh = extract(project)
+    assert fresh.cache_stats and fresh.cache_stats.status == "invalid"
+    assert fresh.cache_stats.hits == 0 and fresh.cache_stats.fresh_extracted == 2
+    assert fresh.inventory == expected.inventory
+    assert Path("cache", CACHE_FILENAME).read_bytes() == original

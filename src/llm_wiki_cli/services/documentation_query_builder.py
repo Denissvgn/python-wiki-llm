@@ -567,6 +567,18 @@ def build_live_documentation_query_service(
             # Preserve legacy queries when this optional capability cannot be
             # bound (for example a source-less installation).
             service.flow_query_binding = None
+        if service.flow_query_binding is not None:
+            try:
+                service.flow_inspection_binding = {
+                    **service.flow_query_binding,
+                    **{
+                        name: "sha256:" + hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+                        for name in ("flow_inspection.py", "extraction_service.py")
+                    },
+                }
+            except OSError:
+                # Missing inspection producers must not disable ordinary follow-ups.
+                service.flow_inspection_binding = None
     stage_ns["service_assembly"] = perf_counter_ns() - stage_started
     for path, outcome in getattr(inventory_result, "path_outcomes", {}).items():
         if path in path_outcomes and path_outcomes[path]["selection_state"] == "included" and path_outcomes[path]["filesystem_state"] == "file":

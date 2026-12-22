@@ -528,7 +528,7 @@ def _validate_helper(handle: PreparedHelperHandle, repository: Path) -> None:
 
 
 def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components,
-               node_runtime, budget: CaptureBudget) -> DriftSource:
+               node_runtime, budget: CaptureBudget, *, implementation: bool = False) -> DriftSource:
     budget.remaining()
     plan = ExtractionPlan(snapshot, helpers, budget)
     languages = plan.languages
@@ -557,6 +557,7 @@ def _inventory(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, c
             include_plugins=False, cache_options=None,
             deep=True, include_empty=True, capture_path_outcomes=True,
             capture_data_effect_observations=True, capture_import_observations=True,
+            capture_implementation_observations=implementation,
         ))
     if not plan.timeouts:
         budget.remaining()
@@ -575,6 +576,7 @@ def _capture(
     repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...],
     source_selection: str | None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees,
     required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget,
+    implementation: bool = False,
 ) -> tuple[DriftSnapshots, _NodeRuntime | None]:
     _validate_providers(repository)
     helpers = {}
@@ -640,7 +642,7 @@ def _capture(
             if tree is None:
                 raise DriftSnapshotError("Unbound source tree")
             source = _inventory(snapshot, tree, helpers, host, work, env, components,
-                                node_runtime, budget)
+                                node_runtime, budget, implementation=implementation)
             require_complete(source.admission.paths)
             return source
 
@@ -668,6 +670,7 @@ def _capture(
         "schema": "drift-capture/v1", "policy": [policy_sha, digest], "provider": provider,
         "helpers": fingerprints, "source_root": source_root, "source_selection": source_selection,
         "include_tests": sorted(include_tests), "specs": specs,
+        **({"implementation": True} if implementation else {}),
     }))
     base, head = (
         DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
@@ -737,6 +740,7 @@ def open_drift_snapshots(
     scratch_parent: Path | None = None,
     required_specs: tuple[str, ...] = (),
     allow_partial: bool = False,
+    capture_implementation: bool = False,
     timeout_seconds: float | None = None,
 ) -> Iterator[DriftSnapshots]:
     """Bind both complete endpoint trees and an independently accepted policy.
@@ -755,8 +759,8 @@ def open_drift_snapshots(
             raise DriftSnapshotError("Expected a resolved Git range")
         if any(isinstance(v, (str, bytes)) for v in (policy_paths, include_tests, required_specs)):
             raise DriftSnapshotError("Expected policy paths, specs and test languages as collections")
-        if type(allow_partial) is not bool:
-            raise DriftSnapshotError("Expected a boolean partial capture policy")
+        if type(allow_partial) is not bool or type(capture_implementation) is not bool:
+            raise DriftSnapshotError("Expected boolean capture policies")
         budget = CaptureBudget(timeout_seconds)
         trusted_helpers = tuple(trusted_helpers)
         include_tests = tuple(include_tests)
@@ -787,7 +791,7 @@ def open_drift_snapshots(
                 result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
-                    tuple(required_specs), allow_partial, budget,
+                    tuple(required_specs), allow_partial, budget, capture_implementation,
                 )
             yield result
             with _checked_inputs():

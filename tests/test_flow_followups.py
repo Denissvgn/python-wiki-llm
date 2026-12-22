@@ -339,6 +339,31 @@ def test_missing_optional_query_binding_preserves_legacy_queries(tmp_path, monke
     assert result["follow_up"]["reason"] == "captured-source-and-producer-binding-unavailable"
 
 
+def test_missing_inspection_producer_preserves_bound_followups(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from llm_wiki_cli.services.flow_inspection import FlowInspectionProfile
+
+    working = _project(tmp_path)
+    followup = working.flow_segment("app.py:f0")
+    assert working.flow_inspection_binding is not None
+    assert "flow_inspection.py" in working.flow_inspection_binding
+    assert "flow_inspection.py" not in (working.flow_query_binding or {})
+    original = Path.read_bytes
+
+    def unavailable(path):
+        if path.name == "flow_inspection.py":
+            raise OSError("inspection source unavailable")
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", unavailable)
+    service = _service(tmp_path)
+    assert service.flow_segment("app.py:f0", basis=followup["basis"]) == followup
+    assert service.flow_inspection_binding is None
+    with pytest.raises(ValueError, match="producer binding"):
+        service.flow_inspection(profile=FlowInspectionProfile())
+
+
 def test_limit_diagnostic_discloses_a_missing_owner(tmp_path, monkeypatch):
     from llm_wiki_cli.services import lint_service
 

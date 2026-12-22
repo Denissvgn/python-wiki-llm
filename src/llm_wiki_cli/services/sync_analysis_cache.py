@@ -10,7 +10,7 @@ import json
 from .domain_pack import uses_default_pack
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .analysis_capture import capture_analysis, capture_operation, analysis_diagnostics
-from .inventory_cache import InventoryCacheStats, prepare_cache_options, resolve_inventory_cache_path
+from .inventory_cache import RAW_FACT_SCHEMA, InventoryCacheStats, prepare_cache_options, resolve_inventory_cache_path
 from llm_wiki_engine.io import first_unsafe_path_component, write_bytes_atomic
 from llm_wiki_engine.knowledge_evidence import hash_json
 from .knowledge_reuse import implementation_hash, REUSE_INPUT_KEY
@@ -54,6 +54,7 @@ def input_key(options, snapshot, manifest, generation_inputs, *, explain=False):
             return skipped("maintenance-state")
 
     for excluded, reason in (
+        (getattr(snapshot, "only_files", None) is not None, "partial-source-snapshot"),
         (bool(options.initialize_surfaces), "surface-initialization"),
         (options.knowledge_format is not None, "storage-format-requested"),
         (any((root / ".llm-wiki/plugins.lock.json").exists()
@@ -86,6 +87,8 @@ def input_key(options, snapshot, manifest, generation_inputs, *, explain=False):
     # this checkout lives: every source is bound by relative path and content.
     key = {
         "schema_version": SCHEMA,
+        "raw_fact_schema": RAW_FACT_SCHEMA,
+        "include_plugins": getattr(options, "include_plugins", True),
         "source_hashes": dict(snapshot.captured_content_hashes),
         "input_kinds": {k: list(v) for k, v in snapshot.captured_input_kinds.items()},
         "gitignore": snapshot.gitignore_fingerprint,
@@ -159,6 +162,23 @@ def _payload_hash(payload):
     return measured[1]
 
 
+def _complete_roster(snapshot, hashes, statuses):
+    """Include parser-qualified empty files, not just documentable modules."""
+    from llm_wiki_engine.knowledge_evidence import is_valid_sha256
+    expected = {item.rel_path for files in snapshot.files_by_language.values() for item in files}
+    if (not isinstance(statuses, Mapping) or not isinstance(hashes, Mapping) or set(hashes) != expected
+            or not all(is_valid_sha256(value) for value in hashes.values())):
+        return False
+    for language, files in snapshot.files_by_language.items():
+        if not files:
+            continue
+        row = statuses.get(language)
+        if (not isinstance(row, dict) or row.get("state") != "ok" or row.get("message")
+                or row.get("files_found") != len(files)):
+            return False
+    return True
+
+
 @observed_phase("sync_analysis_reuse")
 def load(options, snapshot, manifest, generation_inputs, state):
     """A cache is advisory; only exact prior committed content authorizes reuse."""
@@ -169,6 +189,7 @@ def load(options, snapshot, manifest, generation_inputs, state):
         reason = "rebuild-requested"
     if path is not None and not options.cache_options.rebuild and not options.rebuild_knowledge:
         key = input_key(options, snapshot, manifest, generation_inputs)
+        state.require_for(options.wiki_dir)
         artifacts = state.artifacts
         commitment = artifacts.knowledge.extensions.get(EXTENSION) if artifacts is not None else None
         if key is None:
@@ -187,6 +208,9 @@ def load(options, snapshot, manifest, generation_inputs, state):
                         or not {"data_effect_observations", "import_observations"} <= candidate.keys()
                         or (candidate.get("coverage") == "full") != isinstance(candidate.get("graph_observations"), dict)
                         or candidate.get("input_key") != key
+                        or not _complete_roster(snapshot, candidate.get("extraction_cache_hashes"),
+                                                candidate.get("statuses"))
+                        or candidate["extraction_cache_hashes"] != commitment.get("extraction_files")
                         or _payload_hash(candidate) != commitment.get("payload_hash")):
                     reason = "cache-content-mismatch"
                 else:
@@ -239,10 +263,14 @@ def build_payload(options, prepared, surface):
         raise SyncAnalysisMutationError("analysis inputs changed during cached sync")
     if key is None:
         return None
+    statuses = {k: asdict(v) for k, v in result.statuses.items()}
+    if not _complete_roster(prepared.source_snapshot, getattr(result, "extraction_cache_hashes", {}), statuses):
+        report_capture(options, "skipped", "incomplete-inventory")
+        return None
     maps = prepared.page_maps
     payload = {
         "schema_version": SCHEMA, "coverage": "full", "input_key": key, "inventory": prepared.inventory,
-        "statuses": {k: asdict(v) for k, v in result.statuses.items()},
+        "statuses": statuses,
         "implementation_observations": result.implementation_observations,
         "extraction_cache_hashes": getattr(result, "extraction_cache_hashes", {}),
         "path_outcomes": getattr(result, "path_outcomes", {}),
@@ -346,6 +374,10 @@ def inventory_result(payload, snapshot, options):
     analysis = capture_analysis(EXTRACTOR_REGISTRY, source_root=snapshot.root,
                                 helper_cache_dir=options.helper_cache_dir,
                                 languages={k for k, v in snapshot.files_by_language.items() if v})
+    stats = InventoryCacheStats(enabled=True, status="hit", snapshot_hits=1,
+                                snapshot_files=len(payload["extraction_cache_hashes"]),
+                                path=str(cache_path(options)))
+    stats.observe_helpers(snapshot, EXTRACTOR_REGISTRY, analysis)
     return InventoryResult(
         inventory=payload["inventory"],
         statuses={k: ExtractorStatus(**v) for k, v in payload["statuses"].items()},
@@ -356,6 +388,5 @@ def inventory_result(payload, snapshot, options):
         path_outcomes=dict(payload["path_outcomes"]) if isinstance(payload.get("path_outcomes"), Mapping) else {},
         data_effect_observations=payload["data_effect_observations"],
         import_observations=payload["import_observations"],
-        cache_stats=InventoryCacheStats(enabled=True, status="hit", hits=len(payload["inventory"]),
-                                        path=str(cache_path(options))),
+        cache_stats=stats,
     )

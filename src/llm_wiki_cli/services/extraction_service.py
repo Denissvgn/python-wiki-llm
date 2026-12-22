@@ -75,6 +75,7 @@ from .python_observations import (
     valid_cached_sidecars,
 )
 from .inventory_cache import (
+    LOCAL_FACT_LANGUAGES,
     METADATA_ONLY_LANGUAGES,
     InventoryCache,
     InventoryCacheOptions,
@@ -84,7 +85,9 @@ from .inventory_cache import (
     is_valid_cache_entry,
     make_cache_entry,
     extraction_bundle_hash,
+    raw_fact_scope,
 )
+from . import inventory_trust
 from llm_wiki_engine.io import write_text_output
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import is_safe_page_id
@@ -111,6 +114,7 @@ from .source_snapshot import (
     SourceSnapshotError,
     build_source_snapshot,
     format_unsupported_source_summary,
+    source_snapshot_inputs_match_current_files,
     unsupported_source_summary,
 )
 from .yaml_syntax import load_yaml_documents
@@ -323,6 +327,8 @@ class _InventoryBuildContext:
     plugin_lock_path: str | None
     plugin_lock_hash: str | None
     plugin_root: str | Path
+    raw_scope: str
+    local_receipts: frozenset[str] = frozenset()
     python_sidecars: dict[str, dict] = field(default_factory=dict)
     captured_analysis: dict | None = None
     implementation_analysis_hash: str | None = None
@@ -524,6 +530,7 @@ def get_inventory_result(
 @capture_operation
 def _build_inventory_result(request: InventoryRequest) -> InventoryResult:
     context = _prepare_inventory_build_context(request)
+    assert context is not None
     planning = _plan_inventory_extractions(context)
     extraction_job_plan = _build_extraction_job_plan(context, planning)
     if request.plan_reporter is not None:
@@ -580,6 +587,10 @@ def _completed_inventory_result(
 ) -> InventoryResult:
     record_counts(inventory_files=len(inventory))
     if context.cache is not None:
+        context.cache.stats.observe_helpers(
+            context.source_snapshot, context.registry, context.captured_analysis,
+            only_files=context.request.only_files,
+        )
         record_counts(
             cache_hits=context.cache.stats.hits, cache_misses=context.cache.stats.misses
         )
@@ -814,8 +825,8 @@ def _build_extraction_job_plan(
 
 
 def _prepare_inventory_build_context(
-    request: InventoryRequest,
-) -> _InventoryBuildContext:
+    request: InventoryRequest, *, helpers_only: bool = False,
+) -> _InventoryBuildContext | None:
     cache = (
         InventoryCache(request.src_dir, request.cache_options)
         if request.cache_options is not None
@@ -865,21 +876,32 @@ def _prepare_inventory_build_context(
         source_snapshot, registry, only_files=request.only_files,
         cache_dir=request.helper_cache_dir,
     )
-    cache_key, cache_files, source_hashes = _load_inventory_cache_state(
-        request, source_snapshot, registry, cache, source_file_by_path
+    if helpers_only:
+        return None
+    from .analysis_capture import capture_analysis
+    selected_paths = set(request.only_files) if request.only_files is not None else None
+    captured_analysis = capture_analysis(
+        registry, source_root=source_snapshot.root, helper_cache_dir=request.helper_cache_dir,
+        languages={language for language, files in source_snapshot.files_by_language.items()
+                   if any(selected_paths is None or source.rel_path in selected_paths for source in files)},
     )
-    captured_analysis = None
+    raw_scope = raw_fact_scope(
+        source_snapshot, registry, captured_analysis, deep=request.deep, include_empty=request.include_empty,
+        include_tests=request.include_tests or (), include_plugins=request.include_plugins,
+        source_plugins_only=request.source_plugins_only, capture_path_outcomes=request.capture_path_outcomes,
+        retain_empty_paths=request.retain_empty_paths,
+    )
+    cache_key, cache_files, source_hashes = _load_inventory_cache_state(
+        request, source_snapshot, registry, cache, source_file_by_path, raw_scope, captured_analysis
+    )
     implementation_analysis_hash = None
     if request.capture_implementation_observations:
-        from .analysis_capture import capture_analysis
         from .python_implementation import analysis_identity
-        captured_analysis = capture_analysis(registry, source_root=source_snapshot.root,
-            helper_cache_dir=request.helper_cache_dir,
-            languages={language for language, files in source_snapshot.files_by_language.items() if files})
         if registry.get("python") == EXTRACTOR_REGISTRY["python"]:
             implementation_analysis_hash = analysis_identity(captured_analysis)
     implementation_cache_hashes = {}
     extraction_cache_hashes = {}
+    local_receipts: frozenset[str] = frozenset()
     if request.implementation_cache_artifacts is not None:
         from llm_wiki_engine.knowledge_artifacts import require_validated_artifacts
         artifacts = require_validated_artifacts(request.implementation_cache_artifacts)
@@ -891,6 +913,9 @@ def _prepare_inventory_build_context(
             bundles = commitment.get("extraction_files")
             if isinstance(bundles, Mapping):
                 extraction_cache_hashes = bundles
+    elif cache_files and not request.capture_implementation_observations:
+        assert cache is not None and cache.path is not None
+        local_receipts = inventory_trust.read_receipts(source_snapshot.root, cache.path)
     return _InventoryBuildContext(
         request=request,
         source_snapshot=source_snapshot,
@@ -907,6 +932,8 @@ def _prepare_inventory_build_context(
         plugin_lock_path=plugin_lock_path,
         plugin_lock_hash=plugin_lock_hash,
         plugin_root=plugin_root,
+        raw_scope=raw_scope,
+        local_receipts=local_receipts,
         captured_analysis=captured_analysis,
         implementation_analysis_hash=implementation_analysis_hash,
         implementation_cache_hashes=implementation_cache_hashes,
@@ -927,7 +954,7 @@ def prepare_inventory_helpers(request: InventoryRequest) -> None:
     _prepare_inventory_build_context(replace(
         request, cache_options=None, capture_implementation_observations=False,
         implementation_cache_artifacts=None,
-    ))
+    ), helpers_only=True)
 
 
 def _source_snapshot_for_inventory_request(
@@ -1062,8 +1089,12 @@ def _load_inventory_cache_state(
     registry: dict[str, str],
     cache: InventoryCache | None,
     source_file_by_path: dict[str, SourceFile],
+    raw_scope: str,
+    analysis: dict,
 ) -> tuple[dict | None, dict[str, dict], dict[str, str]]:
-    if cache is None or not cache.enabled or request.only_files is not None:
+    if (cache is None or not cache.enabled or request.only_files is not None
+            or source_snapshot.only_files is not None or request.capture_path_outcomes
+            or not uses_default_pack()):
         return None, {}, {}
 
     cache_key = build_inventory_cache_key(
@@ -1077,6 +1108,15 @@ def _load_inventory_cache_state(
     if cache_key is None:
         cache.stats.status = "unqualified-helper"
         return None, {}, {}
+    required = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"} | {
+        "llm-wiki/extractor/" + language for language, files in source_snapshot.files_by_language.items()
+        if files and registry.get(language) == EXTRACTOR_REGISTRY.get(language)
+    }
+    if not required.issubset(analysis):
+        cache.stats.status = "invalid"
+        cache.stats.load_error = "Incomplete analysis identity. Extracting fresh inventory."
+        return None, {}, {}
+    cache_key["raw_scope"] = raw_scope
     cache_files = cache.load(cache_key)
     cache.stats.deleted = len(set(cache_files) - set(source_file_by_path))
     source_hashes = source_snapshot.hashes_for(source_file_by_path)
@@ -1207,7 +1247,8 @@ def _fresh_inventory_source_files(
             cache.stats.misses += 1
             fresh_source_files.append(rel_path)
             continue
-        if is_valid_cache_entry(cached_entry, source_file, file_hash) and (
+        if (is_valid_cache_entry(cached_entry, source_file, file_hash)
+                and _verified_raw_entry(context, rel_path, cached_entry)) and (
             language != "python"
             or ((context.registry.get("python") != EXTRACTOR_REGISTRY["python"]
                  or valid_python_constructor_facts(cached_entry["inventory"], require_capability=context.request.deep))
@@ -1230,6 +1271,19 @@ def _fresh_inventory_source_files(
     return fresh_source_files
 
 
+def _verified_raw_entry(context: _InventoryBuildContext, path: str, entry: dict) -> bool:
+    """Verify *before* processing any writable inventory or sidecar values."""
+    if entry.get("scope") != context.raw_scope:
+        return False
+    try:
+        digest = extraction_bundle_hash(entry)
+    except (ValueError, TypeError, RecursionError):
+        return False
+    if context.request.capture_implementation_observations or context.request.implementation_cache_artifacts is not None:
+        return context.extraction_cache_hashes.get(path) == digest
+    return digest in context.local_receipts
+
+
 def _valid_cached_implementation(context, path, entry, source_hash):
     if not context.request.capture_implementation_observations:
         return True
@@ -1237,13 +1291,11 @@ def _valid_cached_implementation(context, path, entry, source_hash):
     from llm_wiki_engine.knowledge_evidence import hash_json
     row = entry.get("python_implementation")
     committed_hash = context.implementation_cache_hashes.get(path)
-    bundle_hash = context.extraction_cache_hashes.get(path)
-    if not isinstance(row, dict) or not isinstance(committed_hash, str) or not isinstance(bundle_hash, str):
+    if not isinstance(row, dict) or not isinstance(committed_hash, str):
         return False
     expected_producer = producer(context.implementation_analysis_hash)
     try:
-        if (extraction_bundle_hash(entry) != bundle_hash
-                or hash_json(row) != committed_hash or row["source_hash"] != source_hash
+        if (hash_json(row) != committed_hash or row["source_hash"] != source_hash
                 or row["producer"] != expected_producer):
             return False
         from .implementation_evidence import _row
@@ -1269,15 +1321,21 @@ def _record_cached_inventory_entry(
     if raw_inventory:
         cached_by_language[language][rel_path] = deepcopy(raw_inventory)
     context.updated_cache_files[rel_path] = cached_entry
-    context.raw_bundle_hashes[rel_path] = extraction_bundle_hash(cached_entry)
+    requested = dict(cached_entry)
     if language == "python":
         implementation = cached_entry.get("python_implementation")
         if context.request.capture_implementation_observations and isinstance(implementation, dict):
             context.python_implementations[rel_path] = deepcopy(implementation)
+        else:
+            requested.pop("python_implementation", None)
         sidecars = cached_entry.get("python_observations")
-        context.python_sidecars[rel_path] = (
-            deepcopy(sidecars) if isinstance(sidecars, dict) else {}
-        )
+        selected = deepcopy(sidecars) if isinstance(sidecars, dict) else {}
+        if not context.request.capture_data_effect_observations:
+            selected.pop("data_effects", None)
+        if not context.request.capture_import_observations:
+            selected.pop("imports", None)
+        context.python_sidecars[rel_path] = requested["python_observations"] = selected
+    context.raw_bundle_hashes[rel_path] = extraction_bundle_hash(requested)
 
 
 def _record_stale_cache_entry(
@@ -1527,8 +1585,7 @@ def _update_inventory_cache_entries(
         return
     persist = _can_use_inventory_cache(context, plan.is_builtin)
     cache = context.cache
-    if persist:
-        assert cache is not None
+    if cache is not None:
         cache.stats.fresh_extracted += len(plan.fresh_source_files)
     for rel_path in plan.fresh_source_files:
         source_file = context.source_file_by_path[rel_path]
@@ -1544,6 +1601,7 @@ def _update_inventory_cache_entries(
         entry = make_cache_entry(
             source_file, file_hash, raw_entry
         )
+        entry["scope"] = context.raw_scope
         if plan.language == "python":
             entry["python_observations"] = deepcopy(
                 context.python_sidecars.get(rel_path, {})
@@ -1552,7 +1610,7 @@ def _update_inventory_cache_entries(
                 entry["python_implementation"] = deepcopy(context.python_implementations[rel_path])
         context.raw_bundle_hashes[rel_path] = extraction_bundle_hash(entry)
         if persist:
-            if plan.language in METADATA_ONLY_LANGUAGES:
+            if plan.language not in LOCAL_FACT_LANGUAGES:
                 # Track edits and deletions without persisting linked facts.
                 del entry["inventory"]
             context.updated_cache_files[rel_path] = entry
@@ -1641,8 +1699,18 @@ def _save_inventory_cache(
     cache.finalize_lookup_status()
     if any(status.state == "failed" for status in statuses.values()):
         return
+    if not source_snapshot_inputs_match_current_files(context.source_snapshot):
+        from .source_snapshot import SourceSnapshotMutationError
+        raise SourceSnapshotMutationError("inventory", "source changed during inventory capture")
     if _should_save_inventory_cache(cache):
         cache.save(context.cache_key, context.updated_cache_files)
+        if (cache.stats.saved_entries and cache.path is not None
+                and not context.request.capture_implementation_observations
+                and context.request.implementation_cache_artifacts is None):
+            hashes = {extraction_bundle_hash(entry) for entry in context.updated_cache_files.values()
+                      if "inventory" in entry}
+            if hashes and not inventory_trust.write_receipts(context.source_snapshot.root, cache.path, hashes):
+                cache.stats.load_error = "Local receipts unavailable. Future reads may need fresh extraction."
 
 
 def _should_save_inventory_cache(cache: InventoryCache) -> bool:
