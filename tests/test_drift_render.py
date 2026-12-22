@@ -263,3 +263,21 @@ def test_credential_bearing_artifact_paths_are_rejected_without_disclosure(path_
             _example("drift-and-review"),
             json_report_path=path_type(f"reports/{credential}/drift.json"),
         )
+
+
+@pytest.mark.parametrize("ownership, source, target, expected", [
+    ("generated", "index.md", "index.md", "wiki/index.md"),
+    ("generated", "dependencies.md", "dependencies.md", "wiki/dependencies.md"),
+    ("generated", "app.py", "modules/app.md", "src/app.py"),
+    ("source-only", "app.py", "app.py", "src/app.py"),
+    ("team", ".llm-wiki/team.json", ".llm-wiki/team.json", ".llm-wiki/team.json"),
+])
+def test_annotation_uses_the_root_of_the_reported_location(ownership, source, target, expected):
+    values = _inputs(_example("drift-and-review"))
+    row = values["findings"][0]
+    row.update(source=source, ownership=ownership)
+    row["target"]["path"] = target
+    report = build_drift_report(**values)
+    rendered = render_drift_reports(report)
+    assert f"file={expected},title=" in rendered.annotations
+    assert json.loads(rendered.json)["decision_digest"] == report["decision_digest"]

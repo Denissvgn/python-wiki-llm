@@ -256,7 +256,13 @@ def _annotations(report: dict, required_gaps: list[dict], optional_gaps: list[di
             yield _annotation("warning", "required coverage", _gap(row, _annotation_field))
         for kind, findings in (("error", blocking), ("notice", other)):
             for row in findings:
+                # A page without a single source owner uses its wiki-relative
+                # path as the location. Team policy is repository-relative.
                 root = report["comparison"]["source_root"]
+                if row["ownership"] == "team":
+                    root = "."
+                elif row["ownership"] == "generated" and row["source"] == row["target"]["path"]:
+                    root = report["comparison"]["wiki_root"]
                 path = row["source"] if root == "." else f"{root}/{row['source']}"
                 # A redacted location cannot be matched to a real file.
                 visible = _printable(path, command=True)

@@ -7,6 +7,7 @@ import pytest
 from llm_wiki_cli import api
 from llm_wiki_cli.services import team
 from llm_wiki_cli.services.drift_report import validate_drift_report
+from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from tests.test_change_selection import git
 from tests.test_drift_snapshots import _state
 from tests.test_exact_change_ranges import _commit, _write
@@ -134,3 +135,29 @@ def test_first_wiki_uses_current_surfaces_without_inventing_a_baseline(tmp_path,
     assert finding["target"]["path"] == "modules/app.md"
     assert "Functions" in finding["target"]["section"]
     assert finding["kind"] == "review"
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_restoring_only_the_manifest_inspects_unchanged_markdown(tmp_path, monkeypatch, capsys, stale):
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-q", "-b", "main")
+    _write(tmp_path, "src/app.py", "def run(value: int) -> int: return value\n")
+    api.bootstrap_wiki("src", "docs/wiki")
+    if stale:
+        _write(tmp_path, "src/app.py", "def run(value: str) -> str: return value\n")
+    manifest = tmp_path / "docs/wiki" / MANIFEST_FILENAME
+    saved = manifest.read_bytes()
+    manifest.unlink()
+    base = _commit(tmp_path, "source and pages without a manifest")
+    manifest.write_bytes(saved)
+    head = _commit(tmp_path, "supply only the manifest")
+    report = _invoke(capsys, tmp_path, base, base, head)
+    assert report["decision"] == "incomplete"
+    assert report["comparison"]["baseline"] == "missing"
+    assert any(row["rule"] == "generated-head" and row["observed"] > 0 for row in report["coverage"])
+    assert len(report["findings"]) == int(stale)
+    if stale:
+        finding, = report["findings"]
+        assert finding["target"]["path"] == "modules/app.md"
+        assert "Functions" in finding["target"]["section"]
+        assert finding["kind"] == "review"

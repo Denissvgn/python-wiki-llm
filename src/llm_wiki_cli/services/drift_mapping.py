@@ -266,6 +266,9 @@ def map_affected_sections(
         return read_recorded_ownership(endpoint, wiki_dir, limits=lookup_limits, on_failure=remember)
 
     prior = read_owners("base", snapshots.base)
+    # A range that only restores metadata can still contain stale pages.
+    # No trusted baseline means no safe way to narrow the current inventory.
+    full_scope = full_scope or prior is None
     owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
     seeds = set(owners.changed_paths)
     if full_scope:
