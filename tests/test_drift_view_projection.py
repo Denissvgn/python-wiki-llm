@@ -657,22 +657,35 @@ def test_changed_github_action_with_new_colliding_destination_remains_incomplete
     assert not _check_infrastructure(repo, base).complete
 
 
-@pytest.mark.parametrize("header", ["**Path:** `other/action.yml`", "**Path:** `action.yml`\n**Path:** `other/action.yml`"],
-                         ids=["wrong-path", "duplicate-path"])
+@pytest.mark.parametrize("header", [
+    "**Path:** `other/action.yml`\n**Format:** `github_action`",
+    "**Path:** `action.yml`\n**Format:** `github_action`\n**Path:** `other/action.yml`",
+    "**Path:** `action.yml`\n**Format:** `github_action`\n\n  **Path:** `other/action.yml`",
+    "**Path:** `action.yml`\n**Format:** `github_action`\n\n__Path:__ `other/action.yml`",
+    "**Path:** `action.yml`\n**Format:** `github_action`\n\n   __Format:__ `compose`",
+], ids=["wrong-path", "duplicate-path", "indented-path", "underscored-path", "conflicting-format"])
 def test_changed_github_action_without_accepted_page_binding_remains_incomplete(repo, header):
     _write(repo, "src/app.py", "def service(): return 1\n")
     _write(repo, "src/action.yml", _action_source())
     api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
     destination = "infrastructure/action_yml.md"
     page = repo / "wiki" / destination
-    _write(repo, "wiki/" + destination, page.read_text().replace("**Path:** `action.yml`", header))
+    original = "**Path:** `action.yml`\n**Format:** `github_action`"
+    assert original in page.read_text()
+    _write(repo, "wiki/" + destination, page.read_text().replace(original, header))
     base = _commit(repo, "mismatched accepted Action page header")
     _write(repo, "src/action.yml", _action_source(revised=True))
     _commit(repo, "changed Action with unverifiable historical custody")
     with _views(repo) as (project, _):
         after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
+    stale = _check_infrastructure(repo, base)
+    api.sync_wiki("src", "wiki")
+    _commit(repo, "regenerated head cannot prove historical ownership")
+    repaired = _check_infrastructure(repo, base)
     assert not after.evidence.complete and destination not in after.pages
-    assert not _check_infrastructure(repo, base).complete
+    for result in stale, repaired:
+        assert not result.complete
+        assert not any(item.path == destination for item in (*result.introduced, *result.resolved))
 
 
 def _check_infrastructure(repo, base):

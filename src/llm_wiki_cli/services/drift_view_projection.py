@@ -389,13 +389,15 @@ def _verify_changed_actions(
             if locate_exact_repository_path(wiki, destination) is None:
                 raise ValueError("Missing accepted infrastructure page")
             remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
+            if remaining <= 0:
+                raise ValueError("Accepted infrastructure page read budget exhausted")
             text = decode_markdown_bytes(session.read(destination, min(MAX_OBJECT_BYTES, remaining)))
-            header = normalize_markdown(text).partition("\n## ")[0].splitlines()
-            path_header = f"**Path:** `{path}`"
-            format_header = "**Format:** `github_action`"
-            if (header[:4] != [f"# {generator.infrastructure_display_label(path, old)}", "", path_header, format_header]
-                    or [line for line in header if line.startswith("**Path:**")] != [path_header]
-                    or [line for line in header if line.startswith("**Format:**")] != [format_header]):
+            # Prove the entire generated preamble from the accepted source.
+            # Looking for literal labels misses alternate Markdown spellings
+            # of competing owners. Authored Notes are outside this preamble.
+            expected = generator._generate_infrastructure_md(path, old)
+            header = normalize_markdown(text).partition("\n## ")[0].rstrip()
+            if header != normalize_markdown(expected).partition("\n## ")[0].rstrip():
                 raise ValueError("Unverified accepted infrastructure page binding")
     session.recheck()
 

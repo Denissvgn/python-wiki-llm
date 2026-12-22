@@ -243,6 +243,7 @@ def map_affected_sections(
     graph_limits: GraphLimits = GraphLimits(),
     changed_pages: frozenset[str] = frozenset(),
     full_scope: bool = False,
+    verify_unbound_inventory: bool = False,
 ) -> SectionImpact:
     """Discover candidates on both endpoints under the accepted source policy.
 
@@ -266,9 +267,10 @@ def map_affected_sections(
         return read_recorded_ownership(endpoint, wiki_dir, limits=lookup_limits, on_failure=remember)
 
     prior = read_owners("base", snapshots.base)
-    # A range that only restores metadata can still contain stale pages.
-    # No trusted baseline means no safe way to narrow the current inventory.
-    full_scope = full_scope or prior is None
+    # Restoring only metadata can expose stale pages. Content verification
+    # needs a full scan without a baseline, but a mapping-only query must
+    # still distinguish global dependency changes from affected sources.
+    full_scope = full_scope or (verify_unbound_inventory and prior is None)
     owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
     seeds = set(owners.changed_paths)
     if full_scope:

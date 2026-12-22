@@ -415,6 +415,7 @@ def verify_generated_content(
         snapshots, wiki_dir=wiki_dir, public_api=public_api, boundaries=boundaries,
         manifests=manifests, lockfiles=lockfiles, page_size=page_size, lookup_limits=lookup_limits,
         graph_limits=graph_limits, changed_pages=changed, full_scope=full_scope,
+        verify_unbound_inventory=True,
     )
     prior = _with_ownership(prior, mapping.base)
     wiki = _with_ownership(wiki, mapping.head)
