@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           test -x "${DRIFT_ACTION_TEST_PYTHON}"
           "${DRIFT_ACTION_TEST_PYTHON}" -I -m pip install --no-input --no-cache-dir 'pytest==9.1.1'
-          "${DRIFT_ACTION_TEST_PYTHON}" -m pytest -q \
+          "${DRIFT_ACTION_TEST_PYTHON}" -I -m pytest -q -o pythonpath= \
             tests/test_wiki_drift_action.py tests/test_wiki_drift_action_delivery.py \
             tests/provider_conformance/wiki_drift_action_installed.py
 

@@ -15,7 +15,10 @@ from time import monotonic, sleep
 import pytest
 import yaml
 
+import llm_wiki_cli
+import llm_wiki_engine
 from llm_wiki_cli import api
+from llm_wiki_cli.services import drift_action
 from llm_wiki_cli.services.drift_report import validate_drift_report
 from tests.test_change_selection import git
 from tests.test_drift_snapshots import _state
@@ -23,6 +26,16 @@ from tests.test_exact_change_ranges import _commit, _write
 from tests.test_wiki_drift_action import ACTION, QUEUE, REPO
 from tests.test_wiki_drift_action import history as history, pr as pr, run_event as run_event
 from tests.test_wiki_drift_action_delivery import BINDING, _paths, runner as runner
+
+
+def test_selftest_process_uses_the_installed_provider():
+    installed = os.environ.get("DRIFT_ACTION_TEST_PYTHON")
+    assert installed, "Set DRIFT_ACTION_TEST_PYTHON to the isolated installed candidate"
+    prefix = Path(installed).parent.parent.resolve()
+    assert Path(sys.prefix).resolve() == prefix and sys.prefix != sys.base_prefix
+    for module in (llm_wiki_cli, llm_wiki_engine, drift_action):
+        assert module.__file__ is not None
+        assert Path(module.__file__).resolve().is_relative_to(prefix), module.__file__
 
 
 @pytest.mark.parametrize("event_kind", ["fork", "merge-group"])

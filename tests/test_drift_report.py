@@ -9,7 +9,6 @@ import pytest
 
 from llm_wiki_cli.services import ci_report, impact
 from llm_wiki_cli.services.drift_report import build_drift_report, validate_drift_report
-from tests.test_health_details import _ci, _report
 
 
 def _example(name):
@@ -205,6 +204,8 @@ def test_required_gap_precludes_write_eligibility(disposition):
 
 
 def test_legacy_advisory_and_integrity_reports_keep_their_contracts(tmp_path, monkeypatch):
+    from tests.test_health_details import _ci, _report
+
     monkeypatch.chdir(tmp_path)
     (tmp_path / "src").mkdir()
     (tmp_path / "src/app.py").write_text("def run(): pass\n", encoding="utf-8")
