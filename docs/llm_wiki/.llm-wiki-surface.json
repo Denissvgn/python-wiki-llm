@@ -49495,6 +49495,7 @@
       "outgoing_internal_links": [
         "modules/drift_admission.md",
         "modules/extraction_service.md",
+        "modules/flow_inspection.md",
         "modules/lint_service.md"
       ],
       "role": "semantic",
@@ -84087,5 +84088,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:2275bbe45eb50ccc12393ca404185933b3c4f4b465019978c0d64dbdeb10210e"
+  "source_hash": "sha256:d38cb636192d78b18f2809917533d9c699abc6799a605ed37ab321f0798cab28"
 }

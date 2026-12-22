@@ -39,8 +39,8 @@ flowchart LR
     n7["_save_inventory_cache (src/llm_wiki_cli/services/extraction_service.py)"]
     n8["_selected_extractor_plugin_components (src/llm_wiki_cli/services/extraction_service.py)"]
     n9["InventoryResult.failed (src/llm_wiki_cli/services/extraction_service.py)"]
-    n10["_check_module_coverage (src/llm_wiki_cli/services/lint_service.py)"]
-    n11["_extracted_source_files (src/llm_wiki_cli/services/lint_service.py)"]
+    n10["src/llm_wiki_cli/services/flow_inspection.py"]
+    n11["_check_module_coverage (src/llm_wiki_cli/services/lint_service.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -62,7 +62,7 @@ flowchart LR
     click n7 "../modules/extraction_service.md"
     click n8 "../modules/extraction_service.md"
     click n9 "../modules/extraction_service.md"
-    click n10 "../modules/lint_service.md"
+    click n10 "../modules/flow_inspection.md"
     click n11 "../modules/lint_service.md"
 ```
 
@@ -86,7 +86,7 @@ flowchart LR
 | `_save_inventory_cache` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `_selected_extractor_plugin_components` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `InventoryResult.failed` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
+| `flow_inspection` | import | [flow_inspection](../modules/flow_inspection.md) | — |
 | `_check_module_coverage` | type_reference | [lint_service](../modules/lint_service.md) | — |
-| `_extracted_source_files` | type_reference | [lint_service](../modules/lint_service.md) | — |
 
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.

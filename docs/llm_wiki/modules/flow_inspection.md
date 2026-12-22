@@ -18,7 +18,7 @@ Inspection never recovers discarded collector observations or proves dispatch.
 | `..extractors.common` | `inventory_language_for_path` |
 | `.analysis_capture` | `_CapturedAnalysis` |
 | `.entrypoints` | `build_flow_context` |
-| `.extraction_service` | `InventoryResult`, `_caller_components` |
+| `.extraction_service` | `ExtractorStatus`, `InventoryResult`, `_caller_components` |
 | `.extractor_registry` | `EXTRACTOR_REGISTRY` |
 | `.flow_followup` | `validate_request` |
 | `.inventory_cache` | `provider_inputs` |
@@ -64,11 +64,11 @@ flowchart LR
 |-------|------|-------|-------------|
 | [FlowInspectionProfile](../entities/FlowInspectionProfile.md) | 40 | — | Trusted inspection settings. No overrides are read from project files. |
 | [_InspectionWalk](../entities/InspectionWalk.md) | 74 | — | — |
-| [FlowInspectionJob](../entities/FlowInspectionJob.md) | 145 | — | One bounded index, one active walk. Starting any root discards its predecessor. |
+| [FlowInspectionJob](../entities/FlowInspectionJob.md) | 153 | — | One bounded index, one active walk. Starting any root discards its predecessor. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_declarations` | `(inventory: dict) -> Iterator[tuple[_Owner, int]]` | — | Use the resolver's coordinates, including Go receivers and guards. |
-| `_producer_scope` | `(receipt: object, capture: dict) -> dict[str, str]` | — | Reconcile selected files with issued analysis roles before issuing a cursor. |
+| `_producer_scope` | `(receipt: object, capture: dict) -> tuple[dict[str, str], dict[str, str]]` | — | Reconcile selected files with issued analysis roles before issuing a cursor. |

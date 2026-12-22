@@ -19,6 +19,8 @@
 9. `query_request_format.DocumentationQueryError`
 10. `query_request_format.DocumentationQueryError`
 11. `query_request_format.DocumentationQueryError`
+12. `knowledge_evidence.is_valid_sha256`
+13. `query_request_format.DocumentationQueryError`
 
 ## Touches
 

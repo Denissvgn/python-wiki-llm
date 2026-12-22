@@ -1,6 +1,6 @@
 # FlowInspectionJob
 
-**Location:** `src/llm_wiki_cli/services/flow_inspection.py:145`
+**Location:** `src/llm_wiki_cli/services/flow_inspection.py:153`
 **Kind:** Class
 **Bases:** —
 **Module:** [flow_inspection](../modules/flow_inspection.md)
