@@ -104,9 +104,9 @@ sequenceDiagram
     p1-->>p30: architecture.get('source_root')
 ```
 
-> Call sequence diagram shows 30 of 1876 interactions; 1846 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1881 interactions; 1851 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 776 (775 omitted); unresolved 1 of 458 (457 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 780 (779 omitted); unresolved 1 of 459 (458 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -135,7 +135,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 643; effect analysis evaluated: 455, partial: 28, unavailable: 160. Counts include steps omitted from the displayed trace.
 
-Collector observations for 483 source steps with known totals: observed: 2574, emitted: 2482, omitted: 92. Unavailable totals are excluded.
+Collector observations for 483 source steps with known totals: observed: 2575, emitted: 2483, omitted: 92. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

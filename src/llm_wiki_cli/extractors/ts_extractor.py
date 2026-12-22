@@ -16,9 +16,10 @@ import json
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from llm_wiki_engine.host import HostCapabilityError, current_host
+from .native_diagnostics import _unique_object
 from .common import (
     TYPESCRIPT_FAMILY_EXTENSIONS,
     chunk_source_files_for_cli,
@@ -34,6 +35,59 @@ from ..services.extractor_helpers import (
 )
 
 _TS_SCRIPTS_DIR = Path(__file__).parent / "ts_scripts"
+
+
+def _named_declarations(items) -> bool:
+    return isinstance(items, list) and all(
+        isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]
+        for item in items
+    )
+
+
+def _diagnostic_records(payload: dict, paths: list[str], root: PurePath) -> tuple[dict, dict]:
+    """Bind sparse helper results to selected paths, including valid omissions."""
+    inventory, outcomes = payload.get("inventory"), payload.get("outcomes")
+    if (payload.keys() - {"schema_version", "language", "inventory", "outcomes"}
+            or payload.get("language", "typescript") != "typescript"
+            or not isinstance(inventory, dict) or not isinstance(outcomes, dict)
+            or outcomes.keys() - set(paths)):
+        raise ValueError("invalid diagnostic envelope")
+    # ts-morph emits forward slashes even on Windows. Do not resolve
+    # arbitrary strings from the helper against the current working tree.
+    names = {(root / path).as_posix(): path for path in paths}
+    records = {}
+    for key, entry in inventory.items():
+        path = names.get(key, key)
+        if path not in outcomes or path in records or not isinstance(entry, dict):
+            raise ValueError("unexpected TypeScript inventory path")
+        records[path] = entry
+    for path, row in outcomes.items():
+        if (not isinstance(row, dict)
+                or row.keys() - {"extraction_state", "reason", "failure_scope", "retained_empty"}
+                or row.get("failure_scope", "file") != "file"):
+            raise ValueError("invalid diagnostic row")
+        state, reason = row.get("extraction_state"), row.get("reason")
+        if state == "extracted" and reason == "inventory-entry":
+            record = records.get(path)
+            if (not isinstance(record, dict)
+                    or not _named_declarations(record.get("classes"))
+                    or not _named_declarations(record.get("functions"))
+                    or any(not _named_declarations(cls.get("methods", [])) for cls in record["classes"])):
+                raise ValueError("missing TypeScript inventory entry")
+            if "retained_empty" in row or "empty_module" in record:
+                if (row.get("retained_empty") is not True or record.get("empty_module") is not True
+                        or any(record.get(key) for key in ("classes", "functions", "imports", "module_docstring",
+                                                          "exports", "constants", "module_calls", "import_gaps"))):
+                    raise ValueError("invalid retained empty module")
+        elif path in records or "retained_empty" in row:
+            raise ValueError("unexpected TypeScript inventory entry")
+        elif state == "failed" and row.get("failure_scope") == "file" and reason in (
+            "syntax-error", "source-load-failed", "extraction-error",
+        ):
+            continue
+        elif row != {"extraction_state": "no-documentable-content", "reason": "no-documentable-content"}:
+            raise ValueError("invalid TypeScript omission")
+    return {(root / path).as_posix(): entry for path, entry in records.items()}, outcomes
 
 
 class TypeScriptExtractor:
@@ -85,6 +139,8 @@ class TypeScriptExtractor:
         if include_empty and not diagnostics:
             raise ValueError("empty module retention requires attributable diagnostics")
         self.last_path_outcomes = {}
+        # A supplied source roster needs parser evidence even in sparse mode.
+        collect = diagnostics or source_files is not None
         source_files = self._resolve_source_files(src_dir, only_files, source_files)
         if not source_files:
             return {}
@@ -97,13 +153,13 @@ class TypeScriptExtractor:
         inventory: dict = {}
         chunks = chunk_source_files_for_cli(source_files)
         for chunk_index, chunk in enumerate(chunks):
-            cmd = self._build_command(src_dir, chunk, deep, helper_root) + self._diagnostic_arguments(diagnostics, include_empty, retain_empty_paths)
+            cmd = self._build_command(src_dir, chunk, deep, helper_root) + self._diagnostic_arguments(collect, include_empty, retain_empty_paths)
             result = self._run_node_extractor(cmd, helper_root)
             if result is None:
                 self.last_path_outcomes.update({path: {"extraction_state": "failed", "reason": "extractor-batch-failed", "failure_scope": "extractor-batch"} for path in chunk})
                 self._record_unattempted_chunks(chunks[chunk_index + 1:])
                 return self._normalize_inventory(src_dir, inventory, helper_root) if diagnostics else {}
-            chunk_inventory = self._load_inventory(result, diagnostics=diagnostics, paths=chunk, src_dir=src_dir)
+            chunk_inventory = self._load_inventory(result, diagnostics=collect, paths=chunk, src_dir=src_dir)
             if self.last_error:
                 self.last_path_outcomes.update({path: {"extraction_state": "failed", "reason": "invalid-helper-output", "failure_scope": "extractor-batch"} for path in chunk})
                 self._record_unattempted_chunks(chunks[chunk_index + 1:])
@@ -249,8 +305,8 @@ class TypeScriptExtractor:
             return {}
 
         try:
-            inventory: dict = json.loads(result.stdout)
-        except json.JSONDecodeError as exc:
+            inventory: dict = json.loads(result.stdout, object_pairs_hook=_unique_object)
+        except (ValueError, RecursionError) as exc:
             self.last_error = "malformed JSON output"
             print(
                 f"llm-wiki TypeScript extractor: malformed JSON output — {exc}",
@@ -262,37 +318,12 @@ class TypeScriptExtractor:
             self.last_error = "invalid inventory output"
             return {}
         if diagnostics and inventory.get("schema_version") == "llm-wiki-typescript-diagnostics/v1":
-            outcomes = inventory.get("outcomes")
-            diagnostic_inventory = inventory.get("inventory")
-            if not isinstance(diagnostic_inventory, dict) or not isinstance(outcomes, dict) or set(outcomes) - set(paths or []):
+            try:
+                inventory, outcomes = _diagnostic_records(inventory, paths or [], Path(src_dir or ".").resolve())
+            except ValueError:
                 self.last_error = "invalid diagnostic output"
                 return {}
-            inventory = diagnostic_inventory
-            record_paths = set(inventory)
-            if src_dir is not None:
-                source_root = Path(src_dir).resolve()
-                record_paths = set()
-                for key in inventory:
-                    candidate = Path(key)
-                    try:
-                        normalized = candidate.resolve().relative_to(source_root).as_posix() if candidate.is_absolute() else candidate.as_posix()
-                    except ValueError:
-                        self.last_error = "diagnostic inventory escaped the selected source root"
-                        return {}
-                    record_paths.add(normalized)
-            for fp, outcome in outcomes.items():
-                if not isinstance(outcome, dict) or outcome.get("extraction_state") not in {"extracted", "failed", "no-documentable-content"}:
-                    self.last_error = "invalid diagnostic output"
-                    return {}
-                if outcome.get("reason") not in {"inventory-entry", "syntax-error", "source-load-failed", "extraction-error", "no-documentable-content"} or outcome.get("failure_scope") not in {None, "file"}:
-                    self.last_error = "invalid diagnostic output"
-                    return {}
-                self.last_path_outcomes[fp] = {key: outcome[key] for key in ("extraction_state", "reason", "failure_scope") if key in outcome}
-                if "retained_empty" in outcome:
-                    if outcome["retained_empty"] is not True or outcome["extraction_state"] != "extracted" or outcome["reason"] != "inventory-entry" or fp not in record_paths:
-                        self.last_error = "invalid retained empty module observation"
-                        return {}
-                    self.last_path_outcomes[fp]["retained_empty"] = True
+            self.last_path_outcomes.update(outcomes)
         if not isinstance(inventory, dict) or any(not isinstance(entry, dict) for entry in inventory.values()):
             self.last_error = "invalid inventory output"
             return {}

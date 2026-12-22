@@ -1,6 +1,6 @@
 # AmbiguousWorkflowOwner
 
-**Location:** `src/llm_wiki_cli/services/extraction_service.py:3036`
+**Location:** `src/llm_wiki_cli/services/extraction_service.py:3139`
 **Kind:** Class
 **Bases:** `SyncOwnershipError`
 **Module:** [extraction_service](../modules/extraction_service.md)

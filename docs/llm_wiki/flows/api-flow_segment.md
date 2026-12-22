@@ -105,9 +105,9 @@ sequenceDiagram
     p0-->>p30: validate_request(value, basis, offset)
 ```
 
-> Call sequence diagram shows 30 of 866 interactions; 836 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 877 interactions; 847 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 342 (341 omitted); unresolved 1 of 188 (187 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 347 (346 omitted); unresolved 1 of 193 (192 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -121,7 +121,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/query_request_format.py:normalize_documentation_query_limit` | 10 | [src/llm_wiki_engine/query_request_format.py](../modules/query_request_format.md) | internal | 1 |
 | `src/llm_wiki_cli/api.py:_run_query` | 16 | - | unresolved | 1 |
 | `src/llm_wiki_cli/api.py:_run_query` | 16 | [src/llm_wiki_cli/api.py](../modules/api.md) | internal | 1 |
-> Omission summary shows 8 of 203 groups; 195 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 205 groups; 197 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -134,9 +134,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 337; effect analysis evaluated: 225, partial: 15, unavailable: 97. Counts include steps omitted from the displayed trace.
+Source steps: 338; effect analysis evaluated: 226, partial: 15, unavailable: 97. Counts include steps omitted from the displayed trace.
 
-Collector observations for 240 source steps with known totals: observed: 1402, emitted: 1315, omitted: 87. Unavailable totals are excluded.
+Collector observations for 241 source steps with known totals: observed: 1412, emitted: 1324, omitted: 88. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

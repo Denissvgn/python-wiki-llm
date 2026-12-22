@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import sys
+from collections.abc import Iterable, Mapping
+from io import BytesIO
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -16,7 +18,10 @@ from llm_wiki_engine.path_policy import AGENT_WORKTREE_DIR_PATTERNS, EXCLUDED_DI
 from ..extractors.common import LANGUAGE_EXTENSIONS
 from .plugins import lock_path, plugin_store
 from .source_snapshot import SourceFile, SourceSnapshot
-from llm_wiki_engine.io import write_json_atomic
+from llm_wiki_engine.io import write_bytes_atomic
+from llm_wiki_engine.canonical_json import canonical_chunks
+from llm_wiki_engine.knowledge_evidence import is_valid_sha256
+from llm_wiki_engine.knowledge_storage_io import read_guarded
 from llm_wiki_engine.progress import observed_phase
 from llm_wiki_engine.runtime_output import (
     RuntimeDestination,
@@ -30,12 +35,17 @@ from llm_wiki_engine.runtime_output import (
 CACHE_FILENAME = "llm-wiki-inventory-cache.json"
 CACHE_SCHEMA = "inventory-v4"
 CACHE_VERSION = 4
+RAW_FACT_SCHEMA = "llm-wiki-raw-extraction/v1"
+MAX_INVENTORY_BYTES = 64 * 1024 * 1024
 ENV_CACHE_DIR = "LLM_WIKI_CACHE_DIR"
 
 # These helpers resolve facts against other files before returning. A hash of
 # the barrel or struct alone cannot validate its exports or attached methods.
 # The TypeScript extractor also owns JavaScript source files.
 METADATA_ONLY_LANGUAGES = frozenset({"typescript", "rust"})
+# Explicitly opt in only parsers which return local facts. Go's receiver
+# attachment is deferred until the current package inventory has been merged.
+LOCAL_FACT_LANGUAGES = frozenset({"python", "go", "haskell"})
 
 
 @dataclass(frozen=True)
@@ -66,9 +76,35 @@ class InventoryCacheStats:
     saved_entries: int = 0
     load_error: str = ""
     failure_stage: str | None = None
+    helper_hits: int = 0
+    helper_builds: int = 0
+    snapshot_hits: int = 0
+    snapshot_files: int = 0
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        # The existing CI report validates an exact object. Keep the more
+        # detailed runtime diagnostics independent of that versioned contract.
+        payload = {key: value for key, value in asdict(self).items()
+                   if key not in {"helper_hits", "helper_builds", "snapshot_hits", "snapshot_files"}}
+        if self.status == "unqualified-helper":
+            payload.update(status="invalid", load_error="unqualified-helper: prepared identity unavailable")
+        return payload
+
+    def observe_helpers(self, snapshot, registry, analysis, *, only_files=None) -> None:
+        """Count qualified artifacts, independently of per-source reuse."""
+        from .helper_runtime import current_helper_operation, pinned_helper, required_helper_languages
+
+        if analysis is None:
+            return
+        operation = current_helper_operation()
+        for language in required_helper_languages(snapshot, registry, only_files=only_files):
+            if "llm-wiki/extractor/" + language not in analysis:
+                continue
+            handle = pinned_helper(language, source_root=snapshot.root)
+            if operation is not None and handle is not None and operation.take_build(handle):
+                self.helper_builds += 1
+            else:
+                self.helper_hits += 1
 
 
 def format_cache_stats(stats: InventoryCacheStats) -> list[str]:
@@ -82,6 +118,8 @@ def format_cache_stats(stats: InventoryCacheStats) -> list[str]:
         f"  status: {stats.status}",
         f"  enabled: {str(stats.enabled).lower()}",
         f"  path: {path}",
+        f"  prepared helper artifacts: {stats.helper_hits} reused, {stats.helper_builds} built",
+        f"  whole snapshots reused: {stats.snapshot_hits} ({stats.snapshot_files} file(s))",
         (
             "  entries: "
             f"{stats.hits} hit(s), {stats.misses} miss(es), "
@@ -228,6 +266,20 @@ def _filter_fingerprint() -> str:
     )
 
 
+def provider_inputs(analysis: object) -> dict[str, dict[str, str]] | None:
+    """Keep unknown legacy providers distinct from identified parser inputs."""
+    if not isinstance(analysis, Mapping):
+        return None
+    inputs = {}
+    for name, row in analysis.items():
+        if (not isinstance(name, str) or not isinstance(row, Mapping)
+                or not is_valid_sha256(row.get("implementation"))
+                or not is_valid_sha256(row.get("runtime"))):
+            return None
+        inputs[name] = {key: row[key] for key in ("implementation", "runtime")}
+    return inputs
+
+
 def build_inventory_cache_key(
     src_dir: str | Path,
     source_snapshot: SourceSnapshot,
@@ -245,6 +297,9 @@ def build_inventory_cache_key(
     languages = {language for language, files in source_snapshot.files_by_language.items() if files}
     analysis = capture_analysis(extractor_registry, source_root=source_snapshot.root,
                                 helper_cache_dir=helper_cache_dir, languages=languages)
+    providers = provider_inputs(analysis)
+    if providers is None:
+        return None
     for language in current_pack().helper_toolchain.languages(source_snapshot, extractor_registry):
         if not analysis or "llm-wiki/extractor/" + language not in analysis:
             # Partial observations cannot distinguish an unqualified runtime
@@ -253,10 +308,12 @@ def build_inventory_cache_key(
     project_root = Path.cwd().resolve()
     active = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"} | {"llm-wiki/extractor/" + k for k in languages}
     complete = analysis is not None and active <= set(analysis) and not (project_root / ".llm-wiki/plugins.lock.json").exists() and not (source_snapshot.root / ".llm-wiki/plugins.lock.json").exists()
-    identity = None if analysis is None else {k: {f: v[f] for f in ("implementation", "runtime")} for k, v in analysis.items() if k in active}
+    identity = {k: v for k, v in providers.items() if k in active}
     return {
         "version": CACHE_VERSION,
         "schema": CACHE_SCHEMA,
+        "raw_fact_schema": RAW_FACT_SCHEMA,
+        "include_tests": sorted(source_snapshot.include_tests),
         "analysis_identity": digest(identity) if complete else digest({"inputs": identity, "legacy_version": LLM_WIKI_VERSION}),
         "src_dir": str(Path(src_dir).resolve()),
         "deep": bool(deep),
@@ -270,6 +327,34 @@ def build_inventory_cache_key(
         "source_selection_identity": source_snapshot.source_selection_identity,
         "plugin_lock_fingerprint": _plugin_fingerprint(project_root),
     }
+
+
+def raw_fact_scope(snapshot: SourceSnapshot, registry: dict[str, str], analysis: dict | None, *,
+                   deep: bool, include_empty: bool, include_tests: Iterable[str],
+                   include_plugins: bool, source_plugins_only: bool,
+                   capture_path_outcomes: bool, retain_empty_paths: tuple[str, ...]) -> str:
+    """Portable identity of a raw parser invocation, even with cache I/O off.
+
+    Sidecar capabilities are bound by the bundle contents. A caller requesting
+    fewer capabilities can project a verified superset to the same commitment
+    as a clean extraction. Resolver inputs are consumed after the merge.
+    """
+    return _hash_json({
+        "schema_version": RAW_FACT_SCHEMA,
+        "selection": snapshot.source_selection_identity,
+        "gitignore": snapshot.gitignore_fingerprint,
+        "filters": _filter_fingerprint(),
+        "python_version": list(sys.version_info[:3]),
+        "respect_ignores": snapshot.respect_ignores,
+        "respect_discovery": snapshot.respect_discovery,
+        "snapshot_tests": sorted(snapshot.include_tests),
+        "include_tests": sorted(include_tests),
+        "deep": deep, "include_empty": include_empty,
+        "include_plugins": include_plugins, "source_plugins_only": source_plugins_only,
+        "capture_path_outcomes": capture_path_outcomes, "retain_empty_paths": sorted(retain_empty_paths),
+        "registry": registry,
+        "providers": provider_inputs(analysis),
+    })
 
 
 def _resolve_gitdir_file(git_file: Path) -> Path | None:
@@ -420,7 +505,12 @@ class InventoryCache:
             return {}
 
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            raw = json.loads(read_guarded(self.path, MAX_INVENTORY_BYTES).content,
+                             object_pairs_hook=_canonical_fields)
+            if not isinstance(raw, dict) or not isinstance(raw.get("files"), dict):
+                raise ValueError("cache root must contain a files object")
+            expected = {key: raw[key] for key in cache_key if key in raw}
+            matches = _hash_json(expected) == _hash_json(cache_key)
         except Exception as exc:
             self.stats.status = "corrupt"
             self.stats.load_error = str(exc)
@@ -431,13 +521,7 @@ class InventoryCache:
             )
             return {}
 
-        if not isinstance(raw, dict) or not isinstance(raw.get("files"), dict):
-            self.stats.status = "corrupt"
-            self.stats.load_error = "cache root must contain a files object"
-            return {}
-
-        expected = {key: raw.get(key) for key in cache_key}
-        if expected != cache_key:
+        if not matches:
             self.stats.status = "invalid"
             self.stats.stale += len(raw.get("files", {}))
             return {}
@@ -470,9 +554,14 @@ class InventoryCache:
         payload["producer_version"] = LLM_WIKI_VERSION
         payload["files"] = dict(sorted(files.items()))
         try:
-            write_json_atomic(self.path, payload)
+            data = BytesIO()
+            for chunk in canonical_chunks(payload):
+                if data.tell() + len(chunk) > MAX_INVENTORY_BYTES:
+                    raise ValueError("inventory cache exceeds byte limit")
+                data.write(chunk)
+            write_bytes_atomic(self.path, data.getvalue())
             self.stats.saved_entries = len(files)
-        except OSError as exc:
+        except (OSError, TypeError, ValueError, RecursionError) as exc:
             self.stats.status = "save_failed"
             self.stats.load_error = str(exc)
             self.stats.failure_stage = "save"
@@ -481,6 +570,17 @@ class InventoryCache:
                 self.options.warning,
                 f"Inventory cache was not saved at {self.path}: {exc}",
             )
+
+
+def _canonical_fields(pairs):
+    # Hashing sorts object keys. A transport is allowed to reorder them but
+    # must not change the order observed by downstream parsers and renderers.
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate inventory field")
+        result[key] = value
+    return dict(sorted(result.items()))
 
 
 def cache_representation(value: Any) -> Any:
@@ -502,11 +602,13 @@ def cache_representation(value: Any) -> Any:
 
 
 def is_valid_cache_entry(entry: Any, source_file: SourceFile, file_hash: str) -> bool:
-    if source_file.language in METADATA_ONLY_LANGUAGES:
+    if source_file.language not in LOCAL_FACT_LANGUAGES:
         return False
     if not isinstance(entry, dict):
         return False
     if entry.get("language") != source_file.language:
+        return False
+    if entry.get("source_path") != source_file.rel_path:
         return False
     if entry.get("hash") != file_hash:
         return False
@@ -517,6 +619,7 @@ def make_cache_entry(
     source_file: SourceFile, file_hash: str, inventory_entry: dict
 ) -> dict:
     return {
+        "source_path": source_file.rel_path,
         "language": source_file.language,
         "size": source_file.size,
         "mtime_ns": source_file.mtime_ns,
@@ -529,5 +632,5 @@ def extraction_bundle_hash(entry: dict) -> str:
     """Commit every raw analysis value reused together, excluding file metadata."""
     from llm_wiki_engine.knowledge_evidence import hash_json
     return hash_json({key: entry.get(key) for key in (
-        "language", "hash", "inventory", "python_observations", "python_implementation",
+        "scope", "source_path", "language", "hash", "inventory", "python_observations", "python_implementation",
     )})

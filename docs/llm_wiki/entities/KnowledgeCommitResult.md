@@ -43,9 +43,11 @@ flowchart LR
     n4["_commit_runtime_knowledge (src/llm_wiki_cli/services/knowledge_orchestration.py)"]
     n5["finalize_runtime_knowledge (src/llm_wiki_cli/services/knowledge_orchestration.py)"]
     n6["unchanged_commit_result (src/llm_wiki_cli/services/knowledge_reuse.py)"]
-    n7["_finalize_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_print_sync_artifact_actions (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["commit_knowledge_artifacts (src/llm_wiki_engine/knowledge_artifacts.py)"]
+    n7["_storage (src/llm_wiki_cli/services/sync_range.py)"]
+    n8["_finalize_prepared_sync (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_print_sync_artifact_actions (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_simulate_sync_dry_run (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["commit_knowledge_artifacts (src/llm_wiki_engine/knowledge_artifacts.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -55,6 +57,8 @@ flowchart LR
     n7 --> n0
     n8 --> n0
     n9 --> n0
+    n10 --> n0
+    n11 --> n0
     click n0 "../modules/knowledge_artifacts.md"
     click n1 "../modules/bootstrap_runtime.md"
     click n2 "../modules/bootstrap_runtime.md"
@@ -62,9 +66,11 @@ flowchart LR
     click n4 "../modules/knowledge_orchestration.md"
     click n5 "../modules/knowledge_orchestration.md"
     click n6 "../modules/knowledge_reuse.md"
-    click n7 "../modules/sync_runtime.md"
+    click n7 "../modules/sync_range.md"
     click n8 "../modules/sync_runtime.md"
-    click n9 "../modules/knowledge_artifacts.md"
+    click n9 "../modules/sync_runtime.md"
+    click n10 "../modules/sync_runtime.md"
+    click n11 "../modules/knowledge_artifacts.md"
 ```
 
 ### Summary
@@ -83,7 +89,9 @@ flowchart LR
 | `_commit_runtime_knowledge` | type_reference | [knowledge_orchestration](../modules/knowledge_orchestration.md) | — |
 | `finalize_runtime_knowledge` | type_reference | [knowledge_orchestration](../modules/knowledge_orchestration.md) | — |
 | `unchanged_commit_result` | call | [knowledge_reuse](../modules/knowledge_reuse.md) | 1 |
+| `_storage` | type_reference | [sync_range](../modules/sync_range.md) | — |
 | `_finalize_prepared_sync` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_print_sync_artifact_actions` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_simulate_sync_dry_run` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `commit_knowledge_artifacts` | call | [knowledge_artifacts](../modules/knowledge_artifacts.md) | 1 |
 | `commit_knowledge_artifacts` | type_reference | [knowledge_artifacts](../modules/knowledge_artifacts.md) | — |

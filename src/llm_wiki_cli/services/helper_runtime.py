@@ -102,6 +102,18 @@ class HelperOperation:
     _source_roots: dict[tuple[Path, str], Path] = field(default_factory=dict, repr=False, compare=False)
     _missing: dict[tuple[Path, str], tuple[Path, ...]] = field(default_factory=dict, repr=False, compare=False)
     prepared_source: Path | None = field(default=None, repr=False)
+    _new_artifacts: set[tuple[str, str, Path]] = field(default_factory=set, repr=False, compare=False)
+
+    def record_build(self, handle: PreparedHelperHandle) -> None:
+        self._new_artifacts.add((handle.language, handle.key, handle.cache_root))
+
+    def take_build(self, handle: PreparedHelperHandle) -> bool:
+        """Attribute a build once, even when preparation preceded extraction."""
+        try:
+            self._new_artifacts.remove((handle.language, handle.key, handle.cache_root))
+        except KeyError:
+            return False
+        return True
 
     def missing_scope(self, source_root: str | Path, language: str) -> tuple[Path, ...] | None:
         return self._missing.get((_absolute(source_root), language))

@@ -1,6 +1,6 @@
 # InventoryRequest
 
-**Location:** `src/llm_wiki_cli/services/extraction_service.py:163`
+**Location:** `src/llm_wiki_cli/services/extraction_service.py:168`
 **Kind:** Class
 **Bases:** —
 **Module:** [extraction_service](../modules/extraction_service.md)

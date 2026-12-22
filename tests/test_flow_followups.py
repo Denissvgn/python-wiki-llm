@@ -339,6 +339,96 @@ def test_missing_optional_query_binding_preserves_legacy_queries(tmp_path, monke
     assert result["follow_up"]["reason"] == "captured-source-and-producer-binding-unavailable"
 
 
+@pytest.mark.parametrize("filename", ["flow_inspection.py", "canonical_json.py", "immutable.py"])
+def test_missing_inspection_producer_preserves_bound_followups(tmp_path, monkeypatch, filename):
+    from pathlib import Path
+
+    from llm_wiki_cli.services.flow_inspection import FlowInspectionProfile
+
+    working = _project(tmp_path)
+    followup = working.flow_segment("app.py:f0")
+    assert working.flow_inspection_binding is not None
+    assert "flow_inspection.py" in working.flow_inspection_binding
+    assert "flow_inspection.py" not in (working.flow_query_binding or {})
+    original = Path.read_bytes
+
+    def unavailable(path):
+        if path.name == filename:
+            raise OSError("inspection source unavailable")
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", unavailable)
+    service = _service(tmp_path)
+    assert service.flow_segment("app.py:f0", basis=followup["basis"]) == followup
+    assert service.flow_inspection_binding is None
+    with pytest.raises(ValueError, match="producer binding"):
+        service.flow_inspection(profile=FlowInspectionProfile())
+
+
+def test_inspection_cursor_tracks_the_loaded_engine_in_a_split_install(tmp_path):
+    """Keep the CLI and its adjacent engine unchanged. Import a different engine first."""
+    import os
+    from pathlib import Path
+    import shutil
+    import subprocess
+    import sys
+
+    import llm_wiki_engine
+
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "app.py").write_text("def run(): leaf(); leaf()\ndef leaf(): pass\n")
+    engine = tmp_path / "provider" / "llm_wiki_engine"
+    shutil.copytree(Path(llm_wiki_engine.__file__).parent, engine,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+        (str(engine.parent), str(Path(api.__file__).resolve().parents[1]))))
+    probe = """
+import json, sys
+from pathlib import Path
+from llm_wiki_cli import api
+from llm_wiki_cli.services.flow_inspection import FlowInspectionProfile
+from llm_wiki_engine import canonical_json, immutable, path_policy
+assert all(Path(m.__file__).parent == Path(sys.argv[1]) for m in (canonical_json, immutable, path_policy))
+service = api.build_documentation_query_service()
+job = service.flow_inspection(profile=FlowInspectionProfile(page_rows=1))
+page = job.page("app.py:run")
+if sys.argv[2]:
+    try:
+        job.page("app.py:run", continuation=sys.argv[2])
+    except ValueError as exc:
+        assert "continuation" in str(exc)
+    else:
+        raise AssertionError("cursor accepted after an engine change")
+print(json.dumps([service.flow_segment("app.py:run")["basis"], page["basis"], page["continuation"]]))
+"""
+
+    def capture(cursor=""):
+        result = subprocess.run([sys.executable, "-B", "-c", probe, str(engine), cursor],
+                                cwd=target, env=env, text=True, check=True, stdout=subprocess.PIPE)
+        return json.loads(result.stdout)
+
+    legacy, basis, cursor = capture()
+    assert legacy and basis and cursor
+    for filename in ("canonical_json.py", "immutable.py"):
+        path = engine / filename
+        path.write_bytes(path.read_bytes() + b"\n# independent engine revision\n")
+        same_legacy, new_basis, new_cursor = capture(cursor)
+        assert same_legacy == legacy
+        assert new_basis != basis and new_cursor != cursor
+        basis, cursor = new_basis, new_cursor
+
+    # Registered selection inputs are bound by the shared analysis receipt.
+    # The target does not contain this directory, so the graph stays identical.
+    policy = engine / "path_policy.py"
+    original = policy.read_bytes()
+    assert b'    ".direnv",' in original
+    policy.write_bytes(original.replace(b'    ".direnv",', b'    ".direnv",\n    "review_excluded",'))
+    changed_legacy, new_basis, new_cursor = capture(cursor)
+    assert changed_legacy != legacy
+    assert new_basis != basis and new_cursor != cursor
+
+
 def test_limit_diagnostic_discloses_a_missing_owner(tmp_path, monkeypatch):
     from llm_wiki_cli.services import lint_service
 

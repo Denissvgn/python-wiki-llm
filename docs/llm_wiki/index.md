@@ -6,9 +6,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 927 | [Open section](#entities) |
-| Modules | 360 | [Open section](#modules) |
-| Workflows | 409 | [Open section](#workflows) |
+| Entities | 933 | [Open section](#entities) |
+| Modules | 363 | [Open section](#modules) |
+| Workflows | 420 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 520 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -279,6 +279,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [FlowAnalysisContext](entities/FlowAnalysisContext.md)
 - [FlowForEntrypointResult](entities/FlowForEntrypointResult.md)
 - [FlowImpact](entities/FlowImpact.md)
+- [FlowInspectionJob](entities/FlowInspectionJob.md)
+- [FlowInspectionProfile](entities/FlowInspectionProfile.md)
 - [FlowOverview](entities/FlowOverview.md)
 - [FlowResult](entities/FlowResult.md)
 - [FlowRoot](entities/FlowRoot.md)
@@ -375,6 +377,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [InputResourceBudget](entities/InputResourceBudget.md)
 - [InputTree](entities/InputTree.md)
 - [Inspection](entities/Inspection.md)
+- [InspectionWalk](entities/InspectionWalk.md)
 - [InstallCiError](entities/InstallCiError.md)
 - [InstallCiResult](entities/InstallCiResult.md)
 - [InstructionDestination](entities/InstructionDestination.md)
@@ -594,6 +597,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PackageSearch](entities/PackageSearch.md)
 - [PackedKnowledgeStoreReader](entities/PackedKnowledgeStoreReader.md)
 - [PacketWireContract](entities/PacketWireContract.md)
+- [PageChange](entities/PageChange.md)
 - [PageComparison](entities/PageComparison.md)
 - [PageKind](entities/PageKind.md)
 - [PageNamer](entities/PageNamer.md)
@@ -778,6 +782,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [StagedWrites](entities/StagedWrites.md)
 - [StalePreview](entities/StalePreview.md)
 - [StaticCallQueryOptions](entities/StaticCallQueryOptions.md)
+- [StorageInput](entities/StorageInput.md)
 - [StorageReadSession](entities/StorageReadSession.md)
 - [StorageStagingAuthority](entities/StorageStagingAuthority.md)
 - [Stream](entities/Stream.md)
@@ -805,6 +810,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SyncOwnershipError](entities/SyncOwnershipError.md)
 - [SyncPageMaps](entities/SyncPageMaps.md)
 - [SyncProjection](entities/SyncProjection.md)
+- [SyncRangePlan](entities/SyncRangePlan.md)
 - [SyncRecoveryError](entities/SyncRecoveryError.md)
 - [SyncRequestAborted](entities/SyncRequestAborted.md)
 - [SyncRequestError](entities/SyncRequestError.md)
@@ -1062,6 +1068,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [fastapi_contracts](modules/fastapi_contracts.md) - Syntax-only FastAPI declaration extraction.
 - [filesystem_guard](modules/filesystem_guard.md) - Small cross-platform guards for security-sensitive workspace writes.
 - [flow_followup](modules/flow_followup.md) - Bounded, source-bound navigation over an already captured static call graph.
+- [flow_inspection](modules/flow_inspection.md) - Opt-in, job-local inspection of a captured static call graph.
 - [flow_overview](modules/flow_overview.md) - Pure bounded presentation selection over a complete captured call trace.
 - [freshness_wording](modules/freshness_wording.md) - Shared interpretation of the legacy structural freshness diagnostic.
 - [generate_prompt_cmd](modules/generate_prompt_cmd.md) - `src/llm_wiki_cli/commands/generate_prompt_cmd.py`
@@ -1098,6 +1105,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [integrations](modules/integrations.md) - Providers the knowledge core borrows from the application that embeds it.
 - [integrity](modules/integrity.md) - Documentation-run integrity services.
 - [inventory_cache](modules/inventory_cache.md) - Persistent inventory cache used by lint and CI validation.
+- [inventory_trust](modules/inventory_trust.md) - Private, expendable receipts for ordinary (non-authoritative) extraction.
 - [io](modules/io.md) - Encoding-safe and atomic I/O helpers for wiki artifacts.
 - [knowledge_artifacts](modules/knowledge_artifacts.md) - Deterministic commit protocol for generated knowledge artifacts.
 - [knowledge_audit](modules/knowledge_audit.md) - Independent logical membership checks, without rebuilding physical storage.
@@ -1264,6 +1272,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [sync_guards](modules/sync_guards.md) - Sync planning evidence. A plan confers no authority to write or delete.
 - [sync_manifest](modules/sync_manifest.md) - Persistent sync state with explicit versioned maintenance adoption.
 - [sync_ownership](modules/sync_ownership.md) - Errors raised when a sync cannot keep verified page ownership.
+- [sync_range](modules/sync_range.md) - Read-only planning from a verified landing through the current Git tip.
 - [sync_recovery](modules/sync_recovery.md) - Explicit recovery of unchanged new Markdown pages from a rejected sync.
 - [sync_retained_links](modules/sync_retained_links.md) - Pure, ownership-scoped link repairs for retained source pages.
 - [sync_runtime](modules/sync_runtime.md) - Incremental wiki sync — update only pages whose source has changed.
@@ -1321,7 +1330,10 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [Engine___init__](workflows/Engine___init__.md) - entry: `engine.Engine.__init__`
 - [Engine_operation__c6c777b16e8e](workflows/Engine_operation__c6c777b16e8e.md) - entry: `__init__.Engine.operation`
 - [Engine_operation__c9b23f5c19a2](workflows/Engine_operation__c9b23f5c19a2.md) - entry: `engine.Engine.operation`
+- [FlowInspectionJob___init__](workflows/FlowInspectionJob___init__.md) - entry: `flow_inspection.FlowInspectionJob.__init__`
+- [FlowInspectionJob_page](workflows/FlowInspectionJob_page.md) - entry: `flow_inspection.FlowInspectionJob.page`
 - [History___init__](workflows/History___init__.md) - entry: `drift_history._History.__init__`
+- [InventoryCache_save](workflows/InventoryCache_save.md) - entry: `inventory_cache.InventoryCache.save`
 - [MaintenanceReconciliation_apply](workflows/MaintenanceReconciliation_apply.md) - entry: `maintenance_state._MaintenanceReconciliation.apply`
 - [McpWikiService_build_task_context](workflows/McpWikiService_build_task_context.md) - entry: `mcp_server.McpWikiService.build_task_context`
 - [NewPageJournal__persist](workflows/NewPageJournal__persist.md) - entry: `sync_recovery.NewPageJournal._persist`
@@ -1440,6 +1452,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [compare_python](workflows/compare_python.md) - entry: `drift_python.compare_python`
 - [comparison_entries](workflows/comparison_entries.md) - entry: `drift_comparison._comparison_entries`
 - [comparison_page](workflows/comparison_page.md) - entry: `drift_comparison._comparison_page`
+- [completed_inventory_result](workflows/completed_inventory_result.md) - entry: `extraction_service._completed_inventory_result`
 - [confirmed_missing_source_paths](workflows/confirmed_missing_source_paths.md) - entry: `source_snapshot.confirmed_missing_source_paths`
 - [context_budget_flow](workflows/context_budget_flow.md) - entry: `context_budget.run`
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
@@ -1545,12 +1558,14 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [open_drift_snapshots](workflows/open_drift_snapshots.md) - entry: `drift_snapshots.open_drift_snapshots`
 - [owners](workflows/owners.md) - entry: `drift_sections._owners`
 - [plan](workflows/plan.md) - entry: `module_retirement.plan`
+- [plan_captured_range](workflows/plan_captured_range.md) - entry: `sync_range._plan_captured_range`
 - [plan_generated_source_repairs](workflows/plan_generated_source_repairs.md) - entry: `sync_generated_sections.plan_generated_source_repairs`
 - [plan_page_transitions](workflows/plan_page_transitions.md) - entry: `sync_transitions.plan_page_transitions`
 - [plan_retirement](workflows/plan_retirement.md) - entry: `historical_retirement.plan_retirement`
 - [plan_rollback](workflows/plan_rollback.md) - entry: `publication_delivery.plan_rollback`
 - [plan_source_page_transitions](workflows/plan_source_page_transitions.md) - entry: `sync_runtime._plan_source_page_transitions`
 - [plan_source_read](workflows/plan_source_read.md) - entry: `task_context.plan_source_read`
+- [plan_sync_range](workflows/plan_sync_range.md) - entry: `sync_range.plan_sync_range`
 - [planned_generated_surface_prune](workflows/planned_generated_surface_prune.md) - entry: `sync_runtime._planned_generated_surface_prune`
 - [planned_recovery_bytes](workflows/planned_recovery_bytes.md) - entry: `maintenance_recovery.planned_recovery_bytes`
 - [planned_workflow_moves](workflows/planned_workflow_moves.md) - entry: `sync_runtime._planned_workflow_moves`
@@ -1586,6 +1601,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [print_managed_lifecycle](workflows/print_managed_lifecycle.md) - entry: `status_cmd._print_managed_lifecycle`
 - [prior_ownership](workflows/prior_ownership.md) - entry: `sync_transitions._prior_ownership`
 - [process_move](workflows/process_move.md) - entry: `drift_history._process_move`
+- [producer_scope](workflows/producer_scope.md) - entry: `flow_inspection._producer_scope`
 - [project](workflows/project.md) - entry: `historical_release._project`
 - [project_maintenance_knowledge](workflows/project_maintenance_knowledge.md) - entry: `maintenance_projection.project_maintenance_knowledge`
 - [project_views](workflows/project_views.md) - entry: `drift_view_projection.project_views`
@@ -1600,6 +1616,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [qualify_surviving_module_inventory](workflows/qualify_surviving_module_inventory.md) - entry: `sync_runtime._qualify_surviving_module_inventory`
 - [query_cmd_flow](workflows/query_cmd_flow.md) - entry: `query_cmd.run`
 - [query_documentation](workflows/query_documentation.md) - entry: `api.query_documentation`
+- [range_sync_options](workflows/range_sync_options.md) - entry: `sync_range._range_sync_options`
 - [read_compact_protocol_request](workflows/read_compact_protocol_request.md) - entry: `context_service._read_compact_protocol_request`
 - [read_entity_retirement_state](workflows/read_entity_retirement_state.md) - entry: `source_retirement.read_entity_retirement_state`
 - [read_manifest_header](workflows/read_manifest_header.md) - entry: `manifest_storage.read_manifest_header`
@@ -1653,6 +1670,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [runtime_flow_entries](workflows/runtime_flow_entries.md) - entry: `documentation_native._runtime_flow_entries`
 - [save](workflows/save.md) - entry: `sync_analysis_cache.save`
 - [save_governance](workflows/save_governance.md) - entry: `knowledge_governance.save_governance`
+- [save_inventory_cache](workflows/save_inventory_cache.md) - entry: `extraction_service._save_inventory_cache`
 - [save_migration_progress](workflows/save_migration_progress.md) - entry: `migrate_runtime._save_migration_progress`
 - [save_record](workflows/save_record.md) - entry: `bootstrap_recovery._save_record`
 - [save_recovery_catalog](workflows/save_recovery_catalog.md) - entry: `maintenance_recovery.save_recovery_catalog`
@@ -1661,6 +1679,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [search_prevalidated_roots](workflows/search_prevalidated_roots.md) - entry: `search_service.search_prevalidated_roots`
 - [section_locator](workflows/section_locator.md) - entry: `knowledge_governance._section_locator`
 - [simulate_sync_dry_run](workflows/simulate_sync_dry_run.md) - entry: `sync_runtime._simulate_sync_dry_run`
+- [slot](workflows/slot.md) - entry: `inventory_trust._slot`
 - [snapshot](workflows/snapshot.md) - entry: `publication_contracts._snapshot`
 - [source_capture](workflows/source_capture.md) - entry: `task_context_v2._source_capture`
 - [source_path_diagnostics](workflows/source_path_diagnostics.md) - entry: `source_path_diagnostics.source_path_diagnostics`
@@ -1698,6 +1717,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [validated_prompt_snapshot](workflows/validated_prompt_snapshot.md) - entry: `generate_prompt_cmd._validated_prompt_snapshot`
 - [validated_reserved_extensions](workflows/validated_reserved_extensions.md) - entry: `knowledge_model._validated_reserved_extensions`
 - [validated_source](workflows/validated_source.md) - entry: `knowledge_projection._validated_source`
+- [verified_landing_basis](workflows/verified_landing_basis.md) - entry: `sync_range._verified_landing_basis`
 - [verify_bundle_commitments](workflows/verify_bundle_commitments.md) - entry: `knowledge_storage_access.verify_bundle_commitments`
 - [verify_changed_actions](workflows/verify_changed_actions.md) - entry: `drift_view_projection._verify_changed_actions`
 - [verify_generated_content](workflows/verify_generated_content.md) - entry: `drift_content.verify_generated_content`

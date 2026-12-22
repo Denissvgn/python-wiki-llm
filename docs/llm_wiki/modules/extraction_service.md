@@ -37,6 +37,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 
 | Source | Symbols |
 |--------|---------|
+| `.` | `inventory_trust` |
 | `..extractors.common` | `LANGUAGE_EXTENSIONS`, `chunk_source_files_for_cli`, `filter_bundled_source_inventory`, `normalize_include_tests` |
 | `..extractors.go_extractor` | `GoExtractionRequest` |
 | `..extractors.haskell_extractor` | `HaskellExtractionRequest` |
@@ -57,7 +58,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 | `.helper_runtime` | `current_helper_operation`, `current_helper_operation` |
 | `.implementation_evidence` | `_row` |
 | `.imports` | `build_module_path_resolver`, `stamp_go_import_scopes` |
-| `.inventory_cache` | `METADATA_ONLY_LANGUAGES`, `InventoryCache`, `InventoryCacheOptions`, `InventoryCacheStats`, `build_inventory_cache_key`, `cache_representation`, `is_valid_cache_entry`, `make_cache_entry`, `extraction_bundle_hash` |
+| `.inventory_cache` | `LOCAL_FACT_LANGUAGES`, `METADATA_ONLY_LANGUAGES`, `InventoryCache`, `InventoryCacheOptions`, `InventoryCacheStats`, `build_inventory_cache_key`, `cache_representation`, `is_valid_cache_entry`, `make_cache_entry`, `extraction_bundle_hash`, `provider_inputs`, `raw_fact_scope` |
 | `.packages` | `discover_packages`, `package_for_path`, `stamp_inventory_packages` |
 | `.plugins` | `get_extractor_registry`, `iter_components`, `load_entry_point`, `lock_path`, `parallel_safe_extractor_entry_points`, `runtime_project_plugins_enabled` |
 | `.python_calls` | `PythonCallContext`, `resolve_python_call`, `resolve_python_call_decision` |
@@ -65,7 +66,7 @@ narrow qualification. Failed and unavailable paths remain qualified gaps.
 | `.python_imports` | `is_python_source` |
 | `.python_observations` | `data_effect_sidecar`, `import_sidecar`, `partition_sidecars`, `valid_cached_sidecars` |
 | `.resource_diagnostics` | `format_resource_failure` |
-| `.source_snapshot` | `SourceFile`, `SourceSnapshot`, `SourceSnapshotError`, `build_source_snapshot`, `format_unsupported_source_summary`, `unsupported_source_summary`, `SourceSnapshotMutationError` |
+| `.source_snapshot` | `SourceFile`, `SourceSnapshot`, `SourceSnapshotError`, `build_source_snapshot`, `format_unsupported_source_summary`, `source_snapshot_inputs_match_current_files`, `unsupported_source_summary`, `SourceSnapshotMutationError`, `SourceSnapshotMutationError` |
 | `.yaml_syntax` | `load_yaml_documents` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
@@ -114,25 +115,25 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (31) |
-| Outbound | `src` (41) |
+| Inbound | `src` (32) |
+| Outbound | `src` (42) |
 
-> All 72 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 74 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ExtractorStatus](../entities/ExtractorStatus.md) | 155 | — | — |
-| [InventoryRequest](../entities/InventoryRequest.md) | 163 | — | — |
-| [InventoryResult](../entities/InventoryResult.md) | 195 | — | — |
-| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 237 | — | — |
-| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 257 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
-| [_ExtractionPlan](../entities/extraction_service_ExtractionPlan.md) | 284 | — | — |
-| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 297 | — | — |
-| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 310 | — | — |
-| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 336 | — | — |
-| [AmbiguousWorkflowOwner](../entities/AmbiguousWorkflowOwner.md) | 3036 | `SyncOwnershipError` | Multiple workflow declarations have the same source and qualified symbol. |
+| [ExtractorStatus](../entities/ExtractorStatus.md) | 160 | — | — |
+| [InventoryRequest](../entities/InventoryRequest.md) | 168 | — | — |
+| [InventoryResult](../entities/InventoryResult.md) | 200 | — | — |
+| [ExtractPayloadResult](../entities/ExtractPayloadResult.md) | 242 | — | — |
+| [ExtractorFailureError](../entities/ExtractorFailureError.md) | 262 | `RuntimeError` | Raised when one or more extractors fail during payload construction. |
+| [_ExtractionPlan](../entities/extraction_service_ExtractionPlan.md) | 289 | — | — |
+| [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 302 | — | — |
+| [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 315 | — | — |
+| [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 343 | — | — |
+| [AmbiguousWorkflowOwner](../entities/AmbiguousWorkflowOwner.md) | 3139 | `SyncOwnershipError` | Multiple workflow declarations have the same source and qualified symbol. |
 
 ## Functions
 
@@ -157,7 +158,7 @@ flowchart LR
 | `_selected_extractor_plugin_components` | `(context: _InventoryBuildContext, statuses: dict[str, ExtractorStatus]) -> tuple[dict, ...]` | — | — |
 | `_snapshot_with_plugin_inventory_paths` | `(snapshot: SourceSnapshot, inventory: dict, components: tuple[dict, ...]) -> SourceSnapshot` | — | — |
 | `_build_extraction_job_plan` | `(context: _InventoryBuildContext, planning: _InventoryPlanningResult) -> ExtractionJobPlan` | — | — |
-| `_prepare_inventory_build_context` | `(request: InventoryRequest) -> _InventoryBuildContext` | — | — |
+| `_prepare_inventory_build_context` | `(request: InventoryRequest, *, helpers_only: bool = False) -> _InventoryBuildContext \| None` | — | — |
 | `prepare_inventory_helpers` | `(request: InventoryRequest) -> None` | — | Apply the same validated source/plugin selection before an earlier capture. |
 | `_source_snapshot_for_inventory_request` | `(request: InventoryRequest) -> SourceSnapshot` | — | — |
 | `_filter_selected_inventory` | `(source_snapshot: SourceSnapshot, inventory: dict) -> dict` | — | — |
@@ -165,11 +166,12 @@ flowchart LR
 | `_selected_runtime_plugin_components` | `(source_root: str \| Path) -> tuple[tuple[dict, ...], str \| Path]` | — | Mirror source-root-first documentation-hook selection without loading it. |
 | `_configured_runtime_plugin_components` | `(source_root: str \| Path) -> tuple[tuple[dict, ...], str \| Path]` | — | Use only plugins installed in the configured source boundary. |
 | `_source_files_by_path` | `(source_snapshot: SourceSnapshot) -> dict[str, SourceFile]` | — | — |
-| `_load_inventory_cache_state` | `(request: InventoryRequest, source_snapshot: SourceSnapshot, registry: dict[str, str], cache: InventoryCache \| None, source_file_by_path: dict[str, SourceFile]) -> tuple[dict \| None, dict[str, dict], dict[str, str]]` | — | — |
+| `_load_inventory_cache_state` | `(request: InventoryRequest, source_snapshot: SourceSnapshot, registry: dict[str, str], cache: InventoryCache \| None, source_file_by_path: dict[str, SourceFile], raw_scope: str, analysis: dict \| None) -> tuple[dict \| None, dict[str, dict], dict[str, str]]` | — | — |
 | `_plan_inventory_extractions` | `(context: _InventoryBuildContext) -> _InventoryPlanningResult` | — | — |
 | `_plan_language_extraction` | `(context: _InventoryBuildContext, language: str, entry_point: str, status_by_language: dict[str, ExtractorStatus], cached_by_language: dict[str, dict]) -> _ExtractionPlan \| None` | — | — |
 | `_can_use_inventory_cache` | `(context: _InventoryBuildContext, is_builtin: bool) -> bool` | — | — |
 | `_fresh_inventory_source_files` | `(context: _InventoryBuildContext, language: str, source_files: list[str] \| None, cached_by_language: dict[str, dict]) -> list[str]` | — | — |
+| `_verified_raw_entry` | `(context: _InventoryBuildContext, path: str, entry: dict) -> bool` | — | Verify *before* processing any writable inventory or sidecar values. |
 | `_valid_cached_implementation` | `(context, path, entry, source_hash)` | — | — |
 | `_record_cached_inventory_entry` | `(context: _InventoryBuildContext, cached_by_language: dict[str, dict], language: str, rel_path: str, cached_entry: dict) -> None` | — | — |
 | `_record_stale_cache_entry` | `(cache: InventoryCache, cached_entry: dict, file_hash: str, language: str) -> None` | — | — |
@@ -180,7 +182,7 @@ flowchart LR
 | `_run_parallel_safe_inventory_plans` | `(parallel_safe_plans: list[_ExtractionPlan], parallel_jobs: int, outcomes_by_language: dict[str, _ExtractionOutcome]) -> None` | — | — |
 | `_collect_inventory_outcomes` | `(context: _InventoryBuildContext, planning: _InventoryPlanningResult, outcomes_by_language: dict[str, _ExtractionOutcome]) -> dict[str, dict]` | — | — |
 | `_as_served_from_cache` | `(extracted: dict) -> dict` | — | Give freshly extracted files the form the extraction cache serves. |
-| `_update_inventory_cache_entries` | `(context: _InventoryBuildContext, plan: _ExtractionPlan, extracted: dict) -> None` | — | — |
+| `_update_inventory_cache_entries` | `(context: _InventoryBuildContext, plan: _ExtractionPlan, extracted: dict, outcomes: dict \| None) -> None` | — | — |
 | `_merge_inventory_results` | `(context: _InventoryBuildContext, cached_by_language: dict[str, dict], extracted_by_language: dict[str, dict]) -> dict` | — | — |
 | `_unreferenced_python_modules` | `(inventory: dict, retain_empty_paths: tuple[str, ...]) -> set[str]` | — | Retain a sparse module only when reachable from a selected Python from-import. |
 | `_ordered_inventory_statuses` | `(registry: dict[str, str], status_by_language: dict[str, ExtractorStatus]) -> dict[str, ExtractorStatus]` | — | — |

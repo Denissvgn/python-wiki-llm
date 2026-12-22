@@ -150,7 +150,7 @@ still stop the operation.
 | `llm_wiki_engine.knowledge_evidence` | `hash_file`, `is_valid_sha256`, `semantic_hash_for_file`, `sha256_bytes`, `module_observation_hash`, `UNKNOWN_INVALID_INVENTORY`, `entity_observation_hash`, `module_observation_hash` |
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `GOVERNANCE_LOCK_FILENAME`, `GovernanceError`, `load_governance`, `ConceptGovernanceReference`, `natural_key_for`, `reconcile_concepts` |
 | `llm_wiki_engine.knowledge_links` | `iter_resolved_page_links` |
-| `llm_wiki_engine.knowledge_model` | `PAGE_KIND_TO_CONCEPT_KIND` |
+| `llm_wiki_engine.knowledge_model` | `WorkingTreeState`, `PAGE_KIND_TO_CONCEPT_KIND` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `_absolute_path`, `StorageReadSession`, `_absolute_path` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `_committed_inputs`, `_outside_tree`, `finalize_knowledge_storage` |
@@ -194,10 +194,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (4) |
+| Inbound | `src` (5) |
 | Outbound | `src` (61) |
 
-> All 65 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 66 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -209,19 +209,19 @@ flowchart LR
 | [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 303 | — | — |
 | [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 360 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
 | [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 364 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 703 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 744 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 766 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1796 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1831 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1838 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1844 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1850 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1866 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1911 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1932 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1955 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1962 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 691 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 732 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 754 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1784 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1820 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1827 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1833 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1839 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1855 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1900 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1921 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1944 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1951 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -323,7 +323,7 @@ flowchart LR
 | `_load_or_seed_manifest` | `(options: _SyncRunOptions) -> tuple[Optional['SyncManifest'], bool]` | — | — |
 | `_validate_persisted_source_selection` | `(options: _SyncRunOptions, manifest: SyncManifest \| None) -> None` | — | — |
 | `_extract_current_inventory` | `(options: _SyncRunOptions, *, source_snapshot: SourceSnapshot \| None = None, implementation_cache_artifacts = None) -> _ExtractedSyncInventory` | — | — |
-| `_qualify_surviving_module_inventory` | `(options, snapshot, manifest, result)` | — | Resolve prior-owned sparse paths through attributable parser observations. |
+| `_qualify_surviving_module_inventory` | `(options, snapshot, manifest, result, *, observations = None)` | — | Resolve prior-owned sparse paths through attributable parser observations. |
 | `_prepare_sync_page_maps` | `(inventory: dict) -> _SyncPageMaps` | `@observed_phase('page_maps')` | — |
 | `_compute_sync_diff` | `(manifest: 'SyncManifest', inventory: dict, options: _SyncRunOptions, page_maps: _SyncPageMaps, source_content_hashes: Mapping[str, str]) -> 'SyncDiff'` | — | — |
 | `_generator_refresh_diff` | `(diff: 'SyncDiff', inventory: Mapping[str, Mapping]) -> 'SyncDiff'` | — | Return an apply-only diff that regenerates every live managed concept page. |
@@ -354,10 +354,11 @@ flowchart LR
 | `_with_planned_infrastructure_state` | `(plan: _SurfaceInitializationPlan, infrastructure_plan: InfrastructureSyncPlan) -> _SurfaceInitializationPlan` | — | — |
 | `_with_planned_infrastructure_deselection_state` | `(plan: _SurfaceInitializationPlan, infrastructure_plan: InfrastructureSyncPlan) -> _SurfaceInitializationPlan` | — | — |
 | `_sync_reuse_input_basis` | `(options: _SyncRunOptions, manifest: SyncManifest, inventory_result: InventoryResult, source_snapshot: SourceSnapshot, surface_plan: _SurfaceInitializationPlan, repository_evidence: RepositoryEvidence, observation_inputs_hash: str \| None = None) -> dict[str, object] \| None` | — | — |
+| `_sync_repository_evidence` | `(options, source_snapshot, committed_state)` | — | — |
 | `_try_sync_knowledge_reuse` | `(options: _SyncRunOptions, manifest: SyncManifest, inventory_result: InventoryResult, source_snapshot: SourceSnapshot, surface_plan: _SurfaceInitializationPlan, repository_evidence: RepositoryEvidence, committed_state: CommittedKnowledgeState, observation_inputs_hash: str \| None = None) -> _ReusedSync \| None` | `@observed_phase('knowledge_reuse')` | — |
 | `_preflight_page_transition_governance` | `(wiki_dir, plan, diff) -> None` | — | — |
 | `_plan_source_page_transitions` | `(wiki_dir: Path, manifest: SyncManifest, inventory: dict, diff: SyncDiff, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], *, source_selection_policy: SourceSelectionPolicy \| None = None, released_inputs: ReleasedPageInputs \| None = None) -> PageTransitionPlan` | — | — |
-| `_prepare_sync_run` | `(options: _SyncRunOptions) -> _PreparedSyncRun \| _ReusedSync \| None` | — | — |
+| `_prepare_sync_run` | `(options: _SyncRunOptions, *, captured: InventoryResult \| None = None) -> _PreparedSyncRun \| _ReusedSync \| None` | — | — |
 | `_preflight_sync_governance` | `(wiki_dir: Path, manifest: SyncManifest, *, committed_state: CommittedKnowledgeState \| None = None) -> None` | — | Reject corrupt or missing committed governance before page mutation. |
 | `_infrastructure_page_path` | `(wiki_dir: Path, record: Mapping[str, object]) -> Path` | — | — |
 | `_merge_infrastructure_notes` | `(existing: str \| None, generated: str) -> str` | — | — |
@@ -374,12 +375,12 @@ flowchart LR
 | `_print_selection_prune_summary` | `(prepared: _PreparedSyncRun) -> None` | — | — |
 | `_print_sync_artifact_actions` | `(result: KnowledgeCommitResult) -> None` | — | — |
 | `_run_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | — |
-| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, *, capture_projection: Callable[[SyncProjection], None] \| None = None, visit_staged: Callable[[Path], None] \| None = None, scratch_parent: Path \| None = None) -> SyncResult` | — | Optionally expose source expectations and actual pages from a successful preview. |
+| `_simulate_sync_dry_run` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, *, capture_projection: Callable[[SyncProjection], None] \| None = None, visit_staged: Callable[[Path], None] \| None = None, capture_artifacts: Callable[[KnowledgeCommitResult], None] \| None = None, scratch_parent: Path \| None = None) -> SyncResult` | — | Optionally expose source expectations and actual pages from a successful preview. |
 | `_live_page_error` | `(exc: MarkdownEncodingError, staged_wiki: Path, live_wiki: Path) -> MarkdownEncodingError` | — | Name the user's page, not its copy in the discarded preview directory. |
 | `_staged_write_basis` | `(staged_wiki: Path, *, adopted: bool)` | `@contextmanager` | Give a dry run's staged copy the write basis a writing sync would have. |
 | `_unsafe_dry_run_symlink` | `(wiki_dir: Path) -> str \| None` | — | Return the first symlink that would escape an isolated preview tree. |
 | `_enforce_sync_write_safety` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | Require write authorization before a prepared sync can mutate the wiki. |
-| `_execute_prepared_sync` | `(options, prepared, *, target_wiki_dir = None, dry_run = False) -> SyncResult` | — | — |
+| `_execute_prepared_sync` | `(options, prepared, *, target_wiki_dir = None, dry_run = False, capture_artifacts = None) -> SyncResult` | — | — |
 | `_preflight_delivery` | `(target: Path, delivery: GitDelivery \| None, *, proposal = None) -> None` | — | Check proposed bytes, or the committed snapshot on an explicit no-op handoff. |
 | `_preflight_on_staged_copy` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | Run the dry run exactly as a standalone one would, before any live write. |
 | `_run_prepared_sync` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun) -> None` | — | — |

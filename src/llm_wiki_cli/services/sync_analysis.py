@@ -159,6 +159,16 @@ class SyncDiff:
         return renames
 
     @property
+    def affected_sources(self) -> frozenset[str]:
+        """The breadth guard counts input paths, including both ends of a move."""
+        affected = {*self.new_files, *self.changed_files, *self.metadata_only_files, *self.removed_files}
+        for paths in self.moved_entities.values():
+            affected.update(paths)
+        affected.update(path for _, path, _ in self.entity_page_renames)
+        affected.update(self.renamed_module_pages)
+        return frozenset(affected)
+
+    @property
     def has_changes(self) -> bool:
         return bool(
             self.new_files

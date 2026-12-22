@@ -41,19 +41,22 @@ One ordered section plus its exact and ownership-scoped commitments.
 ```mermaid
 flowchart LR
     n0["SectionObservation (src/llm_wiki_engine/section_ownership.py)"]
-    n1["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
-    n2["observe_page_sections (src/llm_wiki_engine/section_ownership.py)"]
-    n3["section_ownership_extension (src/llm_wiki_engine/section_ownership.py)"]
-    n4["serialize_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
+    n1["src/llm_wiki_cli/services/sync_range.py"]
+    n2["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
+    n3["observe_page_sections (src/llm_wiki_engine/section_ownership.py)"]
+    n4["section_ownership_extension (src/llm_wiki_engine/section_ownership.py)"]
+    n5["serialize_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
+    n5 --> n0
     click n0 "../modules/section_ownership.md"
-    click n1 "../modules/section_ownership.md"
+    click n1 "../modules/sync_range.md"
     click n2 "../modules/section_ownership.md"
     click n3 "../modules/section_ownership.md"
     click n4 "../modules/section_ownership.md"
+    click n5 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -66,6 +69,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `sync_range` | import | [sync_range](../modules/sync_range.md) | — |
 | `_preamble_observation` | call | [section_ownership](../modules/section_ownership.md) | 1 |
 | `_preamble_observation` | type_reference | [section_ownership](../modules/section_ownership.md) | — |
 | `observe_page_sections` | call | [section_ownership](../modules/section_ownership.md) | 1 |

@@ -1,7 +1,7 @@
 # input_key
 
 **Entry point:** `sync_analysis_cache.input_key`
-**Modules involved:** [analysis_capture](../modules/analysis_capture.md), [domain_pack](../modules/domain_pack.md), [host](../modules/host.md), [knowledge_reuse](../modules/knowledge_reuse.md), [maintenance_state](../modules/maintenance_state.md), [sync_analysis_cache](../modules/sync_analysis_cache.md)
+**Modules involved:** [analysis_capture](../modules/analysis_capture.md), [domain_pack](../modules/domain_pack.md), [host](../modules/host.md), [inventory_cache](../modules/inventory_cache.md), [knowledge_reuse](../modules/knowledge_reuse.md), [maintenance_state](../modules/maintenance_state.md), [sync_analysis_cache](../modules/sync_analysis_cache.md)
 
 > Bind source bytes, policy, schema, producer, helpers and generation options.
 
@@ -13,14 +13,16 @@
 3. `domain_pack.uses_default_pack`
 4. `analysis_capture.capture_analysis`
 5. `knowledge_reuse.implementation_hash`
-6. `analysis_capture.analysis_diagnostics`
-7. `host.emit`
+6. `inventory_cache.provider_inputs`
+7. `analysis_capture.analysis_diagnostics`
+8. `host.emit`
 
 ## Touches
 
 - [analysis_capture](../modules/analysis_capture.md)
 - [domain_pack](../modules/domain_pack.md)
 - [host](../modules/host.md)
+- [inventory_cache](../modules/inventory_cache.md)
 - [knowledge_reuse](../modules/knowledge_reuse.md)
 - [maintenance_state](../modules/maintenance_state.md)
 - [sync_analysis_cache](../modules/sync_analysis_cache.md)

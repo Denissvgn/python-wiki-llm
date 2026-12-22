@@ -17,7 +17,7 @@ from enum import Enum
 from functools import wraps
 from itertools import islice
 from pathlib import PurePosixPath
-from typing import Any, Callable, Iterable, Mapping, Optional, ParamSpec, Sequence, cast
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional, ParamSpec, Sequence, cast
 
 from llm_wiki_engine.query_request_format import (  # re-exported: request checks live there
     QUERY_IDENTITY_BYTE_LIMIT as QUERY_IDENTITY_BYTE_LIMIT,
@@ -65,6 +65,9 @@ from llm_wiki_engine.validation import (
     normalize_legacy_portable_relative_path,
     require_nonempty_text,
 )
+
+if TYPE_CHECKING:
+    from .flow_inspection import FlowInspectionJob, FlowInspectionProfile
 
 _DEFAULT_LIMIT = 20
 _QUALIFIED_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]*/[A-Za-z][A-Za-z0-9._-]*$")
@@ -1101,6 +1104,7 @@ class DocumentationGraphQueryService:
         # Preserve private captured metadata without altering public inventory.
         self.inventory_result = inventory_result
         self.flow_query_binding: Mapping[str, Any] | None = None
+        self.flow_inspection_binding: Mapping[str, Any] | None = None
         self.path_outcomes: dict[str, dict[str, Any]] = {}
         self.knowledge_view = knowledge_view
         self.snapshot_call_inventory = snapshot_call_inventory
@@ -1153,6 +1157,18 @@ class DocumentationGraphQueryService:
         self.raw_callers, self.raw_callees = self._raw_function_links()
         self._build_graph_query_indexes()
         self._build_knowledge_indexes(knowledge_view)
+
+    def flow_inspection(self, *, profile: FlowInspectionProfile) -> FlowInspectionJob:
+        """Create a bounded, snapshot-local job for explicit file:symbol roots.
+
+        Call job.page(value) and pass its continuation back to that job while
+        it is present. The service limit also caps the number of rows per page.
+        No legacy query, generation or effect-collection settings are changed.
+        """
+        from .flow_followup import inspection_job
+
+        return inspection_job(self.inventory, self.call_edges, self.inventory_result,
+                              query_binding=self.flow_inspection_binding, profile=profile, limit=self.limit)
 
     @_bounded_query_result
     def flow_segment(self, value: str, *, basis: str | None = None, offset: int = 0) -> dict[str, Any]:

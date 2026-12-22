@@ -70,7 +70,7 @@ Ordinary maintenance can reuse qualified structural observations, bound to its i
 | `.domain_pack` | `uses_default_pack` |
 | `.extraction_service` | `InventoryResult`, `ExtractorStatus` |
 | `.extractor_registry` | `EXTRACTOR_REGISTRY` |
-| `.inventory_cache` | `InventoryCacheStats`, `prepare_cache_options`, `resolve_inventory_cache_path` |
+| `.inventory_cache` | `RAW_FACT_SCHEMA`, `InventoryCacheStats`, `prepare_cache_options`, `provider_inputs`, `resolve_inventory_cache_path` |
 | `.knowledge_generation` | `_graph_concepts` |
 | `.knowledge_reuse` | `implementation_hash`, `REUSE_INPUT_KEY` |
 | `__future__` | `annotations` |
@@ -81,7 +81,7 @@ Ordinary maintenance can reuse qualified structural observations, bound to its i
 | `llm_wiki_engine.host` | `current_host`, `emit` |
 | `llm_wiki_engine.io` | `first_unsafe_path_component`, `write_bytes_atomic` |
 | `llm_wiki_engine.knowledge_envelope` | `hash_inventory`, `INVENTORY_HASH_EXTENSION` |
-| `llm_wiki_engine.knowledge_evidence` | `hash_json`, `sha256_bytes` |
+| `llm_wiki_engine.knowledge_evidence` | `hash_json`, `is_valid_sha256`, `sha256_bytes` |
 | `llm_wiki_engine.knowledge_storage` | `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `read_guarded` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
@@ -108,16 +108,16 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (5) |
+| Inbound | `src` (6) |
 | Outbound | `src` (20) |
 
-> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAnalysisMutationError](../entities/SyncAnalysisMutationError.md) | 31 | `ValueError` | A matched static-input snapshot changed before publication. |
+| [SyncAnalysisMutationError](../entities/SyncAnalysisMutationError.md) | 33 | `ValueError` | A matched static-input snapshot changed before publication. |
 
 ## Functions
 
@@ -129,6 +129,7 @@ flowchart LR
 | `report_capture` | `(options, status, reason, *, payload_bytes = None, over_budget = False)` | — | Emit fixed vocabulary and counts, never source content or unbounded paths. |
 | `payload_size` | `(payload)` | — | Count the exact writer encoding up to the budget, without retaining it. |
 | `_payload_hash` | `(payload)` | — | — |
+| `_complete_roster` | `(snapshot, hashes, statuses)` | — | Include parser-qualified empty files, not just documentable modules. |
 | `load` | `(options, snapshot, manifest, generation_inputs, state)` | `@observed_phase('sync_analysis_reuse')` | A cache is advisory; only exact prior committed content authorizes reuse. |
 | `build_payload` | `(options, prepared, surface)` | — | — |
 | `commitment` | `(payload)` | — | — |

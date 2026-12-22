@@ -110,9 +110,9 @@ sequenceDiagram
     p0-->>p30: path.write_text (integrations/wiki-candida…ivery/publish.py:__main__)(..., encoding='utf-8')
 ```
 
-> Call sequence diagram shows 30 of 1004 interactions; 974 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1009 interactions; 979 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 385 (384 omitted); unresolved 1 of 275 (274 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 389 (388 omitted); unresolved 1 of 276 (275 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -141,7 +141,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 345; effect analysis evaluated: 233, partial: 13, unavailable: 99. Counts include steps omitted from the displayed trace.
 
-Collector observations for 246 source steps with known totals: observed: 1279, emitted: 1214, omitted: 65. Unavailable totals are excluded.
+Collector observations for 246 source steps with known totals: observed: 1280, emitted: 1215, omitted: 65. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

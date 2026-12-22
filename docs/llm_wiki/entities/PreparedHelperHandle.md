@@ -43,10 +43,10 @@ flowchart LR
     n6["bind_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
     n7["HelperOperation.bind (src/llm_wiki_cli/services/helper_runtime.py)"]
     n8["HelperOperation.handles (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n9["pinned_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n10["prepared_helper_operation (src/llm_wiki_cli/services/helper_runtime.py)"]
-    n11["_preview (src/llm_wiki_cli/services/large_draft_preview.py)"]
-    n12["preview_large_draft (src/llm_wiki_cli/services/large_draft_preview.py)"]
+    n9["HelperOperation.record_build (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n10["HelperOperation.take_build (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n11["pinned_helper (src/llm_wiki_cli/services/helper_runtime.py)"]
+    n12["prepared_helper_operation (src/llm_wiki_cli/services/helper_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -70,8 +70,8 @@ flowchart LR
     click n8 "../modules/helper_runtime.md"
     click n9 "../modules/helper_runtime.md"
     click n10 "../modules/helper_runtime.md"
-    click n11 "../modules/large_draft_preview.md"
-    click n12 "../modules/large_draft_preview.md"
+    click n11 "../modules/helper_runtime.md"
+    click n12 "../modules/helper_runtime.md"
 ```
 
 ### Summary
@@ -92,9 +92,9 @@ flowchart LR
 | `bind_helper` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `HelperOperation.bind` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `HelperOperation.handles` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
+| `HelperOperation.record_build` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
+| `HelperOperation.take_build` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `pinned_helper` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
 | `prepared_helper_operation` | type_reference | [helper_runtime](../modules/helper_runtime.md) | — |
-| `_preview` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
-| `preview_large_draft` | type_reference | [large_draft_preview](../modules/large_draft_preview.md) | — |
 
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+> References: showing 12 of 16 logical references; 4 omitted by the 12-row generated summary limit.

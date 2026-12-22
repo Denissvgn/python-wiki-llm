@@ -58,10 +58,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (5) |
+| Inbound | `src` (6) |
 | Outbound | `src` (13) |
 
-> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -72,7 +72,7 @@ flowchart LR
 | [RetainedPageRepair](../entities/RetainedPageRepair.md) | 58 | — | — |
 | [ReleasedPageInputs](../entities/ReleasedPageInputs.md) | 67 | — | Evidence from this run's source capture and its validated previous native projection. |
 | [PageTransitionPlan](../entities/PageTransitionPlan.md) | 74 | — | — |
-| [_Ownership](../entities/Ownership.md) | 140 | — | — |
+| [_Ownership](../entities/Ownership.md) | 149 | — | — |
 
 ## Functions
 

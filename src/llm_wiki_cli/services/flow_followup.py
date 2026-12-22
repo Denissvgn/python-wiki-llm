@@ -1,8 +1,8 @@
 """Bounded, source-bound navigation over an already captured static call graph.
 
-Offsets page one deterministic trace; a depth frontier narrows to a new exact
-root in the same graph. Neither operation executes source or extends a legacy
-flow's analysis limits. Querying again repeats graph counting, not extraction.
+Legacy offsets page one deterministic trace. A depth frontier narrows to a
+new exact root in the same graph. An explicit inspection job uses a separate
+index and traversal. Neither operation executes source or changes generation.
 """
 
 from __future__ import annotations
@@ -56,16 +56,15 @@ def validate_request(value: object, basis: object = None, offset: object = 0) ->
     return file, symbol
 
 
-def _binding(inventory: dict, edges: list[dict], receipt: object, query_binding: Mapping | None,
-             limit: int) -> tuple[str | None, int, int]:
+def _capture_inputs(inventory: dict, edges: list[dict], receipt: object,
+                    query_binding: Mapping | None) -> dict | None:
+    """Share the exact source and producer commitments across both contracts."""
     snapshot = getattr(receipt, "source_snapshot", None)
     analysis = getattr(receipt, "analysis_components", None)
     if (not isinstance(snapshot, SourceSnapshot) or not isinstance(analysis, Mapping)
             or not analysis or not query_binding):
-        return None, 0, 0
-    payload = {
-        "schema": SCHEMA, "depth_limit": DEFAULT_FLOW_DEPTH, "step_limit": limit,
-        "ordering": "captured-edge-depth-first-preorder-global-visited/v1",
+        return None
+    return {
         "source": {
             "root": str(snapshot.root),
             "paths": snapshot.all_source_paths, "hashes": snapshot.captured_content_hashes,
@@ -76,6 +75,31 @@ def _binding(inventory: dict, edges: list[dict], receipt: object, query_binding:
         },
         "producers": analysis, "query_producer": query_binding, "inventory": inventory, "edges": edges,
     }
+
+
+def inspection_job(inventory: dict, edges: list[dict], receipt: object, *,
+                   query_binding: Mapping | None, profile, limit: int):
+    """Opt in to independent captured-graph inspection for this job only."""
+    from .flow_inspection import FlowInspectionJob
+
+    capture = _capture_inputs(inventory, edges, receipt, query_binding)
+    if capture is None:
+        raise DocumentationQueryError("Captured source and producer binding required.")
+    snapshot: SourceSnapshot = getattr(receipt, "source_snapshot")
+    capture["source"]["include_tests"] = sorted(snapshot.include_tests)
+    return FlowInspectionJob(capture, receipt=receipt, profile=profile, limit=limit)
+
+
+def _binding(inventory: dict, edges: list[dict], receipt: object, query_binding: Mapping | None,
+             limit: int) -> tuple[str | None, int, int]:
+    capture = _capture_inputs(inventory, edges, receipt, query_binding)
+    if capture is None:
+        return None, 0, 0
+    payload = {
+        "schema": SCHEMA, "depth_limit": DEFAULT_FLOW_DEPTH, "step_limit": limit,
+        "ordering": "captured-edge-depth-first-preorder-global-visited/v1",
+        **capture,
+    }
     digest = hashlib.sha256()
     size = 0
     # Avoid another serialized copy of the complete inventory in memory.
@@ -83,7 +107,7 @@ def _binding(inventory: dict, edges: list[dict], receipt: object, query_binding:
         encoded = chunk.encode("utf-8")
         digest.update(encoded)
         size += len(encoded)
-    return "sha256:" + digest.hexdigest(), size, len(snapshot.captured_content_hashes)
+    return "sha256:" + digest.hexdigest(), size, len(capture["source"]["hashes"])
 
 
 def _walk(start: tuple, adjacency: dict, depth_limit: int | None, work: dict) -> Iterator[tuple[dict, int]]:

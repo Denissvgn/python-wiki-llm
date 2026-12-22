@@ -28,10 +28,11 @@ an empty source record.
 | `..services.extractor_helpers` | `ENV_EXTRACTOR_TIMEOUT`, `extractor_timeout_seconds`, `get_prepared_typescript_root`, `missing_helper_message`, `resolve_helper_cache_root` |
 | `..services.helper_runtime` | `current_helper_operation`, `pinned_helper`, `pinned_helper` |
 | `.common` | `TYPESCRIPT_FAMILY_EXTENSIONS`, `chunk_source_files_for_cli`, `discover_source_files`, `filter_bundled_inventory`, `inventory_language_for_path` |
+| `.native_diagnostics` | `_unique_object` |
 | `__future__` | `annotations` |
 | `json` | `json` |
 | `llm_wiki_engine.host` | `HostCapabilityError`, `current_host` |
-| `pathlib` | `Path` |
+| `pathlib` | `Path`, `PurePath` |
 | `shutil` | `shutil` |
 | `subprocess` | `subprocess` |
 | `sys` | `sys` |
@@ -42,22 +43,26 @@ an empty source record.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/extractors/common.py"]
-    n1["src/llm_wiki_cli/extractors/ts_extractor.py"]
-    n2["src/llm_wiki_cli/services/extractor_helpers.py"]
-    n3["src/llm_wiki_cli/services/helper_runtime.py"]
-    n4["src/llm_wiki_engine/host.py"]
+    n1["src/llm_wiki_cli/extractors/native_diagnostics.py"]
+    n2["src/llm_wiki_cli/extractors/ts_extractor.py"]
+    n3["src/llm_wiki_cli/services/extractor_helpers.py"]
+    n4["src/llm_wiki_cli/services/helper_runtime.py"]
+    n5["src/llm_wiki_engine/host.py"]
     n1 --> n0
-    n1 --> n2
-    n1 --> n3
-    n1 --> n4
+    n2 --> n0
+    n2 --> n1
     n2 --> n3
     n2 --> n4
-    n3 --> n2
+    n2 --> n5
+    n3 --> n4
+    n3 --> n5
+    n4 --> n3
     click n0 "../modules/common.md"
-    click n1 "../modules/ts_extractor.md"
-    click n2 "../modules/extractor_helpers.md"
-    click n3 "../modules/helper_runtime.md"
-    click n4 "../modules/host.md"
+    click n1 "../modules/native_diagnostics.md"
+    click n2 "../modules/ts_extractor.md"
+    click n3 "../modules/extractor_helpers.md"
+    click n4 "../modules/helper_runtime.md"
+    click n5 "../modules/host.md"
 ```
 
 ### Internal neighbors
@@ -65,6 +70,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Outbound | [common](../modules/common.md) |
+| Outbound | [native_diagnostics](../modules/native_diagnostics.md) |
 | Outbound | [extractor_helpers](../modules/extractor_helpers.md) |
 | Outbound | [helper_runtime](../modules/helper_runtime.md) |
 | Outbound | [host](../modules/host.md) |
@@ -73,4 +79,11 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [TypeScriptExtractor](../entities/TypeScriptExtractor.md) | 39 | — | Extractor for TypeScript source files using a Node.js/ts-morph subprocess. |
+| [TypeScriptExtractor](../entities/TypeScriptExtractor.md) | 93 | — | Extractor for TypeScript source files using a Node.js/ts-morph subprocess. |
+
+## Functions
+
+| Function | Signature | Decorators | Description |
+|----------|-----------|------------|-------------|
+| `_named_declarations` | `(items) -> bool` | — | — |
+| `_diagnostic_records` | `(payload: dict, paths: list[str], root: PurePath) -> tuple[dict, dict]` | — | Bind sparse helper results to selected paths, including valid omissions. |

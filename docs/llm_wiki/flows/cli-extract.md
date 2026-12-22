@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [extraction_service](../modules/extraction_service.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [api_contracts](../modules/api_contracts.md), [common](../modules/common.md), [data_flow](../modules/data_flow.md), and 37 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [api_contracts](../modules/api_contracts.md), [common](../modules/common.md), [data_flow](../modules/data_flow.md), and 40 more
 
 **Complete modules touched:**
 
@@ -26,8 +26,11 @@
 - [host](../modules/host.md)
 - [imports](../modules/imports.md)
 - [inventory_cache](../modules/inventory_cache.md)
+- [inventory_trust](../modules/inventory_trust.md)
 - [io](../modules/io.md)
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
+- [knowledge_evidence](../modules/knowledge_evidence.md)
+- [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [pack_interfaces](../modules/pack_interfaces.md)
 - [packages](../modules/packages.md)
 - [path_policy](../modules/path_policy.md)
@@ -118,9 +121,9 @@ sequenceDiagram
     p0-->>p30: message.startswith('No files found for package')
 ```
 
-> Call sequence diagram shows 30 of 3435 interactions; 3405 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3512 interactions; 3482 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1132 (1131 omitted); unresolved 1 of 1421 (1420 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1160 (1159 omitted); unresolved 1 of 1445 (1444 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -134,7 +137,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/host.py:_publish_message` | 24 | [src/llm_wiki_engine/engine_events.py](../modules/engine_events.md) | internal | 2 |
 | `src/llm_wiki_engine/engine_events.py:current_operation` | 25 | - | unresolved | 1 |
 | `src/llm_wiki_engine/host.py:_publish_message` | 24 | - | unresolved | 1 |
-> Omission summary shows 8 of 782 groups; 774 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 804 groups; 796 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -147,9 +150,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 883; effect analysis evaluated: 729, partial: 39, unavailable: 115. Counts include steps omitted from the displayed trace.
+Source steps: 908; effect analysis evaluated: 750, partial: 41, unavailable: 117. Counts include steps omitted from the displayed trace.
 
-Collector observations for 768 source steps with known totals: observed: 4590, emitted: 4460, omitted: 130. Unavailable totals are excluded.
+Collector observations for 791 source steps with known totals: observed: 4749, emitted: 4616, omitted: 133. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -219,17 +222,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2677 | `getattr(args, 'src_dir', '.')` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2678 | `getattr(args, 'changed', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2679 | `getattr(args, 'summary', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2680 | `getattr(args, 'deep', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2681 | `getattr(args, 'paths', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2682 | `getattr(args, 'package', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2683 | `getattr(args, 'include_empty', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2684 | `getattr(args, 'output', None)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2685 | `getattr(args, 'read_only', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2686 | `getattr(args, 'allow_external_src', False)` |
-| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2687 | `getattr(args, 'helper_cache_dir', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2780 | `getattr(args, 'src_dir', '.')` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2781 | `getattr(args, 'changed', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2782 | `getattr(args, 'summary', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2783 | `getattr(args, 'deep', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2784 | `getattr(args, 'paths', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2785 | `getattr(args, 'package', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2786 | `getattr(args, 'include_empty', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2787 | `getattr(args, 'output', None)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2788 | `getattr(args, 'read_only', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2789 | `getattr(args, 'allow_external_src', False)` |
+| run | getattr (src/llm_wiki_cli/services/extraction_service.py:run) | 2790 | `getattr(args, 'helper_cache_dir', None)` |
 
 ### Boundary effects
 
@@ -239,17 +242,17 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 2677 |
-| external_call | `run` | `getattr` | 2678 |
-| external_call | `run` | `getattr` | 2679 |
-| external_call | `run` | `getattr` | 2680 |
-| external_call | `run` | `getattr` | 2681 |
-| external_call | `run` | `getattr` | 2682 |
-| external_call | `run` | `getattr` | 2683 |
-| external_call | `run` | `getattr` | 2684 |
-| external_call | `run` | `getattr` | 2685 |
-| external_call | `run` | `getattr` | 2686 |
-| external_call | `run` | `getattr` | 2687 |
+| external_call | `run` | `getattr` | 2780 |
+| external_call | `run` | `getattr` | 2781 |
+| external_call | `run` | `getattr` | 2782 |
+| external_call | `run` | `getattr` | 2783 |
+| external_call | `run` | `getattr` | 2784 |
+| external_call | `run` | `getattr` | 2785 |
+| external_call | `run` | `getattr` | 2786 |
+| external_call | `run` | `getattr` | 2787 |
+| external_call | `run` | `getattr` | 2788 |
+| external_call | `run` | `getattr` | 2789 |
+| external_call | `run` | `getattr` | 2790 |
 | step_limit | `run` | `first 12 steps` | 0 |
 
 ## Behavior

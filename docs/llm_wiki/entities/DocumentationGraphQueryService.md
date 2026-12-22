@@ -1,6 +1,6 @@
 # DocumentationGraphQueryService
 
-**Location:** `src/llm_wiki_cli/services/documentation_queries.py:1075`
+**Location:** `src/llm_wiki_cli/services/documentation_queries.py:1078`
 **Kind:** Class
 **Bases:** —
 **Module:** [documentation_queries](../modules/documentation_queries.md)
@@ -24,6 +24,7 @@ owner. Query identity, result-byte and collection bounds remain in force.
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `__init__` | `(inventory: Mapping[str, Mapping[str, Any]], *, call_edges: Optional[Iterable[Mapping[str, Any]]] = None, flows: Optional[Iterable[Mapping[str, Any]]] = None, data_flows: Optional[object] = None, dependency_analysis: Optional[Mapping[str, Any]] = None, surface_index: Optional[Mapping[str, Any]] = None, limit: int = _DEFAULT_LIMIT, knowledge_view: Optional[KnowledgeReadView] = None, machine_verification: Optional[Mapping[str, Mapping[str, Any]]] = None, inventory_result: object \| None = None, snapshot_call_inventory: bool = False)` | — | — |
+| `flow_inspection` | `(*, profile: FlowInspectionProfile) -> FlowInspectionJob` | — | Create a bounded, snapshot-local job for explicit file:symbol roots. |
 | `flow_segment` | `(value: str, *, basis: str \| None = None, offset: int = 0) -> dict[str, Any]` | `@_bounded_query_result` | Inspect a bounded exact-callable trace in the captured source graph. |
 | `flow_for_entrypoint` | `(id_or_symbol: object) -> dict[str, Any]` | `@_bounded_query_result` | Return a bounded user-flow payload for an entry-point id or symbol. |
 | `_static_call_coverage` | `()` | — | — |
@@ -130,7 +131,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [documentation_queries](../modules/documentation_queries.md) | 57 | — |
+| [documentation_queries](../modules/documentation_queries.md) | 58 | — |
 
 ### References
 

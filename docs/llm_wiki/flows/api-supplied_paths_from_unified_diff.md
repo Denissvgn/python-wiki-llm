@@ -178,33 +178,33 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| supplied_paths_from_unified_diff | isinstance (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 74 | `isinstance(value, str)` |
-| supplied_paths_from_unified_diff | DocumentationQueryError | 75 | `DocumentationQueryError('diff must be a UTF-8 text string.')` |
-| supplied_paths_from_unified_diff | value.encode | 77 | `value.encode('utf-8')` |
-| supplied_paths_from_unified_diff | DocumentationQueryError | 79 | `DocumentationQueryError('diff must be valid UTF-8 text.')` |
-| supplied_paths_from_unified_diff | len (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 80 | `len(encoded)` |
-| supplied_paths_from_unified_diff | DocumentationQueryError | 81 | `DocumentationQueryError(...)` |
-| supplied_paths_from_unified_diff | set | 85 | `set(data not statically known)` |
-| supplied_paths_from_unified_diff | value.splitlines | 91 | `value.splitlines(data not statically known)` |
-| supplied_paths_from_unified_diff | line.startswith | 92 | `line.startswith('diff --git ')` |
-| supplied_paths_from_unified_diff | DocumentationQueryError | 94 | `DocumentationQueryError('diff contains unpaired file-header metadata.')` |
-| supplied_paths_from_unified_diff | shlex.split (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 98 | `shlex.split(..., posix=True)` |
+| supplied_paths_from_unified_diff | isinstance (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 102 | `isinstance(value, str)` |
+| supplied_paths_from_unified_diff | DocumentationQueryError | 103 | `DocumentationQueryError('diff must be a UTF-8 text string.')` |
+| supplied_paths_from_unified_diff | value.encode | 105 | `value.encode('utf-8')` |
+| supplied_paths_from_unified_diff | DocumentationQueryError | 107 | `DocumentationQueryError('diff must be valid UTF-8 text.')` |
+| supplied_paths_from_unified_diff | len (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 108 | `len(encoded)` |
+| supplied_paths_from_unified_diff | DocumentationQueryError | 109 | `DocumentationQueryError(...)` |
+| supplied_paths_from_unified_diff | set | 113 | `set(data not statically known)` |
+| supplied_paths_from_unified_diff | value.splitlines | 119 | `value.splitlines(data not statically known)` |
+| supplied_paths_from_unified_diff | line.startswith | 120 | `line.startswith('diff --git ')` |
+| supplied_paths_from_unified_diff | DocumentationQueryError | 122 | `DocumentationQueryError('diff contains unpaired file-header metadata.')` |
+| supplied_paths_from_unified_diff | shlex.split (src/llm_wiki_cli/services…d_paths_from_unified_diff) | 126 | `shlex.split(..., posix=True)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `selected.update` | `supplied_paths_from_unified_diff` | 115 |
+| mutation | `selected.update` | `supplied_paths_from_unified_diff` | 143 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `supplied_paths_from_unified_diff` | `isinstance` | 74 |
-| unresolved_call | `supplied_paths_from_unified_diff` | `value.encode` | 77 |
-| unresolved_call | `supplied_paths_from_unified_diff` | `value.splitlines` | 91 |
-| unresolved_call | `supplied_paths_from_unified_diff` | `line.startswith` | 92 |
-| external_call | `supplied_paths_from_unified_diff` | `shlex.split` | 98 |
+| external_call | `supplied_paths_from_unified_diff` | `isinstance` | 102 |
+| unresolved_call | `supplied_paths_from_unified_diff` | `value.encode` | 105 |
+| unresolved_call | `supplied_paths_from_unified_diff` | `value.splitlines` | 119 |
+| unresolved_call | `supplied_paths_from_unified_diff` | `line.startswith` | 120 |
+| external_call | `supplied_paths_from_unified_diff` | `shlex.split` | 126 |
 | step_limit | `supplied_paths_from_unified_diff` | `first 12 steps` | 0 |
 | truncated_flow | `supplied_paths_from_unified_diff` | `depth limit` | 0 |
 

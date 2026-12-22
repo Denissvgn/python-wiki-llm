@@ -21,6 +21,7 @@ Shared construction for supported documentation query services.
 | `__future__` | `annotations` |
 | `collections.abc` | `Callable`, `Iterable`, `Mapping` |
 | `hashlib` | `hashlib` |
+| `llm_wiki_engine` | `canonical_json`, `immutable`, `query_request_format`, `validation`, `source_selection` |
 | `llm_wiki_engine.knowledge_consumption` | `KnowledgeReadView`, `attach_implementation_read_view`, `load_knowledge_read_view` |
 | `llm_wiki_engine.knowledge_storage_io` | `read_guarded` |
 | `llm_wiki_engine.knowledge_verification` | `attach_machine_verification_read_view`, `verification_summaries_for_concepts` |
@@ -52,14 +53,15 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (12) |
-| Outbound | `src` (16) |
+| Outbound | `src` (19) |
 
-> All 26 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 29 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `_inspection_binding` | `(legacy: Mapping[str, str]) -> dict[str, str] \| None` | — | Bind the additional inspection producers without changing legacy segments. |
 | `_diff_metadata_path` | `(value: str, *, prefixed: bool) -> str \| None` | — | — |
 | `supplied_paths_from_unified_diff` | `(value: object) -> tuple[str, ...]` | — | Extract bounded exact paths from supplied unified-diff metadata only. |
 | `_live_source_selection_identity` | `(source_root: Path, source_selection: str \| Path \| None, inventory_result: object) -> Mapping[str, object] \| None` | — | — |

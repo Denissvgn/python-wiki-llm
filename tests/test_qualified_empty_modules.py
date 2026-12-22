@@ -147,8 +147,19 @@ def test_unqualified_retry_cannot_promote_a_record(tmp_path, monkeypatch, qualif
 @pytest.mark.parametrize('suffix', ['.ts', '.js', '.mjs', '.cjs'])
 def test_real_typescript_family_empty_and_partial_syntax_are_distinct(tmp_path, suffix, require_prepared_diagnostics_helper):
     require_prepared_diagnostics_helper('typescript')
+    from llm_wiki_cli.services.inventory_cache import InventoryCacheOptions
     source = tmp_path / ('module' + suffix)
     source.write_text('// empty\n')
+    options = InventoryCacheOptions(enabled=True, cache_dir=str(tmp_path / "cache"))
+    def ordinary():
+        return get_inventory_result(tmp_path, deep=True, helper_cache_dir=HELPERS, cache_options=options,
+                                    capture_implementation_observations=True)
+
+    sparse = ordinary()
+    assert source.name not in sparse.inventory and source.name in sparse.extraction_cache_hashes
+    diagnosed = get_inventory_result(tmp_path, deep=True, capture_path_outcomes=True, helper_cache_dir=HELPERS)
+    assert diagnosed.path_outcomes[source.name]["extraction_state"] == "no-documentable-content"
+    assert source.name in diagnosed.extraction_cache_hashes
     result = get_inventory_result(str(tmp_path), deep=True, include_empty=True, capture_path_outcomes=True, helper_cache_dir=HELPERS)
     assert not result.failed
     assert result.inventory[source.name]['empty_module'] is True
@@ -157,6 +168,30 @@ def test_real_typescript_family_empty_and_partial_syntax_are_distinct(tmp_path, 
     failed = get_inventory_result(str(tmp_path), deep=True, include_empty=True, capture_path_outcomes=True, helper_cache_dir=HELPERS)
     assert source.name not in failed.inventory
     assert failed.path_outcomes[source.name]['reason'] == 'syntax-error'
+    source.write_text("export function partial( { return 1;\n")
+    (tmp_path / "keep.ts").write_text("export function keep() {return 1}\n")
+    partial = ordinary()
+    assert not partial.failed and "keep.ts" in partial.inventory
+    assert set(partial.extraction_cache_hashes) == {"keep.ts"}
+
+    # The recoverable AST has no parse error for TS annotations in JS.
+    # The compiler's per-file syntax pass must still reject that grammar.
+    annotated = "export function take(value: number) { return value }\n"
+    source.write_text(annotated)
+    (tmp_path / "view.jsx").write_text(annotated)
+    (tmp_path / "semantic.ts").write_text('export const answer: number = "wrong type";\n')
+    (tmp_path / "empty.js").write_text("// valid empty module\n")
+    invalid = {"view.jsx"} | ({source.name} if suffix != ".ts" else set())
+    valid = {"keep.ts", "semantic.ts"} | ({source.name} if suffix == ".ts" else set())
+    observed = get_inventory_result(tmp_path, deep=True, capture_path_outcomes=True, helper_cache_dir=HELPERS)
+    for path in invalid:
+        assert observed.path_outcomes[path] == {
+            "extraction_state": "failed", "reason": "syntax-error", "failure_scope": "file",
+        }
+    assert observed.path_outcomes["empty.js"]["extraction_state"] == "no-documentable-content"
+    for capture in (observed, ordinary()):
+        assert not capture.failed and set(capture.inventory) == valid
+        assert set(capture.extraction_cache_hashes) == valid | {"empty.js"}
 
 
 @pytest.mark.parametrize('suffix,valid,invalid', [('.go', 'package pilot\n', 'package\n'), ('.rs', '// valid empty\n', 'pub struct {\n')])

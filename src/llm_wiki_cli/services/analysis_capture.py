@@ -49,19 +49,24 @@ def analysis_diagnostics(captured):
 
 
 ENGINE_PACKAGE = "llm_wiki_engine"
+_ACTIVE_PROVIDER = Path(__file__).resolve().parents[1]
 
 
 def engine_package_root(root: Path) -> Path:
     """Locate the engine package that serves the provider at ``root``.
 
-    Both distributions normally install side by side, and the source checkout
-    keeps both packages under ``src``. Otherwise the imported engine counts.
+    The active CLI must fingerprint its imported engine, even when another
+    copy is installed beside the CLI. Audits of other trees still prefer
+    those trees' own adjacent engine without importing the audited code.
     """
     sibling = root.parent / ENGINE_PACKAGE
-    if sibling.is_dir():
+    if root != _ACTIVE_PROVIDER and root.resolve() != _ACTIVE_PROVIDER and sibling.is_dir():
         return sibling
     import llm_wiki_engine
-    return Path(llm_wiki_engine.__file__).resolve().parent
+    origin = getattr(llm_wiki_engine, "__file__", None)
+    if not isinstance(origin, str) or Path(origin).name != "__init__.py":
+        raise OSError("Imported engine source is unavailable")
+    return Path(origin).resolve(strict=True).parent
 
 
 def engine_input(root: Path, name: str) -> Path:
@@ -274,6 +279,9 @@ def capture_analysis(registry_entries: Mapping[str, str], *, helper_cache_dir=No
         engine_required = [engine_input(root, p) for p in rules.get("engine_shared", [])]
     except ValueError:
         return _issued({}, _status([], reason="unsafe-registry-input"))
+    except OSError:
+        return _issued({}, _status([], reason="analysis-inputs-unavailable"))
+    cache_key += (tuple(engine_required),)
     present = all(path.is_file() and not path.is_symlink()
                   for path in [*(root / p for p in required), *engine_required])
     if present and cache is not None and cache_key in cache:

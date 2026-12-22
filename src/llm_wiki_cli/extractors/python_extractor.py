@@ -2001,7 +2001,9 @@ class PythonExtractor:
         self.last_data_effect_observations = None
         self.last_import_observations = None
         self.last_implementation_observations = None
-        self.last_path_outcomes = {} if diagnostics else None
+        # Inventory assembly also needs positive evidence for an omitted
+        # alias or empty module. The result exposes it only on diagnostic reads.
+        self.last_path_outcomes = {} if diagnostics or defer_inventory_model_kinds else None
         implementations: dict[str, dict] | None = {} if capture_implementation_observations else None
         inventory = _scan_python_files(
             src_dir,

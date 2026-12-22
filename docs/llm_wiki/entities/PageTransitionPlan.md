@@ -23,7 +23,9 @@ _Auto-generated from `PageTransitionPlan` in `src/llm_wiki_cli/services/sync_tra
 
 ## Methods
 
-*No declared methods.*
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `affected_paths` | `() -> frozenset[str]` | `@property` | Include vacated names and retained pages that need link or header repairs. |
 
 ## Relationships
 
@@ -56,7 +58,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_transitions](../modules/sync_transitions.md) | 0 | `released_inputs`, `reserved_path_keys`, `retained_page_repairs`, `staged_moves`, `transitions` |
+| [sync_transitions](../modules/sync_transitions.md) | 1 | `released_inputs`, `reserved_path_keys`, `retained_page_repairs`, `staged_moves`, `transitions` |
 
 ### References
 

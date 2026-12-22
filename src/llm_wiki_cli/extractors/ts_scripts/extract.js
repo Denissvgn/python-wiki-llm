@@ -863,7 +863,9 @@ for (const sourceFile of project.getSourceFiles()) {
   if (isExcluded(fp)) continue;
 
   try {
-    if (diagnostics && sourceFile.compilerNode.parseDiagnostics?.length) {
+    // The parser can recover a TS annotation in JavaScript without a parse
+    // error. Check this file's grammar without requesting semantic diagnostics.
+    if (diagnostics && project.getProgram().getSyntacticDiagnostics(sourceFile).length) {
       outcomes[relativePathFromSrc(fp)] = { extraction_state: "failed", reason: "syntax-error", failure_scope: "file" };
       continue;
     }

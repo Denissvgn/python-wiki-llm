@@ -23,21 +23,25 @@ flowchart LR
     n0["src/llm_wiki_cli/services/large_draft_policy.py"]
     n1["src/llm_wiki_cli/services/large_draft_preview.py"]
     n2["src/llm_wiki_cli/services/sync_guards.py"]
-    n3["src/llm_wiki_cli/services/sync_runtime.py"]
-    n4["src/llm_wiki_cli/services/sync_service.py"]
+    n3["src/llm_wiki_cli/services/sync_range.py"]
+    n4["src/llm_wiki_cli/services/sync_runtime.py"]
+    n5["src/llm_wiki_cli/services/sync_service.py"]
     n0 --> n2
     n1 --> n0
     n1 --> n2
-    n1 --> n3
     n1 --> n4
+    n1 --> n5
     n3 --> n2
     n3 --> n4
     n4 --> n2
+    n4 --> n5
+    n5 --> n2
     click n0 "../modules/large_draft_policy.md"
     click n1 "../modules/large_draft_preview.md"
     click n2 "../modules/sync_guards.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/sync_service.md"
+    click n3 "../modules/sync_range.md"
+    click n4 "../modules/sync_runtime.md"
+    click n5 "../modules/sync_service.md"
 ```
 
 ### Internal neighbors
@@ -46,6 +50,7 @@ flowchart LR
 |---|---|
 | Inbound | [large_draft_policy](../modules/large_draft_policy.md) |
 | Inbound | [large_draft_preview](../modules/large_draft_preview.md) |
+| Inbound | [sync_range](../modules/sync_range.md) |
 | Inbound | [sync_runtime](../modules/sync_runtime.md) |
 | Inbound | [sync_service](../modules/sync_service.md) |
 

@@ -1,6 +1,6 @@
 # InventoryResult
 
-**Location:** `src/llm_wiki_cli/services/extraction_service.py:195`
+**Location:** `src/llm_wiki_cli/services/extraction_service.py:200`
 **Kind:** Class
 **Bases:** —
 **Module:** [extraction_service](../modules/extraction_service.md)
@@ -111,4 +111,4 @@ flowchart LR
 | `_completed_inventory_result` | call | [extraction_service](../modules/extraction_service.md) | 1 |
 | `_completed_inventory_result` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 
-> References: showing 12 of 26 logical references; 14 omitted by the 12-row generated summary limit.
+> References: showing 12 of 28 logical references; 16 omitted by the 12-row generated summary limit.

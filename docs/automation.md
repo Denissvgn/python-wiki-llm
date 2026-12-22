@@ -8,6 +8,21 @@ validation or the [doctor dashboard](#strict-doctor-dashboard) for knowledge
 health diagnostics. [Manual agent triggers](#manual-agent-triggers) and
 [cleanup of retired hooks](#git-hook-retirement) are described separately.
 
+The default [branch ownership mode](cli-reference.md#wiki-ownership) lets each
+branch refresh its wiki. With `trunk` ownership, only the trunk and configured
+writer branches may write it. Other branches can preview changes and report
+pending refreshes. Neither mode grants a CI job permission to publish.
+For broad changes, review the dry-run plan and obtain approval before using
+`sync --force`. The [broad refresh guide](cli-reference.md#broad-refreshes)
+explains the fixed limits and how to verify the result.
+
+For the published 6.5.0 CLI, use
+`uvx --from agent-wiki-cli==6.5.0 llm-wiki` in place of `llm-wiki`.
+For checkout-only interfaces, install the engine and CLI into the checkout's
+virtual environment as described in the [source setup](wiki-guide.md#working-from-source),
+then invoke `.venv/bin/llm-wiki`. A package version and an Action commit pin
+identify different components.
+
 ## Install a GitHub wiki candidate workflow
 
 Start with a reviewed `.llm-wiki/publication.json` in the consumer repository.
@@ -47,6 +62,12 @@ policy inputs and artifact outputs.
 
 ## Preview the read-only drift workflow
 
+The published 6.4.0 CLI has no drift profile. The 6.5.0 installer pins only
+the revision preview described below. The source checkout also provides
+[generated-content checks](cli-reference.md#sync) that are unavailable in
+6.5.0. If no managed wiki exists, run `bootstrap`, review the result and
+commit it before checking a commit range.
+
 The optional `drift` profile verifies which Git revisions a pull request or
 merge queue run would compare against `main`. **The pinned Action returns
 `incomplete` and exits with code 2 even when the revisions are valid.**
@@ -68,8 +89,8 @@ Installing the same profile again preserves an unchanged file. If the file
 contains local edits or belongs to another workflow, the installer stops.
 The drift profile does not accept `--force`.
 
-The job uses read-only repository access. Protect the workflow definition
-and target branch so pull requests cannot choose their own policy.
+Give the job only `contents: read`. Protect the workflow definition and target
+branch so pull requests cannot choose their own policy.
 
 ## Install the full integrity gate
 
@@ -84,6 +105,12 @@ Use the full 40-character commit SHA of a release whose integrity Action support
 `report-schema: v4`. The installer validates the SHA spelling locally; it does
 not contact GitHub to discover that commit's capabilities. Workflows pinned to
 older Actions require a compatible older installer and wiki snapshot.
+
+For the published 6.5.0 release, the immutable action commit is
+`15e54f1ee52ec471a2e4106aa85452c70cfffcaa`. For example, from a project
+with a managed wiki, preview installation with
+`llm-wiki install-ci --action-ref 15e54f1ee52ec471a2e4106aa85452c70cfffcaa --dry-run`.
+The installed workflow uses read-only repository permissions.
 
 The command writes only
 `.github/workflows/llm-wiki-integrity.yml`. Rerunning it with the same inputs is

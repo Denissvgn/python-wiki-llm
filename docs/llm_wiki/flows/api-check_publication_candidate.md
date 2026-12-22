@@ -98,9 +98,9 @@ sequenceDiagram
     p2-->>p30: json.dumps(…).encode (src/llm_wiki_cli/services…idate_publication_receipt)('utf-8')
 ```
 
-> Call sequence diagram shows 30 of 1116 interactions; 1086 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1121 interactions; 1091 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 423 (422 omitted); unresolved 1 of 305 (304 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 427 (426 omitted); unresolved 1 of 306 (305 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -129,7 +129,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 389; effect analysis evaluated: 293, partial: 14, unavailable: 82. Counts include steps omitted from the displayed trace.
 
-Collector observations for 307 source steps with known totals: observed: 1512, emitted: 1452, omitted: 60. Unavailable totals are excluded.
+Collector observations for 307 source steps with known totals: observed: 1513, emitted: 1453, omitted: 60. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
