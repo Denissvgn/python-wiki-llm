@@ -247,6 +247,14 @@ def test_changed_prepared_helper_rejects_mixed_rows_and_reports_builds(project, 
         assert mixed.cache_stats and mixed.cache_stats.helper_hits == 1
         assert (mixed.cache_stats.hits, mixed.cache_stats.fresh_extracted) == (2, 1)
         assert facts(mixed) == facts(changed) == facts(extract(project, enabled=False))
+    toolchain = "ghc 9.10.1"
+    with helper_operation("auto", cache_dir=root):
+        # A previous consumer may not have requested any cache diagnostics.
+        first = get_inventory_result(InventoryRequest(project, deep=True, include_plugins=False))
+        assert not first.failed and first.cache_stats is None
+        reused = extract(project)
+        assert reused.cache_stats and reused.cache_stats.helper_hits == 1
+        assert reused.cache_stats.helper_builds == 0
 
 
 def test_reordered_transport_cannot_change_observed_mapping_order(project):

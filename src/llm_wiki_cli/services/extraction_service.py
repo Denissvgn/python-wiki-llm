@@ -586,14 +586,13 @@ def _completed_inventory_result(
     implementation_observations: dict | None,
 ) -> InventoryResult:
     record_counts(inventory_files=len(inventory))
+    # Attribute a new build to its first consumer, including an uncached
+    # inventory. A later request in this operation reuses that artifact.
+    stats = context.cache.stats if context.cache is not None else InventoryCacheStats()
+    stats.observe_helpers(context.source_snapshot, context.registry, context.captured_analysis,
+                          only_files=context.request.only_files)
     if context.cache is not None:
-        context.cache.stats.observe_helpers(
-            context.source_snapshot, context.registry, context.captured_analysis,
-            only_files=context.request.only_files,
-        )
-        record_counts(
-            cache_hits=context.cache.stats.hits, cache_misses=context.cache.stats.misses
-        )
+        record_counts(cache_hits=stats.hits, cache_misses=stats.misses)
     from .analysis_capture import capture_analysis
     analysis = context.captured_analysis if context.request.capture_implementation_observations else capture_analysis(context.registry, source_root=context.source_snapshot.root,
                                 helper_cache_dir=context.request.helper_cache_dir,
