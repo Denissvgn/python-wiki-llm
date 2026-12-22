@@ -281,3 +281,18 @@ def test_annotation_uses_the_root_of_the_reported_location(ownership, source, ta
     rendered = render_drift_reports(report)
     assert f"file={expected},title=" in rendered.annotations
     assert json.loads(rendered.json)["decision_digest"] == report["decision_digest"]
+
+@pytest.mark.parametrize("owner", ["team", "generated", "docs"])
+def test_narrative_owner_cannot_override_source_location(owner):
+    values = _inputs(_example("drift-and-review"))
+    values["rules"]["narrative"] = {"version": "1", "required": False}
+    values["coverage"].append({**values["coverage"][0], "rule": "narrative"})
+    # A narrative may use a reserved-looking owner name. Even identical
+    # source and target paths must resolve relative to the source root.
+    finding = values["findings"][0]
+    finding.update(rule="narrative", source="reader.py", ownership=owner)
+    finding["target"]["path"] = "reader.py" if owner == "generated" else "guides/operator.md"
+    report = build_drift_report(**values)
+    rendered = render_drift_reports(report)
+    assert "file=src/reader.py,title=" in rendered.annotations
+    assert json.loads(rendered.json)["decision_digest"] == report["decision_digest"]
