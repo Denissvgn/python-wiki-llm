@@ -24,7 +24,7 @@ from llm_wiki_engine.query_request_format import DocumentationQueryError
 from ..extractors.common import inventory_language_for_path
 from .analysis_capture import _CapturedAnalysis
 from .entrypoints import build_flow_context
-from .extraction_service import InventoryResult, _caller_components
+from .extraction_service import ExtractorStatus, InventoryResult, _caller_components
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .flow_followup import validate_request
 from .inventory_cache import provider_inputs
@@ -92,11 +92,12 @@ def _declarations(inventory: dict) -> Iterator[tuple[_Owner, int]]:
             yield (file, symbol), len(record.get("calls", ()))
 
 
-def _producer_scope(receipt: object, capture: dict) -> dict[str, str]:
+def _producer_scope(receipt: object, capture: dict) -> tuple[dict[str, str], dict[str, str]]:
     """Reconcile selected files with issued analysis roles before issuing a cursor."""
     if (not isinstance(receipt, InventoryResult) or receipt.source_snapshot is None
             or not isinstance(receipt.analysis_components, _CapturedAnalysis)
-            or receipt.analysis_components is not capture["producers"]):
+            or receipt.analysis_components is not capture["producers"]
+            or not isinstance(receipt.statuses, dict) or not isinstance(receipt.extractor_registry, dict)):
         raise DocumentationQueryError("Inspection requires an issued producer binding.")
     diagnostic = receipt.analysis_input_status
     if diagnostic is not None:
@@ -116,8 +117,9 @@ def _producer_scope(receipt: object, capture: dict) -> dict[str, str]:
         status = receipt.statuses.get(language)
         if (language not in EXTRACTOR_REGISTRY
                 or receipt.extractor_registry.get(language) != EXTRACTOR_REGISTRY[language]
-                or status is None or status.language != language or status.state != "ok"
-                or status.files_found != len(files)):
+                or not isinstance(status, ExtractorStatus) or status.language != language
+                or status.state != "ok" or status.message != ""
+                or type(status.files_found) is not int or status.files_found != len(files)):
             raise DocumentationQueryError("Selected source has an unverified extractor producer.")
         required.add("llm-wiki/extractor/" + language)
         for file in files:
@@ -126,7 +128,7 @@ def _producer_scope(receipt: object, capture: dict) -> dict[str, str]:
                     or not is_valid_sha256(snapshot.captured_content_hashes.get(path))):
                 raise DocumentationQueryError("Missing or ambiguous source producer binding.")
             labels[path] = inventory_language_for_path(language, path)
-    if (labels.keys() != set(snapshot.all_source_paths)
+    if (labels.keys() != set(snapshot.all_source_paths) or capture["inventory"] != receipt.inventory
             or any(path not in labels or row.get("language") != labels[path]
                    for path, row in capture["inventory"].items())):
         raise DocumentationQueryError("Inventory language differs from the selected producer scope.")
@@ -139,7 +141,13 @@ def _producer_scope(receipt: object, capture: dict) -> dict[str, str]:
             raise DocumentationQueryError("JavaScript and TypeScript producer bindings disagree.")
     if missing := required - providers.keys():
         raise DocumentationQueryError("Missing inspection producer binding: " + ", ".join(sorted(missing)))
-    return labels
+    # Successful language batches may silently omit a failed parser input.
+    # Unlike the sparse inventory, raw commitments include qualified empty files.
+    hashes = receipt.extraction_cache_hashes
+    if (not isinstance(hashes, dict) or hashes.keys() != labels.keys()
+            or not all(is_valid_sha256(value) for value in hashes.values())):
+        raise DocumentationQueryError("Incomplete per-file extraction evidence. Re-extract all selected sources.")
+    return labels, hashes
 
 
 class FlowInspectionJob:

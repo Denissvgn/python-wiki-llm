@@ -352,6 +352,8 @@ def test_selected_javascript_needs_the_registered_typescript_producer_even_witho
         "implementation": "sha256:" + "4" * 64, "runtime": "sha256:" + "5" * 64,
     }}
     statuses = {**receipt.statuses, "typescript": replace(receipt.statuses["typescript"], state="ok", files_found=1)}
+    receipt = replace(receipt, extraction_cache_hashes={**receipt.extraction_cache_hashes,
+                                                       js.rel_path: "sha256:" + "7" * 64})
     for providers in (rows, {**rows, ts: {**rows[js_role], "runtime": "sha256:" + "6" * 64}}):
         service.inventory_result = replace(receipt, source_snapshot=snapshot,
                                            statuses=statuses, analysis_components=_issued(providers))
@@ -360,3 +362,70 @@ def test_selected_javascript_needs_the_registered_typescript_producer_even_witho
     service.inventory_result = replace(receipt, source_snapshot=snapshot, statuses=statuses,
                                        analysis_components=_issued({**rows, ts: rows[js_role]}))
     assert _collect(service.flow_inspection(profile=FlowInspectionProfile()))[1]["coverage"]["complete"]
+
+
+def test_selected_provider_needs_per_file_extraction_even_when_language_succeeds(tmp_path):
+    provider = tmp_path / "provider.py"
+    source = "from provider import leaf\ndef run(): return leaf()\n"
+    valid = "def leaf(): return 17\n"
+    profile = FlowInspectionProfile(page_rows=1)
+
+    for contents in ("", "# comment only\n", valid, valid + "def failed(:\n", valid):
+        provider.write_text(contents, encoding="utf-8")
+        service = _service(tmp_path, source)
+        receipt = service.inventory_result
+        assert isinstance(receipt, InventoryResult)
+        assert receipt.statuses["python"].state == "ok" and receipt.statuses["python"].files_found == 2
+        legacy = service.flow_segment("app.py:run")
+        if "failed(" in contents:
+            assert "provider.py" not in receipt.extraction_cache_hashes
+            assert legacy["steps"][-1]["kind"] == "external"
+            with pytest.raises(ValueError, match="extraction"):
+                service.flow_inspection(profile=profile)
+        else:
+            assert set(receipt.extraction_cache_hashes) == {"app.py", "provider.py"}
+            rows, result = _collect(service.flow_inspection(profile=profile))
+            assert result["coverage"]["complete"]
+            assert rows[-1]["kind"] == ("internal" if contents == valid else "external")
+            assert ("provider.py" in service.inventory) == (contents == valid)
+        assert service.flow_segment("app.py:run") == legacy
+
+
+@pytest.mark.parametrize("damage", ["missing", "extra", "malformed", "absent", "status", "message", "inventory"])
+def test_inspection_rejects_damaged_per_file_receipts(tmp_path, damage):
+    (tmp_path / "provider.py").write_text("def leaf(): pass\n", encoding="utf-8")
+    service = _service(tmp_path, "from provider import leaf\ndef run(): leaf()\n")
+    receipt = service.inventory_result
+    assert isinstance(receipt, InventoryResult)
+    hashes: Any = dict(receipt.extraction_cache_hashes)
+    statuses: Any = dict(receipt.statuses)
+    if damage == "missing":
+        hashes.pop("provider.py")
+    elif damage == "extra":
+        hashes["unselected.py"] = hashes["provider.py"]
+    elif damage == "malformed":
+        hashes["provider.py"] = "invalid"
+    elif damage == "absent":
+        hashes = None
+    elif damage == "status":
+        statuses["python"] = {"state": "ok"}
+    elif damage == "message":
+        statuses["python"] = replace(statuses["python"], message="Partial extraction")
+    else:
+        service.inventory.pop("provider.py")
+    service.inventory_result = replace(receipt, extraction_cache_hashes=hashes, statuses=statuses)
+    with pytest.raises(ValueError, match="extraction|producer"):
+        service.flow_inspection(profile=FlowInspectionProfile())
+
+
+def test_changed_extraction_commitment_invalidates_a_cursor(tmp_path):
+    service = _service(tmp_path, _chain(5))
+    profile = FlowInspectionProfile(page_rows=1)
+    first = service.flow_inspection(profile=profile).page("app.py:run")
+    receipt = service.inventory_result
+    assert isinstance(receipt, InventoryResult)
+    service.inventory_result = replace(receipt, extraction_cache_hashes={"app.py": "sha256:" + "7" * 64})
+    new = service.flow_inspection(profile=profile)
+    assert new.page("app.py:run")["basis"] != first["basis"]
+    with pytest.raises(ValueError, match="continuation"):
+        new.page("app.py:run", continuation=first["continuation"])
