@@ -121,6 +121,55 @@ jobs:
         run: |
           test "${STEP_OUTCOME}" = "failure"
 
+  drift-delivery:
+    name: Revision-bound drift delivery
+    if: ${{ github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: drift-python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13.18"
+
+      - name: Install the pinned drift provider in an isolated environment
+        shell: bash
+        env:
+          BOOTSTRAP_PYTHON: ${{ steps.drift-python.outputs.python-path }}
+          DRIFT_WORK: ${{ runner.temp }}/llm-wiki-drift-selftest
+        run: |
+          set -euo pipefail
+          "${BOOTSTRAP_PYTHON}" -I -S -B - "${DRIFT_WORK}" <<'PY'
+          from pathlib import Path
+          import runpy
+          import sys
+          from time import monotonic
+
+          binder = runpy.run_path("integrations/wiki-integrity/drift/bind.py")
+          work = Path(sys.argv[1])
+          work.mkdir()
+          binder["_install"](work, binder["child_environment"](work), monotonic() + 300)
+          PY
+
+      - name: Exercise event binding, installed process and safe evidence delivery
+        shell: bash
+        env:
+          DRIFT_ACTION_TEST_PYTHON: ${{ runner.temp }}/llm-wiki-drift-selftest/.venv/bin/python
+        run: |
+          set -euo pipefail
+          test -x "${DRIFT_ACTION_TEST_PYTHON}"
+          "${DRIFT_ACTION_TEST_PYTHON}" -I -m pip install --no-input --no-cache-dir 'pytest==9.1.1'
+          "${DRIFT_ACTION_TEST_PYTHON}" -m pytest -q \
+            tests/test_wiki_drift_action.py tests/test_wiki_drift_action_delivery.py \
+            tests/provider_conformance/wiki_drift_action_installed.py
+
 
   wiki-candidate:
     name: Sibling wiki candidate from a source-only caller
