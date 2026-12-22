@@ -7,6 +7,7 @@ import pytest
 
 from llm_wiki_cli import api
 from llm_wiki_cli.services import flow_inspection as inspection
+from llm_wiki_cli.services.analysis_capture import _issued
 from llm_wiki_cli.services.extraction_service import InventoryResult
 from llm_wiki_cli.services.flow_inspection import FlowInspectionProfile
 from llm_wiki_engine.canonical_json import compact_bytes
@@ -140,11 +141,15 @@ def test_cursor_rejected_even_at_same_offset_on_different_capture(tmp_path, chan
                      limit=50 if change == "limit" else 100)
     receipt = fresh.inventory_result
     assert isinstance(receipt, InventoryResult) and receipt.source_snapshot is not None
+    assert receipt.analysis_components is not None
     assert fresh.flow_inspection_binding is not None
     if change == "helper":
-        fresh.inventory_result = replace(receipt, analysis_components={"typescript": {"runtime": "changed"}})
+        components = dict(receipt.analysis_components)
+        name = "llm-wiki/extractor/python"
+        components[name] = {**components[name], "runtime": "sha256:" + "1" * 64}
+        fresh.inventory_result = replace(receipt, analysis_components=_issued(components))
     if change == "producer":
-        fresh.flow_inspection_binding = {**fresh.flow_inspection_binding, "flow_inspection.py": "changed"}
+        fresh.flow_inspection_binding = {**fresh.flow_inspection_binding, "flow_inspection.py": "sha256:" + "2" * 64}
     if change == "selection":
         fresh.inventory_result = replace(receipt, source_snapshot=replace(
             receipt.source_snapshot, only_files=frozenset({"app.py"})))
@@ -293,3 +298,65 @@ def test_too_small_for_entry_and_profile_validation_do_not_stall(tmp_path):
     bad: Any = {"max_hops": 9}
     with pytest.raises(ValueError, match="FlowInspectionProfile"):
         service.flow_inspection(profile=bad)
+
+
+@pytest.mark.parametrize("damage", [
+    "agent-wiki-cli", "llm-wiki/extractor/python", "llm-wiki/extractor/infrastructure",
+    "implementation", "runtime", "diagnostic", "unissued", "executor", "mislabeled",
+])
+def test_incomplete_analysis_cannot_issue_an_inspection_cursor(tmp_path, damage):
+    service = _service(tmp_path, _chain(5))
+    receipt = service.inventory_result
+    assert isinstance(receipt, InventoryResult) and receipt.analysis_components is not None
+    components = dict(receipt.analysis_components)
+    registry = dict(receipt.extractor_registry)
+    diagnostic = None
+    if damage in components:
+        del components[damage]
+    elif damage in {"implementation", "runtime"}:
+        name = "llm-wiki/extractor/python"
+        components[name] = {**components[name], damage: "invalid"}
+    elif damage == "diagnostic":
+        diagnostic = {"status": "unavailable", "reason": "analysis-inputs-unavailable"}
+    elif damage == "executor":
+        registry["python"] = "different:Extractor"
+    elif damage == "mislabeled":
+        service.inventory["app.py"]["language"] = "typescript"
+    service.inventory_result = replace(
+        receipt, extractor_registry=registry,
+        analysis_components=components if damage == "unissued" else _issued(components, diagnostic),
+    )
+    # A legacy segment still uses its existing source and producer contract.
+    assert service.flow_segment("app.py:run")["steps"]
+    with pytest.raises(ValueError, match="producer"):
+        service.flow_inspection(profile=FlowInspectionProfile(page_rows=1))
+
+
+def test_selected_javascript_needs_the_registered_typescript_producer_even_without_rows(tmp_path):
+    service = _service(tmp_path, _chain(5))
+    receipt = service.inventory_result
+    assert isinstance(receipt, InventoryResult) and receipt.analysis_components is not None
+    snapshot = receipt.source_snapshot
+    assert snapshot is not None
+    js = replace(snapshot.files_by_language["python"][0], rel_path="empty.js",
+                 abs_path=tmp_path / "empty.js", suffix=".js", language="typescript")
+    snapshot = replace(
+        snapshot, files_by_language={**snapshot.files_by_language, "typescript": (js,)},
+        all_source_paths=(*snapshot.all_source_paths, js.rel_path),
+        captured_content_hashes={**snapshot.captured_content_hashes, js.rel_path: "sha256:" + "3" * 64},
+        captured_input_kinds={**snapshot.captured_input_kinds, js.rel_path: ("source",)},
+    )
+    ts = "llm-wiki/extractor/typescript"
+    js_role = "llm-wiki/extractor/javascript"
+    rows = {**receipt.analysis_components, js_role: {
+        "implementation": "sha256:" + "4" * 64, "runtime": "sha256:" + "5" * 64,
+    }}
+    statuses = {**receipt.statuses, "typescript": replace(receipt.statuses["typescript"], state="ok", files_found=1)}
+    for providers in (rows, {**rows, ts: {**rows[js_role], "runtime": "sha256:" + "6" * 64}}):
+        service.inventory_result = replace(receipt, source_snapshot=snapshot,
+                                           statuses=statuses, analysis_components=_issued(providers))
+        with pytest.raises(ValueError, match="producer"):
+            service.flow_inspection(profile=FlowInspectionProfile())
+    service.inventory_result = replace(receipt, source_snapshot=snapshot, statuses=statuses,
+                                       analysis_components=_issued({**rows, ts: rows[js_role]}))
+    assert _collect(service.flow_inspection(profile=FlowInspectionProfile()))[1]["coverage"]["complete"]

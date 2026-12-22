@@ -87,7 +87,7 @@ def inspection_job(inventory: dict, edges: list[dict], receipt: object, *,
         raise DocumentationQueryError("Captured source and producer binding required.")
     snapshot: SourceSnapshot = getattr(receipt, "source_snapshot")
     capture["source"]["include_tests"] = sorted(snapshot.include_tests)
-    return FlowInspectionJob(capture, profile=profile, limit=limit)
+    return FlowInspectionJob(capture, receipt=receipt, profile=profile, limit=limit)
 
 
 def _binding(inventory: dict, edges: list[dict], receipt: object, query_binding: Mapping | None,

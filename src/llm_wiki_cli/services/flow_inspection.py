@@ -18,11 +18,16 @@ from typing import Any
 
 from llm_wiki_engine.canonical_json import CHUNK_BYTES, canonical_chunks, compact_bytes, sha256_digest
 from llm_wiki_engine.immutable import freeze
+from llm_wiki_engine.knowledge_evidence import is_valid_sha256
 from llm_wiki_engine.query_request_format import DocumentationQueryError
 
+from ..extractors.common import inventory_language_for_path
+from .analysis_capture import _CapturedAnalysis
 from .entrypoints import build_flow_context
-from .extraction_service import _caller_components
+from .extraction_service import InventoryResult, _caller_components
+from .extractor_registry import EXTRACTOR_REGISTRY
 from .flow_followup import validate_request
+from .inventory_cache import provider_inputs
 
 _PROFILE = "llm-wiki-flow-inspection-profile/v1"
 _SCHEMA = "llm-wiki-flow-inspection/v1"
@@ -87,10 +92,60 @@ def _declarations(inventory: dict) -> Iterator[tuple[_Owner, int]]:
             yield (file, symbol), len(record.get("calls", ()))
 
 
+def _producer_scope(receipt: object, capture: dict) -> dict[str, str]:
+    """Reconcile selected files with issued analysis roles before issuing a cursor."""
+    if (not isinstance(receipt, InventoryResult) or receipt.source_snapshot is None
+            or not isinstance(receipt.analysis_components, _CapturedAnalysis)
+            or receipt.analysis_components is not capture["producers"]):
+        raise DocumentationQueryError("Inspection requires an issued producer binding.")
+    diagnostic = receipt.analysis_input_status
+    if diagnostic is not None:
+        reason = diagnostic.get("reason", "unavailable")
+        raise DocumentationQueryError(f"Inspection producer unavailable ({reason}).")
+    providers = provider_inputs(receipt.analysis_components)
+    if providers is None:
+        raise DocumentationQueryError("Invalid producer implementation or runtime identity.")
+
+    snapshot = receipt.source_snapshot
+    labels: dict[str, str] = {}
+    required = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"}
+    # An extractor that returned no rows must not disappear from the selection.
+    for language, files in snapshot.files_by_language.items():
+        if not files:
+            continue
+        status = receipt.statuses.get(language)
+        if (language not in EXTRACTOR_REGISTRY
+                or receipt.extractor_registry.get(language) != EXTRACTOR_REGISTRY[language]
+                or status is None or status.language != language or status.state != "ok"
+                or status.files_found != len(files)):
+            raise DocumentationQueryError("Selected source has an unverified extractor producer.")
+        required.add("llm-wiki/extractor/" + language)
+        for file in files:
+            path = file.rel_path
+            if (file.language != language or path in labels
+                    or not is_valid_sha256(snapshot.captured_content_hashes.get(path))):
+                raise DocumentationQueryError("Missing or ambiguous source producer binding.")
+            labels[path] = inventory_language_for_path(language, path)
+    if (labels.keys() != set(snapshot.all_source_paths)
+            or any(path not in labels or row.get("language") != labels[path]
+                   for path, row in capture["inventory"].items())):
+        raise DocumentationQueryError("Inventory language differs from the selected producer scope.")
+    # JavaScript is a separate inventory label for the TypeScript extractor.
+    # Both component names must commit to the same parser and helper runtime.
+    if "javascript" in labels.values():
+        js = "llm-wiki/extractor/javascript"
+        required.add(js)
+        if providers.get(js) != providers.get("llm-wiki/extractor/typescript"):
+            raise DocumentationQueryError("JavaScript and TypeScript producer bindings disagree.")
+    if missing := required - providers.keys():
+        raise DocumentationQueryError("Missing inspection producer binding: " + ", ".join(sorted(missing)))
+    return labels
+
+
 class FlowInspectionJob:
     """One bounded index, one active walk. Starting any root discards its predecessor."""
 
-    def __init__(self, capture: dict, *, profile: FlowInspectionProfile, limit: int):
+    def __init__(self, capture: dict, *, receipt: object, profile: FlowInspectionProfile, limit: int):
         if type(profile) is not FlowInspectionProfile:
             raise DocumentationQueryError("Provide a versioned FlowInspectionProfile.", field="profile")
         if type(limit) is not int or limit < 1:
@@ -110,16 +165,20 @@ class FlowInspectionJob:
         # exact profile are part of this key. Elapsed time and page timings are not.
         if len(capture["edges"]) > _MAX_EDGES:
             raise DocumentationQueryError("index-edge-limit")
-        if not capture["inventory"].keys() <= capture["source"]["hashes"].keys():
-            raise DocumentationQueryError("Missing source content binding for flow inspection.")
         digest = hashlib.sha256()
         chunk_bytes = min(CHUNK_BYTES, max(64, profile.max_index_bytes + 1))
-        for chunk in canonical_chunks([_SCHEMA, asdict(profile), limit, capture], chunk_bytes=chunk_bytes):
-            self._work["index_bytes"] += len(chunk)
-            if self._work["index_bytes"] > profile.max_index_bytes:
-                raise DocumentationQueryError("index-byte-limit")
-            self._check_index_time()
-            digest.update(chunk)
+
+        def bind(value):
+            for chunk in canonical_chunks(value, chunk_bytes=chunk_bytes):
+                self._work["index_bytes"] += len(chunk)
+                if self._work["index_bytes"] > profile.max_index_bytes:
+                    raise DocumentationQueryError("index-byte-limit")
+                self._check_index_time()
+                digest.update(chunk)
+
+        bind([_SCHEMA, asdict(profile), limit, capture])
+        # Admit the source roster before allocating its per-path role map.
+        bind(_producer_scope(receipt, capture))
         self._basis = "sha256:" + digest.hexdigest()
         self._owners: Counter[_Owner] = Counter()
         calls: Counter[_Owner] = Counter()
