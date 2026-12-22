@@ -12,8 +12,30 @@ and guides that static analysis cannot provide.
 The PyPI package is `agent-wiki-cli`, the command is `llm-wiki`, and the Python
 import package is `llm_wiki_cli`.
 
-[Quick start](#quick-start) · [Coverage](#supported-inputs) · [Examples](examples/README.md) · [Command reference](docs/cli-reference.md) ·
+[Coverage](#supported-inputs) · [Quick start](#quick-start) · [Examples](examples/README.md) · [Command reference](docs/cli-reference.md) ·
 [Standalone documentation](docs/standalone-documentation.md)
+
+## Supported Inputs
+
+| Area | Coverage | Runtime requirement |
+|---|---|---|
+| Python | `ast` modules, declarations and bounded static calls | Python 3.11+ |
+| TypeScript / JavaScript / TSX / JSX | `ts-morph` syntax and supported static bindings | Node.js and npm |
+| Go | `go/ast` packages, declarations and supported HTTP registrations | Go |
+| Rust | `syn` syntax and declaration inventory | Cargo |
+| Haskell | GHC parser, syntax-only module and declaration inventory | Supported GHC |
+| Docker / Compose | Dockerfile and bounded YAML summaries | Included |
+| Infrastructure / runtime YAML | Supported structured summaries | Included |
+| OpenAPI 3.0/3.1 JSON / YAML | Exported HTTP contracts | Included |
+
+Discovery honors `.gitignore`. Use a
+[source-selection profile](docs/wiki-guide.md#source-selection) to restrict the
+source boundary. See [input details](docs/wiki-guide.md#supported-inputs) for
+helper requirements and language-specific behavior. Static evidence has
+language-specific limits and does not establish runtime execution.
+Use `llm-wiki prepare-extractors --plan` to see which helpers are needed.
+Preparation builds or downloads dependencies into a managed cache and requires
+the corresponding toolchains. See [helper setup](docs/cli-reference.md#prepare-extractors).
 
 ## Installation
 
@@ -106,28 +128,6 @@ See the [wiki guide](docs/wiki-guide.md#what-it-creates) for the page taxonomy,
 content ownership, generated artifacts, and Python API. Export the same wiki
 for [Obsidian](docs/cli-reference.md#obsidian) or a
 [static site](docs/cli-reference.md#site).
-
-## Supported Inputs
-
-| Area | Coverage | Runtime requirement |
-|---|---|---|
-| Python | `ast` modules, declarations and bounded static calls | Python 3.11+ |
-| TypeScript / JavaScript / TSX / JSX | `ts-morph` syntax and supported static bindings | Node.js and npm |
-| Go | `go/ast` packages, declarations and supported HTTP registrations | Go |
-| Rust | `syn` syntax and declaration inventory | Cargo |
-| Haskell | GHC parser, syntax-only module and declaration inventory | Supported GHC |
-| Docker / Compose | Dockerfile and bounded YAML summaries | Included |
-| Infrastructure / runtime YAML | Supported structured summaries | Included |
-| OpenAPI 3.0/3.1 JSON / YAML | Exported HTTP contracts | Included |
-
-Discovery honors `.gitignore`. Use a
-[source-selection profile](docs/wiki-guide.md#source-selection) to restrict the
-source boundary. See [input details](docs/wiki-guide.md#supported-inputs) for
-helper requirements and language-specific behavior. Static evidence has
-language-specific limits and does not establish runtime execution.
-Use `llm-wiki prepare-extractors --plan` to see which helpers are needed.
-Preparation builds or downloads dependencies into a managed cache and requires
-the corresponding toolchains. See [helper setup](docs/cli-reference.md#prepare-extractors).
 
 ## Agent Support
 

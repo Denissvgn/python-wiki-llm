@@ -793,10 +793,13 @@ cannot establish known inventory evidence; unclassified scopes remain possible
 startup dependencies unless a separate qualification guarantees erasure.
 Go `_test.go` files are omitted unless `--include-tests go` is supplied; Python
 test files remain part of normal Python extraction.
+
 Extraction detail controls which facts are collected. Bootstrap's `--depth`
-selects shallow or full page detail. Flow diagrams and queries have separate traversal and
-display bounds. Omitted rows or unresolved calls remain evidence gaps, even
-when all captured rows fit in the diagram.
+selects shallow or full page detail. Flow queries and diagrams have separate
+traversal and display limits. A short diagram can leave out calls that the
+analysis verified. If traversal stopped early, observations were discarded
+or calls could not be resolved, those gaps remain even when every captured
+row fits in the diagram.
 
 Python deep extraction can capture a bounded static subset of nested helpers.
 A unique, unconditional, undecorated helper with no lexical free variables can
