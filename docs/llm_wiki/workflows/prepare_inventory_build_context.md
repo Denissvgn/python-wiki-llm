@@ -1,7 +1,7 @@
 # prepare_inventory_build_context
 
 **Entry point:** `extraction_service._prepare_inventory_build_context`
-**Modules involved:** [analysis_capture](../modules/analysis_capture.md), [domain_pack](../modules/domain_pack.md), [extraction_service](../modules/extraction_service.md), [inventory_cache](../modules/inventory_cache.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [plugins](../modules/plugins.md), [python_implementation](../modules/python_implementation.md)
+**Modules involved:** [analysis_capture](../modules/analysis_capture.md), [domain_pack](../modules/domain_pack.md), [extraction_service](../modules/extraction_service.md), [inventory_cache](../modules/inventory_cache.md), [inventory_trust](../modules/inventory_trust.md), [knowledge_artifacts](../modules/knowledge_artifacts.md), [plugins](../modules/plugins.md), [python_implementation](../modules/python_implementation.md)
 
 ## Sequence
 
@@ -15,8 +15,11 @@
 7. `domain_pack.current_pack`
 8. `domain_pack.current_pack`
 9. `analysis_capture.capture_analysis`
-10. `python_implementation.analysis_identity`
-11. `knowledge_artifacts.require_validated_artifacts`
+10. `inventory_cache.provider_inputs`
+11. `inventory_cache.raw_fact_scope`
+12. `python_implementation.analysis_identity`
+13. `knowledge_artifacts.require_validated_artifacts`
+14. `inventory_trust.read_receipts`
 
 ## Touches
 
@@ -24,6 +27,7 @@
 - [domain_pack](../modules/domain_pack.md)
 - [extraction_service](../modules/extraction_service.md)
 - [inventory_cache](../modules/inventory_cache.md)
+- [inventory_trust](../modules/inventory_trust.md)
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
 - [plugins](../modules/plugins.md)
 - [python_implementation](../modules/python_implementation.md)

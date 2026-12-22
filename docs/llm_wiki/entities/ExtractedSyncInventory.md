@@ -1,6 +1,6 @@
 # _ExtractedSyncInventory
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1838`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1827`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -49,4 +49,4 @@ flowchart LR
 |---|---|---|---:|
 | `_extract_current_inventory` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_extract_current_inventory` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
+| `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |

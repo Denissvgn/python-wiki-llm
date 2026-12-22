@@ -102,4 +102,4 @@ flowchart LR
 | `_narratives` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 | `_source_root` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 
-> References: showing 12 of 22 logical references; 10 omitted by the 12-row generated summary limit.
+> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.

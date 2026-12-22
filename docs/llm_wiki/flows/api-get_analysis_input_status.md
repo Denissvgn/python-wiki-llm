@@ -35,7 +35,7 @@ sequenceDiagram
     participant p21 as json.loads
     participant p22 as v.relative_to(…).as_posix (src/llm_wiki_cli/services…_capture.py:_input_rows, 1)
     participant p23 as len (src/llm_wiki_cli/services…nalysis_capture.py:_status)
-    participant p24 as isinstance
+    participant p24 as isinstance (src/llm_wiki_cli/services…is_capture.py:engine_input)
     p0->>p1: analysis_input_status
     p1->>p2: _input_rows
     p1->>p3: engine_input
@@ -65,12 +65,12 @@ sequenceDiagram
     p4-->>p21: json.loads(path.read_text(...))
     p2-->>p22: v.relative_to(…).as_posix (src/llm_wiki_cli/services…_capture.py:_input_rows, 1)
     p5-->>p23: len (src/llm_wiki_cli/services…nalysis_capture.py:_status)(rows)
-    p3-->>p24: isinstance(name, str)
+    p3-->>p24: isinstance (src/llm_wiki_cli/services…is_capture.py:engine_input)(name, str)
 ```
 
-> Call sequence diagram shows 30 of 82 interactions; 52 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 87 interactions; 57 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 12 of 36 (24 omitted); unresolved 12 of 36 (24 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 12 of 40 (28 omitted); unresolved 12 of 37 (25 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -81,9 +81,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/analysis_capture.py:_input_rows` | 13 | - | unresolved | 14 |
 | `src/llm_wiki_cli/services/analysis_capture.py:_input_rows` | 13 | - | external | 9 |
 | `src/llm_wiki_cli/services/analysis_capture.py:_input_rows` | 13 | [src/llm_wiki_cli/services/analysis_capture.py](../modules/analysis_capture.md) | internal | 1 |
-| `src/llm_wiki_cli/services/analysis_capture.py:engine_package_root` | 32 | - | unresolved | 2 |
-| `src/llm_wiki_cli/services/analysis_capture.py:engine_package_root` | 32 | - | external | 1 |
-| `src/llm_wiki_cli/services/analysis_capture.py:_status` | 47 | - | external | 9 |
+| `src/llm_wiki_cli/services/analysis_capture.py:engine_package_root` | 32 | - | unresolved | 3 |
+| `src/llm_wiki_cli/services/analysis_capture.py:engine_package_root` | 32 | - | external | 5 |
+| `src/llm_wiki_cli/services/analysis_capture.py:_status` | 52 | - | external | 9 |
 > Omission summary shows 8 of 12 groups; 4 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
@@ -97,7 +97,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 11; effect analysis evaluated: 11, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 11 source steps with known totals: observed: 62, emitted: 62, omitted: 0. Unavailable totals are excluded.
+Collector observations for 11 source steps with known totals: observed: 64, emitted: 64, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -161,34 +161,34 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | get_analysis_input_status | analysis_input_status | 2158 | `analysis_input_status(limit=limit)` |
-| analysis_input_status | type | 128 | `type(limit)` |
-| analysis_input_status | ValueError (src/llm_wiki_cli/services…e.py:analysis_input_status) | 129 | `ValueError('analysis input path limit must be an integer from 1 to 100')` |
-| analysis_input_status | Path (src/llm_wiki_cli/services…e.py:analysis_input_status) | 130 | `Path(package_root)` |
-| analysis_input_status | Path(…).resolve (src/llm_wiki_cli/services…e.py:analysis_input_status) | 130 | `Path(__file__).resolve(data not statically known)` |
-| analysis_input_status | Path (src/llm_wiki_cli/services…e.py:analysis_input_status) | 130 | `Path(__file__)` |
-| analysis_input_status | registry | 132 | `registry(root)` |
-| registry | json.loads | 208 | `json.loads(path.read_text(...))` |
-| registry | path.read_text | 208 | `path.read_text('utf-8')` |
-| registry | value.get | 209 | `value.get('schema_version')` |
-| registry | ValueError (src/llm_wiki_cli/services…alysis_capture.py:registry) | 210 | `ValueError('unsupported analysis registry')` |
+| analysis_input_status | type | 133 | `type(limit)` |
+| analysis_input_status | ValueError (src/llm_wiki_cli/services…e.py:analysis_input_status) | 134 | `ValueError('analysis input path limit must be an integer from 1 to 100')` |
+| analysis_input_status | Path (src/llm_wiki_cli/services…e.py:analysis_input_status) | 135 | `Path(package_root)` |
+| analysis_input_status | Path(…).resolve (src/llm_wiki_cli/services…e.py:analysis_input_status) | 135 | `Path(__file__).resolve(data not statically known)` |
+| analysis_input_status | Path (src/llm_wiki_cli/services…e.py:analysis_input_status) | 135 | `Path(__file__)` |
+| analysis_input_status | registry | 137 | `registry(root)` |
+| registry | json.loads | 213 | `json.loads(path.read_text(...))` |
+| registry | path.read_text | 213 | `path.read_text('utf-8')` |
+| registry | value.get | 214 | `value.get('schema_version')` |
+| registry | ValueError (src/llm_wiki_cli/services…alysis_capture.py:registry) | 215 | `ValueError('unsupported analysis registry')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `rows.append` | `analysis_input_status` | 141 |
-| mutation | `rows.append` | `analysis_input_status` | 148 |
-| filesystem_read | `path.read_text` | `registry` | 208 |
+| mutation | `rows.append` | `analysis_input_status` | 146 |
+| mutation | `rows.append` | `analysis_input_status` | 153 |
+| filesystem_read | `path.read_text` | `registry` | 213 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `analysis_input_status` | `type` | 128 |
-| external_call | `analysis_input_status` | `ValueError` | 129 |
-| unresolved_call | `analysis_input_status` | `Path(__file__).resolve` | 130 |
-| unresolved_call | `registry` | `value.get` | 209 |
-| external_call | `registry` | `ValueError` | 210 |
+| external_call | `analysis_input_status` | `type` | 133 |
+| external_call | `analysis_input_status` | `ValueError` | 134 |
+| unresolved_call | `analysis_input_status` | `Path(__file__).resolve` | 135 |
+| unresolved_call | `registry` | `value.get` | 214 |
+| external_call | `registry` | `ValueError` | 215 |
 | step_limit | `get_analysis_input_status` | `first 12 steps` | 0 |
 
 ## Behavior

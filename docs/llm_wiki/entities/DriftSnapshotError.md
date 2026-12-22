@@ -82,7 +82,7 @@ flowchart LR
 |---|---|---|---:|
 | `_trusted_helpers` | call | [drift_check](../modules/drift_check.md) | 2 |
 | `_accepted_tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
-| `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
+| `_capture` | call | [drift_snapshots](../modules/drift_snapshots.md) | 3 |
 | `_checked_inputs` | call | [drift_snapshots](../modules/drift_snapshots.md) | 4 |
 | `_endpoint` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_ExtractorHost.run` | call | [drift_snapshots](../modules/drift_snapshots.md) | 2 |
@@ -93,4 +93,4 @@ flowchart LR
 | `_Objects.read` | call | [drift_snapshots](../modules/drift_snapshots.md) | 7 |
 | `_Objects.tree` | call | [drift_snapshots](../modules/drift_snapshots.md) | 6 |
 
-> References: showing 12 of 18 logical references; 6 omitted by the 12-row generated summary limit.
+> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.

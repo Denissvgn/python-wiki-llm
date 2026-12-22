@@ -95,4 +95,4 @@ flowchart LR
 | `DocumentationGraphQueryService._build_typed_graph_indexes` | call | [documentation_queries](../modules/documentation_queries.md) | 3 |
 | `DocumentationGraphQueryService._knowledge_direction` | call | [documentation_queries](../modules/documentation_queries.md) | 1 |
 
-> References: showing 12 of 32 logical references; 20 omitted by the 12-row generated summary limit.
+> References: showing 12 of 37 logical references; 25 omitted by the 12-row generated summary limit.

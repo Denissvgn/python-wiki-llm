@@ -1,6 +1,6 @@
 # _BoundedResult
 
-**Location:** `src/llm_wiki_cli/services/documentation_queries.py:486`
+**Location:** `src/llm_wiki_cli/services/documentation_queries.py:489`
 **Kind:** Class
 **Bases:** —
 **Module:** [documentation_queries](../modules/documentation_queries.md)

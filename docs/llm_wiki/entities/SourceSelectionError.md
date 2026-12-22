@@ -95,4 +95,4 @@ flowchart LR
 | `documentation_wiki_input` | import | [documentation_wiki_input](../modules/documentation_wiki_input.md) | — |
 | `drift_dependencies` | import | [drift_dependencies](../modules/drift_dependencies.md) | — |
 
-> References: showing 12 of 53 logical references; 41 omitted by the 12-row generated summary limit.
+> References: showing 12 of 54 logical references; 42 omitted by the 12-row generated summary limit.

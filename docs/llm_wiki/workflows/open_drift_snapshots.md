@@ -10,6 +10,9 @@ The team policy is always captured if present, even outside source_root.
 Selection paths are relative to the selected source root. The accepted
 controls always come from policy_sha, even for an endpoint that edits them.
 Required specs are repository-relative paths checked on both endpoints.
+A trusted selector can add paths from the verified base root before
+admission. The optional policy observer receives only the accepted team
+blob or its verified absence. Neither may read the caller's checkout.
 With allow_partial, consult each source's admission and the endpoint's specs
 before interpreting missing records. The timeout covers both captures.
 Use the result only after a successful context exit verifies the trees.

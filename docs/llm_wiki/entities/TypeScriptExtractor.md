@@ -1,6 +1,6 @@
 # TypeScriptExtractor
 
-**Location:** `src/llm_wiki_cli/extractors/ts_extractor.py:39`
+**Location:** `src/llm_wiki_cli/extractors/ts_extractor.py:93`
 **Kind:** Class
 **Bases:** —
 **Module:** [ts_extractor](../modules/ts_extractor.md)

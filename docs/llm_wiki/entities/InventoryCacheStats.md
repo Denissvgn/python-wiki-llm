@@ -1,6 +1,6 @@
 # InventoryCacheStats
 
-**Location:** `src/llm_wiki_cli/services/inventory_cache.py:56`
+**Location:** `src/llm_wiki_cli/services/inventory_cache.py:66`
 **Kind:** Class
 **Bases:** —
 **Module:** [inventory_cache](../modules/inventory_cache.md)
@@ -27,12 +27,17 @@ _Auto-generated from `InventoryCacheStats` in `src/llm_wiki_cli/services/invento
 | `saved_entries` | `int` | `0` | — |
 | `load_error` | `str` | `''` | — |
 | `failure_stage` | `str \| None` | `None` | — |
+| `helper_hits` | `int` | `0` | — |
+| `helper_builds` | `int` | `0` | — |
+| `snapshot_hits` | `int` | `0` | — |
+| `snapshot_files` | `int` | `0` | — |
 
 ## Methods
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `to_dict` | `() -> dict[str, Any]` | — | — |
+| `observe_helpers` | `(snapshot, registry, analysis, *, only_files = None) -> None` | — | Count qualified artifacts, independently of per-source reuse. |
 
 ## Relationships
 
@@ -41,7 +46,7 @@ _Auto-generated from `InventoryCacheStats` in `src/llm_wiki_cli/services/invento
 flowchart LR
     n0["InventoryCacheStats (src/llm_wiki_cli/services/inventory_cache.py)"]
     n1["run (src/llm_wiki_cli/commands/ci_check_cmd.py)"]
-    n2["src/llm_wiki_cli/services/extraction_service.py"]
+    n2["_completed_inventory_result (src/llm_wiki_cli/services/extraction_service.py)"]
     n3["format_cache_stats (src/llm_wiki_cli/services/inventory_cache.py)"]
     n4["InventoryCache.__init__ (src/llm_wiki_cli/services/inventory_cache.py)"]
     n5["src/llm_wiki_cli/services/lint_service.py"]
@@ -68,14 +73,14 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [inventory_cache](../modules/inventory_cache.md) | 1 | `changed`, `deleted`, `enabled`, `failure_stage`, `fresh_extracted`, `hits`, `load_error`, `misses`, `path`, `saved_entries`, `stale`, `status` |
+| [inventory_cache](../modules/inventory_cache.md) | 2 | `changed`, `deleted`, `enabled`, `failure_stage`, `fresh_extracted`, `helper_builds`, `helper_hits`, `hits`, `load_error`, `misses`, `path`, `saved_entries` |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `run` | call | [ci_check_cmd](../modules/ci_check_cmd.md) | 1 |
-| `extraction_service` | import | [extraction_service](../modules/extraction_service.md) | — |
+| `_completed_inventory_result` | call | [extraction_service](../modules/extraction_service.md) | 1 |
 | `format_cache_stats` | type_reference | [inventory_cache](../modules/inventory_cache.md) | — |
 | `InventoryCache.__init__` | call | [inventory_cache](../modules/inventory_cache.md) | 1 |
 | `lint_service` | import | [lint_service](../modules/lint_service.md) | — |

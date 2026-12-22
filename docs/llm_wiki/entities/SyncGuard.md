@@ -88,4 +88,4 @@ flowchart LR
 | `SyncGuardPlan.failed` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
 | `SyncGuardPlan.reasons` | type_reference | [sync_guards](../modules/sync_guards.md) | — |
 
-> References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.
+> References: showing 12 of 22 logical references; 10 omitted by the 12-row generated summary limit.

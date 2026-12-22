@@ -23,11 +23,14 @@ _Auto-generated from `HelperOperation` in `src/llm_wiki_cli/services/helper_runt
 | `_source_roots` | `dict[tuple[Path, str], Path]` | `field(default_factory=dict, repr=False, compare=False)` | — |
 | `_missing` | `dict[tuple[Path, str], tuple[Path, ...]]` | `field(default_factory=dict, repr=False, compare=False)` | — |
 | `prepared_source` | `Path \| None` | `field(default=None, repr=False)` | — |
+| `_new_artifacts` | `set[tuple[str, str, Path]]` | `field(default_factory=set, repr=False, compare=False)` | — |
 
 ## Methods
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
+| `record_build` | `(handle: PreparedHelperHandle) -> None` | — | — |
+| `take_build` | `(handle: PreparedHelperHandle) -> bool` | — | Attribute a build once, even when preparation preceded extraction. |
 | `missing_scope` | `(source_root: str \| Path, language: str) -> tuple[Path, ...] \| None` | — | — |
 | `bind_missing` | `(language: str, source_root: str \| Path, roots: tuple[Path, ...]) -> None` | — | Keep a selected strict miss stable if a concurrent build publishes later. |
 | `handles` | `() -> Mapping[str, PreparedHelperHandle]` | `@property` | — |
@@ -55,7 +58,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [helper_runtime](../modules/helper_runtime.md) | 4 | `_configuration`, `_handles`, `_missing`, `_source_roots`, `cache_dir`, `policy`, `prepared_source`, `progress` |
+| [helper_runtime](../modules/helper_runtime.md) | 6 | `_configuration`, `_handles`, `_missing`, `_new_artifacts`, `_source_roots`, `cache_dir`, `policy`, `prepared_source`, `progress` |
 
 ### References
 

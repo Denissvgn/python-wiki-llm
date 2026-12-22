@@ -15,7 +15,7 @@ never a mutable language-wide current pointer.
 | Source | Symbols |
 |--------|---------|
 | `.` | `extractor_helpers` |
-| `.helper_runtime` | `PreparedHelperHandle`, `current_helper_operation`, `current_helper_operation`, `PreparedHelperHandle`, `current_helper_operation`, `pinned_helper` |
+| `.helper_runtime` | `PreparedHelperHandle`, `current_helper_operation`, `current_helper_operation`, `PreparedHelperHandle`, `current_helper_operation`, `pinned_helper`, `current_helper_operation` |
 | `__future__` | `annotations` |
 | `ast` | `ast` |
 | `contextlib` | `contextmanager` |

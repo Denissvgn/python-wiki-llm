@@ -33,7 +33,8 @@ retains its full inventory cost.
 |--------|---------|
 | `.dependencies` | `build_dependency_graph`, `dependency_metrics`, `detect_cycles`, `topological_order` |
 | `.evidence_diagnostics` | `captured_evidence_diagnostic` |
-| `.flow_followup` | `segment` |
+| `.flow_followup` | `inspection_job`, `segment` |
+| `.flow_inspection` | `FlowInspectionJob`, `FlowInspectionProfile` |
 | `.implementation_evidence` | `compact_implementation_summary` |
 | `.relationships` | `build_entity_relationship_summaries` |
 | `.source_snapshot` | `SourceSnapshot` |
@@ -60,7 +61,7 @@ retains its full inventory cost.
 | `llm_wiki_engine.validation` | `normalize_legacy_portable_relative_path`, `require_nonempty_text` |
 | `pathlib` | `PurePosixPath` |
 | `re` | `re` |
-| `typing` | `Any`, `Callable`, `Iterable`, `Mapping`, `Optional`, `ParamSpec`, `Sequence`, `cast` |
+| `typing` | `TYPE_CHECKING`, `Any`, `Callable`, `Iterable`, `Mapping`, `Optional`, `ParamSpec`, `Sequence`, `cast` |
 | `urllib.parse` | `quote` |
 
 ## Local dependency map
@@ -82,16 +83,16 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (13) |
-| Outbound | `src` (19) |
+| Outbound | `src` (20) |
 
-> All 31 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 32 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_BoundedResult](../entities/BoundedResult.md) | 486 | — | One deterministic collection plus its exact response bounds. |
-| [DocumentationGraphQueryService](../entities/DocumentationGraphQueryService.md) | 1075 | — | Read-only graph query service over already-derived documentation payloads. |
+| [_BoundedResult](../entities/BoundedResult.md) | 489 | — | One deterministic collection plus its exact response bounds. |
+| [DocumentationGraphQueryService](../entities/DocumentationGraphQueryService.md) | 1078 | — | Read-only graph query service over already-derived documentation payloads. |
 
 ## Functions
 

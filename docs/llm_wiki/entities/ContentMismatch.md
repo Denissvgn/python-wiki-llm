@@ -39,12 +39,14 @@ flowchart LR
     n4["_row_mismatches (src/llm_wiki_cli/services/drift_content.py)"]
     n5["verify_generated_content.#60;locals#62;.obligation (src/llm_wiki_cli/services/drift_content.py)"]
     n6["_structural (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n7["src/llm_wiki_cli/services/sync_range.py"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
     n6 --> n0
+    n7 --> n0
     click n0 "../modules/drift_content.md"
     click n1 "../modules/drift_content.md"
     click n2 "../modules/drift_content.md"
@@ -52,6 +54,7 @@ flowchart LR
     click n4 "../modules/drift_content.md"
     click n5 "../modules/drift_content.md"
     click n6 "../modules/drift_ownership.md"
+    click n7 "../modules/sync_range.md"
 ```
 
 ### Summary
@@ -71,3 +74,4 @@ flowchart LR
 | `_row_mismatches` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `verify_generated_content.<locals>.obligation` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_structural` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
+| `sync_range` | import | [sync_range](../modules/sync_range.md) | — |

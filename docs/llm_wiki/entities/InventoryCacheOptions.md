@@ -1,6 +1,6 @@
 # InventoryCacheOptions
 
-**Location:** `src/llm_wiki_cli/services/inventory_cache.py:42`
+**Location:** `src/llm_wiki_cli/services/inventory_cache.py:52`
 **Kind:** Class
 **Bases:** —
 **Module:** [inventory_cache](../modules/inventory_cache.md)
@@ -42,7 +42,7 @@ flowchart LR
     n8["_collect_lint_inputs (src/llm_wiki_cli/services/lint_service.py)"]
     n9["build_report (src/llm_wiki_cli/services/lint_service.py)"]
     n10["build_maintenance_queue (src/llm_wiki_cli/services/maintenance_queue.py)"]
-    n11["_cache_options_from_args (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_range_sync_options (src/llm_wiki_cli/services/sync_range.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -65,7 +65,7 @@ flowchart LR
     click n8 "../modules/lint_service.md"
     click n9 "../modules/lint_service.md"
     click n10 "../modules/maintenance_queue.md"
-    click n11 "../modules/sync_runtime.md"
+    click n11 "../modules/sync_range.md"
 ```
 
 ### Summary
@@ -89,6 +89,6 @@ flowchart LR
 | `_collect_lint_inputs` | type_reference | [lint_service](../modules/lint_service.md) | — |
 | `build_report` | type_reference | [lint_service](../modules/lint_service.md) | — |
 | `build_maintenance_queue` | call | [maintenance_queue](../modules/maintenance_queue.md) | 1 |
-| `_cache_options_from_args` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_range_sync_options` | call | [sync_range](../modules/sync_range.md) | 1 |
 
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.

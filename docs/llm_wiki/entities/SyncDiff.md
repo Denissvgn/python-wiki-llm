@@ -34,6 +34,7 @@ Categorised difference between a persisted manifest and live inventory.
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `entity_page_renames` | `() -> dict[tuple[str, str, int], tuple[str, str]]` | `@property` | — |
+| `affected_sources` | `() -> frozenset[str]` | `@property` | The breadth guard counts input paths, including both ends of a move. |
 | `has_changes` | `() -> bool` | `@property` | — |
 
 ## Relationships
@@ -82,7 +83,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_analysis](../modules/sync_analysis.md) | 2 | `changed_files`, `generated_page_repairs`, `metadata_only_files`, `missing_pages`, `module_retirements`, `moved_entities`, `new_files`, `removed_files`, `renamed_entity_occurrences`, `renamed_entity_pages`, `renamed_module_pages`, `retirement_repairs` |
+| [sync_analysis](../modules/sync_analysis.md) | 3 | `changed_files`, `generated_page_repairs`, `metadata_only_files`, `missing_pages`, `module_retirements`, `moved_entities`, `new_files`, `removed_files`, `renamed_entity_occurrences`, `renamed_entity_pages`, `renamed_module_pages`, `retirement_repairs` |
 
 ### References
 

@@ -63,10 +63,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (19) |
+| Inbound | `src` (20) |
 | Outbound | `src` (17) |
 
-> All 36 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 37 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -95,8 +95,9 @@ flowchart LR
 | `_runtime_stamp` | `(path: Path) -> tuple` | — | — |
 | `_validate_providers` | `(repository: Path) -> None` | — | — |
 | `_validate_helper` | `(handle: PreparedHelperHandle, repository: Path) -> None` | — | — |
-| `_inventory` | `(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime, budget: CaptureBudget) -> DriftSource` | — | — |
-| `_capture` | `(repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...], source_selection: str \| None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees, required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget) -> tuple[DriftSnapshots, _NodeRuntime \| None]` | — | — |
+| `_inventory` | `(snapshot: SourceSnapshot, tree: Path, helpers, host, work, env, components, node_runtime, budget: CaptureBudget, *, implementation: bool = False) -> DriftSource` | — | — |
+| `_verified_helpers` | `(repository: Path, trusted_helpers)` | — | — |
+| `_capture` | `(repository: Path, selection: GitRangeSelection, policy_sha: str, policy_paths: tuple[str, ...], source_selection: str \| None, include_tests: tuple[str, ...], trusted_helpers, work, env, host, trees, required_specs: tuple[str, ...], allow_partial: bool, budget: CaptureBudget, implementation: bool = False, required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] \| None = None, observe_team_policy: Callable[[bytes \| None], None] \| None = None) -> tuple[DriftSnapshots, _NodeRuntime \| None]` | — | — |
 | `_checked_inputs` | `()` | `@contextmanager` | — |
 | `read_commit_entries` | `(repository: Path, sha: str) -> tuple[Mapping[str, str], frozenset[str]]` | — | Read verified blob IDs and executable paths without consulting a checkout. |
-| `open_drift_snapshots` | `(repository: str \| Path, selection: GitRangeSelection, *, policy_sha: str, policy_paths: tuple[str, ...] = (), source_selection: str \| None = None, include_tests: tuple[str, ...] = (), trusted_helpers: tuple[PreparedHelperHandle, ...] = (), scratch_parent: Path \| None = None, required_specs: tuple[str, ...] = (), allow_partial: bool = False, timeout_seconds: float \| None = None) -> Iterator[DriftSnapshots]` | `@contextmanager` | Bind both complete endpoint trees and an independently accepted policy. |
+| `open_drift_snapshots` | `(repository: str \| Path, selection: GitRangeSelection, *, policy_sha: str, policy_paths: tuple[str, ...] = (), source_selection: str \| None = None, include_tests: tuple[str, ...] = (), trusted_helpers: tuple[PreparedHelperHandle, ...] = (), scratch_parent: Path \| None = None, required_specs: tuple[str, ...] = (), required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] \| None = None, observe_team_policy: Callable[[bytes \| None], None] \| None = None, allow_partial: bool = False, capture_implementation: bool = False, timeout_seconds: float \| None = None) -> Iterator[DriftSnapshots]` | `@contextmanager` | Bind both complete endpoint trees and an independently accepted policy. |

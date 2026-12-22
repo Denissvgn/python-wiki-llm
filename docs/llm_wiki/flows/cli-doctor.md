@@ -156,9 +156,9 @@ sequenceDiagram
     p0-->>p30: report.to_payload (src/llm_wiki_cli/commands/doctor_cmd.py:run)(report_schema=report_schema)
 ```
 
-> Call sequence diagram shows 30 of 3030 interactions; 3000 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3035 interactions; 3005 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 896 (895 omitted); unresolved 1 of 822 (821 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 900 (899 omitted); unresolved 1 of 823 (822 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -187,7 +187,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1313; effect analysis evaluated: 936, partial: 51, unavailable: 326. Counts include steps omitted from the displayed trace.
 
-Collector observations for 987 source steps with known totals: observed: 5746, emitted: 5354, omitted: 392. Unavailable totals are excluded.
+Collector observations for 987 source steps with known totals: observed: 5748, emitted: 5356, omitted: 392. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

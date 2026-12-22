@@ -74,6 +74,6 @@ flowchart LR
 | `_ownership_error` | call | [sync_analysis](../modules/sync_analysis.md) | 1 |
 | `_ownership_error` | type_reference | [sync_analysis](../modules/sync_analysis.md) | — |
 | `_recorded_entity_pages` | call | [sync_analysis](../modules/sync_analysis.md) | 2 |
-| `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
+| `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 3 |
 | `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `sync_transitions` | import | [sync_transitions](../modules/sync_transitions.md) | — |

@@ -87,3 +87,5 @@ flowchart LR
 | `unverified_owners` | type_reference | [drift_reachability](../modules/drift_reachability.md) | — |
 | `_inventory` | call | [drift_snapshots](../modules/drift_snapshots.md) | 1 |
 | `_inventory` | type_reference | [drift_snapshots](../modules/drift_snapshots.md) | — |
+
+> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.

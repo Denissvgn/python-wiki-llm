@@ -65,17 +65,17 @@ sequenceDiagram
     participant p15 as _assert_wiki_unchanged
     participant p16 as DocumentationQueryError
     participant p17 as assemble_documentation_query_service
-    participant p18 as _portable_supplied_path
-    participant p19 as SyncManifest.load
-    participant p20 as _domain_hash
-    participant p21 as confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py)
-    participant p22 as attributes
-    participant p23 as _supplied_path_values
-    participant p24 as _absolute_path
-    participant p25 as source_snapshot_matches_current_files
-    participant p26 as _resolve_snapshot_selection
-    participant p27 as _override_text
-    participant p28 as _new_snapshot_buckets
+    participant p18 as _inspection_binding
+    participant p19 as _portable_supplied_path
+    participant p20 as SyncManifest.load
+    participant p21 as _domain_hash
+    participant p22 as confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py)
+    participant p23 as attributes
+    participant p24 as _supplied_path_values
+    participant p25 as _absolute_path
+    participant p26 as source_snapshot_matches_current_files
+    participant p27 as _resolve_snapshot_selection
+    participant p28 as _override_text
     participant p29 as isinstance (src/llm_wiki_cli/services…cumentation_query_service)
     participant p30 as selected_snapshot_builder
     p0->>p1: normalize_supplied_paths
@@ -95,24 +95,24 @@ sequenceDiagram
     p0->>p15: _assert_wiki_unchanged
     p0->>p16: DocumentationQueryError
     p0->>p17: assemble_documentation_query_service
-    p1->>p18: _portable_supplied_path
-    p4->>p19: SyncManifest.load
-    p5->>p20: _domain_hash
-    p9->>p21: confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py)
-    p10->>p22: attributes
-    p1->>p23: _supplied_path_values
-    p12->>p24: _absolute_path
-    p14->>p25: source_snapshot_matches_current_files
-    p3->>p26: _resolve_snapshot_selection
-    p2->>p27: _override_text
-    p3->>p28: _new_snapshot_buckets
+    p0->>p18: _inspection_binding
+    p1->>p19: _portable_supplied_path
+    p4->>p20: SyncManifest.load
+    p5->>p21: _domain_hash
+    p9->>p22: confirmed_missing_source_paths (src/llm_wiki_cli/services/source_snapshot.py)
+    p10->>p23: attributes
+    p1->>p24: _supplied_path_values
+    p12->>p25: _absolute_path
+    p14->>p26: source_snapshot_matches_current_files
+    p3->>p27: _resolve_snapshot_selection
+    p2->>p28: _override_text
     p0-->>p29: isinstance (src/llm_wiki_cli/services…cumentation_query_service)(read_only, bool)
     p0-->>p30: selected_snapshot_builder(source_root, **=snapshot_options)
 ```
 
-> Call sequence diagram shows 30 of 1942 interactions; 1912 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1953 interactions; 1923 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 653 (652 omitted); unresolved 1 of 512 (511 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 658 (657 omitted); unresolved 1 of 517 (516 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -126,7 +126,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/validation.py:_syntax_key` | 12 | - | external | 6 |
 | `src/llm_wiki_engine/validation.py:_known_syntax` | 19 | - | unresolved | 2 |
 | `src/llm_wiki_engine/validation.py:_check_path_collision` | 22 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 2 |
-> Omission summary shows 8 of 516 groups; 508 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 518 groups; 510 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -139,9 +139,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 778; effect analysis evaluated: 505, partial: 28, unavailable: 245. Counts include steps omitted from the displayed trace.
+Source steps: 779; effect analysis evaluated: 506, partial: 28, unavailable: 245. Counts include steps omitted from the displayed trace.
 
-Collector observations for 533 source steps with known totals: observed: 2978, emitted: 2766, omitted: 212. Unavailable totals are excluded.
+Collector observations for 534 source steps with known totals: observed: 2988, emitted: 2775, omitted: 213. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -149,7 +149,7 @@ Collector observations for 533 source steps with known totals: observed: 2978, e
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `build_live_documentation_query_service` | `available` | `partial` | `available` | `59` | `25` | `34` |
+| `build_live_documentation_query_service` | `available` | `partial` | `available` | `60` | `25` | `35` |
 | `normalize_supplied_paths` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `_portable_supplied_path` | `available` | `evaluated` | `available` | `2` | `2` | `0` |
 | `DocumentationQueryError` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
@@ -219,7 +219,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_live_documentation_query_service | normalize_supplied_paths | 333 | `normalize_supplied_paths(paths)` |
+| build_live_documentation_query_service | normalize_supplied_paths | 361 | `normalize_supplied_paths(paths)` |
 | normalize_supplied_paths | _portable_supplied_path | 124 | `_portable_supplied_path(value)` |
 | _portable_supplied_path | DocumentationQueryError | 102 | `DocumentationQueryError('paths must contain normalized portable relative source paths.')` |
 | _portable_supplied_path | require_portable_relative_path | 105 | `require_portable_relative_path(value, text_error=error, relative_error=error, escape_error=error, traversal_error=error, separator_error=error, utf8_error=error, control_error=error, non_nfc_error=error, nonportable_error=error, reserved_error=error)` |

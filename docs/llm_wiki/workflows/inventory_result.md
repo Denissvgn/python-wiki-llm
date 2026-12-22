@@ -7,9 +7,9 @@
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `analysis_capture.capture_analysis`
-2. `extraction_service.InventoryResult`
-3. `extraction_service.ExtractorStatus`
-4. `inventory_cache.InventoryCacheStats`
+2. `inventory_cache.InventoryCacheStats`
+3. `extraction_service.InventoryResult`
+4. `extraction_service.ExtractorStatus`
 
 ## Touches
 

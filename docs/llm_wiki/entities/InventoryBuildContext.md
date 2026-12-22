@@ -1,6 +1,6 @@
 # _InventoryBuildContext
 
-**Location:** `src/llm_wiki_cli/services/extraction_service.py:310`
+**Location:** `src/llm_wiki_cli/services/extraction_service.py:315`
 **Kind:** Class
 **Bases:** —
 **Module:** [extraction_service](../modules/extraction_service.md)
@@ -30,6 +30,8 @@ _Auto-generated from `_InventoryBuildContext` in `src/llm_wiki_cli/services/extr
 | `plugin_lock_path` | `str \| None` | *required* | — |
 | `plugin_lock_hash` | `str \| None` | *required* | — |
 | `plugin_root` | `str \| Path` | *required* | — |
+| `raw_scope` | `str` | *required* | — |
+| `local_receipts` | `frozenset[str]` | `frozenset()` | — |
 | `python_sidecars` | `dict[str, dict]` | `field(default_factory=dict)` | — |
 | `captured_analysis` | `dict \| None` | `None` | — |
 | `implementation_analysis_hash` | `str \| None` | `None` | — |
@@ -91,7 +93,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [extraction_service](../modules/extraction_service.md) | 0 | `cache`, `cache_files`, `cache_key`, `captured_analysis`, `extraction_cache_hashes`, `implementation_analysis_hash`, `implementation_cache_hashes`, `parallel_jobs`, `parallel_safe_plugin_entry_points`, `plugin_components`, `plugin_lock_hash`, `plugin_lock_path` |
+| [extraction_service](../modules/extraction_service.md) | 0 | `cache`, `cache_files`, `cache_key`, `captured_analysis`, `extraction_cache_hashes`, `implementation_analysis_hash`, `implementation_cache_hashes`, `local_receipts`, `parallel_jobs`, `parallel_safe_plugin_entry_points`, `plugin_components`, `plugin_lock_hash` |
 
 ### References
 
@@ -110,4 +112,4 @@ flowchart LR
 | `_plan_inventory_extractions` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `_plan_language_extraction` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 
-> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.
+> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.

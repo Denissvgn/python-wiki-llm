@@ -35,48 +35,53 @@ flowchart LR
     n0["src/llm_wiki_cli/services/documentation_queries.py"]
     n1["src/llm_wiki_cli/services/documentation_query_builder.py"]
     n2["src/llm_wiki_cli/services/drift_lookups.py"]
-    n3["src/llm_wiki_engine/concept_identity.py"]
-    n4["src/llm_wiki_engine/query_request_format.py"]
-    n5["src/llm_wiki_engine/search_service.py"]
-    n6["src/llm_wiki_engine/source_selection.py"]
-    n7["src/llm_wiki_engine/sync_manifest.py"]
-    n8["src/llm_wiki_engine/task_contract.py"]
-    n9["src/llm_wiki_engine/validation.py"]
-    n10["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n4
-    n0 --> n9
+    n3["src/llm_wiki_cli/services/flow_inspection.py"]
+    n4["src/llm_wiki_engine/concept_identity.py"]
+    n5["src/llm_wiki_engine/query_request_format.py"]
+    n6["src/llm_wiki_engine/search_service.py"]
+    n7["src/llm_wiki_engine/source_selection.py"]
+    n8["src/llm_wiki_engine/sync_manifest.py"]
+    n9["src/llm_wiki_engine/task_contract.py"]
+    n10["src/llm_wiki_engine/validation.py"]
+    n11["src/llm_wiki_engine/wiki_surface.py"]
+    n0 --> n3
+    n0 --> n5
+    n0 --> n10
     n1 --> n0
-    n1 --> n4
-    n1 --> n6
+    n1 --> n5
+    n1 --> n7
+    n1 --> n10
     n2 --> n0
-    n2 --> n4
-    n2 --> n7
-    n3 --> n9
-    n3 --> n10
-    n4 --> n3
-    n4 --> n6
-    n4 --> n7
-    n4 --> n9
+    n2 --> n5
+    n2 --> n8
+    n3 --> n5
     n4 --> n10
+    n4 --> n11
     n5 --> n4
-    n5 --> n6
+    n5 --> n7
+    n5 --> n8
     n5 --> n10
-    n6 --> n9
-    n7 --> n6
-    n7 --> n9
-    n8 --> n4
-    n10 --> n9
+    n5 --> n11
+    n6 --> n5
+    n6 --> n7
+    n6 --> n11
+    n7 --> n10
+    n8 --> n7
+    n8 --> n10
+    n9 --> n5
+    n11 --> n10
     click n0 "../modules/documentation_queries.md"
     click n1 "../modules/documentation_query_builder.md"
     click n2 "../modules/drift_lookups.md"
-    click n3 "../modules/concept_identity.md"
-    click n4 "../modules/query_request_format.md"
-    click n5 "../modules/search_service.md"
-    click n6 "../modules/source_selection.md"
-    click n7 "../modules/sync_manifest.md"
-    click n8 "../modules/task_contract.md"
-    click n9 "../modules/validation.md"
-    click n10 "../modules/wiki_surface.md"
+    click n3 "../modules/flow_inspection.md"
+    click n4 "../modules/concept_identity.md"
+    click n5 "../modules/query_request_format.md"
+    click n6 "../modules/search_service.md"
+    click n7 "../modules/source_selection.md"
+    click n8 "../modules/sync_manifest.md"
+    click n9 "../modules/task_contract.md"
+    click n10 "../modules/validation.md"
+    click n11 "../modules/wiki_surface.md"
 ```
 
 ### Internal neighbors
@@ -86,6 +91,7 @@ flowchart LR
 | Inbound | [documentation_queries](../modules/documentation_queries.md) |
 | Inbound | [documentation_query_builder](../modules/documentation_query_builder.md) |
 | Inbound | [drift_lookups](../modules/drift_lookups.md) |
+| Inbound | [flow_inspection](../modules/flow_inspection.md) |
 | Inbound | [search_service](../modules/search_service.md) |
 | Inbound | [task_contract](../modules/task_contract.md) |
 | Outbound | [concept_identity](../modules/concept_identity.md) |
