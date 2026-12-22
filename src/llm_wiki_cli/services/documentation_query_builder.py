@@ -11,6 +11,8 @@ from typing import Any
 
 from .dependencies import analyze_dependencies
 from .documentation_queries import DocumentationGraphQueryService
+from llm_wiki_engine import canonical_json, immutable, query_request_format, validation
+from llm_wiki_engine import source_selection as selection_provider
 from llm_wiki_engine.query_request_format import (  # re-exported: request checks live there
     DEFAULT_DOCUMENTATION_QUERY_LIMIT as DEFAULT_DOCUMENTATION_QUERY_LIMIT,
     MAX_DOCUMENTATION_QUERY_LIMIT as MAX_DOCUMENTATION_QUERY_LIMIT,
@@ -44,6 +46,32 @@ from .source_snapshot import SourceSnapshot, build_source_snapshot, capture_sour
 
 _UNSET_DIFF_HEADER = object()
 MAX_SUPPLIED_DIFF_BYTES = 1_048_576
+
+
+def _inspection_binding(legacy: Mapping[str, str]) -> dict[str, str] | None:
+    """Bind the additional inspection producers without changing legacy segments."""
+    directory = Path(__file__).parent
+    sources = {
+        name: directory / name for name in (
+            "documentation_query_builder.py", "flow_inspection.py", "extraction_service.py",
+            "source_snapshot.py",
+        )
+    }
+    # CLI and engine may be installed under separate roots. An adjacent engine
+    # copy need not be the one serving this query.
+    for module in (canonical_json, immutable, query_request_format, selection_provider, validation):
+        origin = getattr(module, "__file__", None)
+        if not isinstance(origin, str) or not origin.endswith(".py"):
+            return None
+        sources[module.__name__.replace(".", "/") + ".py"] = Path(origin)
+    try:
+        return {
+            **legacy,
+            **{name: "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+               for name, path in sources.items()},
+        }
+    except OSError:
+        return None
 
 
 def _diff_metadata_path(value: str, *, prefixed: bool) -> str | None:
@@ -568,17 +596,7 @@ def build_live_documentation_query_service(
             # bound (for example a source-less installation).
             service.flow_query_binding = None
         if service.flow_query_binding is not None:
-            try:
-                service.flow_inspection_binding = {
-                    **service.flow_query_binding,
-                    **{
-                        name: "sha256:" + hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-                        for name in ("flow_inspection.py", "extraction_service.py")
-                    },
-                }
-            except OSError:
-                # Missing inspection producers must not disable ordinary follow-ups.
-                service.flow_inspection_binding = None
+            service.flow_inspection_binding = _inspection_binding(service.flow_query_binding)
     stage_ns["service_assembly"] = perf_counter_ns() - stage_started
     for path, outcome in getattr(inventory_result, "path_outcomes", {}).items():
         if path in path_outcomes and path_outcomes[path]["selection_state"] == "included" and path_outcomes[path]["filesystem_state"] == "file":
