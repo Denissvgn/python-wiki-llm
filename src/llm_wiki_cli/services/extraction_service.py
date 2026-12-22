@@ -640,7 +640,7 @@ def _inventory_path_outcomes(context, inventory, outcomes_by_language) -> dict:
                 result[path] = {"extraction_state": "no-documentable-content", "reason": "no-documentable-content"}
             elif path in reported:
                 result[path] = dict(reported[path])
-            elif path in inventory:
+            elif path in inventory and language != "typescript":
                 result[path] = {"extraction_state": "extracted", "reason": "inventory-entry"}
             elif outcome is not None and outcome.state == "failed":
                 result[path] = {"extraction_state": "failed", "reason": "extractor-batch-failed", "failure_scope": "extractor-batch"}
@@ -1609,15 +1609,25 @@ def _update_inventory_cache_entries(
         # A successful batch may still omit a file after a read, decode or
         # syntax error. Never attest that omission as an empty module.
         outcome = (outcomes or {}).get(rel_path)
+        if plan.language == "typescript" and outcome is None:
+            # A legacy helper may return a recovery AST without syntax
+            # diagnostics. Preserve change tracking, never certify the AST.
+            if persist and rel_path in extracted:
+                metadata = make_cache_entry(source_file, file_hash, {})
+                del metadata["inventory"]
+                context.updated_cache_files[rel_path] = metadata
+            continue
         if rel_path not in extracted:
-            if not (plan.language == "python" and isinstance(outcome, dict)
-                    and outcome.get("extraction_state") == "no-documentable-content"
-                    and outcome.get("reason") in {"module-alias", "no-documentable-content"}):
+            if (plan.language not in {"python", "typescript"} or not isinstance(outcome, dict)
+                    or outcome.get("extraction_state") != "no-documentable-content"
+                    or (outcome.get("reason") != "no-documentable-content"
+                        and not (plan.language == "python" and outcome.get("reason") == "module-alias"))):
                 continue
         elif (not isinstance(extracted[rel_path], dict)
               or not all(isinstance(extracted[rel_path].get(key), list) for key in ("classes", "functions"))
               or (outcome is not None and (not isinstance(outcome, dict)
-                                          or outcome.get("extraction_state") != "extracted"))):
+                                          or outcome.get("extraction_state") != "extracted"
+                                          or outcome.get("reason") != "inventory-entry"))):
             continue
         raw_entry = deepcopy(extracted.get(rel_path, {}))
         if raw_entry:

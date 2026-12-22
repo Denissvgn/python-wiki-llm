@@ -469,3 +469,51 @@ def test_missing_helper_keeps_ci_failure_report_valid_with_or_without_inventory_
         if enabled:
             assert report["runtime"]["cache"]["status"] == "invalid"
             assert "unqualified-helper" in report["runtime"]["cache"]["load_error"]
+
+
+def test_typescript_sparse_receipts_bind_forward_slash_windows_paths():
+    from pathlib import PureWindowsPath
+    from llm_wiki_cli.extractors.ts_extractor import _diagnostic_records
+
+    root = PureWindowsPath("C:/src tree")
+    absolute = "C:/src tree/lib/a.ts"
+    payload = {
+        "inventory": {absolute: {"classes": [], "functions": [{"name": "run"}]}},
+        "outcomes": {
+            "lib/a.ts": {"extraction_state": "extracted", "reason": "inventory-entry"},
+            "empty.js": {"extraction_state": "no-documentable-content", "reason": "no-documentable-content"},
+        },
+    }
+    records, outcomes = _diagnostic_records(payload, ["lib/a.ts", "empty.js"], root)
+    assert set(records) == {absolute}
+    assert set(outcomes) == {"lib/a.ts", "empty.js"}
+
+
+@pytest.mark.parametrize("damage", ["missing", "foreign", "failed", "empty", "wrong-reason", "duplicate", "malformed"])
+def test_contradictory_typescript_receipts_cannot_qualify_a_batch(project, damage):
+    from subprocess import CompletedProcess
+    from llm_wiki_cli.extractors.ts_extractor import TypeScriptExtractor
+
+    record = {"classes": [], "functions": [{"name": "run"}]}
+    absolute = (project / "app.ts").resolve().as_posix()
+    row = {"extraction_state": "extracted", "reason": "inventory-entry"}
+    payload = {"schema_version": "llm-wiki-typescript-diagnostics/v1",
+               "inventory": {absolute: record}, "outcomes": {"app.ts": row}}
+    if damage == "missing":
+        payload["outcomes"].clear()
+    elif damage == "foreign":
+        payload["inventory"] = {"../app.ts": record}
+    elif damage == "failed":
+        row.update(extraction_state="failed", reason="syntax-error", failure_scope="file")
+    elif damage == "empty":
+        row.update(extraction_state="no-documentable-content", reason="no-documentable-content")
+    elif damage == "wrong-reason":
+        row.update(reason="syntax-error")
+    elif damage == "duplicate":
+        payload["inventory"]["app.ts"] = record
+    else:
+        record["functions"] = [{}]
+    helper = TypeScriptExtractor()
+    output = CompletedProcess([], 0, json.dumps(payload), "")
+    assert not helper._load_inventory(output, diagnostics=True, paths=["app.ts"], src_dir=str(project))
+    assert helper.last_error and not helper.last_path_outcomes

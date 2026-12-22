@@ -508,6 +508,7 @@
     ],
     "typescript": [
       "extractors/common.py",
+      "extractors/native_diagnostics.py",
       "extractors/ts_extractor.py",
       "extractors/ts_scripts/extract.js",
       "extractors/ts_scripts/package-lock.json",
