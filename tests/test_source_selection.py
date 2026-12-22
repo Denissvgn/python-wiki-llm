@@ -1389,6 +1389,7 @@ def test_committed_profile_freezes_intended_product_census():
         "integrations/wiki-candidate/provider.py",
         "integrations/wiki-candidate/run.py",
         "integrations/wiki-integrity/drift/bind.py",
+        "integrations/wiki-integrity/drift/deliver.py",
     }
     assert set(snapshot.language_paths("python")) == expected_python
     assert {
