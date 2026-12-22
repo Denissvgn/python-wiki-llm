@@ -1,6 +1,6 @@
 # ContentMismatch
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:47`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:48`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)

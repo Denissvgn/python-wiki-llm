@@ -16,6 +16,7 @@ def definitions():
         for path in [
             *(ROOT / ".github/workflows").glob("*." + suffix),
             *(ROOT / "integrations").glob("*/action." + suffix),
+            *(ROOT / "integrations/wiki-integrity").glob("*/action." + suffix),
         ]
     )
 

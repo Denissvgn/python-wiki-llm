@@ -275,6 +275,33 @@ def test_manifest_and_renamed_heading_cannot_discharge_a_signature(repo):
     assert not untrusted.resolved
 
 
+@pytest.mark.parametrize("old_state, new_state, stale", [
+    ("absent", "invalid", False), ("absent", "invalid", True),
+    ("invalid", "current", False), ("invalid", "current", True),
+    ("current", "invalid", False), ("current", "invalid", True),
+])
+def test_unverified_ownership_cannot_prove_repairs_or_carried_debt(repo, old_state, new_state, stale):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    manifest = repo / _WIKI / MANIFEST_FILENAME
+    valid = manifest.read_bytes()
+    if old_state == "absent":
+        manifest.unlink()
+    elif old_state == "invalid":
+        manifest.write_text("{", encoding="utf-8")
+    base = _commit(repo, "stale table")
+    manifest.write_bytes(valid)
+    if not stale:
+        api.sync_wiki(_SRC, _WIKI)
+    if new_state == "invalid":
+        manifest.write_text("{", encoding="utf-8")
+    _commit(repo, "change only metadata or repair the table")
+    check = _check(repo, base=base, full_scope=True)
+    assert not check.complete
+    assert not check.resolved and not check.base_debt and not check.introduced
+    assert bool(_functions(check.unclassified)) == stale
+
+
 def test_wiki_only_change_to_generated_link_is_a_regression(repo):
     _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Entry: pass\n")
     api.bootstrap_wiki(_SRC, _WIKI)

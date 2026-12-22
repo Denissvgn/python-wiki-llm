@@ -1,5 +1,5 @@
 name: LLM Wiki drift
-description: Bind read-only drift inputs to trusted GitHub revisions. Reports incomplete until analysis is available.
+description: Analyze trusted GitHub revisions for wiki drift and deliver advisory findings and coverage.
 
 inputs:
   provider-sha:
@@ -20,11 +20,56 @@ inputs:
 
 outputs:
   decision:
-    description: Incomplete unless the provider can verify the requested comparison.
+    description: Verified clean, drift, or incomplete decision.
     value: ${{ steps.bind.outputs.decision }}
   reason:
-    description: Machine-readable reason for an incomplete result.
+    description: Machine-readable verification or incomplete reason.
     value: ${{ steps.bind.outputs.reason }}
+  exit-code:
+    description: Installed provider exit code (0 clean, 1 drift, 2 incomplete), when verified.
+    value: ${{ steps.bind.outputs.exit-code }}
+  decision-digest:
+    description: Validated canonical decision digest.
+    value: ${{ steps.bind.outputs.decision-digest }}
+  required-coverage-complete:
+    description: Whether the baseline and required evidence are verified.
+    value: ${{ steps.bind.outputs.required-coverage-complete }}
+  required-coverage-gaps:
+    description: Number of incomplete required coverage entries.
+    value: ${{ steps.bind.outputs.required-coverage-gaps }}
+  advisory-coverage-gaps:
+    description: Number of incomplete advisory coverage entries.
+    value: ${{ steps.bind.outputs.advisory-coverage-gaps }}
+  findings-count:
+    description: Total permitted findings in the validated JSON.
+    value: ${{ steps.bind.outputs.findings-count }}
+  structural-findings:
+    description: Structural findings count.
+    value: ${{ steps.bind.outputs.structural-findings }}
+  policy-findings:
+    description: Policy findings count.
+    value: ${{ steps.bind.outputs.policy-findings }}
+  review-findings:
+    description: Editorial review findings count.
+    value: ${{ steps.bind.outputs.review-findings }}
+  base-debt-findings:
+    description: Findings already present in the base.
+    value: ${{ steps.bind.outputs.base-debt-findings }}
+  writer-disposition:
+    description: Reported writer disposition for review.
+    value: ${{ steps.bind.outputs.writer-disposition }}
+  annotations-omitted:
+    description: Count of annotations omitted from the bounded display.
+    value: ${{ steps.bind.outputs.annotations-omitted }}
+  presentation-omitted:
+    description: Whether any presentation surface omitted rows.
+    value: ${{ steps.bind.outputs.presentation-omitted }}
+  report-path:
+    description: Runner-local validated, redacted JSON, when available.
+    value: ${{ steps.bind.outputs.report-path }}
+  artifact-url:
+    description: GitHub artifact URL for the validated JSON, when uploaded.
+    value: ${{ steps.report.outputs.artifact-url }}
   event-kind:
     description: PR, fork or merge group, including draft status.
     value: ${{ steps.bind.outputs.event-kind }}
@@ -53,7 +98,7 @@ runs:
       with:
         python-version: "3.13.18"
 
-    - name: Bind drift revisions without a checkout
+    - name: Bind and analyze drift revisions without a checkout
       id: bind
       shell: bash
       working-directory: ${{ runner.temp }}
@@ -69,3 +114,27 @@ runs:
       run: >-
         "${{ steps.setup-python.outputs.python-path }}" -I -S -B
         "${GITHUB_ACTION_PATH}/bind.py"
+
+    - name: Retain verified drift JSON
+      id: report
+      if: ${{ !cancelled() && steps.bind.outputs.report-path != '' }}
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        archive: true
+        name: llm-wiki-drift-report
+        path: ${{ steps.bind.outputs.report-path }}
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Link the retained report in the job summary
+      if: ${{ !cancelled() && steps.report.outputs.artifact-url != '' }}
+      shell: bash
+      env:
+        DRIFT_ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
+      run: |
+        set -euo pipefail
+        prefix="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts/"
+        [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ && "${DRIFT_ARTIFACT_URL}" == "${prefix}"* ]] || exit 1
+        artifact_id="${DRIFT_ARTIFACT_URL#"${prefix}"}"
+        [[ "${artifact_id}" =~ ^[0-9]+$ && ${#DRIFT_ARTIFACT_URL} -le 400 ]] || exit 1
+        printf '[Download the validated drift JSON](%s)\n' "${DRIFT_ARTIFACT_URL}" >> "${GITHUB_STEP_SUMMARY}"

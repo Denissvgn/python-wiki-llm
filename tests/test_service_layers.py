@@ -249,6 +249,7 @@ PRODUCT_SERVICES = frozenset(
         "documentation_run.workspace",
         "documentation_wiki_input",
         "documentation_worklist",
+        "drift_action",
         "drift_admission",
         "drift_check",
         "drift_comparison",

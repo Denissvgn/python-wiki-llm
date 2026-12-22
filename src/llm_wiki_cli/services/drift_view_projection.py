@@ -39,6 +39,7 @@ from .drift_traversal import FlowVerification, TraversalBudgetError, build_flow_
 from .drift_views import ViewPage, _workflows
 from .entrypoints import build_flow_context
 from .extraction_service import AmbiguousWorkflowOwner, _allocated_workflows
+from .infrastructure_sync import InfrastructureSyncPlan
 from .sync_analysis import compute_sync_diff
 
 _ARCHITECTURE = {PageKind.DEPENDENCIES: "Dependencies", PageKind.LOAD_ORDER: "Load order"}
@@ -331,9 +332,79 @@ def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLi
     return entries
 
 
+def _infrastructure_inventory(endpoint: DriftEndpoint) -> dict:
+    snapshot = endpoint.accepted.snapshot
+    inventory = generator.get_docker_inventory(snapshot.root, source_snapshot=snapshot)
+    if any(item.rel_path not in inventory for item in (*snapshot.dockerfile_candidates, *snapshot.compose_candidates)):
+        raise ValueError("Missing selected Docker or Compose observations")
+    for path, info in generator.get_yaml_infrastructure_inventory(snapshot.root, source_snapshot=snapshot).items():
+        inventory.setdefault(path, info)
+    return inventory
+
+
+def _verify_changed_actions(
+    plan: InfrastructureSyncPlan, endpoint: DriftEndpoint, prior: DriftEndpoint | None,
+    manifest: SyncManifest | None, wiki_dir: str, limits: LookupLimits,
+) -> None:
+    """Reconstruct only existing GitHub Actions with proven unchanged custody."""
+    if (prior is None or manifest is None or not prior.source_present or not endpoint.source_present
+            or prior.profile != endpoint.profile or not prior.accepted.admission.complete
+            or plan.new_sources or plan.next_state["tombstones"]):
+        raise ValueError("Unverified changed infrastructure custody")
+    previous, current = prior.accepted.snapshot, endpoint.accepted.snapshot
+    extracted = {path for path, row in prior.accepted.admission.paths.items() if row.state == "extracted"}
+    if (extracted != prior.accepted.inventory.inventory.keys()
+            or not set(previous.all_source_paths) <= prior.accepted.admission.paths.keys()
+            or previous.source_selection_identity != current.source_selection_identity
+            or previous.source_selection_inputs != current.source_selection_inputs
+            or previous.gitignore_fingerprint != current.gitignore_fingerprint):
+        raise ValueError("Unverified infrastructure selection")
+    old_inventory = _infrastructure_inventory(prior)
+    historical = generator.build_infrastructure_sync_plan(
+        previous, old_inventory, generation_inputs=manifest.generation_inputs,
+    )
+    if (historical.has_changes or historical.next_state["tombstones"]
+            or historical.current_sources != plan.prior_sources
+            or historical.next_state["discovery"] != plan.next_state["discovery"]
+            or len({portable_path_key(str(row["page_path"])) for row in historical.current_sources.values()})
+            != len(historical.current_sources)):
+        raise ValueError("Unverified historical infrastructure observations")
+
+    wiki = _wiki_root(prior, wiki_dir)
+    session = StorageReadSession(wiki, max_bytes=limits.bytes)
+    with session.phase():
+        for path in plan.changed_sources:
+            old, new = old_inventory[path], plan.inventory[path]
+            # The persisted adapter `yaml_format` does not identify a concrete
+            # family. Both independently parsed endpoints must prove the same
+            # GitHub Action format, with the original collision-free path.
+            if (any(info.get("type") != "yaml_format" or info.get("yaml_format") != "github_action"
+                    or info.get("advisories") for info in (old, new))
+                    or not previous.path_is_effectively_selected(path) or not current.path_is_effectively_selected(path)):
+                raise ValueError("Incompatible changed infrastructure adapter")
+            destination = generator.build_infrastructure_page_map([path])[path]
+            if any(records[path]["page_path"] != destination
+                   for records in (historical.current_sources, plan.current_sources)):
+                raise ValueError("Changed infrastructure destination")
+            if locate_exact_repository_path(wiki, destination) is None:
+                raise ValueError("Missing accepted infrastructure page")
+            remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
+            if remaining <= 0:
+                raise ValueError("Accepted infrastructure page read budget exhausted")
+            text = decode_markdown_bytes(session.read(destination, min(MAX_OBJECT_BYTES, remaining)))
+            # Prove the entire generated preamble from the accepted source.
+            # Looking for literal labels misses alternate Markdown spellings
+            # of competing owners. Authored Notes are outside this preamble.
+            expected = generator._generate_infrastructure_md(path, old)
+            header = normalize_markdown(text).partition("\n## ")[0].rstrip()
+            if header != normalize_markdown(expected).partition("\n## ")[0].rstrip():
+                raise ValueError("Unverified accepted infrastructure page binding")
+    session.recheck()
+
+
 def _view_infrastructure_entries(
     endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest | None, required: bool,
-    modules: dict[str, str], limits: LookupLimits, gaps: set[str],
+    modules: dict[str, str], limits: LookupLimits, gaps: set[str], prior: DriftEndpoint | None,
 ) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]:
     """Derive new destinations from source even before the first page exists."""
     wiki = _wiki_root(endpoint, wiki_dir)
@@ -341,27 +412,26 @@ def _view_infrastructure_entries(
     existing = {p.relative_to(wiki).as_posix() for p in directory.iterdir()
                 if p.suffix == ".md" and p.is_file()} if directory else set()
     snapshot = endpoint.accepted.snapshot
-    inventory = generator.get_docker_inventory(snapshot.root, source_snapshot=snapshot)
-    if any(item.rel_path not in inventory for item in (*snapshot.dockerfile_candidates, *snapshot.compose_candidates)):
-        raise ValueError("Missing selected Docker or Compose observations")
-    for path, info in generator.get_yaml_infrastructure_inventory(snapshot.root, source_snapshot=snapshot).items():
-        inventory.setdefault(path, info)
+    inventory = _infrastructure_inventory(endpoint)
     plan = generator.build_infrastructure_sync_plan(
         snapshot, inventory, generation_inputs=manifest.generation_inputs if manifest else None,
     )
     # A new source needs a page even if the candidate omits both it and its
-    # manifest entry. Existing custody, moves and removals require separate proof.
-    if plan.affected_count != len(plan.new_sources) or (plan.has_changes and not plan.new_sources):
+    # manifest entry. Changed source observations need a stable owner proof.
+    additions_or_changes = len(plan.new_sources) + len(plan.changed_sources)
+    if plan.affected_count != additions_or_changes or (plan.has_changes and not additions_or_changes):
         raise ValueError("Changed or ambiguous infrastructure inputs")
     if not inventory and not existing and not required:
         return [], (), {}
     if manifest is None or not inventory:
         raise ValueError("Missing infrastructure custody")
     paths = {str(record["page_path"]) for record in plan.current_sources.values()}
-    prior = {str(record["page_path"]) for record in plan.prior_sources.values()}
-    if (not prior <= existing <= paths or len({portable_path_key(p) for p in paths}) != len(inventory)
+    prior_paths = {str(record["page_path"]) for record in plan.prior_sources.values()}
+    if (not prior_paths <= existing <= paths or len({portable_path_key(p) for p in paths}) != len(inventory)
             or len(paths) > min(limits.pages, limits.records)):
         raise ValueError("Incomplete or ambiguous infrastructure destinations")
+    if plan.changed_sources:
+        _verify_changed_actions(plan, endpoint, prior, manifest, wiki_dir, limits)
     unsupported = generator.unsupported_source_summary(
         snapshot, supported_languages=endpoint.accepted.inventory.statuses,
     )
@@ -603,7 +673,7 @@ def project_views(
             try:
                 infrastructure, infrastructure_owners, infrastructure_pages = _view_infrastructure_entries(
                     endpoint, wiki_dir, accepted_manifest, PageKind.INFRASTRUCTURE in enabled,
-                    modules, limits, gaps,
+                    modules, limits, gaps, prior,
                 )
                 enumerated.add(PageKind.INFRASTRUCTURE)
                 active.update(infrastructure_pages)

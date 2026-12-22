@@ -3,6 +3,7 @@
 import base64
 from importlib import resources
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -50,7 +51,7 @@ def test_standalone_read_only_caller():
                  "src-dir": ".", "wiki-dir": "docs/llm_wiki", "enforcement": "advisory"},
     }]
     action = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))
-    setup, bind = action["runs"]["steps"]
+    setup, bind, report, link = action["runs"]["steps"]
     assert setup["uses"] == "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1"
     assert setup["with"] == {"python-version": "3.13.18"}
     assert bind["working-directory"] == "${{ runner.temp }}"
@@ -62,6 +63,13 @@ def test_standalone_read_only_caller():
     assert bind["env"]["ACTION_REPOSITORY"] == "${{ github.action_repository }}"
     for key in action["inputs"]:
         assert bind["env"][key.upper().replace("-", "_")] == "${{ inputs." + key + " }}"
+    assert report["uses"] == "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+    assert report["if"] == "${{ !cancelled() && steps.bind.outputs.report-path != '' }}"
+    assert report["with"] == {"name": "llm-wiki-drift-report", "path": "${{ steps.bind.outputs.report-path }}",
+                              "archive": True, "if-no-files-found": "error", "retention-days": 7}
+    assert action["outputs"]["artifact-url"]["value"] == "${{ steps.report.outputs.artifact-url }}"
+    assert link["if"] == "${{ !cancelled() && steps.report.outputs.artifact-url != '' }}"
+    assert link["env"] == {"DRIFT_ARTIFACT_URL": "${{ steps.report.outputs.artifact-url }}"}
     for document in (action, caller):
         for unsafe in ("secrets.", "checkout@", "cache@", "continue-on-error", "pull_request_target"):
             assert unsafe not in str(document)
@@ -126,20 +134,22 @@ def pr():
 
 
 @pytest.fixture
-def run_event(tmp_path, monkeypatch, capsys):
+def run_event(tmp_path, monkeypatch, capfd):
     runner = runpy.run_path(str(ACTION / "bind.py"))
     original_run = subprocess.run
     scratch = tmp_path / "runner"
     scratch.mkdir()
     output = tmp_path / "output"
+    summary = tmp_path / "summary"
     event_path = tmp_path / "event"
     monkeypatch.setattr(sys, "path", sys.path.copy())
 
-    def run(event, *, origin=None, reason="invalid-input", kind=None, shallow=False, **extra):
+    def run(event, *, origin=None, reason="invalid-input", kind=None, shallow=False, live=False, **extra):
         event_path.write_text(json.dumps(event), encoding="utf-8")
         output.write_bytes(b"")
+        summary.write_bytes(b"")
         env = {
-            "GITHUB_EVENT_PATH": str(event_path), "GITHUB_OUTPUT": str(output),
+            "GITHUB_EVENT_PATH": str(event_path), "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary),
             "RUNNER_TEMP": str(scratch), "GITHUB_REPOSITORY": REPO,
             "GITHUB_SERVER_URL": "https://github.com", "GITHUB_EVENT_NAME": "pull_request",
             "GITHUB_REF": "refs/pull/5/merge", "GITHUB_SHA": "3" * 40,
@@ -152,6 +162,9 @@ def run_event(tmp_path, monkeypatch, capsys):
         }
 
         def local_git(args, **options):
+            if args[0] != "/usr/bin/git":
+                assert live, "an invalid event reached the provider"
+                return original_run(args, **options)
             assert origin is not None, "invalid event reached Git"
             assert args[0] == "/usr/bin/git" and "core.hooksPath=/dev/null" in args
             assert "http.followRedirects=false" in args
@@ -159,13 +172,13 @@ def run_event(tmp_path, monkeypatch, capsys):
             child = options["env"]
             assert not {"GIT_TRACE_CURL", "GIT_DIR", "GITHUB_TOKEN", "FETCH_TOKEN"} & child.keys()
             assert child["GIT_NO_LAZY_FETCH"] == "1"
-            assert options["cwd"].parent == scratch
+            assert options["cwd"].parent.parent == scratch
             assert options["stderr"] == subprocess.DEVNULL
             args[0] = shutil.which("git")
             if "fetch" in args:
                 # Substitute only the transport. Execute the actual fetch and DAG queries.
                 assert child["GIT_CONFIG_VALUE_0"] == f"AUTHORIZATION: basic {BASIC}"
-                assert child["GIT_ALLOW_PROTOCOL"] == "https" and "--filter=blob:none" in args
+                assert child["GIT_ALLOW_PROTOCOL"] == "https" and not any("--filter" in arg for arg in args)
                 assert "--no-recurse-submodules" in args and "--no-tags" in args
                 assert args[-2] == "refs/heads/main:refs/drift/policy"
                 assert args[-1] in {"refs/pull/5/head:refs/drift/candidate", f"{QUEUE}:refs/drift/candidate"}
@@ -180,20 +193,41 @@ def run_event(tmp_path, monkeypatch, capsys):
             assert "bare = true" in config and BASIC not in config and TOKEN not in config
             return result
 
+        def fake_analyze(directory, request, bindings, deadline):
+            assert directory.parent == scratch and (directory / "repository" / "objects").is_dir()
+            assert "FETCH_TOKEN" not in os.environ
+            assert bindings["policy-sha"] == request.policy_sha
+            # A01's binding controls retain their original scope; A03 tests the
+            # actual installed runner separately below.
+            print("LLM Wiki drift incomplete")
+            return 2, {"decision": "incomplete", "reason": "analysis-unavailable",
+                       "required-coverage-complete": "false"}, "Decision: incomplete.\n"
+
         with monkeypatch.context() as context:
             for key, value in env.items():
                 context.setenv(key, value)
-            context.setattr(subprocess, "run", local_git)
+            context.setitem(runner["main"].__globals__, "_run", local_git)
+            if live:
+                installed = os.environ.get("DRIFT_ACTION_TEST_PYTHON")
+                if not installed:
+                    pytest.fail("Set DRIFT_ACTION_TEST_PYTHON to the isolated installed candidate")
+                context.setitem(runner["main"].__globals__, "_install", lambda *_: Path(installed))
+            else:
+                context.setitem(runner["main"].__globals__, "_analyze", fake_analyze)
             assert runner["main"]() == 2
-        assert not list(scratch.iterdir())
-        logs = capsys.readouterr()
-        assert not logs.err and "drift incomplete" in logs.out
+        if not live:
+            assert not list(scratch.iterdir())
+        logs = capfd.readouterr()
+        assert not logs.err and "drift" in logs.out.lower()
         assert TOKEN not in logs.out and BASIC not in logs.out
         lines = output.read_text(encoding="utf-8").splitlines()
         assert lines.pop(0) == "decision=incomplete"
         values = dict(line.split("=", 1) for line in lines)
         assert values.pop("reason") == reason
         assert values.pop("event-kind", None) == kind
+        assert values.pop("required-coverage-complete") == "false"
+        if not live:
+            assert not values.pop("report-path", "")
         return values
 
     return run

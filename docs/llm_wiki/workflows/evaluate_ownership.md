@@ -16,9 +16,10 @@ independent requirements. In particular no disposition authorizes delivery.
 3. `drift_content.verify_generated_content`
 4. `drift_evidence.Collector`
 5. `drift_facts.RuleFacts`
-6. `drift_report.build_drift_report`
-7. `knowledge_evidence.hash_json`
+6. `drift_content.manifest_present`
+7. `drift_report.build_drift_report`
 8. `knowledge_evidence.hash_json`
+9. `knowledge_evidence.hash_json`
 
 ## Touches
 

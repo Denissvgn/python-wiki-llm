@@ -15,7 +15,7 @@ a branch name, a digest nor a successful decision confers write authority.
 | Source | Symbols |
 |--------|---------|
 | `.change_selection` | `_safe_diff_path` |
-| `.drift_content` | `ContentMismatch`, `ContentVerification`, `verify_generated_content` |
+| `.drift_content` | `ContentMismatch`, `ContentVerification`, `manifest_present`, `verify_generated_content` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `RuleFacts` |
 | `.drift_lookups` | `LookupLimits` |
@@ -53,10 +53,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (2) |
+| Inbound | `src` (3) |
 | Outbound | `src` (18) |
 
-> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

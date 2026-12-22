@@ -32,16 +32,19 @@ _Auto-generated from `Change` in `src/llm_wiki_cli/services/drift_ownership.py`.
 ```mermaid
 flowchart LR
     n0["Change (src/llm_wiki_cli/services/drift_ownership.py)"]
-    n1["_authority (src/llm_wiki_cli/services/drift_ownership.py)"]
-    n2["evaluate_ownership (src/llm_wiki_cli/services/drift_ownership.py)"]
-    n3["src/llm_wiki_cli/services/large_draft_preview.py"]
+    n1["_compare (src/llm_wiki_cli/services/drift_action.py)"]
+    n2["_authority (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n3["evaluate_ownership (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n4["src/llm_wiki_cli/services/large_draft_preview.py"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
+    n4 --> n0
     click n0 "../modules/drift_ownership.md"
-    click n1 "../modules/drift_ownership.md"
+    click n1 "../modules/drift_action.md"
     click n2 "../modules/drift_ownership.md"
-    click n3 "../modules/large_draft_preview.md"
+    click n3 "../modules/drift_ownership.md"
+    click n4 "../modules/large_draft_preview.md"
 ```
 
 ### Summary
@@ -54,6 +57,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_compare` | call | [drift_action](../modules/drift_action.md) | 1 |
 | `_authority` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 | `evaluate_ownership` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 | `large_draft_preview` | import | [large_draft_preview](../modules/large_draft_preview.md) | — |

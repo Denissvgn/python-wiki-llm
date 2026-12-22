@@ -17,9 +17,11 @@ Resolve the protected caller's event in disposable, checkout-free Git storage.
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `re` | `re` |
+| `signal` | `signal` |
 | `subprocess` | `subprocess` |
 | `sys` | `sys` |
 | `tempfile` | `tempfile` |
+| `time` | `monotonic` |
 
 ## Local dependency map
 
@@ -49,16 +51,26 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [Incomplete](../entities/Incomplete.md) | 14 | `Exception` | Only fixed diagnostics are safe to send to the Actions log. |
-| [Request](../entities/Request.md) | 33 | — | — |
+| [Incomplete](../entities/Incomplete.md) | 29 | `Exception` | Only fixed diagnostics are safe to send to the Actions log. |
+| [Request](../entities/Request.md) | 96 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `_require` | `(condition: object, reason: str, code: str = 'invalid-input') -> None` | — | — |
+| `_run` | `(command: list[str], *, timeout: float, check: bool, **options) -> subprocess.CompletedProcess` | — | Cancel the isolated process group and reap its leader on timeout or cancellation. |
 | `_sha` | `(value: str) -> str` | — | — |
+| `_repository` | `(value: str) -> str` | — | — |
+| `_event_document` | `(raw: bytes) -> dict` | — | — |
 | `_request` | `() -> Request` | — | — |
 | `_git` | `(directory: Path, *args: str, token: str = '') -> str` | — | — |
 | `_resolve` | `(directory: Path, request: Request, token: str) -> dict[str, str]` | — | — |
+| `child_environment` | `(directory: Path) -> dict[str, str]` | — | Use a private HOME and never forward caller credentials, config or Python paths. |
+| `_install` | `(directory: Path, env: dict[str, str], deadline: float) -> Path` | — | — |
+| `_outputs` | `(values: dict[str, str]) -> None` | — | — |
+| `_read_bounded` | `(path: Path, limit: int) -> str` | — | — |
+| `_delivery_receipt` | `(directory: Path, status: int, output: Path, summary: Path) -> tuple[dict[str, str], str]` | — | — |
+| `_analyze` | `(directory: Path, request: Request, bindings: dict[str, str], deadline: float) -> tuple[int, dict[str, str], str]` | — | — |
 | `main` | `() -> int` | — | — |
+| `cancelled` | `(_signal, _frame)` | — | — |

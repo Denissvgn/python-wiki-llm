@@ -38,7 +38,8 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER` |
-| `llm_wiki_engine.sync_manifest` | `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
+| `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
+| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `collect_wiki_pages` |
 | `pathlib` | `Path` |
@@ -62,24 +63,25 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (2) |
-| Outbound | `src` (25) |
+| Outbound | `src` (26) |
 
-> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ContentMismatch](../entities/ContentMismatch.md) | 47 | — | An owned obligation. Human prose is absent from both comparison hashes. |
-| [ContentVerification](../entities/ContentVerification.md) | 60 | — | Carry identical mismatches or proven subsets for the same owner. |
-| [_Wiki](../entities/Wiki.md) | 95 | — | — |
-| [_Expected](../entities/Expected.md) | 150 | — | — |
-| [_Inspection](../entities/Inspection.md) | 244 | — | — |
+| [ContentMismatch](../entities/ContentMismatch.md) | 48 | — | An owned obligation. Human prose is absent from both comparison hashes. |
+| [ContentVerification](../entities/ContentVerification.md) | 61 | — | Carry identical mismatches or proven subsets for the same owner. |
+| [_Wiki](../entities/Wiki.md) | 96 | — | — |
+| [_Expected](../entities/Expected.md) | 157 | — | — |
+| [_Inspection](../entities/Inspection.md) | 251 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `manifest_present` | `(endpoint: DriftEndpoint, wiki: str) -> bool` | — | Distinguish a missing initial baseline from an unreadable existing one. |
 | `_committed_wiki` | `(endpoint: DriftEndpoint, wiki_dir: str) -> _Wiki` | — | — |
 | `_with_ownership` | `(wiki: _Wiki, mapping: EndpointMapping) -> _Wiki` | — | — |
 | `_enabled_views` | `(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]` | — | — |

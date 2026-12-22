@@ -28,6 +28,7 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.drift_views` | `ViewPage`, `_workflows` |
 | `.entrypoints` | `build_flow_context` |
 | `.extraction_service` | `AmbiguousWorkflowOwner`, `_allocated_workflows` |
+| `.infrastructure_sync` | `InfrastructureSyncPlan` |
 | `.sync_analysis` | `compute_sync_diff` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
@@ -66,15 +67,15 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (1) |
-| Outbound | `src` (27) |
+| Outbound | `src` (28) |
 
-> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 29 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewProjection](../entities/ViewProjection.md) | 55 | — | — |
+| [ViewProjection](../entities/ViewProjection.md) | 56 | — | — |
 
 ## Functions
 
@@ -88,6 +89,8 @@ flowchart LR
 | `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool, uncertain_providers: frozenset[Owner])` | — | Share one graph across the affected entries without limiting the input roster. |
 | `_flow_analysis` | `(scope: str, roster: Collection[str], proofs: Mapping[str, FlowVerification], failure: str, data_flow: bool) -> RuleFacts` | — | Count the flows that static analysis could follow to the end. |
 | `_view_guide_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]` | — | Only authored guide titles and names feed sync's generated guide list. |
-| `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str]) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
+| `_infrastructure_inventory` | `(endpoint: DriftEndpoint) -> dict` | — | — |
+| `_verify_changed_actions` | `(plan: InfrastructureSyncPlan, endpoint: DriftEndpoint, prior: DriftEndpoint \| None, manifest: SyncManifest \| None, wiki_dir: str, limits: LookupLimits) -> None` | — | Reconstruct only existing GitHub Actions with proven unchanged custody. |
+| `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str], prior: DriftEndpoint \| None) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
 | `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, log_present: bool) -> str` | — | — |
 | `project_views` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, *, retained_paths: frozenset[str], scope: str, enabled: frozenset[PageKind], prior: DriftEndpoint \| None = None, wiki_dir: str = 'wiki', accepted_manifest: SyncManifest \| None = None, data_flow: bool = True, dependency_graph_detail: str = 'auto', limits: LookupLimits = LookupLimits()) -> ViewProjection` | — | Consume only after snapshot verification and alongside mapping coverage. |
