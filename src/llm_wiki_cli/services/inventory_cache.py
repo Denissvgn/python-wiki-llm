@@ -6,7 +6,8 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from io import BytesIO
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,8 @@ from ..extractors.common import LANGUAGE_EXTENSIONS
 from .plugins import lock_path, plugin_store
 from .source_snapshot import SourceFile, SourceSnapshot
 from llm_wiki_engine.io import write_bytes_atomic
-from llm_wiki_engine.knowledge_evidence import formatted_json_bytes
+from llm_wiki_engine.canonical_json import canonical_chunks
+from llm_wiki_engine.knowledge_evidence import is_valid_sha256
 from llm_wiki_engine.knowledge_storage_io import read_guarded
 from llm_wiki_engine.progress import observed_phase
 from llm_wiki_engine.runtime_output import (
@@ -82,13 +84,18 @@ class InventoryCacheStats:
     def to_dict(self) -> dict[str, Any]:
         # The existing CI report validates an exact object. Keep the more
         # detailed runtime diagnostics independent of that versioned contract.
-        return {key: value for key, value in asdict(self).items()
-                if key not in {"helper_hits", "helper_builds", "snapshot_hits", "snapshot_files"}}
+        payload = {key: value for key, value in asdict(self).items()
+                   if key not in {"helper_hits", "helper_builds", "snapshot_hits", "snapshot_files"}}
+        if self.status == "unqualified-helper":
+            payload.update(status="invalid", load_error="unqualified-helper: prepared identity unavailable")
+        return payload
 
     def observe_helpers(self, snapshot, registry, analysis, *, only_files=None) -> None:
         """Count qualified artifacts, independently of per-source reuse."""
         from .helper_runtime import current_helper_operation, pinned_helper, required_helper_languages
 
+        if analysis is None:
+            return
         operation = current_helper_operation()
         for language in required_helper_languages(snapshot, registry, only_files=only_files):
             if "llm-wiki/extractor/" + language not in analysis:
@@ -259,6 +266,20 @@ def _filter_fingerprint() -> str:
     )
 
 
+def provider_inputs(analysis: object) -> dict[str, dict[str, str]] | None:
+    """Keep unknown legacy providers distinct from identified parser inputs."""
+    if not isinstance(analysis, Mapping):
+        return None
+    inputs = {}
+    for name, row in analysis.items():
+        if (not isinstance(name, str) or not isinstance(row, Mapping)
+                or not is_valid_sha256(row.get("implementation"))
+                or not is_valid_sha256(row.get("runtime"))):
+            return None
+        inputs[name] = {key: row[key] for key in ("implementation", "runtime")}
+    return inputs
+
+
 def build_inventory_cache_key(
     src_dir: str | Path,
     source_snapshot: SourceSnapshot,
@@ -276,6 +297,9 @@ def build_inventory_cache_key(
     languages = {language for language, files in source_snapshot.files_by_language.items() if files}
     analysis = capture_analysis(extractor_registry, source_root=source_snapshot.root,
                                 helper_cache_dir=helper_cache_dir, languages=languages)
+    providers = provider_inputs(analysis)
+    if providers is None:
+        return None
     for language in current_pack().helper_toolchain.languages(source_snapshot, extractor_registry):
         if not analysis or "llm-wiki/extractor/" + language not in analysis:
             # Partial observations cannot distinguish an unqualified runtime
@@ -284,7 +308,7 @@ def build_inventory_cache_key(
     project_root = Path.cwd().resolve()
     active = {"agent-wiki-cli", "llm-wiki/extractor/infrastructure"} | {"llm-wiki/extractor/" + k for k in languages}
     complete = analysis is not None and active <= set(analysis) and not (project_root / ".llm-wiki/plugins.lock.json").exists() and not (source_snapshot.root / ".llm-wiki/plugins.lock.json").exists()
-    identity = None if analysis is None else {k: {f: v[f] for f in ("implementation", "runtime")} for k, v in analysis.items() if k in active}
+    identity = {k: v for k, v in providers.items() if k in active}
     return {
         "version": CACHE_VERSION,
         "schema": CACHE_SCHEMA,
@@ -305,7 +329,7 @@ def build_inventory_cache_key(
     }
 
 
-def raw_fact_scope(snapshot: SourceSnapshot, registry: dict[str, str], analysis: dict, *,
+def raw_fact_scope(snapshot: SourceSnapshot, registry: dict[str, str], analysis: dict | None, *,
                    deep: bool, include_empty: bool, include_tests: Iterable[str],
                    include_plugins: bool, source_plugins_only: bool,
                    capture_path_outcomes: bool, retain_empty_paths: tuple[str, ...]) -> str:
@@ -329,8 +353,7 @@ def raw_fact_scope(snapshot: SourceSnapshot, registry: dict[str, str], analysis:
         "include_plugins": include_plugins, "source_plugins_only": source_plugins_only,
         "capture_path_outcomes": capture_path_outcomes, "retain_empty_paths": sorted(retain_empty_paths),
         "registry": registry,
-        "providers": {name: {key: row[key] for key in ("implementation", "runtime")}
-                      for name, row in analysis.items()},
+        "providers": provider_inputs(analysis),
     })
 
 
@@ -531,12 +554,14 @@ class InventoryCache:
         payload["producer_version"] = LLM_WIKI_VERSION
         payload["files"] = dict(sorted(files.items()))
         try:
-            data = formatted_json_bytes(payload)
-            if len(data) > MAX_INVENTORY_BYTES:
-                raise ValueError("inventory cache exceeds byte limit")
-            write_bytes_atomic(self.path, data)
+            data = BytesIO()
+            for chunk in canonical_chunks(payload):
+                if data.tell() + len(chunk) > MAX_INVENTORY_BYTES:
+                    raise ValueError("inventory cache exceeds byte limit")
+                data.write(chunk)
+            write_bytes_atomic(self.path, data.getvalue())
             self.stats.saved_entries = len(files)
-        except (OSError, ValueError, RecursionError) as exc:
+        except (OSError, TypeError, ValueError, RecursionError) as exc:
             self.stats.status = "save_failed"
             self.stats.load_error = str(exc)
             self.stats.failure_stage = "save"

@@ -10,7 +10,9 @@ import json
 from .domain_pack import uses_default_pack
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .analysis_capture import capture_analysis, capture_operation, analysis_diagnostics
-from .inventory_cache import RAW_FACT_SCHEMA, InventoryCacheStats, prepare_cache_options, resolve_inventory_cache_path
+from .inventory_cache import (
+    RAW_FACT_SCHEMA, InventoryCacheStats, prepare_cache_options, provider_inputs, resolve_inventory_cache_path,
+)
 from llm_wiki_engine.io import first_unsafe_path_component, write_bytes_atomic
 from llm_wiki_engine.knowledge_evidence import hash_json
 from .knowledge_reuse import implementation_hash, REUSE_INPUT_KEY
@@ -71,7 +73,8 @@ def input_key(options, snapshot, manifest, generation_inputs, *, explain=False):
         "llm-wiki/extractor/" + k for k, v in snapshot.files_by_language.items() if v
     }
     implementation = implementation_hash()
-    if not active <= set(analysis):
+    if (not isinstance(analysis, Mapping) or not active.issubset(analysis)
+            or (any(snapshot.files_by_language.values()) and provider_inputs(analysis) is None)):
         diagnostic = analysis_diagnostics(analysis)
         if diagnostic is not None:
             emit("Analysis input preflight: " + json.dumps(diagnostic, ensure_ascii=True, sort_keys=True), flush=True)

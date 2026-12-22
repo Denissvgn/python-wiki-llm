@@ -85,6 +85,7 @@ from .inventory_cache import (
     is_valid_cache_entry,
     make_cache_entry,
     extraction_bundle_hash,
+    provider_inputs,
     raw_fact_scope,
 )
 from . import inventory_trust
@@ -594,11 +595,15 @@ def _completed_inventory_result(
     if context.cache is not None:
         record_counts(cache_hits=stats.hits, cache_misses=stats.misses)
     from .analysis_capture import capture_analysis
-    analysis = context.captured_analysis if context.request.capture_implementation_observations else capture_analysis(context.registry, source_root=context.source_snapshot.root,
-                                helper_cache_dir=context.request.helper_cache_dir,
-                                languages={v.get("language", "") for v in inventory.values()})
+    analysis = context.captured_analysis
+    if analysis is not None and not context.request.capture_implementation_observations:
+        analysis = capture_analysis(
+            context.registry, source_root=context.source_snapshot.root,
+            helper_cache_dir=context.request.helper_cache_dir,
+            languages={v.get("language", "") for v in inventory.values()},
+        )
     return InventoryResult(
-        analysis_components=analysis,
+        analysis_components=analysis if provider_inputs(analysis) is not None else None,
         inventory=inventory,
         statuses=statuses,
         cache_stats=context.cache.stats if context.cache is not None else None,
@@ -884,6 +889,8 @@ def _prepare_inventory_build_context(
         languages={language for language, files in source_snapshot.files_by_language.items()
                    if any(selected_paths is None or source.rel_path in selected_paths for source in files)},
     )
+    if provider_inputs(captured_analysis) is None:
+        captured_analysis = None
     raw_scope = raw_fact_scope(
         source_snapshot, registry, captured_analysis, deep=request.deep, include_empty=request.include_empty,
         include_tests=request.include_tests or (), include_plugins=request.include_plugins,
@@ -1089,11 +1096,15 @@ def _load_inventory_cache_state(
     cache: InventoryCache | None,
     source_file_by_path: dict[str, SourceFile],
     raw_scope: str,
-    analysis: dict,
+    analysis: dict | None,
 ) -> tuple[dict | None, dict[str, dict], dict[str, str]]:
     if (cache is None or not cache.enabled or request.only_files is not None
             or source_snapshot.only_files is not None or request.capture_path_outcomes
             or not uses_default_pack()):
+        return None, {}, {}
+    if analysis is None:
+        cache.stats.status = "invalid"
+        cache.stats.load_error = "Unknown analysis identity. Extracting fresh inventory."
         return None, {}, {}
 
     cache_key = build_inventory_cache_key(
@@ -1542,7 +1553,7 @@ def _collect_inventory_outcomes(
                 context.python_implementations.update(
                     cache_representation(outcome.implementation_observations.get("files", {}))
                 )
-        _update_inventory_cache_entries(context, plan, extracted)
+        _update_inventory_cache_entries(context, plan, extracted, outcome.path_outcomes)
         limitation = ""
         if context.request.deep and plan.is_builtin and plan.language == "rust":
             batches = len(chunk_source_files_for_cli(plan.fresh_source_files))
@@ -1578,7 +1589,7 @@ def _as_served_from_cache(extracted: dict) -> dict:
 
 
 def _update_inventory_cache_entries(
-    context: _InventoryBuildContext, plan: _ExtractionPlan, extracted: dict
+    context: _InventoryBuildContext, plan: _ExtractionPlan, extracted: dict, outcomes: dict | None
 ) -> None:
     if not plan.is_builtin:
         return
@@ -1586,12 +1597,27 @@ def _update_inventory_cache_entries(
     cache = context.cache
     if cache is not None:
         cache.stats.fresh_extracted += len(plan.fresh_source_files)
+    if not context.captured_analysis or "llm-wiki/extractor/" + plan.language not in context.captured_analysis:
+        return
     for rel_path in plan.fresh_source_files:
         source_file = context.source_file_by_path[rel_path]
         # Logical commitments describe captured analysis, independently of cache
         # I/O. Preview hashes come from the snapshot, never a cache probe/read.
         file_hash = context.source_snapshot.captured_content_hashes.get(rel_path)
         if file_hash is None:
+            continue
+        # A successful batch may still omit a file after a read, decode or
+        # syntax error. Never attest that omission as an empty module.
+        outcome = (outcomes or {}).get(rel_path)
+        if rel_path not in extracted:
+            if not (plan.language == "python" and isinstance(outcome, dict)
+                    and outcome.get("extraction_state") == "no-documentable-content"
+                    and outcome.get("reason") in {"module-alias", "no-documentable-content"}):
+                continue
+        elif (not isinstance(extracted[rel_path], dict)
+              or not all(isinstance(extracted[rel_path].get(key), list) for key in ("classes", "functions"))
+              or (outcome is not None and (not isinstance(outcome, dict)
+                                          or outcome.get("extraction_state") != "extracted"))):
             continue
         raw_entry = deepcopy(extracted.get(rel_path, {}))
         if raw_entry:

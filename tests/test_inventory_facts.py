@@ -292,3 +292,180 @@ def test_unqualified_provider_falls_back_without_accepting_or_overwriting(projec
     assert fresh.cache_stats.hits == 0 and fresh.cache_stats.fresh_extracted == 2
     assert fresh.inventory == expected.inventory
     assert Path("cache", CACHE_FILENAME).read_bytes() == original
+
+
+@pytest.mark.parametrize("value", [None, [], {"llm-wiki/extractor/python": {}},
+                                   {"agent-wiki-cli": {"implementation": "unknown", "runtime": {}}}])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_unknown_provider_never_authenticates_inventory(project, monkeypatch, value, enabled):
+    from llm_wiki_cli.services import analysis_capture, inventory_trust
+
+    expected = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    original = cache.read_bytes()
+    monkeypatch.setattr(analysis_capture, "capture_analysis", lambda *args, **kwargs: value)
+    monkeypatch.setattr(inventory_trust, "read_receipts", lambda *args: pytest.fail("unqualified receipt"))
+    result = extract(project, enabled=enabled)
+    assert result.inventory == expected.inventory
+    assert result.cache_stats and result.cache_stats.hits == 0
+    assert result.analysis_components is None
+    assert cache.read_bytes() == original
+
+
+def test_inventory_transport_uses_canonical_utf8_and_exact_byte_limit(project, monkeypatch):
+    from llm_wiki_engine.canonical_json import compact_line_bytes
+
+    (project / "a.py").write_text('class A:\n    """Café 雪"""\n', encoding="utf-8")
+    initial = extract(project)
+    cache = Path("cache", CACHE_FILENAME)
+    payload = cache.read_bytes()
+    assert payload == compact_line_bytes(json.loads(payload))
+    assert "Café 雪".encode() in payload
+    monkeypatch.setattr(inventory_cache, "MAX_INVENTORY_BYTES", len(payload))
+    cache.unlink()
+    rewritten = extract(project)
+    assert rewritten.cache_stats and rewritten.cache_stats.saved_entries == 2
+    assert payload == cache.read_bytes()
+    assert facts(initial) == facts(rewritten)
+
+
+def test_one_transient_read_failure_does_not_authorize_an_empty_entry(project, monkeypatch):
+    from llm_wiki_cli.extractors import python_extractor
+    import sys
+
+    target = (project / "a.py").resolve()
+    read = Path.read_bytes
+    errors = []
+
+    def interrupted(path):
+        if path == target and sys._getframe(1).f_code.co_filename == python_extractor.__file__:
+            errors.append(path)
+            raise OSError("one failed parser read")
+        return read(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", interrupted)
+        failed = extract(project, include_empty=True)
+    assert errors == [target] and "a.py" not in failed.inventory
+    assert "a.py" not in failed.extraction_cache_hashes
+    restored = extract(project, include_empty=True)
+    assert facts(restored) == facts(extract(project, include_empty=True, enabled=False))
+    assert restored.cache_stats and restored.cache_stats.fresh_extracted >= 1
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_failed_parse_blocks_whole_snapshot_but_valid_empty_and_alias_do_not(project, enabled):
+    from dataclasses import asdict
+    from llm_wiki_cli.services.sync_analysis_cache import _complete_roster
+
+    (project / "empty.py").write_text("# A valid empty file\n")
+    (project / "alias.py").write_text("import sys as _sys\nimport a as _a\n_sys.modules[__name__] = _a\n")
+    broken = project / "broken.py"
+    broken.write_text("def broken(:\n")
+
+    def qualified(result):
+        return _complete_roster(result.source_snapshot, result.extraction_cache_hashes,
+                                {key: asdict(value) for key, value in result.statuses.items()})
+
+    failed = extract(project, enabled=enabled, capture_implementation_observations=True)
+    assert not qualified(failed)
+    assert "broken.py" not in failed.extraction_cache_hashes
+    broken.unlink()
+    valid = extract(project, enabled=enabled, capture_implementation_observations=True)
+    assert qualified(valid)
+    assert {"alias.py", "empty.py"} <= valid.extraction_cache_hashes.keys()
+
+
+def test_sync_refuses_unparsed_snapshot_until_the_source_is_repaired(project, monkeypatch, capsys):
+    from llm_wiki_cli import api
+    from llm_wiki_cli.services import sync_analysis_cache
+    from llm_wiki_engine.knowledge_loader import load_knowledge_state
+    from tests.test_sync_analysis_cache import edit, sync
+
+    (project / "a.py").rename(project / "app.py")
+    (project / "empty.py").write_text("# valid empty input\n")
+    broken = project / "broken.py"
+    broken.write_text("def broken(:\n")
+    api.bootstrap_wiki("src", "wiki")
+    observed = []
+    restore = sync_analysis_cache.inventory_result
+
+    def inspect(*args):
+        observed.append(True)
+        return restore(*args)
+
+    monkeypatch.setattr(sync_analysis_cache, "inventory_result", inspect)
+    for text in ("Review first draft.", "Keep this prose."):
+        edit(text=text)
+        sync()
+        assert "skipped (incomplete-inventory)" in capsys.readouterr().out
+        assert not Path("cache", sync_analysis_cache.FILENAME).exists()
+        knowledge = load_knowledge_state("wiki").knowledge
+        assert knowledge and sync_analysis_cache.EXTENSION not in knowledge.extensions
+    assert not observed
+    broken.write_text("class Restored: pass\n")
+    sync()
+    assert Path("wiki/entities/Restored.md").is_file()
+    assert not observed
+    payload = json.loads(Path("cache", sync_analysis_cache.FILENAME).read_bytes())
+    assert {"broken.py", "empty.py"} <= payload["extraction_cache_hashes"].keys()
+    edit(text="Keep this final text.")
+    sync()
+    assert observed == [True]
+    assert "Keep this final text." in Path("wiki/modules/app.md").read_text()
+
+
+@pytest.mark.parametrize("language,path", [("go", "empty.go"), ("haskell", "App.hs")])
+def test_local_helper_missing_row_is_not_a_qualified_empty_module(project, tmp_path, monkeypatch, language, path):
+    from llm_wiki_cli.services import extraction_service, extractor_helpers
+    from tests.test_helper_preparation import _prepare_fixture
+
+    (project / path).write_text("package app\n" if language == "go" else "module App where\n")
+    root = tmp_path / "helpers"
+    _prepare_fixture(language, root / extractor_helpers.HELPER_CACHE_DIRNAME)
+    calls = []
+
+    class Extractor:
+        def extract(self, src_dir):
+            calls.append(src_dir.source_files)
+            if len(calls) == 1:
+                return {}
+            return {path: {"language": language, "classes": [], "functions": []}}
+
+    original = extraction_service._load_extractor
+    monkeypatch.setattr(extraction_service, "_load_extractor",
+                        lambda entry: Extractor() if language + "_extractor" in entry else original(entry))
+    failed = extract(project, helper_cache_dir=str(root))
+    assert not failed.failed and path not in failed.extraction_cache_hashes
+    restored = extract(project, helper_cache_dir=str(root))
+    assert path in restored.inventory and path in restored.extraction_cache_hashes
+    assert facts(restored) == facts(extract(project, helper_cache_dir=str(root), enabled=False))
+    reused = extract(project, helper_cache_dir=str(root))
+    assert reused.cache_stats and reused.cache_stats.hits == 3 and reused.cache_stats.fresh_extracted == 0
+    assert facts(reused) == facts(restored)
+
+
+def test_missing_helper_keeps_ci_failure_report_valid_with_or_without_inventory_cache(project, tmp_path, capsys):
+    from types import SimpleNamespace
+    from llm_wiki_cli import api
+    from llm_wiki_cli.commands import ci_check_cmd
+    from llm_wiki_cli.services import ci_report
+    from llm_wiki_cli.services.helper_runtime import helper_operation
+
+    api.bootstrap_wiki("src", "wiki")
+    (project / "main.go").write_text("package main\nfunc Run() {}\n")
+    helpers = tmp_path / "empty"
+    helpers.mkdir()
+    capsys.readouterr()
+    for enabled in (False, True):
+        args = SimpleNamespace(src_dir="src", wiki_dir="wiki", no_cache=not enabled,
+                               cache_dir="cache" if enabled else None, no_report=True, no_plugins=True,
+                               report_schema="v4", format="json", helper_cache_dir=str(helpers))
+        with helper_operation("never", cache_dir=helpers), pytest.raises(SystemExit) as exit_code:
+            ci_check_cmd.run(args)
+        assert exit_code.value.code == 1
+        report = ci_report.validate_ci_check_payload(json.loads(capsys.readouterr().out), cli_exit=1)
+        assert not report["ok"]
+        if enabled:
+            assert report["runtime"]["cache"]["status"] == "invalid"
+            assert "unqualified-helper" in report["runtime"]["cache"]["load_error"]
