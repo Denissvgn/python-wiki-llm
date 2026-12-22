@@ -71,7 +71,7 @@ class FlowInspectionProfile:
 
 
 @dataclass
-class _Walk:
+class _InspectionWalk:
     root: _Owner
     gaps: Counter[str] = field(default_factory=Counter)
     digest: hashlib._Hash = field(default_factory=hashlib.sha256)
@@ -157,7 +157,7 @@ class FlowInspectionJob:
         self._remaining_ns = profile.max_milliseconds * 1_000_000
         self._deadline = start + self._remaining_ns
         self._work = {"nodes": 0, "edges": 0, "bytes": 0, "work": 0, "index_bytes": 0}
-        self._active: tuple[_Walk, Iterator[bytes]] | None = None
+        self._active: tuple[_InspectionWalk, Iterator[bytes]] | None = None
         self._generation = 0
 
         # Bind the complete input once, before retaining any graph copies.
@@ -203,7 +203,7 @@ class FlowInspectionJob:
         if monotonic_ns() >= self._deadline:
             raise DocumentationQueryError("index-time-limit")
 
-    def _charge(self, walk: _Walk, kind: str) -> bool:
+    def _charge(self, walk: _InspectionWalk, kind: str) -> bool:
         if monotonic_ns() >= self._deadline:
             walk.gaps["time-limit"] += 1
             return False
@@ -221,7 +221,7 @@ class FlowInspectionJob:
         self._work["work"] += 1
         return True
 
-    def _rows(self, walk: _Walk) -> Iterator[dict]:
+    def _rows(self, walk: _InspectionWalk) -> Iterator[dict]:
         if not self._charge(walk, "root"):
             return
         if self._owners[walk.root] != 1:
@@ -262,7 +262,7 @@ class FlowInspectionJob:
                 elif edge["kind"] != "external":
                     walk.gaps["unresolved"] += 1
 
-    def _encoded(self, walk: _Walk) -> Iterator[bytes]:
+    def _encoded(self, walk: _InspectionWalk) -> Iterator[bytes]:
         # One bounded lookahead detects a single undeliverable row even at
         # an exact page boundary. Neither a partial row nor a dead cursor escapes.
         for step in self._rows(walk):
@@ -286,7 +286,7 @@ class FlowInspectionJob:
         if continuation is None:
             self._active = None
             self._generation += 1
-            walk = _Walk(root)
+            walk = _InspectionWalk(root)
             rows = self._encoded(walk)
             walk.pending = next(rows, None)
         else:
