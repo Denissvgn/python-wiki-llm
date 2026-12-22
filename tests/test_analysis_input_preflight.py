@@ -32,6 +32,14 @@ def test_current_provider_has_ready_readonly_census():
     assert status["scope"] == "installed-provider-inputs"
 
 
+def test_missing_active_engine_cannot_borrow_a_sibling_package(tmp_path, monkeypatch):
+    import llm_wiki_engine
+
+    monkeypatch.setattr(llm_wiki_engine, "__file__", str(tmp_path / "engine" / "__init__.py"))
+    assert capture.analysis_input_status()["status"] == "unavailable"
+    assert capture.capture_analysis({}) == {}
+
+
 def test_unclassified_python_and_helper_are_exact_paths_without_execution(package):
     root, _, entries = package
     (root / "added.py").write_text('raise RuntimeError("must never execute")\n')

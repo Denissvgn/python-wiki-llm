@@ -388,8 +388,8 @@ import json, sys
 from pathlib import Path
 from llm_wiki_cli import api
 from llm_wiki_cli.services.flow_inspection import FlowInspectionProfile
-from llm_wiki_engine import canonical_json, immutable
-assert Path(canonical_json.__file__).parent == Path(immutable.__file__).parent == Path(sys.argv[1])
+from llm_wiki_engine import canonical_json, immutable, path_policy
+assert all(Path(m.__file__).parent == Path(sys.argv[1]) for m in (canonical_json, immutable, path_policy))
 service = api.build_documentation_query_service()
 job = service.flow_inspection(profile=FlowInspectionProfile(page_rows=1))
 page = job.page("app.py:run")
@@ -417,6 +417,16 @@ print(json.dumps([service.flow_segment("app.py:run")["basis"], page["basis"], pa
         assert same_legacy == legacy
         assert new_basis != basis and new_cursor != cursor
         basis, cursor = new_basis, new_cursor
+
+    # Registered selection inputs are bound by the shared analysis receipt.
+    # The target does not contain this directory, so the graph stays identical.
+    policy = engine / "path_policy.py"
+    original = policy.read_bytes()
+    assert b'    ".direnv",' in original
+    policy.write_bytes(original.replace(b'    ".direnv",', b'    ".direnv",\n    "review_excluded",'))
+    changed_legacy, new_basis, new_cursor = capture(cursor)
+    assert changed_legacy != legacy
+    assert new_basis != basis and new_cursor != cursor
 
 
 def test_limit_diagnostic_discloses_a_missing_owner(tmp_path, monkeypatch):
