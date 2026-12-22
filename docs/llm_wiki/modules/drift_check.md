@@ -11,7 +11,7 @@ Local drift checks over pinned Git objects, without write or PR authority.
 | Source | Symbols |
 |--------|---------|
 | `.` | `change_selection`, `helper_cache` |
-| `.drift_content` | `verify_generated_content` |
+| `.drift_content` | `manifest_present`, `verify_generated_content` |
 | `.drift_dependencies` | `compare_dependencies` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `RuleFacts` |
@@ -27,8 +27,6 @@ Local drift checks over pinned Git objects, without write or PR authority.
 | `__future__` | `annotations` |
 | `dataclasses` | `replace` |
 | `llm_wiki_engine.knowledge_evidence` | `hash_json` |
-| `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
-| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME` |
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `shutil` | `shutil` |
@@ -52,10 +50,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (1) |
-| Outbound | `src` (18) |
+| Inbound | `src` (2) |
+| Outbound | `src` (16) |
 
-> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 
@@ -68,7 +66,6 @@ flowchart LR
 | `_report` | `(comparison: dict, facts, rules, findings, *, limitations = ()) -> dict` | — | — |
 | `_gap` | `(rule: str, origin: str, reason: str, remedy: str) -> RuleFacts` | — | — |
 | `_local_policy` | `(snapshots, wiki: str) -> tuple[RuleFacts, list[dict]]` | — | — |
-| `_manifest_present` | `(endpoint, wiki: str) -> bool` | — | — |
 | `_preview_finding` | `(rule, entity, source, before, after, *, remark)` | — | — |
 | `_preview_inputs` | `(snapshots, selection)` | — | — |
 | `_preview_source_facts` | `(snapshots, selection)` | — | — |

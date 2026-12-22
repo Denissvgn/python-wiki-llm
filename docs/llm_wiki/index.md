@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 925 | [Open section](#entities) |
-| Modules | 358 | [Open section](#modules) |
-| Workflows | 406 | [Open section](#workflows) |
+| Entities | 927 | [Open section](#entities) |
+| Modules | 360 | [Open section](#modules) |
+| Workflows | 409 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 518 | [Open section](#entry-point-flows) |
+| Entry-point flows | 520 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -213,6 +213,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DocumentationWorklistError](entities/DocumentationWorklistError.md)
 - [DraftLease](entities/DraftLease.md)
 - [DraftPreview](entities/DraftPreview.md)
+- [DriftDeliveryError](entities/DriftDeliveryError.md)
 - [DriftEndpoint](entities/DriftEndpoint.md)
 - [DriftLookups](entities/DriftLookups.md)
 - [DriftRenderings](entities/DriftRenderings.md)
@@ -242,6 +243,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [EvaluatedEnvelope](entities/EvaluatedEnvelope.md)
 - [EvaluationPlan](entities/EvaluationPlan.md)
 - [EvaluationPlanError](entities/EvaluationPlanError.md)
+- [Event](entities/Event.md)
 - [EventKind](entities/EventKind.md)
 - [EvidenceBasis](entities/EvidenceBasis.md)
 - [EvidenceExplanationResult](entities/EvidenceExplanationResult.md)
@@ -992,6 +994,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [controller](modules/controller.md) - Evidence-backed admission and intake controller for documentation calibration.
 - [current_contracts](modules/current_contracts.md) - Library-owned current formats for authorized project setup and upgrade.
 - [data_flow](modules/data_flow.md) - Static data-flow summaries for generated user-flow pages.
+- [deliver](modules/deliver.md) - Run the installed drift provider and deliver only its checked, redacted report.
 - [dependency_versions](modules/dependency_versions.md) - Lossless, scope-aware dependency version observations.
 - [detectors](modules/detectors.md) - Sample entry-point detector hooks for LLM Wiki plugins.
 - [diagrams](modules/diagrams.md) - Pure Mermaid diagram renderers.
@@ -1014,6 +1017,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [documentation_wiki_input](modules/documentation_wiki_input.md) - Read-only adoption of an existing canonical LLM Wiki.
 - [documentation_worklist](modules/documentation_worklist.md) - Deterministic semantic worklists for standalone documentation runs.
 - [domain_pack](modules/domain_pack.md) - Domain packs: the replaceable parts of turning sources into wiki pages.
+- [drift_action](modules/drift_action.md) - Private installed provider for a read-only, revision-bound GitHub Action.
 - [drift_admission](modules/drift_admission.md) - Reconcile a cold drift capture against the selected paths and helper batches.
 - [drift_check](modules/drift_check.md) - Local drift checks over pinned Git objects, without write or PR authority.
 - [drift_comparison](modules/drift_comparison.md) - Read-only comparison of trusted renderings with observed Markdown.
@@ -1431,6 +1435,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [committed_inputs](workflows/committed_inputs.md) - entry: `knowledge_storage_lifecycle._committed_inputs`
 - [committed_wiki](workflows/committed_wiki.md) - entry: `drift_content._committed_wiki`
 - [compact_packet_basis](workflows/compact_packet_basis.md) - entry: `context_budget.compact_packet_basis`
+- [compare](workflows/compare.md) - entry: `drift_action._compare`
 - [compare_openapi](workflows/compare_openapi.md) - entry: `drift_openapi.compare_openapi`
 - [compare_python](workflows/compare_python.md) - entry: `drift_python.compare_python`
 - [comparison_entries](workflows/comparison_entries.md) - entry: `drift_comparison._comparison_entries`
@@ -1668,6 +1673,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [target_cleanup_is_ready](workflows/target_cleanup_is_ready.md) - entry: `upgrade_runtime._target_cleanup_is_ready`
 - [task_cmd_flow](workflows/task_cmd_flow.md) - entry: `task_cmd.run`
 - [try_sync_knowledge_reuse](workflows/try_sync_knowledge_reuse.md) - entry: `sync_runtime._try_sync_knowledge_reuse`
+- [unavailable](workflows/unavailable.md) - entry: `drift_action._unavailable`
 - [unchanged_commit_result](workflows/unchanged_commit_result.md) - entry: `knowledge_reuse.unchanged_commit_result`
 - [upgrade_current_knowledge](workflows/upgrade_current_knowledge.md) - entry: `current_contracts.upgrade_current_knowledge`
 - [valid_cached_implementation](workflows/valid_cached_implementation.md) - entry: `extraction_service._valid_cached_implementation`
@@ -1693,6 +1699,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [validated_reserved_extensions](workflows/validated_reserved_extensions.md) - entry: `knowledge_model._validated_reserved_extensions`
 - [validated_source](workflows/validated_source.md) - entry: `knowledge_projection._validated_source`
 - [verify_bundle_commitments](workflows/verify_bundle_commitments.md) - entry: `knowledge_storage_access.verify_bundle_commitments`
+- [verify_changed_actions](workflows/verify_changed_actions.md) - entry: `drift_view_projection._verify_changed_actions`
 - [verify_generated_content](workflows/verify_generated_content.md) - entry: `drift_content.verify_generated_content`
 - [verify_markdown](workflows/verify_markdown.md) - entry: `drift_lookups._verify_markdown`
 - [verify_owner_root](workflows/verify_owner_root.md) - entry: `drift_sections._verify_owner_root`
@@ -2253,6 +2260,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 - [process-bind](flows/process-bind.md) - entry: `main`
 - [process-ci_report](flows/process-ci_report.md) - entry: `main`
+- [process-deliver](flows/process-deliver.md) - entry: `main`
+- [process-drift_action](flows/process-drift_action.md) - entry: `main`
 - [process-knowledge_maintenance](flows/process-knowledge_maintenance.md) - entry: `main`
 - [process-llm-wiki](flows/process-llm-wiki.md) - entry: `main`
 - [process-observe](flows/process-observe.md) - entry: `main`

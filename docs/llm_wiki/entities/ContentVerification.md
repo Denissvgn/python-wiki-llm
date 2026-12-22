@@ -1,6 +1,6 @@
 # ContentVerification
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:60`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:61`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)

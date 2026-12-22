@@ -29,35 +29,47 @@ Render a validated read-only drift report for machines, people and CI.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_check.py"]
-    n1["src/llm_wiki_cli/services/drift_render.py"]
-    n2["src/llm_wiki_cli/services/drift_report.py"]
-    n3["src/llm_wiki_cli/services/impact.py"]
-    n4["src/llm_wiki_engine/canonical_json.py"]
-    n5["src/llm_wiki_engine/redaction.py"]
-    n6["src/llm_wiki_engine/validation.py"]
+    n0["integrations/wiki-integrity/drift/deliver.py"]
+    n1["src/llm_wiki_cli/services/drift_action.py"]
+    n2["src/llm_wiki_cli/services/drift_check.py"]
+    n3["src/llm_wiki_cli/services/drift_render.py"]
+    n4["src/llm_wiki_cli/services/drift_report.py"]
+    n5["src/llm_wiki_cli/services/impact.py"]
+    n6["src/llm_wiki_engine/canonical_json.py"]
+    n7["src/llm_wiki_engine/redaction.py"]
+    n8["src/llm_wiki_engine/validation.py"]
     n0 --> n1
-    n0 --> n2
+    n0 --> n3
+    n0 --> n4
     n1 --> n2
     n1 --> n3
     n1 --> n4
-    n1 --> n5
-    n1 --> n6
+    n2 --> n3
     n2 --> n4
-    n2 --> n6
-    click n0 "../modules/drift_check.md"
-    click n1 "../modules/drift_render.md"
-    click n2 "../modules/drift_report.md"
-    click n3 "../modules/impact.md"
-    click n4 "../modules/canonical_json.md"
-    click n5 "../modules/redaction.md"
-    click n6 "../modules/validation.md"
+    n3 --> n4
+    n3 --> n5
+    n3 --> n6
+    n3 --> n7
+    n3 --> n8
+    n4 --> n6
+    n4 --> n8
+    click n0 "../modules/deliver.md"
+    click n1 "../modules/drift_action.md"
+    click n2 "../modules/drift_check.md"
+    click n3 "../modules/drift_render.md"
+    click n4 "../modules/drift_report.md"
+    click n5 "../modules/impact.md"
+    click n6 "../modules/canonical_json.md"
+    click n7 "../modules/redaction.md"
+    click n8 "../modules/validation.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Inbound | [deliver](../modules/deliver.md) |
+| Inbound | [drift_action](../modules/drift_action.md) |
 | Inbound | [drift_check](../modules/drift_check.md) |
 | Outbound | [drift_report](../modules/drift_report.md) |
 | Outbound | [impact](../modules/impact.md) |

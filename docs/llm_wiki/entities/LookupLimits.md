@@ -107,4 +107,4 @@ flowchart LR
 | `_narratives` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 | `evaluate_ownership` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 
-> References: showing 12 of 26 logical references; 14 omitted by the 12-row generated summary limit.
+> References: showing 12 of 27 logical references; 15 omitted by the 12-row generated summary limit.
