@@ -18,6 +18,7 @@ from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes, ensure_
 from llm_wiki_engine.host import current_host
 from llm_wiki_engine.io import first_unsafe_path_component
 from llm_wiki_engine.knowledge_storage_io import read_guarded
+from llm_wiki_engine.layout import DEFAULT_LAYOUT
 
 # Direct-mapped slots bound total storage to 64 MiB. An eviction or concurrent
 # replacement can only cost a miss: every receipt includes the full namespace.
@@ -52,7 +53,7 @@ def _slot(source: Path, cache: Path, *, create: bool) -> tuple[Path, bytes]:
             raise ValueError("receipt directory overlaps project or cache")
     # Also refuse a repository nested around the receipt directory itself.
     if any((parent / name).exists() for parent in (root, *root.parents)
-           for name in (".git", ".llm-wiki-manifest.json")):
+           for name in (".git", DEFAULT_LAYOUT.manifest)):
         raise ValueError("receipt directory inside checkout or wiki")
     if create:
         ensure_guarded_directory(root, mode=0o700)
