@@ -62,7 +62,7 @@ uvx --from agent-wiki-cli==6.5.0 llm-wiki --version
 Use the same pinned provider for subsequent commands. The source checkout can
 be installed separately with the [source setup](docs/wiki-guide.md#working-from-source).
 Checkout-only interfaces may be newer than the published package.
-The [drift workflow](docs/automation.md#preview-the-read-only-drift-workflow)
+The [drift workflow](docs/automation.md#install-the-read-only-drift-workflow)
 is advisory. Use the integrity gate for blocking validation.
 
 For MCP support, install `pip install "agent-wiki-cli[mcp]"`.

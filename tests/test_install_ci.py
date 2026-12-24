@@ -838,7 +838,7 @@ def test_drift_cli_previews_a_root_change_and_validates_disappeared_roots(
     assert "Would update LLM Wiki drift workflow" in output
     assert f"--src-dir {source!r} and --wiki-dir {wiki!r}" in output
     assert DRIFT_PROVIDER_REF in output
-    assert "advisory and reports incomplete" in output
+    assert "advisory. It fails only if required evidence is incomplete" in output
     assert "protected workflow definition targeting main" in output
     assert target.read_bytes() == original
 
