@@ -28017,15 +28017,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 96,
-              "step": "run",
-              "step_index": 1,
-              "target": "print"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "output",
-              "line": 101,
+              "line": 97,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -28041,7 +28033,15 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 106,
+              "line": 103,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "output",
+              "line": 107,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37700,15 +37700,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 96,
-              "step": "run",
-              "step_index": 1,
-              "target": "print"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "output",
-              "line": 101,
+              "line": 97,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -37724,7 +37716,15 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 106,
+              "line": 103,
+              "step": "run",
+              "step_index": 1,
+              "target": "print"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "output",
+              "line": 107,
               "step": "run",
               "step_index": 1,
               "target": "print"
@@ -61073,7 +61073,8 @@
         "modules/host.md",
         "modules/inventory_trust.md",
         "modules/io.md",
-        "modules/knowledge_storage_io.md"
+        "modules/knowledge_storage_io.md",
+        "modules/layout.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/inventory_trust.py",
@@ -84088,5 +84089,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:d38cb636192d78b18f2809917533d9c699abc6799a605ed37ab321f0798cab28"
+  "source_hash": "sha256:e75d3a426b4bc7eef76f255251cabd668a9d7bc87986f26e14f427e94a3a3ef9"
 }
