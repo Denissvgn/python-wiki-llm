@@ -58,6 +58,7 @@ class Change:
     branch: str
     head_sha: str
     writer: AuthenticatedWriter | None = None
+    queued: bool = False  # The head is a merge group that the host built on the base.
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,13 @@ def _authority(
             or (owner.trunk_owned and owner.trunk != change.target_branch)):
         gaps.add("Event, accepted target and comparison identities disagree")
         return owner, False
-    if snapshots.pr_merge_base is None or snapshots.pr_merge_base() != snapshots.base.sha:
+    if change.queued:
+        # The parent of a merge group can still wait in the queue. It describes
+        # the state before this change, while policy stays with the target tip.
+        if snapshots.queued_on_target is None or not snapshots.queued_on_target():
+            gaps.add("Merge group comparison requires complete history and a base built on the target")
+            return owner, False
+    elif snapshots.pr_merge_base is None or snapshots.pr_merge_base() != snapshots.base.sha:
         gaps.add("PR comparison requires complete history and the unique target/head merge base")
         return owner, False
 
