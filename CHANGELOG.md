@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   docstring. Before, it kept the first description that it had written, as if a
   person had edited it. After the upgrade, run `sync` once before you change
   such a docstring.
+- `sync` no longer cuts a Notes or Behavior section at a line in a code block
+  that starts with `## `, such as a comment in a shell script. Before, it
+  dropped the rest of the section.
 
 ## [6.5.0] - 2026-12-18
 
