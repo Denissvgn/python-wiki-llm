@@ -342,7 +342,7 @@ are relative to the repository root. The default report is Markdown. Use
 Files in languages without an extractor appear as an advisory gap and do not
 make the evidence incomplete. The
 [drift workflow guide](automation.md#install-the-read-only-drift-workflow)
-lists the changes that the check cannot decide about.
+lists common changes that the check cannot decide about.
 
 | Exit | Meaning |
 |---|---|

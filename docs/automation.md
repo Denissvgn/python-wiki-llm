@@ -86,10 +86,12 @@ make the result `incomplete`. The summary lists them as an advisory coverage
 gap. Only Docker pages depend on such files, because they list the scripts
 that an image copies.
 
-The check cannot decide about some changes and reports `incomplete` for them.
+The check cannot decide about some common changes and reports `incomplete` for
+them.
 
 | Change | What to do |
 |---|---|
+| It renames or removes a documented function, method or class without a refresh of the wiki. | Run `sync` and commit the result. |
 | It edits or removes a file that has an infrastructure page, such as a Dockerfile or a GitHub workflow. Only edits to action definitions are compared. | Refresh the wiki with `sync` and review that page yourself. |
 | It edits the source selection or a `.gitignore` file in the source root. | Review which sources it adds or removes. |
 | `main` changed one of those settings after the pull request branched off. | Update the branch from `main`. |
