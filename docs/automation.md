@@ -96,10 +96,15 @@ The check cannot decide about some changes and reports `incomplete` for them.
 | It waits in the merge queue behind a change to those settings. | Rely on the result of the pull request. |
 | It refreshes the wiki after an earlier change on `main` removed a source file. | Review the pages that `sync` marks as stale. |
 
+`sync` keeps a page for each removed infrastructure file. From then on, changes
+to source files end `incomplete` as well, even with a refreshed wiki.
+
 These instructions apply to the installer in the source checkout. The
 published 6.5.0 installer pins an earlier preview that always reports
 `incomplete`, and the 6.4.0 CLI has no drift profile. Installing again from
-the source checkout updates an unedited 6.5.0 workflow.
+the source checkout updates an unedited 6.5.0 workflow. Pass custom
+`--src-dir` and `--wiki-dir` values again, because an update without them
+resets both roots to their defaults.
 
 If no managed wiki exists, run `bootstrap`, review the result and commit it
 before checking a commit range. Then commit an unrelated change, such as an
@@ -120,7 +125,7 @@ After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
-  --action-ref c4bf57155373ee9946768cd0541c51ee57c99861 --dry-run
+  --action-ref 47249c8295d77dc88c0bfca4e7e3deddaa485208 --dry-run
 ```
 
 Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit
