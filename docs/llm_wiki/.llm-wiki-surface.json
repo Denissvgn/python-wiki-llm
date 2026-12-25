@@ -42068,7 +42068,7 @@
             {
               "confidence": "unknown",
               "kind": "environment_write",
-              "line": 369,
+              "line": 389,
               "step": "main",
               "step_index": 1,
               "target": "os.environ.pop"
@@ -42076,7 +42076,7 @@
             {
               "confidence": "unknown",
               "kind": "environment_read",
-              "line": 376,
+              "line": 396,
               "step": "main",
               "step_index": 1,
               "target": "os.environ[...]"
@@ -42084,7 +42084,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 379,
+              "line": 399,
               "step": "main",
               "step_index": 1,
               "target": "outputs.update"
@@ -42092,7 +42092,7 @@
             {
               "confidence": "unknown",
               "kind": "filesystem_write",
-              "line": 397,
+              "line": 417,
               "step": "main",
               "step_index": 1,
               "target": "path.unlink"
@@ -42100,7 +42100,7 @@
             {
               "confidence": "unknown",
               "kind": "filesystem_write",
-              "line": 398,
+              "line": 418,
               "step": "main",
               "step_index": 1,
               "target": "path.parent.rmdir"
@@ -42108,7 +42108,7 @@
             {
               "confidence": "unknown",
               "kind": "output",
-              "line": 399,
+              "line": 419,
               "step": "main",
               "step_index": 1,
               "target": "print"
@@ -42116,7 +42116,7 @@
             {
               "confidence": "unknown",
               "kind": "environment_read",
-              "line": 400,
+              "line": 420,
               "step": "main",
               "step_index": 1,
               "target": "os.environ.get"
@@ -42133,7 +42133,7 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 372,
+              "line": 392,
               "step": "main",
               "target": "monotonic"
             },
@@ -42172,7 +42172,7 @@
             "integrations/wiki-integrity/drift/bind.py",
             "src/llm_wiki_engine/validation.py"
           ],
-          "step_count": 254,
+          "step_count": 261,
           "truncated": false
         }
       },
@@ -42441,14 +42441,6 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 89,
-              "step": "main",
-              "step_index": 1,
-              "target": "args.pop"
-            },
-            {
-              "confidence": "unknown",
-              "kind": "mutation",
               "line": 90,
               "step": "main",
               "step_index": 1,
@@ -42456,8 +42448,16 @@
             },
             {
               "confidence": "unknown",
+              "kind": "mutation",
+              "line": 91,
+              "step": "main",
+              "step_index": 1,
+              "target": "args.pop"
+            },
+            {
+              "confidence": "unknown",
               "kind": "output",
-              "line": 106,
+              "line": 107,
               "step": "main",
               "step_index": 1,
               "target": "sys.stdout.write"
@@ -42466,15 +42466,9 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 83,
-              "step": "main",
-              "target": "argparse.ArgumentParser"
-            },
-            {
-              "kind": "unresolved_call",
               "line": 84,
               "step": "main",
-              "target": "parser.add_argument"
+              "target": "argparse.ArgumentParser"
             },
             {
               "kind": "unresolved_call",
@@ -42483,32 +42477,38 @@
               "target": "parser.add_argument"
             },
             {
-              "kind": "external_call",
+              "kind": "unresolved_call",
               "line": 86,
+              "step": "main",
+              "target": "parser.add_argument"
+            },
+            {
+              "kind": "external_call",
+              "line": 87,
               "step": "main",
               "target": "fields"
             },
             {
               "kind": "unresolved_call",
-              "line": 87,
+              "line": 88,
               "step": "main",
               "target": "parser.add_argument"
             },
             {
               "kind": "unresolved_call",
-              "line": 87,
+              "line": 88,
               "step": "main",
               "target": "field.name.replace"
             },
             {
               "kind": "external_call",
-              "line": 88,
+              "line": 89,
               "step": "main",
               "target": "vars"
             },
             {
               "kind": "unresolved_call",
-              "line": 88,
+              "line": 89,
               "step": "main",
               "target": "parser.parse_args"
             },
@@ -42589,7 +42589,7 @@
             "src/llm_wiki_cli/services/drift_render.py",
             "src/llm_wiki_engine/redaction.py"
           ],
-          "step_count": 2240,
+          "step_count": 2247,
           "truncated": true
         }
       },
@@ -46959,7 +46959,6 @@
         "modules/drift_check.md",
         "modules/drift_content.md",
         "modules/drift_dependencies.md",
-        "modules/drift_dependents.md",
         "modules/drift_evidence.md"
       ],
       "role": "semantic",
@@ -48738,7 +48737,6 @@
         "modules/drift_openapi.md",
         "modules/drift_projection.md",
         "modules/drift_reachability.md",
-        "modules/drift_sections.md",
         "modules/drift_snapshots.md"
       ],
       "role": "semantic",
@@ -55426,8 +55424,7 @@
         "modules/drift_content.md",
         "modules/drift_dependencies.md",
         "modules/drift_dependents.md",
-        "modules/drift_facts.md",
-        "modules/drift_mapping.md"
+        "modules/drift_facts.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/drift_facts.py",
@@ -84089,5 +84086,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:e75d3a426b4bc7eef76f255251cabd668a9d7bc87986f26e14f427e94a3a3ef9"
+  "source_hash": "sha256:a03f817bf44972821942349124b3ebc00c2f96dc297e4572e52c0c68c5b2149d"
 }

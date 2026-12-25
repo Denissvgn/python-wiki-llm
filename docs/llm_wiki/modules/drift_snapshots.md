@@ -76,11 +76,11 @@ flowchart LR
 | [DriftSource](../entities/DriftSource.md) | 60 | — | — |
 | [DriftEndpoint](../entities/DriftEndpoint.md) | 67 | — | — |
 | [DriftSnapshots](../entities/DriftSnapshots.md) | 80 | — | — |
-| [_Objects](../entities/Objects.md) | 122 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
-| [_Trees](../entities/Trees.md) | 325 | — | — |
-| [_PrivateHost](../entities/PrivateHost.md) | 425 | `NoProcessHost` | — |
-| [_NodeRuntime](../entities/NodeRuntime.md) | 446 | — | — |
-| [_ExtractorHost](../entities/ExtractorHost.md) | 460 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
+| [_Objects](../entities/Objects.md) | 125 | — | Read raw typed objects, verifying the hash chain from commit to bytes. |
+| [_Trees](../entities/Trees.md) | 333 | — | — |
+| [_PrivateHost](../entities/PrivateHost.md) | 433 | `NoProcessHost` | — |
+| [_NodeRuntime](../entities/NodeRuntime.md) | 454 | — | — |
+| [_ExtractorHost](../entities/ExtractorHost.md) | 468 | `_PrivateHost` | Grant only the prepared extractors for the current source root. |
 
 ## Functions
 
