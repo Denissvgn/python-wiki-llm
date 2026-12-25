@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
 
 from llm_wiki_engine.path_policy import EXCLUDED_DIRS
-from .python_imports import normalized_root, under_root
+from .python_imports import normalized_root, stamp_folder_roots, under_root
 from llm_wiki_engine.validation import nearest_path_scope
 
 if TYPE_CHECKING:
@@ -264,6 +264,7 @@ def stamp_inventory_packages(
     packages: Sequence[PackageInfo],
     *,
     source_paths: Sequence[str] = (),
+    project_root: str | Path | None = None,
 ) -> None:
     """Add a ``"package"`` key to each inventory entry in-place.
 
@@ -288,6 +289,7 @@ def stamp_inventory_packages(
                 "search_roots": list(scopes[package]["search_roots"]),
             }
         data["package"] = package.name if package is not None else None
+    stamp_folder_roots(inventory, source_paths, project_root)
 
 
 def _package_import_scope(package: PackageInfo, source_paths: set[str]) -> dict:

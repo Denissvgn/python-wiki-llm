@@ -1209,8 +1209,16 @@ Python dependency reconciliation reads `pyproject.toml` and `requirements*.txt`
 manifests, including nested manifests scoped to their directory. Python imports
 use the selected source root, conventional `src` layouts, and declared packaging
 roots; a nested file's basename is not a repository-wide import alias.
+An import that these roots do not explain is looked up in the folders above the
+importing file, from its own folder up to its project root, as Python does for
+scripts that import a neighbour by bare name. Folders with an `__init__.py` are
+packages and are skipped, and a standard library name never refers to a file
+found this way. The import is ambiguous when several of these folders have a
+match, or when the nearest one and an import root do.
 `python_import_scope` records source-relative project and search roots when
-packaging metadata is available. Literal setuptools `package-dir`/`find.where`
+packaging metadata is available. For files whose imports need the folders above
+them, with or without packaging metadata, it also lists them as `folder_roots`,
+nearest first. Literal setuptools `package-dir`/`find.where`
 and Poetry package `from` settings support custom layouts. Ambiguous candidates
 are disclosed without becoming unconditional dependency edges or import cycles.
 Legitimate local standard-library shadowing and explicit relative imports remain

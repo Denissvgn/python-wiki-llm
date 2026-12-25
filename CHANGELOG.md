@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Python files that import a neighbour by bare name are now linked to it, for
+  example in a folder of scripts or in a package below a subfolder such as
+  `backend/app`. Before, this only worked when the wiki covered just that
+  folder. From the repository root, these files had no callers and no
+  dependency links, and their imports were listed as undeclared packages. The
+  next `sync` can add links and workflow pages for them. An import that
+  several files match is reported as ambiguous.
+
 ## [6.5.0] - 2026-12-18
 
 ### Added

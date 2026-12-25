@@ -86,6 +86,7 @@ class ModulePathResolver:
                 source_paths=(
                     source_snapshot.language_paths("python") if source_snapshot else ()
                 ),
+                project_root=root,
             )
         lookup: defaultdict[str, set[str]] = defaultdict(set)
         language_lookup: defaultdict[str, defaultdict[str, set[str]]] = defaultdict(
