@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `llm-wiki install-ci --profile drift` now installs a working check for pull
+  requests. It reports whether the wiki still matches the code: `clean`,
+  `drift` or `incomplete`. The workflow from 6.5.0 always reports `incomplete`.
+  To replace it, run the command from the
+  [guide](docs/automation.md#install-the-read-only-drift-workflow), which
+  contains the new commit.
+
 ### Fixed
 
 - Python files that import a neighbour by bare name are now linked to it, for
