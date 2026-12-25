@@ -73,6 +73,7 @@ class EndpointMapping:
     views: ViewDiscovery
     manifest: SyncManifest | None
     uncertain_providers: frozenset[Owner]
+    unread: frozenset[str] = frozenset()
 
     @property
     def bindings(self) -> dict[str, bool]:
@@ -360,7 +361,7 @@ def map_affected_sections(
         )
         manifest = recorded.manifest if recorded else None
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup),
-                               lookup, views, manifest, affected.uncertain_providers)
+                               lookup, views, manifest, affected.uncertain_providers, owners.unread)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
     head = capture("head", snapshots.head, dependents.head, owners.head, new_views)

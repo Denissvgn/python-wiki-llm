@@ -60,27 +60,74 @@ its declared edit location. See the
 [candidate action](../integrations/wiki-candidate/README.md) for direct use,
 policy inputs and artifact outputs.
 
-## Preview the read-only drift workflow
+## Install the read-only drift workflow
 
-The published 6.4.0 CLI has no drift profile. The 6.5.0 installer pins only
-the revision preview described below. The source checkout also provides
-[generated-content checks](cli-reference.md#sync) that are unavailable in
-6.5.0. If no managed wiki exists, run `bootstrap`, review the result and
-commit it before checking a commit range.
+The optional `drift` profile checks whether a pull request or merge queue run
+leaves the committed wiki out of date. It compares a pull request with the
+commit where it branched off, and a merge group with its parent in the queue.
+Accepted settings come from `main` as it is when the job runs. Findings appear
+in the job summary and in annotations. GitHub keeps the full JSON report for
+seven days. The job changes no files and posts no comments.
 
-The optional `drift` profile verifies which Git revisions a pull request or
-merge queue run would compare against `main`. **The pinned Action returns
-`incomplete` and exits with code 2 even when the revisions are valid.**
-It cannot yet determine architectural drift. Leave this job out of required
-checks and keep the [full integrity gate](#install-the-full-integrity-gate)
-for blocking validation.
+| Result | Job | Meaning |
+|---|---|---|
+| `clean` | Passes | All required checks completed without unresolved required drift. Review items may remain. |
+| `drift` | Passes | The check found required structural drift or a policy violation. |
+| `incomplete` | Fails | Required evidence is missing, so the check could not decide. |
 
-From a project with an initialized managed wiki, preview the workflow using
-the supported provider commit.
+The job is advisory and also passes when it finds drift. Leave it out of
+required checks and keep the
+[full integrity gate](#install-the-full-integrity-gate) for blocking
+validation. To run the same comparison locally, use
+[`sync --check`](cli-reference.md#sync).
+
+Files in languages without an extractor, such as shell scripts or Java, do not
+make the result `incomplete`. The summary lists them as an advisory coverage
+gap. Only Docker pages depend on such files, because they list the scripts
+that an image copies.
+
+The check cannot decide about some common changes and reports `incomplete` for
+them.
+
+| Change | What to do |
+|---|---|
+| It renames or removes a documented function, method or class without a refresh of the wiki. | Run `sync` and commit the result. |
+| It edits or removes a file that has an infrastructure page, such as a Dockerfile or a GitHub workflow. Only edits to action definitions are compared. | Refresh the wiki with `sync` and review that page yourself. |
+| It edits the source selection or a `.gitignore` file in the source root. | Review which sources it adds or removes. |
+| `main` changed one of those settings after the pull request branched off. | Update the branch from `main`. |
+| It waits in the merge queue behind a change to those settings. | Rely on the result of the pull request. |
+| It refreshes the wiki after an earlier change on `main` removed a source file. | Review the pages that `sync` marks as stale. |
+
+`sync` keeps a page for each removed infrastructure file. From then on, changes
+to source files end `incomplete` as well, even with a refreshed wiki.
+
+These instructions apply to the installer in the source checkout. The
+published 6.5.0 installer pins an earlier preview that always reports
+`incomplete`, and the 6.4.0 CLI has no drift profile. Installing again from
+the source checkout updates an unedited 6.5.0 workflow. Pass custom
+`--src-dir` and `--wiki-dir` values again, because an update without them
+resets both roots to their defaults.
+
+If no managed wiki exists, run `bootstrap`, review the result and commit it
+before checking a commit range. Then commit an unrelated change, such as an
+edit to the README, and check that commit locally. Prepare any
+[extractor helpers](cli-reference.md#sync) first.
+
+```bash
+llm-wiki sync --check --diff HEAD~1..HEAD --src-dir . --wiki-dir docs/llm_wiki
+```
+
+Exit code 2 means that the job would fail on every pull request. The report
+describes the gap. Repositories with symbolic links or submodules are not
+supported yet. A source file that cannot be parsed or that defines the same
+class twice has the same effect. Correct such a file or exclude it with a
+[source selection](wiki-guide.md#source-selection).
+
+After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
-  --action-ref 23481c67d91b0a699476e58591dde1a162c8ab37 --dry-run
+  --action-ref 47249c8295d77dc88c0bfca4e7e3deddaa485208 --dry-run
 ```
 
 Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit

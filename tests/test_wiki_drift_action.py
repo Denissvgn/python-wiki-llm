@@ -9,6 +9,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+from time import monotonic
 
 import pytest
 import yaml
@@ -146,6 +147,7 @@ def run_event(tmp_path, monkeypatch, capfd):
 
     def run(event, *, origin=None, reason="invalid-input", kind=None, shallow=False, live=False, **extra):
         event_path.write_text(json.dumps(event), encoding="utf-8")
+        target = git(origin, "rev-parse", "refs/heads/main") if origin else None
         output.write_bytes(b"")
         summary.write_bytes(b"")
         env = {
@@ -196,7 +198,7 @@ def run_event(tmp_path, monkeypatch, capfd):
         def fake_analyze(directory, request, bindings, deadline):
             assert directory.parent == scratch and (directory / "repository" / "objects").is_dir()
             assert "FETCH_TOKEN" not in os.environ
-            assert bindings["policy-sha"] == request.policy_sha
+            assert bindings["policy-sha"] == target
             # A01's binding controls retain their original scope; A03 tests the
             # actual installed runner separately below.
             print("LLM Wiki drift incomplete")
@@ -233,7 +235,7 @@ def run_event(tmp_path, monkeypatch, capfd):
     return run
 
 
-def test_fork_draft_rebase_and_moving_policy(history, pr, run_event):
+def test_fork_draft_rebase_and_superseded_head(history, pr, run_event):
     repo, common, tip, head, merged, commit = history
     pull = pr["pull_request"]
     pull["base"]["sha"], pull["head"]["sha"] = tip, head
@@ -250,8 +252,74 @@ def test_fork_draft_rebase_and_moving_policy(history, pr, run_event):
     pr["action"], pull["draft"], pull["head"]["sha"] = "ready_for_review", False, rebased
     revised = run_event(pr, origin=repo, reason="analysis-unavailable", kind="fork")
     assert (revised["base-sha"], revised["head-sha"]) == (tip, rebased)
-    git(repo, "update-ref", "refs/heads/main", commit("new-policy", tip))
-    assert not run_event(pr, origin=repo, reason="revision-moved", kind="fork")
+
+
+def test_policy_follows_the_target_while_a_pull_request_stays_open(history, pr, run_event):
+    repo, common, tip, head, _, commit = history
+    pull = pr["pull_request"]
+    # GitHub keeps sending the base that the pull request was opened with.
+    pull["base"]["sha"], pull["head"]["sha"] = common, head
+    checked = dict(origin=repo, reason="analysis-unavailable", kind="fork-draft")
+    result = run_event(pr, **checked)
+    assert (result["base-sha"], result["head-sha"], result["policy-sha"]) == (common, head, tip)
+    newer = commit("new-policy", tip)
+    git(repo, "update-ref", "refs/heads/main", newer)
+    rerun = run_event(pr, **checked)
+    assert (rerun["base-sha"], rerun["head-sha"], rerun["policy-sha"]) == (common, head, newer)
+    assert git(repo, "show", rerun["policy-tree"] + ":.llm-wiki/team.json") == "new-policy"
+    # Neither the recorded base nor the newer target is part of an updated branch's own changes.
+    updated = commit("updated", head, newer)
+    git(repo, "update-ref", "refs/pull/5/head", updated)
+    pull["head"]["sha"] = updated
+    result = run_event(pr, **checked)
+    assert (result["base-sha"], result["head-sha"], result["policy-sha"]) == (newer, updated, newer)
+
+
+@pytest.mark.parametrize("base", ["rewritten", "own-commit", "unknown"])
+def test_recorded_base_must_belong_to_the_target(history, pr, run_event, base):
+    repo, common, tip, head, _, commit = history
+    pull = pr["pull_request"]
+    pull["base"]["sha"] = {"rewritten": tip, "own-commit": head, "unknown": "1" * 40}[base]
+    pull["head"]["sha"] = commit("later", head)
+    git(repo, "update-ref", "refs/pull/5/head", pull["head"]["sha"])
+    if base == "rewritten":
+        assert run_event(pr, origin=repo, reason="analysis-unavailable", kind="fork-draft")
+        git(repo, "update-ref", "refs/heads/main", commit("rewritten", common))
+    assert not run_event(pr, origin=repo, reason="revision-moved", kind="fork-draft")
+
+
+def test_merged_pull_request_has_nothing_left_to_compare(history, pr, run_event):
+    repo, _, tip, head, merged, commit = history
+    pull = pr["pull_request"]
+    pull["base"]["sha"], pull["head"]["sha"] = tip, head
+    for landed in (merged, commit("later", merged)):
+        git(repo, "update-ref", "refs/heads/main", landed)
+        assert not run_event(pr, origin=repo, reason="already-merged", kind="fork-draft")
+
+
+def test_merge_groups_start_at_their_parent_and_take_policy_from_the_target(history, run_event):
+    repo, common, tip, head, first, commit = history
+    second = commit("second integration", first, commit("other change", common))
+    group = {"base_ref": "refs/heads/main", "base_sha": first, "head_ref": QUEUE, "head_sha": second}
+    event = {"action": "checks_requested", "repository": {"full_name": REPO}, "merge_group": group}
+    context = dict(origin=repo, kind="merge-group", GITHUB_EVENT_NAME="merge_group", GITHUB_REF=QUEUE,
+                   GITHUB_SHA=second)
+    git(repo, "update-ref", QUEUE, second)
+    waiting = run_event(event, reason="analysis-unavailable", **context)
+    assert (waiting["base-sha"], waiting["head-sha"], waiting["policy-sha"]) == (first, second, tip)
+    assert git(repo, "show", waiting["policy-tree"] + ":.llm-wiki/team.json") == "accepted"
+    git(repo, "update-ref", "refs/heads/main", first)
+    landed = run_event(event, reason="analysis-unavailable", **context)
+    assert (landed["base-sha"], landed["head-sha"], landed["policy-sha"]) == (first, second, first)
+    git(repo, "update-ref", "refs/heads/main", commit("pushed past the queue", tip))
+    assert not run_event(event, reason="invalid-integration", **context)
+    git(repo, "update-ref", "refs/heads/main", second)
+    assert not run_event(event, reason="already-merged", **context)
+    git(repo, "update-ref", "refs/heads/main", tip)
+    # The queued pull request, a sibling and the group itself are no parents.
+    for wrong in (head, common, commit("sibling", tip), second, "1" * 40):
+        group["base_sha"] = wrong
+        assert not run_event(event, reason="invalid-integration", **context)
 
 
 def test_queue_binds_integration_commit_and_requires_current_base(history, run_event):
@@ -288,6 +356,35 @@ def test_missing_unrelated_and_ambiguous_history(history, pr, run_event):
     pull["base"]["sha"], pull["head"]["sha"] = merged, other
     assert set(git(repo, "merge-base", "--all", merged, other).splitlines()) == {head, tip}
     assert not run_event(pr, origin=repo, reason="ambiguous-history", kind="pr-draft")
+
+
+@pytest.mark.parametrize("kind", ["fork-draft", "merge-group"])
+def test_analysis_receives_exactly_the_bound_event(tmp_path, monkeypatch, kind):
+    runner = runpy.run_path(str(ACTION / "bind.py"))
+    commands = []
+
+    def interrupted(command, **options):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 3, b"", b"")
+
+    scope = runner["_analyze"].__globals__
+    monkeypatch.setitem(scope, "_install", lambda *_: Path("python"))
+    monkeypatch.setitem(scope, "_run", interrupted)
+    monkeypatch.setenv("SRC_DIR", "src")
+    monkeypatch.setenv("WIKI_DIR", "docs/llm_wiki")
+    request = runner["Request"](REPO, "refs/heads/main", "1" * 40, "refs/pull/5/head", "2" * 40, kind,
+                                "fork/app", "docs/wiki-sync")
+    bindings = {"base-sha": "3" * 40, "head-sha": "2" * 40, "policy-sha": "4" * 40}
+    with pytest.raises(runner["Incomplete"]):
+        runner["_analyze"](tmp_path, request, bindings, monotonic() + 100)
+    (command,) = commands
+    options = dict(argument.removeprefix("--").split("=", 1) for argument in command[4:])
+    assert options.pop("deadline")
+    assert options == {
+        **bindings, "repo": str(tmp_path / "repository"), "src-dir": "src", "wiki-dir": "docs/llm_wiki",
+        "repository": REPO, "base-ref": "refs/heads/main", "head-repository": "fork/app",
+        "head-ref": "docs/wiki-sync", "event-kind": kind,
+    }
 
 
 @pytest.mark.parametrize("changes", [

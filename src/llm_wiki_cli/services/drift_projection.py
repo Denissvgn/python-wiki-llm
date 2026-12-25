@@ -226,7 +226,7 @@ def project_sources(
     """Project only accepted sources, with retention supplied by the prior basis."""
     source = endpoint.accepted
     extracted = {path for path, outcome in source.admission.paths.items() if outcome.state == "extracted"}
-    if (endpoint.sha != mapping.sha or not source.admission.complete
+    if (endpoint.sha != mapping.sha or mapping.unread or not source.admission.complete
             or source.inventory.inventory.keys() != extracted
             or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()):
         return _source_projection(scope, {}, {"Incomplete or mismatched source capture"}, None)

@@ -88,7 +88,8 @@ def run(args) -> None:
         print(f"Drift roots are --src-dir {source!r} and --wiki-dir {wiki!r}.")
         print(f"Pinned reusable action commit: {result.action_ref}")
         print(
-            "The drift job is advisory and reports incomplete while analysis is unavailable. "
+            "The drift job is advisory. It fails only if required evidence is incomplete, "
+            "so read its summary for findings. "
             "Use a protected workflow definition targeting main."
         )
 

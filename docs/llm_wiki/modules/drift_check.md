@@ -11,7 +11,7 @@ Local drift checks over pinned Git objects, without write or PR authority.
 | Source | Symbols |
 |--------|---------|
 | `.` | `change_selection`, `helper_cache` |
-| `.drift_content` | `manifest_present`, `verify_generated_content` |
+| `.drift_content` | `language_coverage`, `manifest_present`, `verify_generated_content` |
 | `.drift_dependencies` | `compare_dependencies` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `RuleFacts` |

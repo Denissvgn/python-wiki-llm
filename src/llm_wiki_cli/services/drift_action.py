@@ -29,6 +29,7 @@ class _Event:
     base_ref: str
     head_repository: str
     head_ref: str
+    event_kind: str
 
 
 def delivery_id(**event: str) -> str:
@@ -47,7 +48,7 @@ def _compare(repo: Path, event: _Event, cache: Path | None) -> dict:
     policy = AcceptedPolicy(event.repository, event.policy_sha, event.wiki_dir, source_root=event.src_dir)
     change = Change(
         event.repository, event.base_ref.removeprefix("refs/heads/"),
-        event.head_repository, event.head_ref, event.head_sha,
+        event.head_repository, event.head_ref, event.head_sha, queued=event.event_kind == "merge-group",
     )
     # Neither a branch name nor a successful check is writer authentication.
     # No user's cache, checkout, plugin configuration or helper setup is needed.

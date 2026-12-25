@@ -24,6 +24,7 @@ _Auto-generated from `_Event` in `src/llm_wiki_cli/services/drift_action.py`._
 | `base_ref` | `str` | *required* | — |
 | `head_repository` | `str` | *required* | — |
 | `head_ref` | `str` | *required* | — |
+| `event_kind` | `str` | *required* | — |
 
 ## Methods
 
@@ -54,7 +55,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_action](../modules/drift_action.md) | 0 | `base_ref`, `base_sha`, `head_ref`, `head_repository`, `head_sha`, `policy_sha`, `repository`, `src_dir`, `wiki_dir` |
+| [drift_action](../modules/drift_action.md) | 0 | `base_ref`, `base_sha`, `event_kind`, `head_ref`, `head_repository`, `head_sha`, `policy_sha`, `repository`, `src_dir`, `wiki_dir` |
 
 ### References
 

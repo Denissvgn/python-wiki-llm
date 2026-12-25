@@ -74,14 +74,15 @@ flowchart LR
 | [ContentMismatch](../entities/ContentMismatch.md) | 48 | — | An owned obligation. Human prose is absent from both comparison hashes. |
 | [ContentVerification](../entities/ContentVerification.md) | 61 | — | Carry identical mismatches or proven subsets for the same owner. |
 | [_Wiki](../entities/Wiki.md) | 96 | — | — |
-| [_Expected](../entities/Expected.md) | 157 | — | — |
-| [_Inspection](../entities/Inspection.md) | 251 | — | — |
+| [_Expected](../entities/Expected.md) | 164 | — | — |
+| [_Inspection](../entities/Inspection.md) | 258 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `manifest_present` | `(endpoint: DriftEndpoint, wiki: str) -> bool` | — | Distinguish a missing initial baseline from an unreadable existing one. |
+| `language_coverage` | `(endpoint: DriftEndpoint) -> RuleFacts` | — | Keep files in unsupported languages visible. No generated page claims their contents. |
 | `_committed_wiki` | `(endpoint: DriftEndpoint, wiki_dir: str) -> _Wiki` | — | — |
 | `_with_ownership` | `(wiki: _Wiki, mapping: EndpointMapping) -> _Wiki` | — | — |
 | `_enabled_views` | `(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]` | — | — |

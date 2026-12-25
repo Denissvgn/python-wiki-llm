@@ -1,6 +1,6 @@
 # _Trees
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:325`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:333`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)
