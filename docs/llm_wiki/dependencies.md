@@ -41,7 +41,7 @@ flowchart TD
 | [wiki_surface](modules/wiki_surface.md) | 60 | 1 |
 | [source_snapshot](modules/source_snapshot.md) | 57 | 10 |
 | [sync_manifest](modules/sync_manifest.md) | 57 | 14 |
-| [layout](modules/layout.md) | 49 | 0 |
+| [layout](modules/layout.md) | 50 | 0 |
 | [source_selection](modules/source_selection.md) | 48 | 2 |
 | [knowledge_model](modules/knowledge_model.md) | 46 | 13 |
 | [host](modules/host.md) | 45 | 1 |
@@ -343,7 +343,7 @@ flowchart TD
 | [drift_view_projection](modules/drift_view_projection.md) | 1 | 28 |
 | [evidence_explanation](modules/evidence_explanation.md) | 1 | 5 |
 | [historical_release](modules/historical_release.md) | 1 | 21 |
-| [inventory_trust](modules/inventory_trust.md) | 1 | 4 |
+| [inventory_trust](modules/inventory_trust.md) | 1 | 5 |
 | [large_draft_policy](modules/large_draft_policy.md) | 1 | 2 |
 | [mcp_server](modules/mcp_server.md) | 1 | 35 |
 | [module_coverage](modules/module_coverage.md) | 1 | 6 |

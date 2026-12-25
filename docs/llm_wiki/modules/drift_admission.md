@@ -17,7 +17,7 @@ Reconcile a cold drift capture against the selected paths and helper batches.
 | `.extraction_service` | `ExtractorStatus`, `InventoryResult` |
 | `.extractor_registry` | `EXTRACTOR_REGISTRY` |
 | `.helper_runtime` | `required_helper_languages` |
-| `.source_snapshot` | `KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS`, `SourceSnapshot` |
+| `.source_snapshot` | `KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS`, `SourceSnapshot`, `format_unsupported_source_summary` |
 | `__future__` | `annotations` |
 | `collections.abc` | `Iterable`, `Mapping` |
 | `dataclasses` | `dataclass`, `replace` |
@@ -112,10 +112,10 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PathOutcome](../entities/PathOutcome.md) | 36 | — | — |
-| [Admission](../entities/Admission.md) | 49 | — | One outcome for every requested path, including every absent response. |
-| [CaptureBudget](../entities/CaptureBudget.md) | 115 | — | Charge all Git reads, preparation and repeated helper runs to one deadline. |
-| [ExtractionPlan](../entities/drift_admission_ExtractionPlan.md) | 196 | — | Compare actual invocations and per-path diagnostics with the cold plan. |
+| [PathOutcome](../entities/PathOutcome.md) | 38 | — | — |
+| [Admission](../entities/Admission.md) | 55 | — | One outcome for every requested path, including every absent response. |
+| [CaptureBudget](../entities/CaptureBudget.md) | 144 | — | Charge all Git reads, preparation and repeated helper runs to one deadline. |
+| [ExtractionPlan](../entities/drift_admission_ExtractionPlan.md) | 225 | — | Compare actual invocations and per-path diagnostics with the cold plan. |
 
 ## Functions
 

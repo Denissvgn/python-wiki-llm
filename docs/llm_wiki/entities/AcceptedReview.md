@@ -1,6 +1,6 @@
 # AcceptedReview
 
-**Location:** `src/llm_wiki_cli/services/drift_ownership.py:83`
+**Location:** `src/llm_wiki_cli/services/drift_ownership.py:84`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_ownership](../modules/drift_ownership.md)
