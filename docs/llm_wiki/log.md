@@ -6014,22 +6014,6 @@ Existing permissions, validation bounds and native authority remain separate.
 - Semantic fields preserved: 0
 - Moved entities: none
 
-## 2026-12-24
-
-### Wiki sync
-- Source: `.`
-- Generator version: `6.5.0`
-- Source selection profile: `.llm-wiki/source-selection.json`
-- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
-- Source snapshot digest: `sha256:548bccb4e757fa57f8b70866fe4972c1ef5a013dd3aeaafc44cffd206fa4b8e8`
-- Pages created: 0
-- Pages updated: 10
-- Pages metadata-only: 0
-- Pages skipped (unchanged): 2229
-- Pages deprecated: 0
-- Semantic fields preserved: 0
-- Moved entities: none
-
 ## 2026-12-25
 
 ### Wiki sync
@@ -6037,36 +6021,15 @@ Existing permissions, validation bounds and native authority remain separate.
 - Generator version: `6.5.0`
 - Source selection profile: `.llm-wiki/source-selection.json`
 - Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
-- Source snapshot digest: `sha256:6d48e6e53644dd2b88e3574517e1394e9dd8e4af83c62dccc8c28adee05621f1`
-- Pages created: 0
-- Pages updated: 37
+- Source snapshot digest: `sha256:ee5d18176026abac6aa63fbd61f5c8dd6978af5a2d6540e19d394b7eebb39619`
+- Pages created: 1
+- Pages updated: 31
 - Pages metadata-only: 0
-- Pages skipped (unchanged): 2203
+- Pages skipped (unchanged): 2208
 - Pages deprecated: 0
-- Semantic fields preserved: 0
+- Semantic fields preserved: 4
 - Moved entities: none
 - Flow pages initialized: 0 (none)
-- Workflow pages created: 0
+- Workflow pages created: 1
 - Dependency pages initialized: 0
 - Surface policy updated: no
-- Infrastructure added: 0
-- Infrastructure changed: 1
-- Infrastructure moved: 0
-- Infrastructure removed: 0
-- Unsupported infrastructure YAML: 0
-
-## 2026-12-25
-
-### Wiki sync
-- Source: `.`
-- Generator version: `6.5.0`
-- Source selection profile: `.llm-wiki/source-selection.json`
-- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
-- Source snapshot digest: `sha256:6929fe8d58afb392d8ea585fd216f6fadb70dd2575b8d244262e2b59c742aa20`
-- Pages created: 0
-- Pages updated: 0
-- Pages metadata-only: 0
-- Pages skipped (unchanged): 2239
-- Pages deprecated: 0
-- Semantic fields preserved: 0
-- Moved entities: none

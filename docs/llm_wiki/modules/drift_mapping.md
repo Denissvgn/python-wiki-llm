@@ -67,8 +67,8 @@ flowchart LR
 |-------|------|-------|-------------|
 | [PageTarget](../entities/PageTarget.md) | 42 | — | A missing projection or observation is meaningful only with its coverage. |
 | [EndpointMapping](../entities/EndpointMapping.md) | 68 | — | — |
-| [FactImpact](../entities/FactImpact.md) | 88 | — | Direct destinations. The endpoint also carries the shared indirect work. |
-| [SectionImpact](../entities/SectionImpact.md) | 98 | — | Destinations to inspect, under `rules`, and what is known about each. |
+| [FactImpact](../entities/FactImpact.md) | 87 | — | Direct destinations. The endpoint also carries the shared indirect work. |
+| [SectionImpact](../entities/SectionImpact.md) | 97 | — | Destinations to inspect, under `rules`, and what is known about each. |
 
 ## Functions
 

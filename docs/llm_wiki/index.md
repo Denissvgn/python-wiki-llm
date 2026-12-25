@@ -8,7 +8,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 |---|---:|---|
 | Entities | 933 | [Open section](#entities) |
 | Modules | 363 | [Open section](#modules) |
-| Workflows | 420 | [Open section](#workflows) |
+| Workflows | 421 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 520 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -1657,6 +1657,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [review_storage](workflows/review_storage.md) - entry: `knowledge_storage_diagnostics.review_storage`
 - [reviewed_publication](workflows/reviewed_publication.md) - entry: `publication.reviewed_publication`
 - [run_check](workflows/run_check.md) - entry: `team_cmd._run_check`
+- [run_flow](workflows/run_flow.md) - entry: `run.run`
 - [run_packet_output](workflows/run_packet_output.md) - entry: `context_service._run_packet_output`
 - [run_protocol](workflows/run_protocol.md) - entry: `context_service._run_protocol`
 - [run_release](workflows/run_release.md) - entry: `historical_release.run_release`

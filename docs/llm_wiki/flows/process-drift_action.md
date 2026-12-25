@@ -145,9 +145,9 @@ sequenceDiagram
     p0-->>p30: parser.add_argument('--repo', type=Path, required=True)
 ```
 
-> Call sequence diagram shows 30 of 2246 interactions; 2216 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2239 interactions; 2209 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 684 (683 omitted); unresolved 1 of 798 (797 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 683 (682 omitted); unresolved 1 of 794 (793 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -161,7 +161,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | - | external | 3 |
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | - | unresolved | 4 |
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | [src/llm_wiki_cli/services/change_selection.py](../modules/change_selection.md) | internal | 1 |
-> Omission summary shows 8 of 528 groups; 520 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 526 groups; 518 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -174,9 +174,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 765; effect analysis evaluated: 574, partial: 41, unavailable: 150. Counts include steps omitted from the displayed trace.
+Source steps: 763; effect analysis evaluated: 573, partial: 41, unavailable: 149. Counts include steps omitted from the displayed trace.
 
-Collector observations for 615 source steps with known totals: observed: 3491, emitted: 3254, omitted: 237. Unavailable totals are excluded.
+Collector observations for 614 source steps with known totals: observed: 3485, emitted: 3248, omitted: 237. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -257,38 +257,38 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| main | argparse.ArgumentParser | 84 | `argparse.ArgumentParser(allow_abbrev=False)` |
-| main | parser.add_argument | 85 | `parser.add_argument('--repo', type=Path, required=True)` |
-| main | parser.add_argument | 86 | `parser.add_argument('--helper-cache-dir', type=Path)` |
-| main | fields | 87 | `fields(_Event)` |
-| main | parser.add_argument | 88 | `parser.add_argument(..., required=True)` |
-| main | field.name.replace | 88 | `field.name.replace('_', '-')` |
-| main | vars | 89 | `vars(parser.parse_args(...))` |
-| main | parser.parse_args | 89 | `parser.parse_args(argv)` |
-| main | args.pop | 90 | `args.pop('repo')` |
-| main | args.pop | 91 | `args.pop('helper_cache_dir')` |
-| main | _Event | 92 | `_Event(**=args)` |
+| main | argparse.ArgumentParser | 83 | `argparse.ArgumentParser(allow_abbrev=False)` |
+| main | parser.add_argument | 84 | `parser.add_argument('--repo', type=Path, required=True)` |
+| main | parser.add_argument | 85 | `parser.add_argument('--helper-cache-dir', type=Path)` |
+| main | fields | 86 | `fields(_Event)` |
+| main | parser.add_argument | 87 | `parser.add_argument(..., required=True)` |
+| main | field.name.replace | 87 | `field.name.replace('_', '-')` |
+| main | vars | 88 | `vars(parser.parse_args(...))` |
+| main | parser.parse_args | 88 | `parser.parse_args(argv)` |
+| main | args.pop | 89 | `args.pop('repo')` |
+| main | args.pop | 90 | `args.pop('helper_cache_dir')` |
+| main | _Event | 91 | `_Event(**=args)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
+| mutation | `args.pop` | `main` | 89 |
 | mutation | `args.pop` | `main` | 90 |
-| mutation | `args.pop` | `main` | 91 |
-| output | `sys.stdout.write` | `main` | 107 |
+| output | `sys.stdout.write` | `main` | 106 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `main` | `argparse.ArgumentParser` | 84 |
+| external_call | `main` | `argparse.ArgumentParser` | 83 |
+| unresolved_call | `main` | `parser.add_argument` | 84 |
 | unresolved_call | `main` | `parser.add_argument` | 85 |
-| unresolved_call | `main` | `parser.add_argument` | 86 |
-| external_call | `main` | `fields` | 87 |
-| unresolved_call | `main` | `parser.add_argument` | 88 |
-| unresolved_call | `main` | `field.name.replace` | 88 |
-| external_call | `main` | `vars` | 89 |
-| unresolved_call | `main` | `parser.parse_args` | 89 |
+| external_call | `main` | `fields` | 86 |
+| unresolved_call | `main` | `parser.add_argument` | 87 |
+| unresolved_call | `main` | `field.name.replace` | 87 |
+| external_call | `main` | `vars` | 88 |
+| unresolved_call | `main` | `parser.parse_args` | 88 |
 | step_limit | `main` | `first 12 steps` | 0 |
 | truncated_flow | `main` | `depth limit` | 0 |
 

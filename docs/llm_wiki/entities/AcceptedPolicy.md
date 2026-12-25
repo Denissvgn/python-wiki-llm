@@ -1,6 +1,6 @@
 # AcceptedPolicy
 
-**Location:** `src/llm_wiki_cli/services/drift_ownership.py:94`
+**Location:** `src/llm_wiki_cli/services/drift_ownership.py:93`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_ownership](../modules/drift_ownership.md)

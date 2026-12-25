@@ -76,7 +76,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `ExtractionPlan.reconcile` | call | [drift_admission](../modules/drift_admission.md) | 1 |
+| `ExtractionPlan.reconcile` | call | [drift_admission](../modules/drift_admission.md) | 2 |
 | `_collect_inventory_outcomes` | call | [extraction_service](../modules/extraction_service.md) | 2 |
 | `_completed_inventory_result` | type_reference | [extraction_service](../modules/extraction_service.md) | — |
 | `_inventory_plugin_state` | type_reference | [extraction_service](../modules/extraction_service.md) | — |

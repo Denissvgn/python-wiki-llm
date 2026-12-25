@@ -64,10 +64,10 @@ flowchart LR
 |-------|------|-------|-------------|
 | [AuthenticatedWriter](../entities/AuthenticatedWriter.md) | 43 | — | Verified principal for this exact ref, commit and integration basis. |
 | [Change](../entities/Change.md) | 54 | — | — |
-| [NarrativeTopic](../entities/NarrativeTopic.md) | 65 | — | Accepted source-relative inputs for a wiki-relative page or ATX section. |
-| [AcceptedReview](../entities/AcceptedReview.md) | 84 | — | Authenticated still-current decision from the accepted review ledger. |
-| [AcceptedPolicy](../entities/AcceptedPolicy.md) | 94 | — | Host grants and rule inputs at the actual target tip, never the PR head. |
-| [OwnershipDecision](../entities/OwnershipDecision.md) | 117 | — | — |
+| [NarrativeTopic](../entities/NarrativeTopic.md) | 64 | — | Accepted source-relative inputs for a wiki-relative page or ATX section. |
+| [AcceptedReview](../entities/AcceptedReview.md) | 83 | — | Authenticated still-current decision from the accepted review ledger. |
+| [AcceptedPolicy](../entities/AcceptedPolicy.md) | 93 | — | Host grants and rule inputs at the actual target tip, never the PR head. |
+| [OwnershipDecision](../entities/OwnershipDecision.md) | 116 | — | — |
 
 ## Functions
 

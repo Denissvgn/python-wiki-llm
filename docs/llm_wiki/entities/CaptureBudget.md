@@ -1,6 +1,6 @@
 # CaptureBudget
 
-**Location:** `src/llm_wiki_cli/services/drift_admission.py:144`
+**Location:** `src/llm_wiki_cli/services/drift_admission.py:115`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_admission](../modules/drift_admission.md)

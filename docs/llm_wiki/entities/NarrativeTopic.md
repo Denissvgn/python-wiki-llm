@@ -1,6 +1,6 @@
 # NarrativeTopic
 
-**Location:** `src/llm_wiki_cli/services/drift_ownership.py:65`
+**Location:** `src/llm_wiki_cli/services/drift_ownership.py:64`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_ownership](../modules/drift_ownership.md)

@@ -17,14 +17,16 @@ _Auto-generated from `PythonModuleIndex` in `src/llm_wiki_cli/services/python_im
 |------|------|---------|-------------|
 | `exact` | `dict[str, frozenset[str]]` | *required* | — |
 | `scopes` | `tuple[PythonImportScope, ...]` | *required* | — |
+| `folders` | `Mapping[str, tuple[str, ...]]` | `field(default_factory=dict)` | — |
 
 ## Methods
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `build` | `(inventory: Mapping) -> PythonModuleIndex` | `@classmethod` | — |
+| `scope` | `(importer: str) -> PythonImportScope` | — | — |
 | `candidates` | `(module: str, importer: str) -> set[str]` | — | — |
-| `_scope_candidates` | `(module: str, scope: PythonImportScope) -> set[str]` | — | — |
+| `_matches` | `(module: str, roots: Iterable[str]) -> set[str]` | — | — |
 
 ## Relationships
 
@@ -51,7 +53,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [python_imports](../modules/python_imports.md) | 3 | `exact`, `scopes` |
+| [python_imports](../modules/python_imports.md) | 4 | `exact`, `folders`, `scopes` |
 
 ### References
 

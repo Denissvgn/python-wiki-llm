@@ -29,7 +29,6 @@ _Auto-generated from `DriftSnapshots` in `src/llm_wiki_cli/services/drift_snapsh
 | `changed_modes` | `frozenset[str]` | `frozenset()` | — |
 | `base_blob_ids` | `Mapping[str, str]` | `field(default_factory=dict, repr=False)` | — |
 | `base_executables` | `frozenset[str] \| None` | `None` | — |
-| `queued_on_target` | `Callable[[], bool] \| None` | `field(default=None, repr=False, compare=False)` | — |
 
 ## Methods
 

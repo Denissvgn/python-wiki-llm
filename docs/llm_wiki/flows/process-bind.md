@@ -24,26 +24,26 @@ sequenceDiagram
     participant p8 as _install
     participant p9 as require_portable_relative_path
     participant p10 as _repository
-    participant p11 as _contains
-    participant p12 as _delivery_receipt
-    participant p13 as _default_path_error
-    participant p14 as _read_bounded
-    participant p15 as _check_path_collision
-    participant p16 as require_portable_path_component
-    participant p17 as child_environment
-    participant p18 as Incomplete
-    participant p19 as _run
-    participant p20 as _event_document
-    participant p21 as Request
-    participant p22 as _syntax_key
-    participant p23 as _known_syntax
-    participant p24 as _remember_syntax
-    participant p25 as SharedValidationError
-    participant p26 as portable_path_key
-    participant p27 as os.environ.pop
-    participant p28 as repository.mkdir
-    participant p29 as monotonic (integrations/wiki-integrity/drift/bind.py:main)
-    participant p30 as tempfile.TemporaryDirectory
+    participant p11 as _delivery_receipt
+    participant p12 as _default_path_error
+    participant p13 as _read_bounded
+    participant p14 as _check_path_collision
+    participant p15 as require_portable_path_component
+    participant p16 as child_environment
+    participant p17 as Incomplete
+    participant p18 as _run
+    participant p19 as _event_document
+    participant p20 as Request
+    participant p21 as _syntax_key
+    participant p22 as _known_syntax
+    participant p23 as _remember_syntax
+    participant p24 as SharedValidationError
+    participant p25 as portable_path_key
+    participant p26 as os.environ.pop
+    participant p27 as repository.mkdir
+    participant p28 as monotonic (integrations/wiki-integrity/drift/bind.py:main)
+    participant p29 as tempfile.TemporaryDirectory
+    participant p30 as Path (integrations/wiki-integrity/drift/bind.py:main)
     p0->>p1: _request
     p0->>p2: _resolve
     p0->>p3: _analyze
@@ -54,31 +54,31 @@ sequenceDiagram
     p3->>p8: _install
     p1->>p9: require_portable_relative_path
     p1->>p10: _repository
-    p2->>p11: _contains
-    p3->>p12: _delivery_receipt
-    p9->>p13: _default_path_error
-    p12->>p14: _read_bounded
-    p9->>p15: _check_path_collision
-    p9->>p16: require_portable_path_component
-    p3->>p17: child_environment
-    p3->>p18: Incomplete
-    p3->>p19: _run
-    p1->>p20: _event_document
-    p1->>p21: Request
-    p9->>p22: _syntax_key
-    p9->>p23: _known_syntax
-    p9->>p24: _remember_syntax
-    p13->>p25: SharedValidationError
-    p15->>p26: portable_path_key
-    p0-->>p27: os.environ.pop('FETCH_TOKEN', '')
-    p0-->>p28: repository.mkdir
-    p0-->>p29: monotonic (integrations/wiki-integrity/drift/bind.py:main)
-    p0-->>p30: tempfile.TemporaryDirectory(dir=os.environ[...])
+    p3->>p11: _delivery_receipt
+    p9->>p12: _default_path_error
+    p11->>p13: _read_bounded
+    p9->>p14: _check_path_collision
+    p9->>p15: require_portable_path_component
+    p3->>p16: child_environment
+    p3->>p17: Incomplete
+    p3->>p18: _run
+    p1->>p19: _event_document
+    p1->>p20: Request
+    p9->>p21: _syntax_key
+    p9->>p22: _known_syntax
+    p9->>p23: _remember_syntax
+    p12->>p24: SharedValidationError
+    p14->>p25: portable_path_key
+    p0-->>p26: os.environ.pop('FETCH_TOKEN', '')
+    p0-->>p27: repository.mkdir
+    p0-->>p28: monotonic (integrations/wiki-integrity/drift/bind.py:main)
+    p0-->>p29: tempfile.TemporaryDirectory(dir=os.environ[...])
+    p0-->>p30: Path (integrations/wiki-integrity/drift/bind.py:main)(scratch)
 ```
 
-> Call sequence diagram shows 30 of 260 interactions; 230 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 253 interactions; 223 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 3 of 85 (82 omitted); unresolved 1 of 80 (79 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 4 of 85 (81 omitted); unresolved 1 of 80 (79 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -92,7 +92,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `integrations/wiki-integrity/drift/bind.py:_request` | 4 | - | external | 7 |
 | `src/llm_wiki_engine/validation.py:require_portable_relative_path` | 15 | - | external | 4 |
 | `src/llm_wiki_engine/validation.py:require_portable_relative_path` | 15 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 7 |
-> Omission summary shows 8 of 53 groups; 45 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 52 groups; 44 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -103,9 +103,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 96; effect analysis evaluated: 82, partial: 2, unavailable: 12. Counts include steps omitted from the displayed trace.
+Source steps: 89; effect analysis evaluated: 75, partial: 2, unavailable: 12. Counts include steps omitted from the displayed trace.
 
-Collector observations for 84 source steps with known totals: observed: 390, emitted: 379, omitted: 11. Unavailable totals are excluded.
+Collector observations for 77 source steps with known totals: observed: 356, emitted: 345, omitted: 11. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -206,9 +206,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| main | os.environ.pop | 389 | `os.environ.pop('FETCH_TOKEN', '')` |
-| main | monotonic (integrations/wiki-integrity/drift/bind.py:main) | 392 | `monotonic(data not statically known)` |
-| main | _request | 394 | `_request(data not statically known)` |
+| main | os.environ.pop | 369 | `os.environ.pop('FETCH_TOKEN', '')` |
+| main | monotonic (integrations/wiki-integrity/drift/bind.py:main) | 372 | `monotonic(data not statically known)` |
+| main | _request | 374 | `_request(data not statically known)` |
 | _request | _require | 109 | `_require(..., 'Use the reviewed provider at its full commit SHA.', 'untrusted-provider')` |
 | _require | Incomplete | 39 | `Incomplete(reason, code)` |
 | _request | _sha | 111 | `_sha(env[...])` |
@@ -222,20 +222,20 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| environment_write | `os.environ.pop` | `main` | 389 |
-| environment_read | `os.environ[...]` | `main` | 396 |
-| mutation | `outputs.update` | `main` | 399 |
-| filesystem_write | `path.unlink` | `main` | 417 |
-| filesystem_write | `path.parent.rmdir` | `main` | 418 |
-| output | `print` | `main` | 419 |
-| environment_read | `os.environ.get` | `main` | 420 |
+| environment_write | `os.environ.pop` | `main` | 369 |
+| environment_read | `os.environ[...]` | `main` | 376 |
+| mutation | `outputs.update` | `main` | 379 |
+| filesystem_write | `path.unlink` | `main` | 397 |
+| filesystem_write | `path.parent.rmdir` | `main` | 398 |
+| output | `print` | `main` | 399 |
+| environment_read | `os.environ.get` | `main` | 400 |
 | mutation | `sys.path.insert` | `_request` | 116 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `main` | `monotonic` | 392 |
+| external_call | `main` | `monotonic` | 372 |
 | external_call | `_sha` | `isinstance` | 70 |
 | external_call | `_sha` | `re.fullmatch` | 70 |
 | unresolved_call | `_sha` | `value.strip` | 71 |

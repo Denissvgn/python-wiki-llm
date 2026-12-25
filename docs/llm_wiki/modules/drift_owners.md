@@ -68,6 +68,6 @@ flowchart LR
 | `_generator_inventory` | `(source: DriftSource, retained: frozenset[str]) -> dict` | — | — |
 | `_sections` | `(markdown: str, locator: str, kind: PageKind, gaps: set[str]) -> tuple[OwnedSection, ...]` | — | — |
 | `_pages` | `(path: str, data: dict, modules: dict, entities: dict, gaps: set[str]) -> tuple[OwnedPage, ...]` | — | — |
-| `_capture_page_owners` | `(source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], rule: str, collectors: list[Collector], rows: list[dict]) -> EndpointOwnership` | — | — |
+| `_capture_page_owners` | `(source: DriftSource, scope: str, retained: frozenset[str], rule: str, collectors: list[Collector], rows: list[dict]) -> EndpointOwnership` | — | — |
 | `_destinations` | `(pages: tuple[OwnedPage, ...]) -> set[tuple]` | — | — |
 | `build_page_ownership` | `(snapshots: DriftSnapshots, *, rule: str = 'section-owners', retained_paths: frozenset[str] = frozenset()) -> PageOwnership` | — | Project accepted captures, using only trusted base paths for prior retention. |

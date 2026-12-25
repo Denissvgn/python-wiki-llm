@@ -17,7 +17,7 @@ _Auto-generated from `Request` in `integrations/wiki-integrity/drift/bind.py`._
 |------|------|---------|-------------|
 | `repository` | `str` | *required* | — |
 | `policy_ref` | `str` | *required* | — |
-| `base_sha` | `str` | *required* | — |
+| `policy_sha` | `str` | *required* | — |
 | `head_ref` | `str` | *required* | — |
 | `head_sha` | `str` | *required* | — |
 | `kind` | `str` | *required* | — |
@@ -50,7 +50,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [bind](../modules/bind.md) | 0 | `base_sha`, `head_ref`, `head_repository`, `head_sha`, `kind`, `policy_ref`, `repository`, `source_ref` |
+| [bind](../modules/bind.md) | 0 | `head_ref`, `head_repository`, `head_sha`, `kind`, `policy_ref`, `policy_sha`, `repository`, `source_ref` |
 
 ### References
 

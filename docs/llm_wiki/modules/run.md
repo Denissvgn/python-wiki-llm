@@ -27,35 +27,36 @@ Verify consumer inputs and retain the exact public wiki candidate checked by CI.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["integrations/wiki-candidate/run.py"]
-    n1["src/llm_wiki_cli/services/publication_candidate.py"]
-    n2["src/llm_wiki_cli/services/publication_impact.py"]
-    n3["src/llm_wiki_engine/knowledge_evidence.py"]
-    n0 --> n1
+    n0["integrations/wiki-candidate/checkout.py"]
+    n1["integrations/wiki-candidate/run.py"]
+    n2["src/llm_wiki_cli/services/publication_candidate.py"]
+    n3["src/llm_wiki_cli/services/publication_impact.py"]
+    n4["src/llm_wiki_engine/knowledge_evidence.py"]
     n0 --> n2
     n0 --> n3
+    n0 --> n4
+    n1 --> n0
     n1 --> n2
     n1 --> n3
+    n1 --> n4
     n2 --> n3
-    click n0 "../modules/run.md"
-    click n1 "../modules/publication_candidate.md"
-    click n2 "../modules/publication_impact.md"
-    click n3 "../modules/knowledge_evidence.md"
+    n2 --> n4
+    n3 --> n4
+    click n0 "../modules/checkout.md"
+    click n1 "../modules/run.md"
+    click n2 "../modules/publication_candidate.md"
+    click n3 "../modules/publication_impact.md"
+    click n4 "../modules/knowledge_evidence.md"
 ```
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
+| Outbound | [checkout](../modules/checkout.md) |
 | Outbound | [publication_candidate](../modules/publication_candidate.md) |
 | Outbound | [publication_impact](../modules/publication_impact.md) |
 | Outbound | [knowledge_evidence](../modules/knowledge_evidence.md) |
-
-### External packages
-
-| Language | Used packages | Undeclared packages |
-|---|---:|---:|
-| python | 1 | 1 |
 
 ## Functions
 

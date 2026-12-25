@@ -22,7 +22,6 @@ _Auto-generated from `EndpointMapping` in `src/llm_wiki_cli/services/drift_mappi
 | `views` | `ViewDiscovery` | *required* | — |
 | `manifest` | `SyncManifest \| None` | *required* | — |
 | `uncertain_providers` | `frozenset[Owner]` | *required* | — |
-| `unread` | `frozenset[str]` | `frozenset()` | — |
 
 ## Methods
 
@@ -67,7 +66,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_mapping](../modules/drift_mapping.md) | 1 | `lookup`, `manifest`, `paths`, `sha`, `targets`, `uncertain_providers`, `unread`, `views` |
+| [drift_mapping](../modules/drift_mapping.md) | 1 | `lookup`, `manifest`, `paths`, `sha`, `targets`, `uncertain_providers`, `views` |
 
 ### References
 

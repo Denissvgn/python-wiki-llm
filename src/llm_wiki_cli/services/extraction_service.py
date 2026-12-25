@@ -1671,6 +1671,7 @@ def _merge_inventory_results(
         inventory,
         packages,
         source_paths=context.source_snapshot.language_paths("python"),
+        project_root=context.source_snapshot.root,
     )
     stamp_go_import_scopes(inventory, context.source_snapshot)
     if context.request.deep and context.registry.get("go") == EXTRACTOR_REGISTRY.get("go"):

@@ -41,7 +41,7 @@ flowchart TD
 | [wiki_surface](modules/wiki_surface.md) | 60 | 1 |
 | [source_snapshot](modules/source_snapshot.md) | 57 | 10 |
 | [sync_manifest](modules/sync_manifest.md) | 57 | 14 |
-| [layout](modules/layout.md) | 50 | 0 |
+| [layout](modules/layout.md) | 49 | 0 |
 | [source_selection](modules/source_selection.md) | 48 | 2 |
 | [knowledge_model](modules/knowledge_model.md) | 46 | 13 |
 | [host](modules/host.md) | 45 | 1 |
@@ -297,6 +297,7 @@ flowchart TD
 | [sync_transition_execution](modules/sync_transition_execution.md) | 2 | 10 |
 | [task_compact_readable](modules/task_compact_readable.md) | 2 | 0 |
 | [token_counters](modules/token_counters.md) | 2 | 0 |
+| [checkout](modules/checkout.md) | 1 | 5 |
 | [commands___init__](modules/commands___init__.md) | 1 | 8 |
 | [api_diff_cmd](modules/api_diff_cmd.md) | 1 | 2 |
 | [bump_cmd](modules/bump_cmd.md) | 1 | 1 |
@@ -342,7 +343,7 @@ flowchart TD
 | [drift_view_projection](modules/drift_view_projection.md) | 1 | 28 |
 | [evidence_explanation](modules/evidence_explanation.md) | 1 | 5 |
 | [historical_release](modules/historical_release.md) | 1 | 21 |
-| [inventory_trust](modules/inventory_trust.md) | 1 | 5 |
+| [inventory_trust](modules/inventory_trust.md) | 1 | 4 |
 | [large_draft_policy](modules/large_draft_policy.md) | 1 | 2 |
 | [mcp_server](modules/mcp_server.md) | 1 | 35 |
 | [module_coverage](modules/module_coverage.md) | 1 | 6 |
@@ -375,12 +376,11 @@ flowchart TD
 | [esbuild.config](modules/esbuild.config.md) | 0 | 0 |
 | [llm-wiki_main](modules/llm-wiki_main.md) | 0 | 0 |
 | [src_main](modules/src_main.md) | 0 | 0 |
-| [checkout](modules/checkout.md) | 0 | 5 |
 | [git_transport](modules/git_transport.md) | 0 | 5 |
 | [publish](modules/publish.md) | 0 | 7 |
 | [wiki-candidate_prepare](modules/wiki-candidate_prepare.md) | 0 | 8 |
 | [provider](modules/provider.md) | 0 | 2 |
-| [run](modules/run.md) | 0 | 3 |
+| [run](modules/run.md) | 0 | 4 |
 | [observe](modules/observe.md) | 0 | 1 |
 | [bind](modules/bind.md) | 0 | 1 |
 | [deliver](modules/deliver.md) | 0 | 5 |
@@ -400,8 +400,8 @@ flowchart TD
 
 ### python
 
-- **Used:** `agent-wiki-cli`, `checkout`, `markdown-it`, `mcp`, `pydantic`, `pyyaml`, `tokenizers`, `tomli`, `uvicorn`
-- ⚠️ **Undeclared:** `agent-wiki-cli`, `checkout`, `markdown-it`
+- **Used:** `agent-wiki-cli`, `markdown-it`, `mcp`, `pydantic`, `pyyaml`, `tokenizers`, `tomli`, `uvicorn`
+- ⚠️ **Undeclared:** `agent-wiki-cli`, `markdown-it`
 - **Unused (declared, not imported):** `llm-wiki-engine`, `markdown-it-py`, `mdurl`, `pyyaml`
 
 ### typescript

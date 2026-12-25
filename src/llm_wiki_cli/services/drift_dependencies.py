@@ -176,7 +176,9 @@ def _resolve_graph(
         # Keep admitted paths with failed extraction in the candidate index. Otherwise a
         # surviving alias can look uniquely resolved simply because another candidate failed.
         packages = discover_packages(str(source.snapshot.root), source_snapshot=source.snapshot)
-        stamp_inventory_packages(inventory, packages, source_paths=tuple(python))
+        stamp_inventory_packages(
+            inventory, packages, source_paths=tuple(python), project_root=source.snapshot.root,
+        )
     resolver = build_module_path_resolver(inventory)
     stdlib = python_stdlib_module_names()
 
