@@ -531,6 +531,20 @@ def _first_doc_line(info: Mapping[str, Any]) -> str:
     return docstring.split("\n")[0] if docstring else "—"
 
 
+def _descriptions(records: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Return one description for each name, as a sync reads it from a table.
+
+    A property has one record for its getter and one for its setter. A sync
+    takes the last description that is no placeholder, so record the same one.
+    """
+    result: dict[str, str] = {}
+    for record in records:
+        text = _first_doc_line(record)
+        if text != "—" or record["name"] not in result:
+            result[record["name"]] = text
+    return result
+
+
 def _build_module_page_map(
     inventory: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, str]:
@@ -558,13 +572,8 @@ def generated_semantics_for_file(
     result = {
         "module": {
             "description": module_description,
-            "classes": {
-                cls["name"]: _first_doc_line(cls)
-                for cls in file_data.get("classes", [])
-            },
-            "functions": {
-                fn["name"]: _first_doc_line(fn) for fn in file_data.get("functions", [])
-            },
+            "classes": _descriptions(file_data.get("classes", [])),
+            "functions": _descriptions(file_data.get("functions", [])),
         },
         "entities": {
             cls["name"]: {
@@ -574,10 +583,7 @@ def generated_semantics_for_file(
                     attr["name"]: attr.get("description") or "—"
                     for attr in cls.get("attributes", [])
                 },
-                "methods": {
-                    method["name"]: _first_doc_line(method)
-                    for method in cls.get("methods", [])
-                },
+                "methods": _descriptions(cls.get("methods", [])),
             }
             for cls in file_data.get("classes", [])
         },

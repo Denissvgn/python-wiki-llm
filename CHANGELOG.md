@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   defines the same class more than once, for example in both branches of an
   `if`. Before, only the page of the first definition was marked as stale, or
   removed if the source selection had changed.
+- `sync` now updates the description of a property whose setter has no
+  docstring. Before, it kept the first description that it had written, as if a
+  person had edited it. After the upgrade, run `sync` once before you change
+  such a docstring.
 
 ## [6.5.0] - 2026-12-18
 
