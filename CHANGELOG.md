@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `llm-wiki install-ci --profile drift` now installs a working check for pull
+  requests. It reports whether the wiki still matches the code: `clean`,
+  `drift` or `incomplete`. The workflow from 6.5.0 always reports `incomplete`.
+  To replace it, run the command from the
+  [guide](docs/automation.md#install-the-read-only-drift-workflow), which
+  contains the new commit.
+
 ### Fixed
 
 - Python files that import a neighbour by bare name are now linked to it, for
@@ -16,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependency links, and their imports were listed as undeclared packages. The
   next `sync` can add links and workflow pages for them. An import that
   several files match is reported as ambiguous.
+- `sync` now updates the page of every definition when a file goes away that
+  defines the same class more than once, for example in both branches of an
+  `if`. Before, only the page of the first definition was marked as stale, or
+  removed if the source selection had changed.
+- `sync` now updates the description of a property whose setter has no
+  docstring. Before, it kept the first description that it had written, as if a
+  person had edited it. After the upgrade, run `sync` once before you change
+  such a docstring.
+- `sync` no longer cuts a Notes or Behavior section at a line in a code block
+  that starts with `## `, such as a comment in a shell script. Before, it
+  dropped the rest of the section.
 
 ## [6.5.0] - 2026-12-18
 

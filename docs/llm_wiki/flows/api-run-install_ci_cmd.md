@@ -250,10 +250,10 @@ flowchart LR
 | output | `print` | `run` | 88 |
 | output | `print` | `run` | 89 |
 | output | `print` | `run` | 90 |
-| output | `print` | `run` | 96 |
-| output | `print` | `run` | 101 |
+| output | `print` | `run` | 97 |
 | output | `print` | `run` | 102 |
-| output | `print` | `run` | 106 |
+| output | `print` | `run` | 103 |
+| output | `print` | `run` | 107 |
 
 ### Static analysis gaps
 

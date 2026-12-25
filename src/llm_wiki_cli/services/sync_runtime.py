@@ -21,6 +21,7 @@ from llm_wiki_engine.knowledge_links import iter_resolved_page_links
 from .workflow_migration import (
     WorkflowDestination,
     has_generated_surface_shape as _has_generated_surface_shape,
+    has_neutral_generated_behavior as _has_neutral_generated_behavior,
     rendered_workflow_targets as _rendered_workflow_targets,
     rewrite_workflow_links,
 )
@@ -90,6 +91,7 @@ from .infrastructure_inventory import (
 from .infrastructure_sync import (
     InfrastructureSyncError,
     InfrastructureSyncPlan,
+    infrastructure_tombstone_markdown,
     build_infrastructure_sync_plan,
     with_infrastructure_deselection_generation_input,
     with_infrastructure_generation_input,
@@ -338,20 +340,6 @@ _GUARD_PATH_SAMPLE_LIMIT = 8
 _GUARD_PREVIEW_COMMAND_LIMIT = 3072
 _FLOW_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _DEPRECATION_HEADER = historical.STALE_HEADER
-_LEGACY_NEUTRAL_FLOW_BEHAVIOR = (
-    "_Describe what this flow does, when it is triggered, and its key side "
-    "effects or outputs. Replace this placeholder._"
-)
-_NEUTRAL_FLOW_BEHAVIOR_RE = re.compile(
-    r"This flow starts at `[^`]+` and is classified as `[^`]+`\. "
-    r"The generated call and data-flow sections are bounded static projections; "
-    r"runtime conditions and side effects require source-level confirmation\."
-)
-_NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile(
-    r"This workflow starts at `[^`]+`\. The generated sequence is a bounded "
-    r"static projection; runtime ordering, branching, and side effects require "
-    r"source-level confirmation\."
-)
 _GENERATED_ENTRY_POINT_RE = re.compile(
     r"(?m)^\*\*Entry point:\*\* `([^`\r\n]+)`"
 )
@@ -1288,11 +1276,8 @@ def _deprecate_removed_entities(
     execution: PageTransitionExecution | None = None,
 ) -> None:
     retained_page_keys = {portable_path_key(name) for name in retained_page_names}
-    for cls_name in old_info.get("entities", []):
-        entity_page_name = _removed_entity_page_name(
-            wiki_dir, cls_name, filepath, old_info
-        )
-        if entity_page_name and portable_path_key(entity_page_name) not in retained_page_keys:
+    for entity_page_name in _removed_entity_page_names(wiki_dir, filepath, old_info):
+        if portable_path_key(entity_page_name) not in retained_page_keys:
             entity_path = wiki_dir / "entities" / f"{entity_page_name}.md"
             _deprecate_existing_page(entity_path, result, "entity", entity_page_name, execution=execution)
 
@@ -1352,16 +1337,8 @@ def _remove_deselected_file_pages(
 ) -> None:
     """Remove generated pages whose still-existing source left the policy set."""
 
-    raw_entities = old_info.get("entities", [])
-    entity_names = raw_entities if isinstance(raw_entities, list | tuple) else ()
-    for entity_name in entity_names:
-        page_name = _removed_entity_page_name(
-            ctx.wiki_dir,
-            str(entity_name),
-            filepath,
-            dict(old_info),
-        )
-        if page_name is None or portable_path_key(page_name) in ctx.current_entity_page_keys:
+    for page_name in _removed_entity_page_names(ctx.wiki_dir, filepath, old_info):
+        if portable_path_key(page_name) in ctx.current_entity_page_keys:
             continue
         page = ctx.wiki_dir / "entities" / f"{page_name}.md"
         if page.is_file():
@@ -1775,6 +1752,31 @@ def _removed_entity_page_name(
 
     matches = sorted((wiki_dir / "entities").glob(f"*_{cls_name}.md"))
     return matches[0].stem if matches else None
+
+
+def _removed_entity_page_names(
+    wiki_dir: Path, filepath: str, old_info: Mapping[str, object]
+) -> list[str]:
+    """Return every page of a removed file's classes, including repeated ones."""
+    directory = wiki_dir / "entities"
+    entities = old_info.get("entities", [])
+    names = [
+        _removed_entity_page_name(wiki_dir, str(name), filepath, dict(old_info))
+        for name in (entities if isinstance(entities, list | tuple) else ())
+    ]
+    # A class that a file defines twice has one page for each definition.
+    occurrences = old_info.get("entity_page_occurrences", [])
+    names.extend(
+        str(row["page"])
+        for row in (occurrences if isinstance(occurrences, list | tuple) else ())
+        if isinstance(row, Mapping) and row.get("page")
+    )
+    # A committed manifest names these pages, so keep to the entity directory.
+    return [
+        name
+        for name in dict.fromkeys(names)
+        if name and (directory / f"{name}.md").parent == directory
+    ]
 
 
 # ── run ───────────────────────────────────────────────────────────────────────
@@ -3627,21 +3629,6 @@ def _generated_surface_pages_without_index(wiki_dir: Path) -> tuple[str, ...]:
     return tuple(generated)
 
 
-def _has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:
-    body = _section_body(markdown, "Behavior")
-    if body is None or not body.strip():
-        return True
-    normalized = " ".join(body.split())
-    if normalized == _LEGACY_NEUTRAL_FLOW_BEHAVIOR:
-        return True
-    pattern = (
-        _NEUTRAL_FLOW_BEHAVIOR_RE
-        if kind is PageKind.FLOWS
-        else _NEUTRAL_WORKFLOW_BEHAVIOR_RE
-    )
-    return pattern.fullmatch(normalized) is not None
-
-
 def _apply_surface_page_changes(
     options: _SyncRunOptions,
     inventory: dict,
@@ -4978,24 +4965,6 @@ def _write_current_infrastructure_page(
     return path
 
 
-def _infrastructure_tombstone_markdown(
-    source_path: str,
-    record: Mapping[str, object],
-) -> str:
-    adapter = str(record.get("adapter") or "unknown")
-    return (
-        f"# Removed infrastructure: {source_path}\n\n"
-        "> ⚠️ **Stale observation:** The mapped infrastructure source is no longer "
-        "present in the current discovery snapshot.\n\n"
-        f"**Path:** `{source_path}`\n"
-        f"**Type:** `{adapter}`\n"
-        "**Observation State:** `source-removed`\n\n"
-        "## Notes\n\n"
-        "_Add retained operational context here; this page is not current source "
-        "evidence._\n"
-    )
-
-
 def _qualify_infrastructure_page_drift(
     options: _SyncRunOptions,
     plan: InfrastructureSyncPlan,
@@ -5044,7 +5013,7 @@ def _qualify_infrastructure_page_drift(
         existing = read_md(path) if path.is_file() else None
         expected = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, raw_record),
+            infrastructure_tombstone_markdown(source_path, raw_record),
         )
         if existing is None or _normalize_md(existing) != _normalize_md(expected):
             repair_tombstones.append(source_path)
@@ -5151,7 +5120,7 @@ def _apply_current_infrastructure_plan(
         existing = read_md(path) if path.is_file() else None
         tombstone = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, record),
+            infrastructure_tombstone_markdown(source_path, record),
         )
         state = _write_md_if_changed(path, tombstone)
         _record_infrastructure_write(result, state, label=f"{source_path} (removed)")
@@ -5164,7 +5133,7 @@ def _apply_current_infrastructure_plan(
         existing = read_md(path) if path.is_file() else None
         tombstone = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, record),
+            infrastructure_tombstone_markdown(source_path, record),
         )
         state = _write_md_if_changed(path, tombstone)
         _record_infrastructure_write(result, state, label=f"{source_path} (removed)")
@@ -6618,6 +6587,7 @@ def _list_existing_pages(directory: Path, extra_key: str) -> list[dict]:
     return [
         {"name": p.stem, "label": _markdown_title(p), extra_key: ""}
         for p in sorted(directory.glob("*.md"))
+        if p.is_file()
     ]
 
 

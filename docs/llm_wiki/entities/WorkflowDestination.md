@@ -1,6 +1,6 @@
 # WorkflowDestination
 
-**Location:** `src/llm_wiki_cli/services/workflow_migration.py:42`
+**Location:** `src/llm_wiki_cli/services/workflow_migration.py:74`
 **Kind:** Class
 **Bases:** —
 **Module:** [workflow_migration](../modules/workflow_migration.md)

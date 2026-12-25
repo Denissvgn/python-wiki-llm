@@ -31,6 +31,7 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_
 from ..extractors.python_bindings import _definition_expressions, _parameters, _scope_names
 from ..extractors.python_extractor import _is_main_guard
 from . import entrypoints
+from .drift_admission import named_paths
 from .drift_lookups import LookupLimits
 from .drift_report import _require
 from .drift_sections import RecordedOwnership, _identity, _wiki_root
@@ -40,6 +41,7 @@ from .python_imports import PythonModuleIndex
 from .workflow_migration import (
     WorkflowDestination,
     has_generated_surface_shape,
+    has_neutral_generated_behavior,
     rendered_workflow_references,
     rewrite_workflow_links,
 )
@@ -674,6 +676,23 @@ def _check_references(base, head, moves, limits):
     return failed
 
 
+def _open_removal(old: str, base: _History, head: _History, limits: LookupLimits) -> str | None:
+    """Say what the removal of a page without a proven successor leaves open.
+
+    An entry gets another page once a second one has the same name. If nobody
+    has written on the former page, nothing is lost with it, and only a
+    reference elsewhere can lead nowhere. A text of its own needs the proof.
+    """
+    kind = PageKind.FLOWS if old.startswith("flows/") else PageKind.WORKFLOWS
+    text = base.docs[old]
+    if not has_generated_surface_shape(kind, text):
+        return None  # Somebody has written this page, so anybody can remove it.
+    _require(has_neutral_generated_behavior(kind, text), "authored Behavior")
+    registry, _ = _build_page_registry([p for p in collect_wiki_pages(base.root) if p.relative_path == old])
+    origins = {origin for origin, *_ in _links(head, registry, {old}, {old}, limits)}
+    return f"Pages still refer to the removed {old}: {named_paths(origins)}" if origins else None
+
+
 def prove_history(
     snapshots: DriftSnapshots, *, wiki_dir: str, limits: LookupLimits,
     prior: RecordedOwnership | None, current: RecordedOwnership | None,
@@ -715,7 +734,14 @@ def prove_history(
                     moves[old] = new
                     bindings[new] = entry
             except _ERRORS:
-                gaps.append(f"Unverified historical owner at {old}. {review}")
+                if old not in prior.managed:
+                    continue  # No sync has written this page, so anybody can remove it.
+                try:
+                    gap = _open_removal(old, base, head, limits)
+                except _ERRORS:
+                    gap = f"Unverified historical owner at {old}. {review}"
+                if gap:
+                    gaps.append(gap)
         if moves:
             failed = _check_references(base, head, moves, limits)
             for old, new in moves.items():

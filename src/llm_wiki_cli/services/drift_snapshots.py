@@ -14,7 +14,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -56,6 +56,14 @@ class DriftSnapshotError(ValueError):
     exit_code = 2
 
 
+class DriftInputError(DriftSnapshotError):
+    """A committed input that a person can correct.
+
+    A public report can show the text. It contains no diagnostic of another
+    program and no file content, only limits and names in the repository.
+    """
+
+
 @dataclass(frozen=True)
 class DriftSource:
     snapshot: SourceSnapshot
@@ -74,6 +82,8 @@ class DriftEndpoint:
     specs: Mapping[str, PathOutcome]
     profile: str
     helpers: Mapping[str, str]
+    links: Mapping[str, str] = field(default_factory=dict)  # Repository path to blob ID.
+    submodules: Mapping[str, str] = field(default_factory=dict)  # Repository path to commit ID.
 
 
 @dataclass(frozen=True)
@@ -95,6 +105,9 @@ class DriftSnapshots:
     # File permissions on a private materialization do not represent Git modes.
     base_blob_ids: Mapping[str, str] = field(default_factory=dict, repr=False)
     base_executables: frozenset[str] | None = None
+    # A merge group names its own base. Only the objects can show that the base
+    # was built on the accepted target and the head on that base.
+    queued_on_target: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -104,6 +117,13 @@ _MAX_OBJECT_BYTES = 128 << 20
 _BATCH_BYTES = 8 << 20
 _OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 _TEAM = TEAM_CONFIG_PATH.as_posix()
+_REGULAR = (b"100644", b"100755")
+_LINK, _SUBMODULE = "120000", "160000"
+# The generator ignores a link that leads nowhere or out of the repository.
+# Such a link keeps its place, so that a selection rule still sees it.
+_DEAD_LINK = ".llm-wiki-link-out-of-repository"
+_MAX_LINK_HOPS = 40
+_MAX_LINK_BYTES = 4095
 
 
 def _environment(work: Path) -> dict[str, str]:
@@ -188,6 +208,11 @@ class _Objects:
             return None
         return bases[0] if len(bases) == 1 and _OID.fullmatch(bases[0]) else None
 
+    def queued(self, target: str, base: str, head: str) -> bool:
+        """Whether a merge queue could build base on the target and head on base."""
+        return (base != head and self.unique_merge_base(target, base) == target
+                and self.unique_merge_base(base, head) == base)
+
     def read(self, kind: str, ids: list[str]) -> Iterator[bytes]:
         if not ids:
             return
@@ -203,12 +228,12 @@ class _Objects:
             sizes.append(int(size))
         self.remaining -= sum(sizes)
         if max(sizes) > _MAX_OBJECT_BYTES:
-            raise DriftSnapshotError(
+            raise DriftInputError(
                 f"Git {kind} exceeds single object byte budget of {_MAX_OBJECT_BYTES} bytes. "
                 "Reduce the oversized object before repeating capture"
             )
         if self.remaining < 0:
-            raise DriftSnapshotError(
+            raise DriftInputError(
                 f"Snapshot exceeds Git object byte budget of {_MAX_BYTES} bytes. "
                 "Review full-tree capacity before repeating capture"
             )
@@ -237,7 +262,11 @@ class _Objects:
                 raise DriftSnapshotError("Unexpected trailing Git object data")
             start = end
 
-    def tree(self, sha: str, *, executable: set[str] | None = None) -> dict[str, str]:
+    def tree(
+        self, sha: str, *, executable: set[str] | None = None,
+        special: dict[str, tuple[str, str]] | None = None,
+    ) -> dict[str, str]:
+        """Return regular files. Refuse links and submodules unless special collects them."""
         self.remaining = _MAX_BYTES
         commit, = self.read("commit", [sha])
         tree = commit.partition(b"\n")[0].removeprefix(b"tree ").decode("ascii")
@@ -254,7 +283,7 @@ class _Objects:
                 while offset < len(raw):
                     count += 1
                     if count > _MAX_ENTRIES:
-                        raise DriftSnapshotError(
+                        raise DriftInputError(
                             f"Snapshot exceeds Git tree entry budget of {_MAX_ENTRIES} entries. "
                             "Review full-tree capacity before repeating capture"
                         )
@@ -266,20 +295,22 @@ class _Objects:
                     path = _safe_diff_path(prefix + component)
                     key = portable_path_key(path)
                     if b"/" in name or key in seen or offset > len(raw):
-                        raise DriftSnapshotError("Unsafe or colliding Git tree entry")
+                        raise DriftInputError("Unsafe or colliding Git tree entry")
                     if portable_path_key(component) == ".gitignore" and component != ".gitignore":
-                        raise DriftSnapshotError("Ambiguous ignore control spelling")
-                    if key == _TEAM and (path != _TEAM or mode == b"40000"):
-                        raise DriftSnapshotError("Ambiguous team control path")
+                        raise DriftInputError("Ambiguous ignore control spelling")
+                    if key == _TEAM and (path != _TEAM or mode not in _REGULAR):
+                        raise DriftInputError("Ambiguous team control path")
                     seen.add(key)
                     if mode == b"40000":
                         pending[path + "/"] = oid
-                    elif mode in (b"100644", b"100755"):
+                    elif mode in _REGULAR:
                         files[path] = oid
                         if executable is not None and mode == b"100755":
                             executable.add(path)
+                    elif special is not None and mode.decode("ascii") in (_LINK, _SUBMODULE):
+                        special[path] = (mode.decode("ascii"), oid)
                     else:
-                        raise DriftSnapshotError("Snapshot contains a link, submodule or unknown mode")
+                        raise DriftInputError("Snapshot contains a link, submodule or unknown mode")
         return files
 
 
@@ -291,8 +322,70 @@ def _write(root: Path, path: str, data: bytes) -> None:
     target.chmod(0o400)
 
 
-def _verify_tree(root: Path, files: dict[str, str]) -> None:
-    """Check all regular files, including wiki, manifests and ignored paths."""
+def _stays_inside(path: str, texts: Mapping[str, str], spelled: Mapping[str, str]) -> bool:
+    """Follow one link by name alone, through every other link on its way."""
+    pending, walked, hops = path.split("/")[::-1], [], 0
+    while pending:
+        part = pending.pop()
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not walked:
+                return False
+            walked.pop()
+            continue
+        walked.append(part)
+        current = "/".join(walked)
+        # A file system that ignores case could turn off at another entry.
+        if spelled.get(portable_path_key(current), current) != current:
+            return False
+        if current in texts:
+            hops += 1
+            if hops > _MAX_LINK_HOPS or not texts[current] or texts[current].startswith("/"):
+                return False
+            walked.pop()
+            pending.extend(reversed(texts[current].split("/")))
+    return True
+
+
+def _private_links(
+    objects: _Objects, files: Mapping[str, str], special: Mapping[str, tuple[str, str]],
+) -> dict[str, str]:
+    """Reproduce links within the tree. All others must not reach the machine outside it."""
+    paths = [path for path, (mode, _) in special.items() if mode == _LINK]
+    if not paths:
+        return {}
+    if os.name != "posix":
+        raise DriftInputError("Links in a snapshot need a POSIX file system")
+    texts = {}
+    for path, raw in zip(paths, objects.read("blob", [special[path][1] for path in paths]), strict=True):
+        try:
+            texts[path] = "" if len(raw) > _MAX_LINK_BYTES or b"\0" in raw else raw.decode("utf-8")
+        except UnicodeDecodeError:
+            texts[path] = ""
+    spelled: dict[str, str] = {}
+    for path in (*files, *special):
+        while path and portable_path_key(path) not in spelled:
+            spelled[portable_path_key(path)] = path
+            path = path.rpartition("/")[0]
+    dead = _DEAD_LINK
+    while any(key.rpartition("/")[2] == portable_path_key(dead) for key in spelled):
+        dead += "-"  # A repository can contain any name.
+    return {path: text if _stays_inside(path, texts, spelled) else dead for path, text in texts.items()}
+
+
+def _write_links(root: Path, links: Mapping[str, str]) -> None:
+    for path, text in links.items():
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(text, target)
+    # The file system decides which names are equal, so it has the last word.
+    if any(not Path(os.path.realpath(root / path)).is_relative_to(root) for path in links):
+        raise DriftSnapshotError("A link leads out of its private tree")
+
+
+def _verify_tree(root: Path, files: Mapping[str, str], links: Mapping[str, str] = MappingProxyType({})) -> None:
+    """Check all files and links, including wiki, manifests and ignored paths."""
     seen = set()
     pending = [root]
     while pending:
@@ -306,6 +399,9 @@ def _verify_tree(root: Path, files: dict[str, str]) -> None:
                     pending.append(path)
                     continue
                 relative = path.relative_to(root).as_posix()
+                if relative in links and entry.is_symlink() and os.readlink(path) == links[relative]:
+                    seen.add(relative)
+                    continue
                 oid = files.get(relative)
                 if oid is None or not entry.is_file(follow_symlinks=False):
                     raise DriftSnapshotError("Unexpected materialized entry")
@@ -317,8 +413,23 @@ def _verify_tree(root: Path, files: dict[str, str]) -> None:
                 if digest.hexdigest() != oid:
                     raise DriftSnapshotError("Materialized blob changed")
                 seen.add(relative)
-    if seen != files.keys():
+    if seen != files.keys() | links.keys():
         raise DriftSnapshotError("Incomplete materialized tree")
+
+
+@dataclass(frozen=True)
+class _Tree:
+    files: dict[str, str]
+    links: dict[str, str] = field(default_factory=dict)  # Path to the text in the private copy.
+    special: dict[str, tuple[str, str]] = field(default_factory=dict)  # Path to Git mode and ID.
+
+    @property
+    def entries(self) -> dict[str, str]:
+        """Every entry with an identity that also changes with its type."""
+        return {**self.files, **{path: f"{mode} {oid}" for path, (mode, oid) in self.special.items()}}
+
+    def of_mode(self, selected: str) -> Mapping[str, str]:
+        return MappingProxyType({path: oid for path, (mode, oid) in self.special.items() if mode == selected})
 
 
 @dataclass(frozen=True)
@@ -337,7 +448,27 @@ def _control(path: str, prefix: str, selection_path: str) -> bool:
     )
 
 
-def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dict[str, str]]:
+def _parents(path: str) -> Iterator[str]:
+    while path := path.rpartition("/")[0]:
+        yield path
+
+
+def _linked_ignores(
+    special: Mapping[str, tuple[str, str]], prefix: str, selection_path: str, required: Iterable[str],
+) -> dict[str, tuple[str, str]]:
+    """Refuse a link or submodule on the way to a control, and return linked ignore files.
+
+    The generator refuses a linked ignore file only where it reads one.
+    """
+    keys = [portable_path_key(path) + "/" for path in required]
+    if any(key.startswith(portable_path_key(path) + "/") for path in special for key in keys):
+        raise DriftInputError("A link or submodule takes the place of an accepted control")
+    return {path: entry for path, entry in special.items() if _control(path, prefix, selection_path)}
+
+
+def _accepted_tree(
+    root, files, controls, policy, policy_ids, links: Mapping[str, str] = MappingProxyType({}),
+) -> tuple[Path, dict[str, str]]:
     # A selected source can resolve imports elsewhere in the same commit.
     # Substitute only controls and admit the complete combined tree separately.
     overlay = root.with_name(root.name + "-accepted")
@@ -346,41 +477,52 @@ def _accepted_tree(root, files, controls, policy, policy_ids) -> tuple[Path, dic
     effective.update({path: policy_ids[path] for path in controls.intersection(policy)})
     entries = {}
     remaining = _MAX_BYTES
-    for path in effective:
+    for path in (*effective, *links):
         entry = path
         while entry:
             key = portable_path_key(entry)
             if key in entries:
                 if entries[key] != entry:
-                    raise DriftSnapshotError("Colliding accepted tree entry")
+                    raise DriftInputError("Colliding accepted tree entry")
                 break
             entries[key] = entry
             if len(entries) > _MAX_ENTRIES:
-                raise DriftSnapshotError(
+                raise DriftInputError(
                     f"Accepted tree exceeds entry budget of {_MAX_ENTRIES} entries. "
                     "Review the combined source and control tree"
                 )
             entry = entry.rpartition("/")[0]
+        if path in links:
+            continue
         data = policy[path] if path in controls else (root / path).read_bytes()
         remaining -= len(data)
         if remaining < 0:
-            raise DriftSnapshotError(
+            raise DriftInputError(
                 f"Accepted tree exceeds byte budget of {_MAX_BYTES} bytes. "
                 "Review the combined source and control tree"
             )
         _write(overlay, path, data)
-    _verify_tree(overlay, effective)
+    _write_links(overlay, links)
+    _verify_tree(overlay, effective, links)
     return overlay, effective
 
 
 def _endpoint(
     objects: _Objects, sha: str, root: Path, source_root: str, source_selection: str | None,
     policy: Mapping[str, bytes], policy_ids: Mapping[str, str],
-    trees: dict[Path, dict[str, str]], include_tests: tuple[str, ...], executable: set[str],
+    trees: dict[Path, _Tree], include_tests: tuple[str, ...], executable: set[str],
+    linked_ignores: Mapping[str, tuple[str, str]] | None,
 ) -> _Trees:
-    files = objects.tree(sha, executable=executable)
+    special: dict[str, tuple[str, str]] = {}
+    files = objects.tree(sha, executable=executable, special=None if linked_ignores is None else special)
     prefix = "" if source_root == "." else source_root + "/"
     selection = source_selection or SOURCE_SELECTION_PATH
+    if _linked_ignores(special, prefix, selection, (_TEAM, prefix + selection)) != (linked_ignores or {}):
+        raise DriftInputError("A link takes the place of an ignore file on one side only")
+    # An accepted ignore file means nothing where this commit has no directory.
+    taken = {portable_path_key(path) for path in (*files, *special)}
+    policy = {path: data for path, data in policy.items() if path.rpartition("/")[2] != ".gitignore"
+              or taken.isdisjoint(portable_path_key(parent) for parent in _parents(path))}
     controls = {path for path in files.keys() | policy.keys() if _control(path, prefix, selection)}
     changed = tuple(sorted(
         path for path in controls | policy.keys() if files.get(path) != policy_ids.get(path)
@@ -388,8 +530,13 @@ def _endpoint(
     root.mkdir()
     for path, data in zip(files, objects.read("blob", list(files.values())), strict=True):
         _write(root, path, data)
-    trees[root] = files
-    _verify_tree(root, files)
+    links = _private_links(objects, files, special)
+    _write_links(root, links)
+    for path, (mode, _) in special.items():
+        if mode == _SUBMODULE:  # Git creates an empty directory for each one.
+            (root / path).mkdir(parents=True, exist_ok=True)
+    trees[root] = _Tree(files, links, special)
+    _verify_tree(root, files, links)
     source = root / source_root
     present = any(path.startswith(prefix) for path in files) or source_root == "."
     if present != source.is_dir() or source.is_file():
@@ -416,8 +563,8 @@ def _endpoint(
     proposed = snapshot(root)
     accepted = proposed
     if controls.intersection(changed):
-        overlay, effective = _accepted_tree(root, files, controls, policy, policy_ids)
-        trees[overlay] = effective
+        overlay, effective = _accepted_tree(root, files, controls, policy, policy_ids, links)
+        trees[overlay] = _Tree(effective, links)
         accepted = snapshot(overlay)
     return _Trees(sha, root, present, accepted, proposed, changed)
 
@@ -589,6 +736,7 @@ def _capture(
     implementation: bool = False,
     required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
     observe_team_policy: Callable[[bytes | None], None] | None = None,
+    allow_links: bool = False,
 ) -> tuple[DriftSnapshots, _NodeRuntime | None]:
     _validate_providers(repository)
     helpers = _verified_helpers(repository, trusted_helpers) if observe_team_policy is None else {}
@@ -604,10 +752,14 @@ def _capture(
             raise DriftSnapshotError("Expected full, compatible Git commit identities")
     specs = tuple(sorted({_safe_diff_path(path) for path in required_specs}))
     objects = _Objects(repository, work, env, policy_sha, host, budget)
+    special: dict[str, tuple[str, str]] = {}
     policy_ids = {
-        path: oid for path, oid in objects.tree(policy_sha).items()
+        path: oid for path, oid in objects.tree(policy_sha, special=special if allow_links else None).items()
         if path == _TEAM or path in required or _control(path, prefix, selection_path)
     }
+    linked_ignores = _linked_ignores(
+        special, prefix, selection_path, required | {_TEAM, prefix + selection_path},
+    ) if allow_links else None
     # A range preview can retain a proven refusal even if a different input
     # fails. Observe only the team blob (or its verified absence) here, before
     # checking other controls, helpers or either endpoint's source selection.
@@ -618,7 +770,7 @@ def _capture(
         observe_team_policy(policy.get(_TEAM))
         helpers = _verified_helpers(repository, trusted_helpers)
     if not required.issubset(policy_ids):
-        raise DriftSnapshotError(
+        raise DriftInputError(
             f"Missing required accepted policy input {min(required - policy_ids.keys())!r}. "
             "Restore the accepted policy or review its configured path"
         )
@@ -633,11 +785,11 @@ def _capture(
     executable: dict[str, set[str]] = {"base": set(), "head": set()}
     endpoints = [
         _endpoint(objects, sha, work / role, source_root, source_selection, controls, policy_ids,
-                  trees, include_tests, executable[role])
+                  trees, include_tests, executable[role], linked_ignores)
         for role, sha in (("base", selection.base_sha), ("head", selection.head_sha))
     ]
     if not any(endpoint.source_present for endpoint in endpoints):
-        raise DriftSnapshotError("Source root is absent from both Git commits")
+        raise DriftInputError("Source root is absent from both Git commits")
     if required_specs_from_base is not None:
         # A writer's export selector can be persisted in the landed wiki.
         # Resolve it once, before admission or profile construction, exclusively
@@ -655,7 +807,7 @@ def _capture(
         def require_complete(outcomes):
             if not allow_partial:
                 for path, item in outcomes.items():
-                    if not item.complete:
+                    if item.supported and not item.complete:
                         raise DriftSnapshotError(
                             f"{endpoint.sha} {path!r}: {item.reason}. {item.recovery}"
                         )
@@ -669,7 +821,7 @@ def _capture(
             require_complete(source.admission.paths)
             return source
 
-        inputs = spec_outcomes(endpoint.root, trees[endpoint.root], specs)
+        inputs = spec_outcomes(endpoint.root, trees[endpoint.root].files, specs)
         require_complete(inputs)
         accepted = collect(endpoint.accepted)
         proposed = accepted if endpoint.accepted is endpoint.proposed else collect(endpoint.proposed)
@@ -697,18 +849,20 @@ def _capture(
     }))
     base, head = (
         DriftEndpoint(endpoint.sha, endpoint.root, endpoint.source_present, accepted, proposed,
-                      endpoint.changed_controls, inputs, profile, frozen_helpers)
+                      endpoint.changed_controls, inputs, profile, frozen_helpers,
+                      links=trees[endpoint.root].of_mode(_LINK), submodules=trees[endpoint.root].of_mode(_SUBMODULE))
         for endpoint, (accepted, proposed, inputs) in zip(endpoints, captures, strict=True)
     )
-    before, after = trees[base.root], trees[head.root]
+    before, after = trees[base.root].entries, trees[head.root].entries
     changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     changed_modes = frozenset(executable["base"] ^ executable["head"])
     changed |= changed_modes
     snapshots = DriftSnapshots(
         base, head, policy_sha, MappingProxyType(policy), digest, provider,
         frozen_helpers, changed, frozenset(executable["head"] - executable["base"]),
-        frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha), changed_modes,
-        MappingProxyType(before), frozenset(executable["base"]),
+        frozenset(trees[head.root].files), lambda: objects.unique_merge_base(policy_sha, head.sha), changed_modes,
+        MappingProxyType(trees[base.root].files), frozenset(executable["base"]),
+        queued_on_target=lambda: objects.queued(policy_sha, base.sha, head.sha),
     )
     return snapshots, node_runtime
 
@@ -720,7 +874,9 @@ def _checked_inputs():
     except DriftSnapshotError:
         raise
     except (SourceSelectionError, SourceSnapshotError) as exc:
-        raise DriftSnapshotError(
+        # An error of the operating system can name the private tree.
+        refused = DriftSnapshotError if isinstance(exc.__cause__, OSError) else DriftInputError
+        raise refused(
             f"{exc.field}: {exc.message}. Correct the source selection or review a narrower scope"
         ) from exc
     except TimeoutError as exc:
@@ -765,6 +921,7 @@ def open_drift_snapshots(
     required_specs_from_base: Callable[[Path, Mapping[str, bytes]], tuple[str, ...]] | None = None,
     observe_team_policy: Callable[[bytes | None], None] | None = None,
     allow_partial: bool = False,
+    allow_links: bool = False,
     capture_implementation: bool = False,
     timeout_seconds: float | None = None,
 ) -> Iterator[DriftSnapshots]:
@@ -780,6 +937,9 @@ def open_drift_snapshots(
     blob or its verified absence. Neither may read the caller's checkout.
     With allow_partial, consult each source's admission and the endpoint's specs
     before interpreting missing records. The timeout covers both captures.
+    With allow_links, the trees contain links as a checkout does, except that
+    a link out of the repository leads nowhere. Submodules are empty. Consult
+    each endpoint's links and submodules before relying on a path below them.
     Use the result only after a successful context exit verifies the trees.
     """
     with _checked_inputs():
@@ -787,7 +947,7 @@ def open_drift_snapshots(
             raise DriftSnapshotError("Expected a resolved Git range")
         if any(isinstance(v, (str, bytes)) for v in (policy_paths, include_tests, required_specs)):
             raise DriftSnapshotError("Expected policy paths, specs and test languages as collections")
-        if type(allow_partial) is not bool or type(capture_implementation) is not bool:
+        if any(type(value) is not bool for value in (allow_partial, allow_links, capture_implementation)):
             raise DriftSnapshotError("Expected boolean capture policies")
         budget = CaptureBudget(timeout_seconds)
         trusted_helpers = tuple(trusted_helpers)
@@ -814,18 +974,18 @@ def open_drift_snapshots(
             helper_policy("never", cache_dir=work / "cache"),
             helper_operation("never", fresh=True),
         ):
-            trees = {}
+            trees: dict[Path, _Tree] = {}
             with _checked_inputs():
                 result, node_runtime = with_progress(
                     None, _capture, repo, selection, policy_sha, policy_paths,
                     source_selection, include_tests, trusted_helpers, work, env, host, trees,
                     tuple(required_specs), allow_partial, budget, capture_implementation,
-                    required_specs_from_base, observe_team_policy,
+                    required_specs_from_base, observe_team_policy, allow_links,
                 )
             yield result
             with _checked_inputs():
-                for root, files in trees.items():
-                    _verify_tree(root, files)
+                for root, tree in trees.items():
+                    _verify_tree(root, tree.files, tree.links)
                 for endpoint in (result.base, result.head):
                     views = [endpoint.accepted]
                     if endpoint.proposed is not endpoint.accepted:

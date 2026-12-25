@@ -1,6 +1,6 @@
 # SyncProjection
 
-**Location:** `src/llm_wiki_cli/services/drift_projection.py:41`
+**Location:** `src/llm_wiki_cli/services/drift_projection.py:43`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_projection](../modules/drift_projection.md)

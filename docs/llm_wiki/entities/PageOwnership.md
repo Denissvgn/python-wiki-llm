@@ -1,6 +1,6 @@
 # PageOwnership
 
-**Location:** `src/llm_wiki_cli/services/drift_owners.py:55`
+**Location:** `src/llm_wiki_cli/services/drift_owners.py:68`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_owners](../modules/drift_owners.md)

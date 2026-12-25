@@ -279,8 +279,15 @@ def discover_dependents(
     before, after = base.snapshot.captured_content_hashes, head.snapshot.captured_content_hashes
     changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
     selected = base.admission.paths.keys() | head.admission.paths.keys()
+    # A Docker page lists copied files in unsupported languages by path. Nothing
+    # else in the wiki depends on them, and their contents are not captured.
+    copied = (base.admission.unsupported ^ head.admission.unsupported
+              if base.snapshot.dockerfile_candidates or head.snapshot.dockerfile_candidates else frozenset())
+    # The file system resolves links, for the generator as well as for helpers.
+    # No single source shows which pages a changed link can reach.
     full = bool(
-        snapshots.base.changed_controls or snapshots.head.changed_controls
+        snapshots.base.changed_controls or snapshots.head.changed_controls or copied
+        or snapshots.base.links != snapshots.head.links
         or (changed | extra) - selected
         or any(source.snapshot.captured_input_kinds.get(path, ("source",)) != ("source",)
                for source in (base, head) for path in changed)

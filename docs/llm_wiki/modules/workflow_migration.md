@@ -36,55 +36,63 @@ Read-only evidence shared by workflow planning and historical comparison.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/drift_history.py"]
-    n1["src/llm_wiki_cli/services/extraction_service.py"]
-    n2["src/llm_wiki_cli/services/publication_links.py"]
-    n3["src/llm_wiki_cli/services/sync_runtime.py"]
-    n4["src/llm_wiki_cli/services/workflow_migration.py"]
-    n5["src/llm_wiki_engine/canonical_json.py"]
-    n6["src/llm_wiki_engine/markdown_sections.py"]
-    n7["src/llm_wiki_engine/sync_retained_links.py"]
-    n8["src/llm_wiki_engine/validation.py"]
-    n9["src/llm_wiki_engine/wiki_media.py"]
-    n10["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n1
-    n0 --> n4
+    n1["src/llm_wiki_cli/services/drift_view_projection.py"]
+    n2["src/llm_wiki_cli/services/extraction_service.py"]
+    n3["src/llm_wiki_cli/services/publication_links.py"]
+    n4["src/llm_wiki_cli/services/sync_runtime.py"]
+    n5["src/llm_wiki_cli/services/workflow_migration.py"]
+    n6["src/llm_wiki_engine/canonical_json.py"]
+    n7["src/llm_wiki_engine/markdown_sections.py"]
+    n8["src/llm_wiki_engine/sync_retained_links.py"]
+    n9["src/llm_wiki_engine/validation.py"]
+    n10["src/llm_wiki_engine/wiki_media.py"]
+    n11["src/llm_wiki_engine/wiki_surface.py"]
+    n0 --> n2
     n0 --> n5
     n0 --> n6
-    n0 --> n8
-    n0 --> n10
-    n1 --> n8
-    n1 --> n10
-    n2 --> n6
-    n2 --> n8
-    n3 --> n1
-    n3 --> n4
-    n3 --> n6
-    n3 --> n8
-    n3 --> n10
-    n4 --> n1
+    n0 --> n7
+    n0 --> n9
+    n0 --> n11
+    n1 --> n2
+    n1 --> n5
+    n1 --> n7
+    n1 --> n9
+    n1 --> n11
+    n2 --> n9
+    n2 --> n11
+    n3 --> n7
+    n3 --> n9
     n4 --> n2
     n4 --> n5
-    n4 --> n6
     n4 --> n7
-    n4 --> n8
     n4 --> n9
-    n4 --> n10
-    n7 --> n6
-    n7 --> n8
-    n7 --> n9
+    n4 --> n11
+    n5 --> n2
+    n5 --> n3
+    n5 --> n6
+    n5 --> n7
+    n5 --> n8
+    n5 --> n9
+    n5 --> n10
+    n5 --> n11
     n7 --> n10
-    n10 --> n8
+    n8 --> n7
+    n8 --> n9
+    n8 --> n10
+    n8 --> n11
+    n11 --> n9
     click n0 "../modules/drift_history.md"
-    click n1 "../modules/extraction_service.md"
-    click n2 "../modules/publication_links.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/workflow_migration.md"
-    click n5 "../modules/canonical_json.md"
-    click n6 "../modules/markdown_sections.md"
-    click n7 "../modules/sync_retained_links.md"
-    click n8 "../modules/validation.md"
-    click n9 "../modules/wiki_media.md"
-    click n10 "../modules/wiki_surface.md"
+    click n1 "../modules/drift_view_projection.md"
+    click n2 "../modules/extraction_service.md"
+    click n3 "../modules/publication_links.md"
+    click n4 "../modules/sync_runtime.md"
+    click n5 "../modules/workflow_migration.md"
+    click n6 "../modules/canonical_json.md"
+    click n7 "../modules/markdown_sections.md"
+    click n8 "../modules/sync_retained_links.md"
+    click n9 "../modules/validation.md"
+    click n10 "../modules/wiki_media.md"
+    click n11 "../modules/wiki_surface.md"
 ```
 
 ### Internal neighbors
@@ -92,6 +100,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [drift_history](../modules/drift_history.md) |
+| Inbound | [drift_view_projection](../modules/drift_view_projection.md) |
 | Inbound | [sync_runtime](../modules/sync_runtime.md) |
 | Outbound | [extraction_service](../modules/extraction_service.md) |
 | Outbound | [publication_links](../modules/publication_links.md) |
@@ -112,14 +121,15 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [WorkflowDestination](../entities/WorkflowDestination.md) | 42 | — | An allocated name is never enough to prove the previous file owner. |
-| [RenderedReference](../entities/RenderedReference.md) | 74 | — | — |
-| [_Anchors](../entities/Anchors.md) | 83 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
+| [WorkflowDestination](../entities/WorkflowDestination.md) | 74 | — | An allocated name is never enough to prove the previous file owner. |
+| [RenderedReference](../entities/RenderedReference.md) | 106 | — | — |
+| [_Anchors](../entities/Anchors.md) | 115 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `has_neutral_generated_behavior` | `(kind: PageKind, markdown: str) -> bool` | — | Whether nobody has written about the behavior on a flow or workflow page. |
 | `has_generated_surface_shape` | `(kind: PageKind, markdown: str) -> bool` | — | — |
 | `_inline_anchors` | `(children)` | — | — |
 | `_inline_context` | `(children, html)` | — | — |

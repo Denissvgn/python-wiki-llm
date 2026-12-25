@@ -1,6 +1,6 @@
 # EndpointOwnership
 
-**Location:** `src/llm_wiki_cli/services/drift_owners.py:50`
+**Location:** `src/llm_wiki_cli/services/drift_owners.py:61`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_owners](../modules/drift_owners.md)
@@ -16,6 +16,7 @@ _Auto-generated from `EndpointOwnership` in `src/llm_wiki_cli/services/drift_own
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `pages` | `Mapping[str, tuple[OwnedPage, ...]]` | *required* | — |
+| `unread` | `frozenset[str]` | `frozenset()` | — |
 
 ## Methods
 
@@ -40,7 +41,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_owners](../modules/drift_owners.md) | 0 | `pages` |
+| [drift_owners](../modules/drift_owners.md) | 0 | `pages`, `unread` |
 
 ### References
 

@@ -765,6 +765,11 @@ def test_cli_help_exposes_only_default_source_selection_discovery(
     assert "--source-selection" not in help_text
 
 
+def test_guide_names_the_commit_that_the_drift_profile_installs():
+    guide = Path(__file__).resolve().parents[1] / "docs/automation.md"
+    assert f"--action-ref {DRIFT_PROVIDER_REF} " in guide.read_text(encoding="utf-8")
+
+
 def test_drift_profile_installs_the_reviewed_caller_and_preserves_integrity(tmp_path):
     root = _managed_project(tmp_path)
     install_ci_workflow(action_ref=ACTION_REF, project_root=root)
@@ -838,7 +843,7 @@ def test_drift_cli_previews_a_root_change_and_validates_disappeared_roots(
     assert "Would update LLM Wiki drift workflow" in output
     assert f"--src-dir {source!r} and --wiki-dir {wiki!r}" in output
     assert DRIFT_PROVIDER_REF in output
-    assert "advisory and reports incomplete" in output
+    assert "advisory. It fails only if required evidence is incomplete" in output
     assert "protected workflow definition targeting main" in output
     assert target.read_bytes() == original
 

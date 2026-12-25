@@ -1,6 +1,6 @@
 # _CustomBlock
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:79`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:84`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -49,4 +49,4 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_comparison_entries` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
-| `_comparison_page` | call | [drift_comparison](../modules/drift_comparison.md) | 2 |
+| `_comparison_page` | call | [drift_comparison](../modules/drift_comparison.md) | 3 |

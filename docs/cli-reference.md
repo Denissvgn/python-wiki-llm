@@ -339,6 +339,12 @@ pre-existing debt. Both forms ignore staged and uncommitted changes. Paths
 are relative to the repository root. The default report is Markdown. Use
 `--format json` for a machine-readable `llm-wiki-drift/v1` report.
 
+The report lists files that the wiki does not cover as an advisory gap, such as
+files that cannot be parsed. With `--diff`, gaps that are older than the range
+are advisory too. The
+[drift workflow guide](automation.md#install-the-read-only-drift-workflow)
+lists the changes that the check cannot decide about.
+
 | Exit | Meaning |
 |---|---|
 | 0 | All required checks completed without unresolved required drift. Review items may remain. |

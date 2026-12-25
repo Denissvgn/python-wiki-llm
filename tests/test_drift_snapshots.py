@@ -316,6 +316,131 @@ def test_unmodified_link_or_submodule_in_policy_commit_is_refused(repo, mode):
             pytest.fail("Untrusted policy entered the comparison")
 
 
+def _with_entries(repo, *entries):
+    """Add links and submodules to the index, without touching the file system."""
+    for path, value in entries:
+        if value is None:
+            entry = f"160000,{'1' * 40},{path}"
+        else:
+            text = repo / ".git/link-text"
+            text.write_text(value, encoding="utf-8")
+            entry = "120000," + git(repo, "hash-object", "-w", "--no-filters", str(text)) + f",{path}"
+        git(repo, "update-index", "--add", "--cacheinfo", entry)
+    tree = git(repo, "write-tree")
+    return git(repo, "commit-tree", tree, "-p", "HEAD", "-m", "links")
+
+
+@contextmanager
+def _linked(repo, base, head, **options):
+    selected = select_diff_range(repo, f"{base}..{head}")
+    with drift.open_drift_snapshots(
+        repo, selected, policy_sha=base, allow_partial=True, allow_links=True, **options,
+    ) as pair:
+        yield pair
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+def test_links_within_the_tree_are_reproduced_and_all_others_lead_nowhere(repo, tmp_path):
+    secret = tmp_path / "secret.py"
+    secret.write_text("leaked = 1\n")
+    _write(repo, "lib/real.py", "real = 1\n")
+    _write(repo, "app/main.py", "main = 1\n")
+    base = _commit(repo, "base")
+    inside = {"app/shared": "../lib", "app/chain": "shared/real.py", "app/dots": ".././lib/../lib/real.py",
+              "app/broken.py": "nowhere.py"}
+    outside = {"app/up.py": "../../secret.py", "app/absolute.py": str(secret), "app/etc": "/etc",
+               "app/loop": "loop", "app/ring": "gnir", "app/gnir": "ring", "app/empty": "", "app/back": "home/../../secret.py",
+               "app/home": "..", "app/through": "home/../x", "app/long": "x/" * 3000}
+    inside["app/home"] = outside.pop("app/home")
+    head = _with_entries(repo, *inside.items(), *outside.items())
+    with _linked(repo, base, head) as pair:
+        root = pair.head.root
+        assert pair.head.links.keys() == inside.keys() | outside.keys() and not pair.base.links
+        for path, target in inside.items():
+            assert os.readlink(root / path) == target, path
+        for path in outside:
+            assert (root / path).is_symlink() and not (root / path).exists(), path
+        for path in (*inside, *outside):
+            assert Path(os.path.realpath(root / path)).is_relative_to(root), path
+        assert (root / "app/chain").read_text() == "real = 1\n"
+        # A link names an input that is there already. It adds none.
+        assert set(pair.head.accepted.inventory.inventory) == {"lib/real.py", "app/main.py"}
+        assert pair.changed_paths == inside.keys() | outside.keys()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+def test_another_spelling_cannot_lead_a_link_out_of_the_tree(repo):
+    _write(repo, "deep/a.py", "a = 1\n")
+    base = _commit(repo, "base")
+    # By exact name, deep/b does not exist. A file system without case finds deep/B.
+    head = _with_entries(repo, ("deep/B", ".."), ("deep/way", "b/../../outside.py"))
+    with _linked(repo, base, head) as pair:
+        assert os.readlink(pair.head.root / "deep/B") == ".."
+        assert os.readlink(pair.head.root / "deep/way") == drift._DEAD_LINK
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+def test_dead_link_leads_nowhere_whatever_names_the_tree_contains(repo):
+    _write(repo, "a.py", "a = 1\n")
+    _write(repo, drift._DEAD_LINK, "planted = 1\n")
+    base = _commit(repo, "base")
+    with _linked(repo, base, _with_entries(repo, ("out.py", "/etc/hosts"))) as pair:
+        assert (pair.head.root / "out.py").is_symlink() and not (pair.head.root / "out.py").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+def test_ignore_file_goes_with_its_directory(repo):
+    _write(repo, "lib/a.py", "a = 1\n")
+    _write(repo, "app/.gitignore", "*.log\n")
+    _write(repo, "app/b.py", "b = 1\n")
+    base = _commit(repo, "base")
+    git(repo, "rm", "-q", "-r", "app")
+    git(repo, "commit", "-q", "-m", "no directory any more")
+    for entry in (("app", "lib"), ("app", None)):
+        with _linked(repo, base, _with_entries(repo, entry)) as pair:
+            assert set(pair.head.accepted.inventory.inventory) == {"lib/a.py"}
+    _write(repo, "app", "now a file\n")
+    with _linked(repo, base, _commit(repo, "a file instead")) as pair:
+        assert set(pair.head.accepted.inventory.inventory) == {"lib/a.py"}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+@pytest.mark.parametrize("path", [
+    ".llm-wiki", ".llm-wiki/team.json", SOURCE_SELECTION_PATH, ".LLM-WIKI", ".gitignore",
+])
+def test_link_in_place_of_a_control_is_refused(repo, path):
+    _write(repo, "a.py", "a = 1\n")
+    _write(repo, "elsewhere/team.json", "{}")
+    base = _commit(repo, "base")
+    linked = _with_entries(repo, (path, "elsewhere"))
+    for ends in ((base, linked), (linked, linked)):
+        with pytest.raises(drift.DriftSnapshotError):
+            with _linked(repo, *ends):
+                pytest.fail("A link replaced a control")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Links need a POSIX file system")
+def test_changed_link_in_the_private_copy_is_detected(repo):
+    _write(repo, "a.py", "a = 1\n")
+    _write(repo, "b.py", "b = 1\n")
+    base = _commit(repo, "base")
+    head = _with_entries(repo, ("c.py", "a.py"))
+    with pytest.raises(drift.DriftSnapshotError):
+        with _linked(repo, base, head) as pair:
+            (pair.head.root / "c.py").unlink()
+            (pair.head.root / "c.py").symlink_to("b.py")
+
+
+def test_submodule_is_an_empty_directory_with_a_known_commit(repo):
+    _write(repo, "a.py", "a = 1\n")
+    base = _commit(repo, "base")
+    head = _with_entries(repo, ("vendor/dep", None))
+    with _linked(repo, base, head) as pair:
+        assert pair.head.submodules == {"vendor/dep": "1" * 40}
+        assert not list((pair.head.root / "vendor/dep").iterdir())
+        assert pair.changed_paths == {"vendor/dep"}
+
+
 def test_portable_collision_in_unchanged_tree_is_refused(repo):
     _write(repo, "file", "a\n")
     base = _commit(repo, "base")

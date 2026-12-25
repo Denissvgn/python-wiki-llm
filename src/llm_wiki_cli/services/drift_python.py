@@ -357,7 +357,9 @@ def compare_python(
 
     sides = {"base": snapshots.base.accepted, "head": snapshots.head.accepted}
     selected = {scope: set(source.snapshot.language_paths("python")) for scope, source in sides.items()}
-    departed = {"base": selected["base"] - selected["head"], "head": selected["head"] - selected["base"]}
+    # A file that cannot be parsed was no module, so it can neither come nor go.
+    departed = {"base": selected["base"] - selected["head"] - sides["base"].admission.left_out,
+                "head": selected["head"] - selected["base"] - sides["head"].admission.left_out}
     candidates = {(scope, entry.identity): paths.intersection(entry.paths) if entry.paths else paths
                   for scope, paths in selected.items() for entry in exports}
     admissions = {}

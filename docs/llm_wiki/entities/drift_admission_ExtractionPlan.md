@@ -1,6 +1,6 @@
 # ExtractionPlan
 
-**Location:** `src/llm_wiki_cli/services/drift_admission.py:196`
+**Location:** `src/llm_wiki_cli/services/drift_admission.py:267`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_admission](../modules/drift_admission.md)

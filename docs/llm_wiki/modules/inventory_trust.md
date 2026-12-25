@@ -22,6 +22,7 @@ Sync and implementation evidence instead require validated wiki commitments.
 | `llm_wiki_engine.host` | `current_host` |
 | `llm_wiki_engine.io` | `first_unsafe_path_component` |
 | `llm_wiki_engine.knowledge_storage_io` | `read_guarded` |
+| `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `os` | `os` |
 | `pathlib` | `Path` |
 | `stat` | `stat` |
@@ -37,6 +38,7 @@ flowchart LR
     n3["src/llm_wiki_engine/host.py"]
     n4["src/llm_wiki_engine/io.py"]
     n5["src/llm_wiki_engine/knowledge_storage_io.py"]
+    n6["src/llm_wiki_engine/layout.py"]
     n0 --> n1
     n0 --> n3
     n0 --> n4
@@ -44,6 +46,7 @@ flowchart LR
     n1 --> n3
     n1 --> n4
     n1 --> n5
+    n1 --> n6
     n4 --> n3
     n5 --> n2
     n5 --> n4
@@ -53,6 +56,7 @@ flowchart LR
     click n3 "../modules/host.md"
     click n4 "../modules/io.md"
     click n5 "../modules/knowledge_storage_io.md"
+    click n6 "../modules/layout.md"
 ```
 
 ### Internal neighbors
@@ -64,6 +68,7 @@ flowchart LR
 | Outbound | [host](../modules/host.md) |
 | Outbound | [io](../modules/io.md) |
 | Outbound | [knowledge_storage_io](../modules/knowledge_storage_io.md) |
+| Outbound | [layout](../modules/layout.md) |
 
 ## Functions
 

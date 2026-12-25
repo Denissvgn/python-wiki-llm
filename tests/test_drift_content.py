@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from llm_wiki_cli import api
-from llm_wiki_cli.services import drift_content, drift_view_projection
+from llm_wiki_cli.services import bootstrap_runtime, drift_content, drift_view_projection, plugins
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
@@ -21,6 +21,7 @@ from tests.test_change_selection import git
 from tests.test_drift_report import _example, _inputs
 from tests.test_drift_snapshots import _protect, _state
 from tests.test_exact_change_ranges import _commit, _write
+from tests.test_plugins import _write_plugin
 
 _SRC = "project/src"
 _WIKI = "docs/wiki"
@@ -45,9 +46,11 @@ def repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _check(repo, *, base="HEAD~", **options):
+def _check(repo, *, base="HEAD~", allow_links=False, **options):
     selected = select_diff_range(repo, f"{base}..HEAD", source_root=_SRC)
-    with open_drift_snapshots(repo, selected, policy_sha=selected.base_sha, allow_partial=True) as snapshots:
+    with open_drift_snapshots(
+        repo, selected, policy_sha=selected.base_sha, allow_partial=True, allow_links=allow_links,
+    ) as snapshots:
         return verify_generated_content(
             snapshots, wiki_dir=_WIKI, public_api=[PythonExport("entry", "run", ("app.py",))], **options,
         )
@@ -370,7 +373,7 @@ def test_current_page_without_committed_metadata_is_not_clean(repo):
     (rule, reason), = _errors(check)
     assert rule == "generated-head"
     for path in ("modules/added.md", "entities/Added.md"):
-        assert f"Current page without a recorded owner at {path}" in reason
+        assert f"{path}: Current page without a recorded owner" in reason
 
 
 def test_removed_class_in_a_surviving_module_needs_its_recorded_retirement(repo):
@@ -613,7 +616,7 @@ def test_guide_budget_gap_stays_local_to_unverified_headings(repo, gap):
     assert _index_sections(result.unclassified) == ({"Guides"} if gap == "base" else set())
 
 
-def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
+def test_missing_infrastructure_destination_is_an_obligation_of_its_own(repo):
     _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nEXPOSE 8080\n")
     api.bootstrap_wiki(_SRC, _WIKI)
     _commit(repo, "index links to the Dockerfile")
@@ -622,10 +625,9 @@ def test_missing_infrastructure_destination_rechecks_the_generated_index(repo):
     (repo / _WIKI / destination).unlink()
     _commit(repo, "remove only a generated destination")
     result = _check(repo)
-    assert not result.complete
-    assert any(rule == "view-projection-head" and "infrastructure" in reason
-               for rule, reason in _errors(result))
-    assert any(rule == "generated-head" and destination in reason for rule, reason in _errors(result))
+    assert result.complete, _errors(result)
+    missing, = result.introduced
+    assert missing.path == destination and missing.difference.reason == "missing-page"
 
 
 def test_first_infrastructure_source_has_no_code_dependency(repo):
@@ -639,6 +641,137 @@ def test_first_infrastructure_source_has_no_code_dependency(repo):
     assert "Infrastructure" in _index_sections(result.introduced)
     assert any(r.path == "infrastructure/Dockerfile.md" and r.difference.reason == "missing-page"
                for r in result.introduced)
+
+
+def _languages(check):
+    facts, = (rule for rule in check.analysis if rule.rule == "source-languages")
+    row, = facts.coverage
+    return row
+
+
+def test_file_in_an_unsupported_language_does_not_qualify_the_verdict(repo):
+    _write(repo, f"{_SRC}/run.sh", "echo before\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/run.sh", "echo after\n")
+    _write(repo, f"{_SRC}/tools/other.sh", "echo new\n")
+    _commit(repo, "scripts only")
+    check = _check(repo)
+    assert check.complete and _decide(check) == ("clean", 0), _errors(check)
+    row = _languages(check)
+    assert (row["status"], row["observed"], row["emitted"]) == ("partial", 3, 1)
+    assert "shell=2 (run.sh, tools/other.sh)" in row["reason"]
+    assert _decide(check, required=("source-languages",)) == ("incomplete", 2)
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "stale module page")
+    stale = _check(repo)
+    assert _functions(stale.introduced) and _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base="HEAD~2")) == ("clean", 0)
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "move"])
+def test_docker_page_lists_copied_scripts_by_path(repo, change):
+    script = repo / _SRC / "run.sh"
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nCOPY run.sh app.py /srv/\n")
+    if change != "add":
+        script.write_text("echo ready\n", encoding="utf-8")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / "infrastructure/Dockerfile.md"
+    assert ("Unsupported Copied Sources" in page.read_text(encoding="utf-8")) is (change != "add")
+    _commit(repo, "accepted wiki")
+    if change == "add":
+        script.write_text("echo ready\n", encoding="utf-8")
+    elif change == "remove":
+        script.unlink()
+    else:
+        script.rename(script.with_name("start.sh"))
+    _commit(repo, "only the script")
+    stale = _check(repo)
+    assert {item.path for item in stale.introduced} == {"infrastructure/Dockerfile.md"}
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    refreshed = _check(repo, base="HEAD~2")
+    assert not refreshed.introduced and _decide(refreshed) == ("clean", 0), _errors(refreshed)
+
+
+def test_removed_script_leaves_earlier_debt_with_the_base(repo):
+    """Both sides inspect the same pages, even if only one of them has the script."""
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nCOPY run.sh /srv/\n")
+    _write(repo, f"{_SRC}/run.sh", "echo ready\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/start.py", "from app import run\n\nif __name__ == '__main__':\n    run(1)\n")
+    _commit(repo, "new entry point without a refresh")
+    (repo / _SRC / "run.sh").unlink()
+    _commit(repo, "remove the script")
+    check = _check(repo)
+    assert check.complete and not check.unclassified, _errors(check)
+    assert {item.path for item in check.introduced} == {"infrastructure/Dockerfile.md"}
+    assert "flows/process-start.md" in {item.path for item in check.base_debt}
+
+
+def test_module_replaced_by_a_script_leaves_an_obsolete_page(repo):
+    _write(repo, f"{_SRC}/tool.py", "def tool():\n    return 1\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    (repo / _SRC / "tool.py").unlink()
+    _write(repo, f"{_SRC}/tool.sh", "echo tool\n")
+    _commit(repo, "port to shell")
+    stale = _check(repo)
+    assert any(item.path == "modules/tool.md" and item.difference.reason == "obsolete-page"
+               for item in stale.introduced)
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base="HEAD~2")) == ("clean", 0)
+
+
+def test_pages_from_a_language_plugin_cannot_be_certified(repo, monkeypatch):
+    """The check loads no plugins, so it cannot tell whether such a page is current."""
+    _write(repo, f"{_SRC}/run.sh", "start() {\n}\n")
+    plugin = _write_plugin(
+        repo / _SRC / "vendor/shell", plugin_id="shell-extractor",
+        components=[{"type": "extractor", "id": "shell", "language": "shell", "entry_point": "shell:Shell"}],
+        extra_files={"shell.py": """
+            from pathlib import Path
+
+            class Shell:
+                def extract(self, src_dir, only_files=None, deep=False):
+                    return {
+                        path.name: {"language": "shell", "classes": [], "imports": [],
+                                    "functions": [{"name": "start", "line": 1}]}
+                        for path in Path(src_dir).glob("*.sh")
+                    }
+        """},
+    )
+    with monkeypatch.context() as patch:
+        patch.chdir(repo / _SRC)
+        plugins.install_plugin(str(plugin), yes=True)
+    api.bootstrap_wiki(_SRC, _WIKI, trust_source_plugins=True)
+    assert "start" in (repo / _WIKI / "modules/run.md").read_text(encoding="utf-8")
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/run.sh", "stop() {\n}\n")
+    _commit(repo, "outdated plugin page")
+    check = _check(repo)
+    assert not check.complete and _decide(check) == ("incomplete", 2)
+    assert ("section-owners", "Committed pages describe sources that this check cannot read: run.sh") in _errors(check)
+    # Other pages list the plugin's sources as well. Report no debt for them.
+    assert not check.introduced and not check.base_debt and not check.unclassified
+    projections = {f"{kind}-projection-{side}" for kind in ("source", "view") for side in ("base", "head")}
+    assert projections <= {rule for rule, _ in _errors(check)}
+
+    # The page outlives its script. Restoring the script does not make it current.
+    script = repo / _SRC / "run.sh"
+    script.unlink()
+    _commit(repo, "remove the script without a refresh")
+    script.write_text("start() {\n}\n", encoding="utf-8")
+    _commit(repo, "restore the script")
+    restored = _check(repo)
+    assert not restored.mapping.base.unread and restored.mapping.head.unread == {"run.sh"}
+    assert not restored.complete and _decide(restored) == ("incomplete", 2)
 
 
 def test_log_presence_drives_index_links_but_log_prose_is_authored(repo):
@@ -893,3 +1026,532 @@ def test_uncertain_workflow_has_local_effect_on_index_debt_and_retirement(repo, 
         assert {"workflows/dispatch.md", "workflows"} <= keys(result.unclassified)
     else:
         assert not keys(result.unclassified)
+
+
+def test_owner_gap_is_older_only_while_its_source_stays_the_same(repo, monkeypatch):
+    _write(repo, f"{_SRC}/odd.py", "class Odd: pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    base = _commit(repo, "accepted")
+    names = bootstrap_runtime.build_entity_occurrence_page_map
+
+    def without_a_name(*args):
+        return {key: value for key, value in names(*args).items() if key[0] != "Odd"}
+
+    def check(path, text):
+        git(repo, "reset", "-q", "--hard", base)
+        _write(repo, path, text)
+        _commit(repo, "change")
+        with monkeypatch.context() as broken:
+            broken.setattr(bootstrap_runtime, "build_entity_occurrence_page_map", without_a_name)
+            return _check(repo)
+
+    notes = check("NOTES.md", "Unrelated\n")
+    assert not notes.complete and notes.attributed().complete
+    assert "older-gaps" in {rule.rule for rule in notes.attributed().analysis if not rule.complete}
+    edited = check(f"{_SRC}/odd.py", "class Odd:\n    def grow(self): pass\n")
+    gaps = {rule.rule for rule in edited.attributed().rules if not rule.complete}
+    assert "section-owners" in gaps
+
+
+def test_page_whose_source_the_target_already_lost_can_be_refreshed(repo):
+    _write(repo, f"{_SRC}/gone.py", "class Gone:\n    def stay(self): pass\n\ndef main(): pass\nif __name__ == '__main__': main()\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    (repo / _SRC / "gone.py").unlink()
+    _commit(repo, "the target drops a source without a refresh")
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "a change on top")
+    stale = _check(repo)
+    assert stale.complete and "modules/app.md" in {item.path for item in stale.introduced}
+    assert not {item.path for item in stale.introduced} & {"modules/gone.md", "entities/Gone.md"}
+    git(repo, "reset", "-q", "--soft", "HEAD~")
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "the same change with a refresh")
+    fresh = _check(repo)
+    assert fresh.complete, _errors(fresh)
+    assert not (fresh.introduced or fresh.base_debt or fresh.unclassified)
+    page = repo / _WIKI / "modules/gone.md"
+    marked = page.read_text(encoding="utf-8")
+    assert marked.startswith(STALE_HEADER)
+    page.write_text(marked.replace(STALE_HEADER, "> Still in use.\n\n"), encoding="utf-8")
+    _commit(repo, "another mark")
+    unmarked = _check(repo, base="HEAD~2")
+    assert "modules/gone.md" in {item.path for item in (*unmarked.introduced, *unmarked.unclassified)}
+
+
+@pytest.mark.parametrize("both", [False, True], ids=["lost-by-the-change", "never-recorded"])
+def test_missing_page_record_is_older_only_if_the_base_lacks_it_too(repo, monkeypatch, both):
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/app.py", _OLD + "# A comment changes no page.\n")
+    _commit(repo, "comment")
+    original = drift_content.map_affected_sections
+
+    def forget(side):
+        return replace(side, targets=tuple(replace(target, observed=()) for target in side.targets))
+
+    def without_records(*args, **kwargs):
+        mapping = original(*args, **kwargs)
+        return replace(mapping, head=forget(mapping.head), base=forget(mapping.base) if both else mapping.base)
+
+    monkeypatch.setattr(drift_content, "map_affected_sections", without_records)
+    result = _check(repo)
+    assert not result.complete and not result.introduced
+    assert result.attributed().complete is both
+
+
+_TWIN = (
+    'class Cart:\n    @property\n    def size(self):\n        """Get."""\n    @size.setter\n'
+    '    def size(self, value):\n        """Set."""\n    def other(self):\n        """Other."""\n'
+)
+
+
+def _write_by_hand(repo, page, before):
+    target = repo / _WIKI / page
+    text = target.read_text(encoding="utf-8")
+    assert text.count(before) == 1
+    target.write_text(text.replace(before, "| By hand. |"), encoding="utf-8")
+
+
+def _named_rows(check):
+    return [reason for _, reason in _errors(check) if "A sync would drop the edited Description cell" in reason]
+
+
+@pytest.mark.parametrize("source, page, before, change, lost", [
+    # The first Functions heading comes from the docstring, and a sync reads only that one.
+    ('"""Shop.\n\n## Functions\n\nUse run first.\n"""\n\ndef run():\n    """Run."""\n\ndef other():\n    """Other."""\n',
+     "modules/app.md", "| Run. |", ("def other", "def another"), True),
+    # A sync keeps one description for each name, the last one.
+    (_TWIN, "entities/Cart.md", "| Get. |", ("def other", "def another"), True),
+    (_TWIN, "entities/Cart.md", "| Set. |", ("def other", "def another"), False),
+    ("def run():\n    \"\"\"Run.\"\"\"\n\ndef other():\n    \"\"\"Other.\"\"\"\n",
+     "modules/app.md", "| Run. |", ("def other", "def another"), False),
+    # A sync writes the page again even if only a comment changed.
+    ('"""Shop.\n\n## Functions\n\nUse run first.\n"""\n\ndef run():\n    """Run."""\n',
+     "modules/app.md", "| Run. |", ("def run", "# A comment.\ndef run"), True),
+], ids=["docstring-heading", "getter", "setter", "single", "comment"])
+def test_edited_description_is_named_exactly_if_a_sync_loses_it(repo, source, page, before, change, lost):
+    _write(repo, f"{_SRC}/app.py", source)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write_by_hand(repo, page, before)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "recorded edit")
+    assert _check(repo).complete
+    _write(repo, f"{_SRC}/app.py", source.replace(*change))
+    _commit(repo, "change")
+    named = _named_rows(_check(repo))
+    api.sync_wiki(_SRC, _WIKI)
+    assert ("By hand." not in (repo / _WIKI / page).read_text(encoding="utf-8")) is lost
+    assert bool(named) is lost
+    _commit(repo, "refresh")
+    fresh = _check(repo, base="HEAD~2")
+    assert fresh.complete and not fresh.introduced
+
+
+@pytest.mark.parametrize("whole_file", [False, True], ids=["class", "file"])
+def test_code_that_comes_back_does_not_turn_docstrings_into_edits(repo, whole_file):
+    keep = "def keep(): pass\n"
+    item = 'class Item:\n    def run(self):\n        """Run."""\n    def stop(self):\n        """Stop."""\n'
+    _write(repo, f"{_SRC}/app.py", _OLD)
+    _write(repo, f"{_SRC}/item.py", item + keep)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    if whole_file:
+        (repo / _SRC / "item.py").unlink()
+    else:
+        _write(repo, f"{_SRC}/item.py", keep)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    gone = _commit(repo, "the class goes away")
+    page = repo / _WIKI / "entities/Item.md"
+    assert "| Stop. |" in page.read_text(encoding="utf-8")
+    _write(repo, f"{_SRC}/item.py", item.partition("    def stop")[0] + keep)
+    _commit(repo, "it comes back without a method")
+    stale = _check(repo)
+    assert stale.complete and stale.introduced, _errors(stale)
+    if whole_file:
+        # A sync takes the retained page of the file for somebody else's.
+        with pytest.raises(Exception, match="no verified outgoing owner"):
+            api.sync_wiki(_SRC, _WIKI, force=True)
+        return
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    fresh = _check(repo, base=gone)
+    assert fresh.complete and not fresh.introduced
+
+
+_RUN = 'def run():\n    """Run."""\n\ndef other():\n    """Other."""\n'
+
+
+@pytest.mark.parametrize("source, page, before, change, lost", [
+    (_RUN, "modules/app.md", "| Run. |", ("", ""), False),
+    (_RUN, "modules/app.md", "| Run. |", ("def run", "def start"), True),
+    (_TWIN, "entities/Cart.md", "| Other. |", ("", ""), False),
+    (_TWIN, "entities/Cart.md", "| Other. |", ("def other", "def another"), True),
+    # The page gets its new name although nobody has changed this source.
+    (_TWIN, "entities/Cart.md", "| Get. |", ("", ""), True),
+    # The record has one text for both rows, the other one comes from the page's former rendering.
+    (_TWIN, "entities/Cart.md", None, ("size", "width"), False),
+], ids=["module", "module-renamed-row", "entity", "entity-renamed-row", "entity-getter", "nobody-wrote"])
+def test_edited_description_follows_a_page_to_its_new_name(repo, source, page, before, change, lost):
+    _write(repo, f"{_SRC}/app.py", source)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    if before:
+        _write_by_hand(repo, page, before)
+        api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted with an edited description")
+    _write(repo, f"{_SRC}/app.py", source.replace(*change))
+    _write(repo, f"{_SRC}/more/app.py", "class Cart: pass\n")
+    _commit(repo, "a second module and class with these names")
+    stale = _check(repo)
+    assert {"missing-page", "obsolete-page"} <= {item.difference.reason for item in stale.introduced}
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    assert not (repo / _WIKI / page).exists()
+    kept = [path for path in (repo / _WIKI).rglob("*.md") if "By hand." in path.read_text(encoding="utf-8")]
+    assert (not kept) is lost or not before
+    assert bool(_named_rows(stale)) is lost and stale.attributed().complete is not lost
+    _commit(repo, "refresh")
+    fresh = _check(repo, base="HEAD~2")
+    assert fresh.complete and not fresh.introduced
+
+
+def test_sync_that_the_target_owes_decides_which_text_is_lost(repo):
+    _write(repo, f"{_SRC}/app.py", _TWIN)
+    _write(repo, f"{_SRC}/other.py", "def other(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write_by_hand(repo, "entities/Cart.md", "| Get. |")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted with an edited description")
+    _write(repo, f"{_SRC}/app.py", _TWIN.replace("def other", "def another"))
+    owed = _commit(repo, "the target changes the class without a refresh")
+    _write(repo, f"{_SRC}/other.py", "def other(more): pass\n")
+    _commit(repo, "another file")
+    # This change does not touch the page. A sync drops the text all the same.
+    stale = _check(repo)
+    assert _named_rows(stale) and stale.attributed().complete
+    older, = (rule for rule in stale.attributed().analysis if rule.rule == "older-gaps")
+    assert any("Description cell of a row: size" in str(row["reason"]) for row in older.coverage)
+    api.sync_wiki(_SRC, _WIKI)
+    assert "By hand." not in (repo / _WIKI / "entities/Cart.md").read_text(encoding="utf-8")
+    _commit(repo, "refresh")
+    fresh = _check(repo, base=owed)
+    assert fresh.attributed().complete and not (fresh.introduced or fresh.unclassified or fresh.base_debt)
+
+    # The next edit has a page whose source the manifest knows. It is safe.
+    _write(repo, f"{_SRC}/app.py", _TWIN)
+    api.sync_wiki(_SRC, _WIKI)
+    _write_by_hand(repo, "entities/Cart.md", "| Get. |")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "change, refresh and edit")
+    edited = _check(repo)
+    assert edited.complete and not edited.introduced, _errors(edited)
+    api.sync_wiki(_SRC, _WIKI)
+    assert not git(repo, "status", "--porcelain")
+
+
+def test_moved_source_leaves_the_generated_text_of_its_former_path(repo):
+    _write(repo, f"{_SRC}/app.py", _RUN)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    documented = _RUN.replace("Run.", "Run once.")
+    _write(repo, f"{_SRC}/app.py", documented)
+    _commit(repo, "the target changes a docstring without a refresh")
+    (repo / _SRC / "app.py").unlink()
+    _write(repo, f"{_SRC}/more/app.py", documented.replace("def run", "def start"))
+    _commit(repo, "move the module and rename the function")
+    stale = _check(repo)
+    # Nobody has written the text that goes away.
+    assert stale.introduced and not _named_rows(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    assert _check(repo, base="HEAD~2").complete
+
+
+@pytest.mark.parametrize("kind, page, start, end", [
+    ("flows", "process-app.md", "## Call sequence", "## Data flow"), ("workflows", "flow.md", "## Sequence", "## Touches"),
+])
+def test_page_that_somebody_took_over_is_only_listed(repo, kind, page, start, end):
+    parts = [f"{_SRC}/part{n}.py" for n in range(3)]
+    for part in parts:
+        _write(repo, part, "def work(): pass\n")
+    body = "import part0, part1, part2\n\ndef flow():\n    part0.work()\n    part1.work()\n    part2.work()\n"
+    _write(repo, f"{_SRC}/app.py", body + "\nif __name__ == '__main__':\n    flow()\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    generated = _commit(repo, "accepted")
+    path = repo / _WIKI / kind / page
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text[:text.index(start)] + text[text.index(end):], encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    taken = _commit(repo, "remove the generated section")
+    # A sync never repairs this page. Only the change that breaks it is told.
+    broken = _check(repo, base=generated)
+    assert broken.complete and {item.path for item in broken.introduced} == {f"{kind}/{page}"}
+    _write(repo, f"{_SRC}/app.py", body.replace("    part2.work()", "    part2.work()\n    part0.work()")
+           + "\nif __name__ == '__main__':\n    flow()\n")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "a later change of its code")
+    later = _check(repo, base=taken)
+    assert later.complete and not (later.introduced or later.base_debt), _errors(later)
+    path.unlink()
+    _commit(repo, "remove the page")
+    # Its text was somebody's own, so nobody has to prove where it went.
+    removed = _check(repo, base=taken)
+    assert not [reason for rule, reason in _errors(removed) if "historical owner" in reason], _errors(removed)
+    assert f"{kind}/{page}" in {item.path for item in (*removed.introduced, *removed.unclassified)}
+    api.sync_wiki(_SRC, _WIKI)
+    assert start in path.read_text(encoding="utf-8")
+    again = _commit(repo, "generate the page again")
+    restored = _check(repo, base=taken)
+    assert restored.complete and not (restored.introduced or restored.unclassified), _errors(restored)
+    # It is a generated page again, so it has to follow the code.
+    _write(repo, f"{_SRC}/app.py", body + "\nif __name__ == '__main__':\n    flow()\n")
+    _commit(repo, "code only")
+    for base in (taken, again):
+        stale = _check(repo, base=base)
+        assert stale.complete and f"{kind}/{page}" in {item.path for item in (*stale.introduced, *stale.unclassified)}
+
+
+def test_removed_member_can_stay_in_a_docstring_table(repo):
+    kept = "def keep(): pass\n"
+    _write(repo, f"{_SRC}/app.py", "def run():\n    pass\n\n" + kept)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    page = (repo / _WIKI / _PATH).read_text(encoding="utf-8")
+    header, rule, row = (line for line in page.splitlines() if line.startswith(("| Function ", "|---", "| `run`")))
+    _write(repo, f"{_SRC}/app.py", f'"""Changes.\n\n## Removed\n\n{header}\n{rule}\n{row}\n"""\n\n' + kept)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "remove and document")
+    fresh = _check(repo)
+    assert fresh.complete, _errors(fresh)
+    assert not fresh.introduced
+
+
+def test_page_of_a_script_changes_its_name_with_its_namesakes(repo):
+    script = "def work(): pass\n\nif __name__ == '__main__':\n    work()\n"
+    flows = repo / _WIKI / "flows"
+
+    def pages():
+        return {path.name for path in flows.glob("process-*.md")}
+
+    _write(repo, f"{_SRC}/one/main.py", script)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    assert pages() == {"process-main.md"}
+    base = _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/two/main.py", script)
+    stale = _commit(repo, "a second script with this name")
+    assert _check(repo).complete and _check(repo).introduced
+    api.sync_wiki(_SRC, _WIKI)
+    assert pages() == {"process-main-main.md", "process-main-main-2.md"}
+    both = _commit(repo, "refresh")
+    fresh = _check(repo, base=base)
+    assert fresh.complete, _errors(fresh)
+    assert not fresh.introduced
+
+    (repo / _SRC / "one/main.py").unlink()
+    api.sync_wiki(_SRC, _WIKI)
+    assert pages() == {"process-main.md"}
+    _commit(repo, "one script goes away")
+    alone = _check(repo, base=both)
+    assert alone.complete, _errors(alone)
+    assert not alone.introduced
+
+    # A link elsewhere would lead nowhere now.
+    git(repo, "reset", "-q", "--hard", base)
+    _write(repo, f"{_WIKI}/guides/tour.md", "# Tour\n\nSee [the script](../flows/process-main.md).\n")
+    api.sync_wiki(_SRC, _WIKI)
+    guide = _commit(repo, "guide")
+    git(repo, "checkout", "-q", stale, "--", _SRC)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    linked = _check(repo, base=guide)
+    assert any("still refer to the removed flows/process-main.md: guides/tour.md" in str(gap) for gap in _errors(linked))
+
+
+@pytest.mark.parametrize("change", ["namesake", "removal"])
+def test_text_on_the_page_of_an_entry_that_changes_stops_the_sync(repo, change):
+    script = "def work(): pass\n\nif __name__ == '__main__':\n    work()\n"
+    _write(repo, f"{_SRC}/one/main.py", script)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / "flows/process-main.md"
+    text = page.read_text(encoding="utf-8")
+    page.write_text(text[:text.index("## Behavior")] + "## Behavior\n\nWhy somebody runs it.\n", encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    base = _commit(repo, "accepted with a text")
+    if change == "namesake":
+        _write(repo, f"{_SRC}/two/main.py", script)
+    else:
+        _write(repo, f"{_SRC}/one/main.py", "def work(): pass\n")
+    _commit(repo, change)
+    stale = _check(repo)
+    assert stale.complete and "flows/process-main.md" in {item.path for item in stale.introduced}
+    with pytest.raises(Exception, match="human-authored Behavior"):
+        api.sync_wiki(_SRC, _WIKI)
+    assert page.exists()
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    assert not page.exists()
+    _commit(repo, "refresh")
+    fresh = _check(repo, base=base)
+    assert not (fresh.introduced or fresh.unclassified)
+    # The script still exists in one case. Nothing proves that its text has moved with it.
+    assert fresh.complete is (change == "removal"), _errors(fresh)
+
+
+@pytest.mark.parametrize("repair", ["correct", "remove"])
+def test_change_that_repairs_an_unreadable_file_only_answers_for_its_own_side(repo, repair):
+    _write(repo, f"{_SRC}/other.py", "def other(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/other.py", "def other(:\n")
+    _commit(repo, "the target has a file that cannot be parsed")
+    if repair == "correct":
+        _write(repo, f"{_SRC}/other.py", "def other(more): pass\n")
+    else:
+        (repo / _SRC / "other.py").unlink()
+    _commit(repo, "repair")
+    stale = _check(repo)
+    assert not stale.complete and stale.attributed().complete
+    assert "modules/other.md" in {item.path for item in (*stale.introduced, *stale.unclassified)}
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    fresh = _check(repo, base="HEAD~2")
+    assert fresh.attributed().complete, _errors(fresh.attributed())
+    assert not (fresh.introduced or fresh.unclassified or fresh.base_debt)
+
+
+@pytest.mark.parametrize("repaired", [None, "def other(): pass\n"], ids=["removed", "corrected"])
+def test_only_the_accepted_record_knows_the_pages_of_an_unreadable_file(repo, repaired):
+    _write(repo, f"{_SRC}/app.py", _OLD + "\nclass Item: pass\n")
+    _write(repo, f"{_SRC}/other.py", (
+        "class Tool:\n    def use(self): pass\n\ndef other(): pass\n\nif __name__ == '__main__':\n    other()\n"
+    ))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/other.py", "class Tool(:\n")
+    _commit(repo, "the target has a file that cannot be parsed")
+    if repaired:
+        _write(repo, f"{_SRC}/other.py", repaired)
+    else:
+        (repo / _SRC / "other.py").unlink()
+    _write(repo, f"{_SRC}/more.py", "class Item: pass\n")  # gives the page of the other one a new name
+    stale = _commit(repo, "repair")
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    fresh = _commit(repo, "refresh")
+    result = _check(repo, base="HEAD~2")
+    assert result.attributed().complete, _errors(result.attributed())
+    assert not (result.introduced or result.unclassified or result.base_debt)
+    # Somebody copies only the pages that list the others.
+    git(repo, "reset", "-q", "--hard", stale)
+    git(repo, "checkout", "-q", fresh, "--", *(f"{_WIKI}/{name}.md" for name in ("index", "dependencies", "load-order")))
+    _commit(repo, "refresh a part of the wiki")
+    partial = _check(repo, base="HEAD~2")
+    left = {"entities/Item.md", "entities/Tool.md", "flows/process-other.md", *(() if repaired else ("modules/other.md",))}
+    assert left <= {item.path for item in (*partial.introduced, *partial.unclassified)}
+
+
+@pytest.mark.parametrize("submodule", [False, True], ids=["file", "submodule"])
+def test_removal_of_an_unreadable_source_leaves_the_other_pages_alone(repo, submodule):
+    source = f"{_SRC}/part/other.py"
+    _write(repo, source, "class Tool: pass\n\ndef other(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    if submodule:
+        # Somebody has generated the wiki from a checkout with this submodule.
+        git(repo, "add", ".")
+        git(repo, "rm", "-q", "-r", "--cached", f"{_SRC}/part")
+        git(repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},{_SRC}/part")
+        git(repo, "commit", "-q", "-m", "accepted")
+        git(repo, "rm", "-q", "--cached", f"{_SRC}/part")
+    else:
+        _commit(repo, "accepted")
+        _write(repo, source, "class Tool(:\n")
+        _commit(repo, "the target has a file that cannot be parsed")
+    (repo / source).unlink()
+    stale = _commit(repo, "remove it")
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    fresh = _commit(repo, "refresh")
+    git(repo, "reset", "-q", "--hard", stale)
+    git(repo, "checkout", "-q", fresh, "--", *(f"{_WIKI}/{name}.md" for name in ("index", "dependencies", "load-order")))
+    _commit(repo, "refresh a part of the wiki")
+    partial = _check(repo, base="HEAD~2", allow_links=submodule)
+    assert {item.path for item in (*partial.introduced, *partial.unclassified)} == {"entities/Tool.md", "modules/other.md"}
+
+
+def test_page_is_retired_under_the_owner_that_the_record_names(repo):
+    _write(repo, f"{_SRC}/item.py", "class Item: pass\n\ndef item(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    (repo / _SRC / "item.py").unlink()
+    _write(repo, f"{_SRC}/moved.py", "class Item: pass\n\ndef item(): pass\n")
+    base = _commit(repo, "the target moves the file without a refresh")
+    _write(repo, f"{_SRC}/moved.py", "def item(): pass\n")
+    _commit(repo, "remove the class")
+    assert "entities/Item.md" in {item.path for item in _check(repo).introduced}
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    assert (repo / _WIKI / "entities/Item.md").read_text(encoding="utf-8").startswith(STALE_HEADER)
+    _commit(repo, "refresh")
+    fresh = _check(repo, base=base)
+    assert fresh.complete and not (fresh.introduced or fresh.unclassified), _errors(fresh)
+
+
+def test_rule_of_a_finding_stays_in_the_report_if_all_its_gaps_are_older(repo):
+    _write(repo, f"{_SRC}/other.py", "def other(): pass\n")
+    _write(repo, f"{_SRC}/third.py", "def third(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/other.py", "def other(more): pass\n")
+    _write(repo, f"{_SRC}/third.py", "def third(more): pass\n")
+    base = _commit(repo, "accepted, but out of date")
+    _write(repo, f"{_SRC}/.gitignore", "*.log\n")
+    tip = _commit(repo, "the target moves on")
+    git(repo, "reset", "-q", "--hard", base)
+    _write(repo, "README.md", "Notes\n")
+    _commit(repo, "unrelated")
+    selected = select_diff_range(repo, f"{base}..HEAD", source_root=_SRC)
+    with open_drift_snapshots(repo, selected, policy_sha=tip, allow_partial=True) as pair:
+        result = verify_generated_content(pair, wiki_dir=_WIKI, lookup_limits=LookupLimits(pages=3)).attributed()
+    assert result.complete and result.base_debt
+    assert "generated-head" in result.definitions()
+
+
+_CALLER = 'from other import other\n\ndef run():\n    """Run once."""\n    return other()\n'
+
+
+def _with_a_recorded_edit(repo):
+    _write(repo, f"{_SRC}/app.py", _CALLER)
+    _write(repo, f"{_SRC}/other.py", "def other(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / _PATH
+    page.write_text(page.read_text(encoding="utf-8").replace("| Run once. |", "| By hand. |"), encoding="utf-8")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted with an edited description")
+    return page
+
+
+def test_gap_of_a_page_is_older_only_if_the_change_leaves_the_page_as_it_is(repo):
+    _with_a_recorded_edit(repo)
+    _write(repo, f"{_SRC}/app.py", _CALLER.replace("def run()", "def start()"))
+    base = _commit(repo, "the target renames the function without a refresh")
+    for path, text, older in (
+        ("other.py", "def other(more=1): pass\n", True),
+        ("app.py", _CALLER.replace("def run()", "def start(more)"), False),
+    ):
+        git(repo, "reset", "-q", "--hard", base)
+        _write(repo, f"{_SRC}/{path}", text)
+        _commit(repo, "change")
+        result = _check(repo)
+        assert not result.complete, path
+        assert result.attributed().complete is older, path
+
+
+def test_storage_gap_is_older_only_if_the_change_leaves_the_wiki_alone(repo):
+    _with_a_recorded_edit(repo)
+    page = repo / _WIKI / _PATH
+    page.write_text(page.read_text(encoding="utf-8").replace("By hand.", "By hand, again."), encoding="utf-8")
+    base = _commit(repo, "the target has an edit that no sync recorded")
+    _write(repo, f"{_SRC}/app.py", _CALLER.replace("run()", "run(more)"))
+    _commit(repo, "code only")
+    result = _check(repo)
+    assert not result.complete and result.attributed().complete
+    git(repo, "reset", "-q", "--hard", base)
+    _write(repo, f"{_SRC}/app.py", _CALLER.replace("run()", "run(more)"))
+    page.write_text(page.read_text(encoding="utf-8").replace("`()`", "`(more)`"), encoding="utf-8")
+    _commit(repo, "code and page, both by hand")
+    assert not _check(repo).attributed().complete

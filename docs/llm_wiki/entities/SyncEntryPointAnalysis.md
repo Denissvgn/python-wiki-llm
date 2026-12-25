@@ -1,6 +1,6 @@
 # _SyncEntryPointAnalysis
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1833`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1835`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

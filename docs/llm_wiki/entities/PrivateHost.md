@@ -1,6 +1,6 @@
 # _PrivateHost
 
-**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:425`
+**Location:** `src/llm_wiki_cli/services/drift_snapshots.py:572`
 **Kind:** Class
 **Bases:** `NoProcessHost`
 **Module:** [drift_snapshots](../modules/drift_snapshots.md)

@@ -88,6 +88,7 @@ flowchart LR
     n2["src/llm_wiki_engine/search_rank.py"]
     n3["src/llm_wiki_engine/search_service.py"]
     n4["src/llm_wiki_engine/wiki_media.py"]
+    n0 --> n4
     n1 --> n0
     n1 --> n2
     n1 --> n4

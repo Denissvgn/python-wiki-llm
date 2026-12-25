@@ -1,6 +1,6 @@
 # PathOutcome
 
-**Location:** `src/llm_wiki_cli/services/drift_admission.py:36`
+**Location:** `src/llm_wiki_cli/services/drift_admission.py:45`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_admission](../modules/drift_admission.md)
@@ -26,6 +26,8 @@ _Auto-generated from `PathOutcome` in `src/llm_wiki_cli/services/drift_admission
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `complete` | `() -> bool` | `@property` | — |
+| `supported` | `() -> bool` | `@property` | — |
+| `left_out` | `() -> bool` | `@property` | The generator writes no page for this file, whoever runs it. |
 
 ## Relationships
 
@@ -55,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_admission](../modules/drift_admission.md) | 1 | `batch`, `language`, `reason`, `recovery`, `state` |
+| [drift_admission](../modules/drift_admission.md) | 3 | `batch`, `language`, `reason`, `recovery`, `state` |
 
 ### References
 

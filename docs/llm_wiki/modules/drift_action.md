@@ -15,7 +15,7 @@ Private installed provider for a read-only, revision-bound GitHub Action.
 | `.drift_ownership` | `AcceptedPolicy`, `Change`, `evaluate_ownership` |
 | `.drift_render` | `render_drift_reports` |
 | `.drift_report` | `build_drift_report` |
-| `.drift_snapshots` | `open_drift_snapshots` |
+| `.drift_snapshots` | `DriftInputError`, `open_drift_snapshots` |
 | `__future__` | `annotations` |
 | `argparse` | `argparse` |
 | `dataclasses` | `asdict`, `dataclass`, `fields` |
@@ -88,7 +88,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_Event](../entities/Event.md) | 22 | — | — |
+| [_Event](../entities/Event.md) | 24 | — | — |
 
 ## Functions
 
@@ -96,5 +96,5 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `delivery_id` | `(**event: str) -> str` | — | Correlate the response with the caller's exact event, including the policy tip. |
 | `_compare` | `(repo: Path, event: _Event, cache: Path \| None) -> dict` | — | — |
-| `_unavailable` | `(event: _Event) -> dict` | — | — |
+| `_unavailable` | `(event: _Event, error: BaseException) -> dict` | — | — |
 | `main` | `(argv: list[str] \| None = None) -> int` | — | — |

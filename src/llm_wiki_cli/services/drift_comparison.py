@@ -6,7 +6,7 @@ import posixpath
 import re
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, replace
 from urllib.parse import unquote
 
@@ -22,9 +22,13 @@ from llm_wiki_engine.markdown_sections import (
     is_table_separator,
     mixed_table_projection,
     parse_markdown_document,
+    section_body,
+    semantic_table_key,
     split_table_row,
 )
-from llm_wiki_engine.section_ownership import SectionOwnership, classify_section_ownership
+from llm_wiki_engine.section_ownership import (
+    SectionOwnership, classify_section_ownership, merge_entity_semantics, merge_module_semantics,
+)
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_media import mask_markdown_code
 from llm_wiki_engine.wiki_surface import PageKind
@@ -73,6 +77,7 @@ class _ComparedSection:
     digest: str
     cells: tuple[TableDescriptionCell, ...] = ()
     links: tuple[_RetiredEntry, ...] = ()
+    unclear: frozenset[str] = frozenset()  # Formats that hide a Description cell.
 
 
 @dataclass(frozen=True)
@@ -90,7 +95,14 @@ class _ComparedPage:
     custom: tuple[_CustomBlock, ...]
 
 
+_SOURCES = (PageKind.MODULES, PageKind.ENTITIES)
 _OWNED = {SectionOwnership.GENERATED, SectionOwnership.MIXED}
+# A sync writes these pages anew and keeps the text of a single section.
+_KEPT_SECTION = {
+    PageKind.FLOWS: "behavior", PageKind.WORKFLOWS: "behavior", PageKind.INFRASTRUCTURE: "notes",
+    PageKind.DEPENDENCIES: "notes", PageKind.LOAD_ORDER: "notes", PageKind.API_CONTRACTS: "notes",
+}
+_DROPPED = "A sync would drop the edited Description cell of a row"
 _INDEX_ANCHORS = {
     GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING: '<a id="entry-point-flows"></a>\n<a id="user-flows"></a>\n',
     GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING: '<a id="http-api-contracts"></a>\n<a id="api-contracts"></a>\n',
@@ -131,9 +143,8 @@ def _comparison_row(
     return format_table_row(row)
 
 
-def _comparison_section(
-    section: MarkdownSection, text: str, kind: PageKind, mixed: bool, gaps: set[str],
-) -> _ComparedSection:
+def _comparison_section(section: MarkdownSection, text: str, kind: PageKind, mixed: bool) -> _ComparedSection:
+    unclear: set[str] = set()
     lines = text.rstrip().split("\n")
     if kind is PageKind.INDEX and section.title == "Modules":
         # A first paragraph may replace the source-path hint at any time.
@@ -145,7 +156,7 @@ def _comparison_section(
     for i, line in enumerate(lines):
         if not line.startswith("|"):
             if mixed and line.lstrip().startswith("|"):
-                gaps.add("Unsupported mixed table indentation")
+                unclear.add("Unsupported mixed table indentation")
             headers = []
             continue
         cells = split_table_row(line)
@@ -153,10 +164,10 @@ def _comparison_section(
             headers = cells
             if mixed and (headers.count("Description") != 1
                           or i + 1 == len(lines) or not is_table_separator(split_table_row(lines[i + 1]))):
-                gaps.add("Unsupported mixed table header")
+                unclear.add("Unsupported mixed table header")
         elif len(cells) != len(headers):
             if mixed:
-                gaps.add("Malformed mixed table row")
+                unclear.add("Malformed mixed table row")
         elif not is_table_separator(cells):
             rows += 1
             lines[i] = _comparison_row(kind, section.title, headers, cells)
@@ -166,58 +177,71 @@ def _comparison_section(
     projection = mixed_table_projection("\n".join(lines) + "\n")
     cells = projection.description_cells
     if len(cells) != rows:
-        gaps.add("Ambiguous mixed table row ownership")
-    return _ComparedSection(section, projection.structural_hash, cells)
+        unclear.add("Ambiguous mixed table row ownership")
+    return _ComparedSection(section, projection.structural_hash, cells, unclear=frozenset(unclear))
 
 
-def _comparison_attribution(
-    reference: _ComparedSection | None, present: _ComparedSection, gaps: set[str],
-) -> None:
-    # Overloads and property setters may repeat a name in a verified rendering.
-    # Keep every row in the structural hash. Never transfer an authored value
-    # by name if its source or destination is ambiguous.
-    expected = reference.cells if reference else ()
-    if expected == present.cells:
-        return
-    required: dict[str, list[TableDescriptionCell]] = defaultdict(list)
-    found: dict[str, list[TableDescriptionCell]] = defaultdict(list)
-    for cell in expected:
-        required[cell.key].append(cell)
-    for cell in present.cells:
-        found[cell.key].append(cell)
-    for key, rows in found.items():
-        sources = required[key]
-        if len(rows) == len(sources) == 1:
-            continue
-        if len(rows) > 1 and len(rows) != len(sources):
-            gaps.add("Ambiguous repeated mixed table row")
-        if [c.cells for c in rows] == [c.cells for c in sources]:
-            continue
-        if any(not is_placeholder_description(c.description) for c in rows):
-            gaps.add("Ambiguous Description cell ownership" if sources
-                     else "Unattributed Description cell in a retired row")
+def described_row(name: str, description: str) -> tuple[str, str]:
+    """Identify a Description cell by its row and text, as rendered or as recorded.
+
+    An edit that only changes spaces does not count.
+    """
+    return semantic_table_key(name), " ".join(description.replace("\\|", "|").split())
 
 
-def infrastructure_adapter_headings(rendered: str) -> frozenset[str]:
-    """Only an independently rendered source can establish adapter ownership."""
-    header = rendered.partition("\n## ")[0]
-    if re.search(r"^\*\*Format:\*\* `github_action`$", header, re.M):
-        known = {"inputs", "runtime", "steps", "action references", "image", "entry points"}
-        return frozenset(line[3:].casefold() for line in rendered.splitlines()
-                         if line.startswith("## ") and line[3:].casefold() in known)
-    return frozenset()
+def _described_rows(page: _ComparedPage) -> set[tuple[str, str]]:
+    return {described_row(cell.key, cell.description)
+            for group in page.sections.values() for section in group for cell in section.cells}
+
+
+def described_rows(kind: PageKind, markdown: str) -> set[tuple[str, str]]:
+    """Return the Description cells of one source page."""
+    return _described_rows(_comparison_page(markdown, kind, kind.value, frozenset(), set()))
+
+
+def _edited(name: str, description: str, generated: Set[tuple[str, str]]) -> bool:
+    """Decide whether a person may have written a Description cell.
+
+    A sync takes a description from a docstring, keeps one that a person has
+    edited, and drops both with their row. Only the loss of an edited one needs
+    a person. A text of unknown origin counts as edited.
+    """
+    return not is_placeholder_description(description) and described_row(name, description) not in generated
+
+
+def _dropped_descriptions(
+    kind: PageKind, text: str, expected: str, observed: _ComparedPage, target: _ComparedPage,
+    generated: Set[tuple[str, str]], rewritten: bool,
+) -> set[str]:
+    """Name the rows whose edited description a sync of this page loses.
+
+    A sync repairs a page section by section, and an edited cell stays with its
+    row. If it writes the page anew, it finds the cell only in the first
+    section with that heading, which can come from a docstring. Ask its own
+    merge instead of modelling that.
+    """
+    edited = {described_row(cell.key, cell.description): (key, cell.key)
+              for key, group in observed.sections.items() for section in group for cell in section.cells
+              if _edited(cell.key, cell.description, generated)}
+    if not edited:
+        return set()
+    if not rewritten:
+        rows = {(key, cell.key) for key, group in target.sections.items() for section in group for cell in section.cells}
+        return {name for key, name in edited.values() if (key, name) not in rows}
+    merge = merge_entity_semantics if kind is PageKind.ENTITIES else merge_module_semantics
+    # Only the tables matter here, so let the merge replace the prose above them.
+    prose = {"description": section_body(text, "Description") or ""}
+    merged = described_rows(kind, merge(text, expected, prose).text)
+    return {name for row, (_, name) in edited.items() if row not in merged}
 
 
 def _comparison_page(
     markdown: str, kind: PageKind, locator: str, excluded: frozenset[str], gaps: set[str],
-    adapter: frozenset[str] = frozenset(),
 ) -> _ComparedPage:
     document = parse_markdown_document(markdown, locator)
     sections: dict[str, list[_ComparedSection]] = defaultdict(list)
     custom: list[_CustomBlock] = []
     links = _comparison_links(document)
-    if sum(s.level == 1 for s in document.sections) > 1:
-        gaps.add("Ambiguous repeated page title")
     # The shared parser masks fences but does not model HTML comments. A
     # generated heading hidden inside one cannot establish visible ownership.
     prose = mask_markdown_code(document.normalized_markdown)
@@ -233,6 +257,13 @@ def _comparison_page(
             if aliases and document.normalized_markdown.endswith(aliases, 0, heading.start):
                 starts[i] -= len(aliases)
     starts.append(len(document.normalized_markdown))
+    # A sync keeps an edited Description, whatever it contains.
+    authored = next((s for s in headings if s.title.casefold() == "description"), None) if kind in _SOURCES else None
+    # A docstring can contain titles of its own. Their text belongs to no
+    # generated section, so read it like any other custom block.
+    for title in document.sections:
+        if title.level == 1 and headings and title.start > headings[0].start:
+            custom.append(_CustomBlock(_title_body(document, title), tuple(links.get(title.body_start, ()))))
     # A list or table can precede every H2, including beneath an H3. Scan
     # that interval once, independently of the generated header commitment.
     intro = document.normalized_markdown[:starts[0]]
@@ -240,12 +271,13 @@ def _comparison_page(
         custom.append(_CustomBlock(intro, tuple(links.get(0, ())), intro=True))
     for i, section in enumerate(headings):
         key = section.title.casefold()
-        if kind is PageKind.INDEX and key in excluded:
+        if section is authored or (kind is PageKind.INDEX and key in excluded):
             continue
         # Classify the policy name once per occurrence. Ordinarily the
         # classifier deliberately marks later duplicates UNKNOWN.
         ownership = classify_section_ownership(kind, section, canonical_occurrence=1)
-        if key in adapter:
+        kept = _KEPT_SECTION.get(kind)
+        if kept:
             ownership = SectionOwnership.GENERATED
         if ownership not in _OWNED:
             custom.append(_CustomBlock(section.body, tuple(links.get(section.body_start, ()))))
@@ -261,10 +293,10 @@ def _comparison_page(
             comment = next(comments, None)
         if comment and comment.start() < section.start:
             gaps.add("Generated heading inside an HTML comment")
-        if sections[key]:
-            gaps.add("Ambiguous repeated generated heading")
         text = document.normalized_markdown[starts[i]:min(starts[i + 1], section.end)]
-        row = _comparison_section(section, text, kind, ownership is SectionOwnership.MIXED, gaps)
+        if key == kept:
+            text = section.heading_text
+        row = _comparison_section(section, text, kind, ownership is SectionOwnership.MIXED)
         sections[key].append(replace(row, links=tuple(links.get(section.body_start, ()))))
     return _ComparedPage(_comparison_header(document, kind), dict(sections), tuple(custom))
 
@@ -272,10 +304,16 @@ def _comparison_page(
 @dataclass(frozen=True)
 class _RetiredEntry:
     digest: str
-    authored: bool = False
+    edited: str | None = None  # Name of a row whose description a person may have edited.
     table: int = 0
     line: int = -1
     destination: str | None = None
+
+
+def _title_body(document: MarkdownSectionDocument, title: MarkdownSection) -> str:
+    """Return the text of a level-one section without the level-two sections in it."""
+    end = min((s.start for s in document.sections if s.level == 2 and s.start > title.start), default=title.end)
+    return document.normalized_markdown[title.body_start:min(end, title.end)]
 
 
 def _comparison_links(document: MarkdownSectionDocument) -> dict[int, list[_RetiredEntry]]:
@@ -286,7 +324,9 @@ def _comparison_links(document: MarkdownSectionDocument) -> dict[int, list[_Reti
     from markdown_it import MarkdownIt
 
     entries: dict[int, list[_RetiredEntry]] = defaultdict(list)
-    sections = [section for section in document.sections if section.level == 2]
+    first = next((section.start for section in document.sections if section.level == 2), len(markdown))
+    sections = [section for section in document.sections
+                if section.level == 2 or (section.level == 1 and section.start > first)]
     starts = [section.body_start for section in sections]
     offsets = [0, *(match.end() for match in re.finditer("\n", markdown))]
     items: list[int] = []
@@ -343,7 +383,7 @@ def _comparison_tables(markdown: str) -> dict[int, list[tuple[int, list[str]]]]:
 
 def _comparison_entries(
     kind: PageKind, compared: _ComparedSection | _CustomBlock, schemas: dict[str, tuple[str, bool] | None],
-    *, custom_gaps: set[str] | None = None,
+    *, custom_gaps: set[str] | None = None, generated: Set[tuple[str, str]] | None = None,
 ) -> list[_RetiredEntry]:
     """Bind each row to its column names and the source heading's cell policy."""
     body = compared.section.body if isinstance(compared, _ComparedSection) else compared.body
@@ -371,12 +411,13 @@ def _comparison_entries(
         description = headers.index("Description") if mixed and "Description" in headers else None
         table += 1
         for line_number, row in rows[1:]:
-            authored = False
+            edited = None
             if description is not None:
-                authored = not is_placeholder_description(row[description])
+                if generated is not None and _edited(row[0], row[description], generated):
+                    edited = semantic_table_key(row[0])
                 row[description] = ""
             normalized = _comparison_row(kind, title, headers, row)
-            entries.append(_RetiredEntry(hash_json([schema, normalized]), authored, table, line_number))
+            entries.append(_RetiredEntry(hash_json([schema, normalized]), edited, table, line_number))
     # Only complete sections can carry body-only evidence such as graphs.
     if entries or (isinstance(compared, _CustomBlock) and compared.intro):
         return sorted(entries, key=lambda e: e.line)
@@ -422,7 +463,7 @@ def _row_delta(
 
 def _comparison_retired(
     kind: PageKind, prior: _ComparedPage, baseline: _ComparedPage | None,
-    target: _ComparedPage, observed: _ComparedPage, gaps: set[str],
+    target: _ComparedPage, observed: _ComparedPage, generated: Set[tuple[str, str]], gaps: set[str],
 ) -> list[SectionDifference]:
     """Match retired entries, including debt from the verified base wiki."""
     schemas: dict[str, tuple[str, bool] | None] = {}
@@ -464,8 +505,15 @@ def _comparison_retired(
         for row in _comparison_entries(kind, section, schemas, custom_gaps=set())
     )
     matches: dict[str, list[str]] = defaultdict(list)
+    # A block that comes from a docstring, even an earlier one that a sync has
+    # kept, is no retired section in disguise.
+    current, former = (Counter(block.body.strip() for block in page.custom) for page in (target, prior))
+    rendered = current | former
     for custom in observed.custom:
-        for entry in _comparison_entries(kind, custom, schemas, custom_gaps=gaps):
+        if rendered[custom.body.strip()]:
+            rendered[custom.body.strip()] -= 1
+            continue
+        for entry in _comparison_entries(kind, custom, schemas, custom_gaps=gaps, generated=generated):
             candidates = owners.get(entry.digest)
             if not candidates:
                 continue
@@ -475,8 +523,8 @@ def _comparison_retired(
             if len(candidates) != 1:
                 gaps.add("Ambiguous ownership of a renamed retired section")
                 continue
-            if entry.authored:
-                gaps.add("Unattributed Description cell in a retired row")
+            if entry.edited is not None:
+                gaps.add(f"{_DROPPED}: {entry.edited}")
             matches[next(iter(candidates))].append(entry.digest)
 
     differences: list[SectionDifference] = []
@@ -571,6 +619,7 @@ def compare_page(
     excluded_headings: frozenset[str] = frozenset(), previous: str | None = None,
     previous_actual: str | None = None,
     index_rows: Mapping[str, frozenset[str]] | None = None,
+    recorded: Set[tuple[str, str]] = frozenset(), rewritten: bool = False, carried: str | None = None,
 ) -> PageComparison:
     """Compare two renderings without consulting the filesystem or manifests.
 
@@ -578,31 +627,39 @@ def compare_page(
     may abstain from a whole heading, with coverage reported by the caller.
     The optional previous rendering comes from trusted prior source. The
     optional previous_actual is a verified observation of the accepted wiki.
+    Recorded rows name descriptions that an earlier sync generated. A sync
+    writes some pages anew and repairs the others. Its new text can also start
+    from a page with another name, which `carried` contains.
     """
     gaps: set[str] = set()
     excluded = frozenset(heading.casefold() for heading in excluded_headings)
-    adapter = infrastructure_adapter_headings(expected) if kind is PageKind.INFRASTRUCTURE else frozenset()
-    target = _comparison_page(expected, kind, locator, excluded, gaps, adapter)
+    target = _comparison_page(expected, kind, locator, excluded, gaps)
     # A module can expose only its header when dependency maps are disabled.
-    if not target.sections and not (kind is PageKind.MODULES and "**Path:** " in expected):
+    # So can an infrastructure file without settings, or one that was removed.
+    if not target.sections and not (kind in (PageKind.MODULES, PageKind.INFRASTRUCTURE) and "**Path:** " in expected):
         gaps.add("Missing source-derived generated sections")
-    if actual is None:
+    prior = (_comparison_page(previous, kind, locator, excluded, set())
+             if previous is not None and previous != expected else target)
+    generated = _described_rows(target) | _described_rows(prior) | recorded
+    observed = _comparison_page(actual, kind, locator, excluded, gaps) if actual is not None else None
+    text = actual if carried is None else carried
+    origin = observed if carried is None else _comparison_page(carried, kind, locator, excluded, set())
+    if text is not None and origin is not None:
+        gaps.update(f"{_DROPPED}: {name}" for name in _dropped_descriptions(
+            kind, text, expected, origin, target, generated, rewritten,
+        ))
+    if observed is None:
         digest = hash_json([target.header, [s.digest for group in target.sections.values() for s in group]])
         missing = SectionDifference(locator, (), "missing-page", digest, None)
         return PageComparison((missing,), tuple(sorted(gaps)))
 
-    observed = _comparison_page(actual, kind, locator, excluded, gaps, adapter)
     differences: list[SectionDifference] = []
     if observed.custom and previous_actual != actual and (
         previous_actual is not None or previous is not None and previous != expected
     ):
-        prior_adapter = (infrastructure_adapter_headings(previous)
-                         if previous and kind is PageKind.INFRASTRUCTURE else adapter)
-        prior = (_comparison_page(previous, kind, locator, excluded, set(), prior_adapter)
-                 if previous is not None and previous != expected else target)
-        baseline = (_comparison_page(previous_actual, kind, locator, excluded, set(), prior_adapter)
+        baseline = (_comparison_page(previous_actual, kind, locator, excluded, set())
                     if previous_actual is not None else None)
-        differences.extend(_comparison_retired(kind, prior, baseline, target, observed, gaps))
+        differences.extend(_comparison_retired(kind, prior, baseline, target, observed, generated, gaps))
     if target.header != observed.header:
         differences.append(SectionDifference(locator, (), "stale-header", target.header, observed.header))
 
@@ -617,10 +674,26 @@ def compare_page(
     for key in sorted(required.keys() | found.keys()):
         wanted = required.get(key, [])
         present = found.get(key, [])
+        # An earlier docstring may have repeated the heading. Its page is stale.
+        former = prior.sections.get(key, ())
+        if len(present) > max(len(wanted), len(former), 1):
+            gaps.add("Ambiguous repeated generated heading")
+        rendered = {section.digest for section in (*wanted, *former)}
+        for section in present:
+            # A docstring can contain any table. Only edits leave a cell unclear.
+            if section.digest not in rendered:
+                gaps.update(section.unclear)
+        reference = wanted[-1] if wanted else None
         if len(wanted) > 1:
-            # There is no unique reference for this heading.
+            # A docstring repeats this heading, so compare all of its sections.
+            texts, found_texts = [s.digest for s in wanted], [s.digest for s in present]
+            if texts != found_texts:
+                section = wanted[-1].section
+                differences.append(SectionDifference(
+                    section.locator, section.heading_path, "stale-section" if present else "missing-section",
+                    hash_json(texts), hash_json(found_texts) if present else None,
+                ))
             continue
-        reference = wanted[0] if wanted else None
         if kind is PageKind.INDEX and index_rows and key in index_rows and len(present) <= 1:
             differences.extend(_index_row_differences(
                 reference, present[0] if present else None, index_rows[key], gaps,
@@ -636,7 +709,6 @@ def compare_page(
         elif not present:
             reason = "missing-section"
         else:
-            _comparison_attribution(reference, present[0], gaps)
             if expected_hash == actual_hash:
                 continue
             reason = "stale-section" if reference else "obsolete-section"

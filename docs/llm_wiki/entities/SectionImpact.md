@@ -1,6 +1,6 @@
 # SectionImpact
 
-**Location:** `src/llm_wiki_cli/services/drift_mapping.py:97`
+**Location:** `src/llm_wiki_cli/services/drift_mapping.py:99`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_mapping](../modules/drift_mapping.md)

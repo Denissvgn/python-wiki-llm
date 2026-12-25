@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from types import MappingProxyType
 
 from llm_wiki_engine.io import decode_markdown_bytes
@@ -17,7 +18,6 @@ from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.markdown_sections import normalize_markdown
 from llm_wiki_engine.paths import is_test_source_path
-from llm_wiki_engine.section_ownership import SectionOwnership, observe_page_sections
 from llm_wiki_engine.source_retirement import discover_retired_entities
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import SyncManifest
@@ -26,7 +26,7 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, mcp_uri
 
 from . import bootstrap_runtime as generator
 from .domain_pack import CODE_DOCS_PACK, using_pack
-from .drift_comparison import infrastructure_adapter_headings
+from .drift_admission import named_paths
 from .drift_evidence import Collector, discovery_evidence
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
@@ -39,8 +39,11 @@ from .drift_traversal import FlowVerification, TraversalBudgetError, build_flow_
 from .drift_views import ViewPage, _workflows
 from .entrypoints import build_flow_context
 from .extraction_service import AmbiguousWorkflowOwner, _allocated_workflows
-from .infrastructure_sync import InfrastructureSyncPlan
+from .infrastructure_sync import (
+    InfrastructureSyncPlan, infrastructure_page_names, infrastructure_tombstone_markdown,
+)
 from .sync_analysis import compute_sync_diff
+from .workflow_migration import has_generated_surface_shape
 
 _ARCHITECTURE = {PageKind.DEPENDENCIES: "Dependencies", PageKind.LOAD_ORDER: "Load order"}
 _FLOW_STAGES = (
@@ -48,6 +51,7 @@ _FLOW_STAGES = (
     ("flow-effects", "scoped", "Callables without verified effects in the captured trace"),
     ("flow-reachable-effects", "reachable", "Callables or dispatch without verified effects in the full closure"),
 )
+_ENTRY_POINT = re.compile(r"(?m)^\*\*Entry point:\*\* `([^`\r\n]+)`")  # As in sync_runtime.
 _INPUT_ERRORS = (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, RecursionError, OverflowError)
 _NO_FLOW_EVIDENCE = "Flow evidence unavailable"
 
@@ -59,11 +63,13 @@ class ViewProjection:
     excluded_headings: frozenset[str]
     active: frozenset[str] | None  # None cannot prove a retirement.
     infrastructure: tuple[ViewPage, ...] = ()
+    departed: tuple[ViewPage, ...] = ()  # Infrastructure pages that a sync no longer keeps.
     enumerated: frozenset[PageKind] = frozenset()
     occupied: frozenset[str] = frozenset()
     index_omissions: Mapping[str, frozenset[str]] = field(default_factory=dict)
     flow_verification: Mapping[str, FlowVerification] = field(default_factory=dict)
     analysis: tuple[RuleFacts, ...] = ()
+    standing: frozenset[str] = frozenset()  # Pages that a sync lists, but does not write.
 
     def proves_absent(self, kind: PageKind, path: str) -> bool:
         """A missing projection alone cannot prove a destination was retired."""
@@ -206,6 +212,39 @@ def _view_workflows(
     return verified, gaps
 
 
+def _standing_pages(
+    endpoint: DriftEndpoint, wiki_dir: str, former: Path | None, kind: PageKind,
+    managed: Mapping[str, str] | None, live: Mapping[str, str | None], limits: LookupLimits,
+) -> dict[str, str]:
+    """Read the flow or workflow pages that a sync lists, but never writes again.
+
+    It leaves an existing page alone if no record names its source or if the
+    page does not look generated, because somebody may have written it. A
+    change cannot exempt a page that way. The accepted wiki decides about each
+    page that it has, and a new entry with a source needs a generated one.
+    """
+    wiki = _wiki_root(endpoint, wiki_dir)
+    directory = locate_exact_repository_path(wiki, kind.value)
+    if managed is None or directory is None:
+        return {}
+    present = {canonical_path(kind, p.stem) for p in directory.iterdir() if p.suffix == ".md" and p.is_file()}
+    accepted = {path for path in present if (former / path).is_file()} if former else set()
+    recorded = _read_pages(former, sorted(accepted & managed.keys()), limits) if former else {}
+    authored = {path for path, text in recorded.items() if not has_generated_surface_shape(kind, text)}
+    standing = _read_pages(wiki, sorted(
+        path for path in present if path in authored
+        or path not in managed and (path in accepted or not live.get(path))
+    ), limits)
+    # The change can also have such a page generated again.
+    return {path: text for path, text in standing.items()
+            if path not in authored or not has_generated_surface_shape(kind, text)}
+
+
+def _standing_entry(text: str) -> str:
+    match = _ENTRY_POINT.search(text)
+    return match[1] if match else ""
+
+
 def _view_architecture(
     endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path | None,
     enabled: frozenset[PageKind], detail: str,
@@ -259,8 +298,8 @@ def _view_flow_pages(
         try:
             entry = flows[path]
             page = selected[path]
-            if (not page.source or not page.symbol or
-                    (entry["file"], entry["symbol"], entry["category"]) != (page.source, page.symbol, page.category)):
+            owner = (entry["file"], entry["symbol"]) if entry["file"] else (None, None)
+            if (*owner, entry["category"]) != (page.source, page.symbol, page.category):
                 raise ValueError("Flow owner changed")
             flow = generator.build_flow(entry, edges, context=calls)
             summary = generator.analyze_data_flow(inventory, flow, edges, context=context) if data_flow else None
@@ -306,6 +345,28 @@ def _flow_analysis(
     return RuleFacts(rule, "1", tuple(requests), tuple(rows))
 
 
+def _read_pages(wiki: Path, paths: list[str], limits: LookupLimits) -> dict[str, str]:
+    """Read committed pages twice within one budget. An edit in between is an error."""
+    session = StorageReadSession(wiki, max_bytes=limits.bytes)
+    texts = {}
+    with session.phase():
+        for path in paths:
+            remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
+            texts[path] = decode_markdown_bytes(session.read(path, min(MAX_OBJECT_BYTES, remaining)))
+    session.recheck()
+    return texts
+
+
+def _markdown_title(text: str) -> str:
+    """Match sync_runtime._markdown_title without an unguarded second read."""
+    return next((line.strip().lstrip("#").strip() for line in text.splitlines()
+                 if line.strip().startswith("#")), "")
+
+
+def _preamble(text: str) -> str:
+    return normalize_markdown(text).partition("\n## ")[0].rstrip()
+
+
 def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]:
     """Only authored guide titles and names feed sync's generated guide list."""
     wiki = _wiki_root(endpoint, wiki_dir)
@@ -315,21 +376,11 @@ def _view_guide_entries(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLi
     files = sorted(path for path in directory.iterdir() if path.name.endswith(".md"))
     if len(files) > min(limits.pages, limits.records):
         raise ValueError("Guide page budget exhausted")
-    session = StorageReadSession(wiki, max_bytes=limits.bytes)
-    entries = []
-    with session.phase():
-        for path in files:
-            relative = canonical_path(PageKind.GUIDES, path.stem)
-            if path != wiki / relative:
-                raise ValueError("Noncanonical guide")
-            remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
-            text = decode_markdown_bytes(session.read(relative, min(MAX_OBJECT_BYTES, remaining)))
-            # Match sync_runtime._markdown_title without an unguarded second read.
-            title = next((line.strip().lstrip("#").strip() for line in text.splitlines()
-                          if line.strip().startswith("#")), "")
-            entries.append({"name": path.stem, "label": title})
-    session.recheck()
-    return entries
+    relatives = [canonical_path(PageKind.GUIDES, path.stem) for path in files]
+    if any(path != wiki / relative for path, relative in zip(files, relatives)):
+        raise ValueError("Noncanonical guide")
+    texts = _read_pages(wiki, relatives, limits)
+    return [{"name": Path(relative).stem, "label": _markdown_title(text)} for relative, text in texts.items()]
 
 
 def _infrastructure_inventory(endpoint: DriftEndpoint) -> dict:
@@ -342,136 +393,134 @@ def _infrastructure_inventory(endpoint: DriftEndpoint) -> dict:
     return inventory
 
 
-def _verify_changed_actions(
-    plan: InfrastructureSyncPlan, endpoint: DriftEndpoint, prior: DriftEndpoint | None,
-    manifest: SyncManifest | None, wiki_dir: str, limits: LookupLimits,
-) -> None:
-    """Reconstruct only existing GitHub Actions with proven unchanged custody."""
-    if (prior is None or manifest is None or not prior.source_present or not endpoint.source_present
-            or prior.profile != endpoint.profile or not prior.accepted.admission.complete
-            or plan.new_sources or plan.next_state["tombstones"]):
-        raise ValueError("Unverified changed infrastructure custody")
-    previous, current = prior.accepted.snapshot, endpoint.accepted.snapshot
-    extracted = {path for path, row in prior.accepted.admission.paths.items() if row.state == "extracted"}
-    if (extracted != prior.accepted.inventory.inventory.keys()
-            or not set(previous.all_source_paths) <= prior.accepted.admission.paths.keys()
-            or previous.source_selection_identity != current.source_selection_identity
-            or previous.source_selection_inputs != current.source_selection_inputs
-            or previous.gitignore_fingerprint != current.gitignore_fingerprint):
-        raise ValueError("Unverified infrastructure selection")
-    old_inventory = _infrastructure_inventory(prior)
-    historical = generator.build_infrastructure_sync_plan(
-        previous, old_inventory, generation_inputs=manifest.generation_inputs,
-    )
-    if (historical.has_changes or historical.next_state["tombstones"]
-            or historical.current_sources != plan.prior_sources
-            or historical.next_state["discovery"] != plan.next_state["discovery"]
-            or len({portable_path_key(str(row["page_path"])) for row in historical.current_sources.values()})
-            != len(historical.current_sources)):
-        raise ValueError("Unverified historical infrastructure observations")
+@dataclass(frozen=True)
+class _InfrastructureView:
+    entries: list[dict]
+    owners: tuple[ViewPage, ...]
+    pages: dict[str, str]
+    departed: tuple[ViewPage, ...]  # Pages that a sync deletes or has deleted.
+    standing: frozenset[str] = frozenset()  # Pages that somebody else keeps in this directory.
 
-    wiki = _wiki_root(prior, wiki_dir)
-    session = StorageReadSession(wiki, max_bytes=limits.bytes)
-    with session.phase():
-        for path in plan.changed_sources:
-            old, new = old_inventory[path], plan.inventory[path]
-            # The persisted adapter `yaml_format` does not identify a concrete
-            # family. Both independently parsed endpoints must prove the same
-            # GitHub Action format, with the original collision-free path.
-            if (any(info.get("type") != "yaml_format" or info.get("yaml_format") != "github_action"
-                    or info.get("advisories") for info in (old, new))
-                    or not previous.path_is_effectively_selected(path) or not current.path_is_effectively_selected(path)):
-                raise ValueError("Incompatible changed infrastructure adapter")
-            destination = generator.build_infrastructure_page_map([path])[path]
-            if any(records[path]["page_path"] != destination
-                   for records in (historical.current_sources, plan.current_sources)):
-                raise ValueError("Changed infrastructure destination")
-            if locate_exact_repository_path(wiki, destination) is None:
-                raise ValueError("Missing accepted infrastructure page")
-            remaining = min(limits.expanded_bytes, limits.bytes // 2) - session.bytes_read
-            if remaining <= 0:
-                raise ValueError("Accepted infrastructure page read budget exhausted")
-            text = decode_markdown_bytes(session.read(destination, min(MAX_OBJECT_BYTES, remaining)))
-            # Prove the entire generated preamble from the accepted source.
-            # Looking for literal labels misses alternate Markdown spellings
-            # of competing owners. Authored Notes are outside this preamble.
-            expected = generator._generate_infrastructure_md(path, old)
-            header = normalize_markdown(text).partition("\n## ")[0].rstrip()
-            if header != normalize_markdown(expected).partition("\n## ")[0].rstrip():
-                raise ValueError("Unverified accepted infrastructure page binding")
-    session.recheck()
+
+def _infrastructure_page(path: str, source: str) -> ViewPage:
+    kind = PageKind.INFRASTRUCTURE
+    name = Path(path).stem
+    if path != canonical_path(kind, name):
+        raise ValueError("Noncanonical infrastructure destination")
+    return ViewPage(path, kind, mcp_uri(kind, name), (), source=source)
+
+
+def _infrastructure_history(plan: InfrastructureSyncPlan) -> dict[str, dict[str, object]]:
+    """Return every source that the previous state knew and this commit no longer has."""
+    records = plan.next_state["tombstones"]
+    if not isinstance(records, dict):
+        raise ValueError("Invalid infrastructure history")
+    return records
+
+
+def _removal_notice(page: str, text: str, inventory: Mapping[str, dict]) -> tuple[str, str] | None:
+    """Recognize the page that a sync keeps for a removed file, whatever state recorded it."""
+    fields = dict(re.findall(r"^\*\*(Path|Type):\*\* `([^`\n]+)`$", _preamble(text), re.M))
+    if len(fields) != 2 or fields["Path"] in inventory or page not in infrastructure_page_names(fields["Path"]):
+        return None
+    notice = infrastructure_tombstone_markdown(fields["Path"], {"adapter": fields["Type"]})
+    return (fields["Path"], notice) if _preamble(text) == _preamble(notice) else None
 
 
 def _view_infrastructure_entries(
-    endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest | None, required: bool,
-    modules: dict[str, str], limits: LookupLimits, gaps: set[str], prior: DriftEndpoint | None,
-) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]:
-    """Derive new destinations from source even before the first page exists."""
+    endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest | None, own: SyncManifest | None,
+    required: bool, modules: dict[str, str], limits: LookupLimits,
+) -> _InfrastructureView:
+    """Project every infrastructure page that a sync of this commit writes, keeps or deletes.
+
+    Names and contents follow from the sources. The accepted manifest and the
+    commit's own one supply the history. The latter covers several syncs on one
+    branch. It can move an obligation to another page, but not drop it.
+    """
     wiki = _wiki_root(endpoint, wiki_dir)
     directory = locate_exact_repository_path(wiki, PageKind.INFRASTRUCTURE.value)
     existing = {p.relative_to(wiki).as_posix() for p in directory.iterdir()
                 if p.suffix == ".md" and p.is_file()} if directory else set()
     snapshot = endpoint.accepted.snapshot
     inventory = _infrastructure_inventory(endpoint)
-    plan = generator.build_infrastructure_sync_plan(
-        snapshot, inventory, generation_inputs=manifest.generation_inputs if manifest else None,
+    plan, latest = (
+        generator.build_infrastructure_sync_plan(
+            snapshot, inventory, generation_inputs=state.generation_inputs if state else None,
+        ) for state in (manifest, own or manifest)
     )
-    # A new source needs a page even if the candidate omits both it and its
-    # manifest entry. Changed source observations need a stable owner proof.
-    additions_or_changes = len(plan.new_sources) + len(plan.changed_sources)
-    if plan.affected_count != additions_or_changes or (plan.has_changes and not additions_or_changes):
-        raise ValueError("Changed or ambiguous infrastructure inputs")
-    if not inventory and not existing and not required:
-        return [], (), {}
-    if manifest is None or not inventory:
+    accepted, recent = _infrastructure_history(plan), _infrastructure_history(latest)
+    if not inventory and not existing and not accepted and not recent and not required:
+        return _InfrastructureView([], (), {}, ())
+    if manifest is None:
         raise ValueError("Missing infrastructure custody")
-    paths = {str(record["page_path"]) for record in plan.current_sources.values()}
-    prior_paths = {str(record["page_path"]) for record in plan.prior_sources.values()}
-    if (not prior_paths <= existing <= paths or len({portable_path_key(p) for p in paths}) != len(inventory)
-            or len(paths) > min(limits.pages, limits.records)):
-        raise ValueError("Incomplete or ambiguous infrastructure destinations")
-    if plan.changed_sources:
-        _verify_changed_actions(plan, endpoint, prior, manifest, wiki_dir, limits)
+
+    current = {str(plan.current_sources[path]["page_path"]): path for path in inventory}
+    known = {
+        str(row["page_path"]): path for history in (accepted, recent) for path, row in history.items()
+    } | {str(row["page_path"]): path for state in (plan, latest) for path, row in state.prior_sources.items()}
+    # The page of a source can change its name in between. Follow the latest
+    # record if its name fits the source and a move names an existing target.
+    history = accepted | {
+        path: row for path, row in recent.items() if row["page_path"] in infrastructure_page_names(path)
+        and (row["reason"] == "source-removed" or row.get("moved_to") in inventory.keys() | recent.keys())
+    }
+    notices = [(str(row["page_path"]), path, infrastructure_tombstone_markdown(path, row))
+               for path, row in history.items() if row["reason"] == "source-removed"]
+    removed = {page: (path, notice) for page, path, notice in notices}
+    if (len({portable_path_key(page) for page in (*current, *removed)}) != len(current) + len(notices)
+            or len(current) + len(removed) + len(existing) > min(limits.pages, limits.records)):
+        raise ValueError("Ambiguous or over-budget infrastructure destinations")
+    others = existing - current.keys() - removed.keys()
+    texts = _read_pages(wiki, sorted(others), limits)
+    # A notice stays current for as long as its file is absent. The records
+    # decide about a page that they know, for example after a move.
+    removed.update((page, notice) for page, text in texts.items()
+                   if page not in known and (notice := _removal_notice(page, text, inventory)))
+    departed = dict(known, **dict.fromkeys(plan.deselected_page_paths, "."))
+    departed = {page: path for page, path in departed.items() if page not in current and page not in removed}
+
     unsupported = generator.unsupported_source_summary(
         snapshot, supported_languages=endpoint.accepted.inventory.statuses,
     )
-    entries, owners, pages = [], [], {}
-    for path, info in sorted(inventory.items()):
-        destination = str(plan.current_sources[path]["page_path"])
-        name = Path(destination).stem
-        kind = PageKind.INFRASTRUCTURE
-        if destination != canonical_path(kind, name):
-            raise ValueError("Noncanonical infrastructure destination")
-        locator = mcp_uri(kind, name)
-        markdown = generator._generate_infrastructure_md(path, info, modules, unsupported)
-        # A YAML adapter may emit headings outside the section ownership
-        # policy. Keep the known page, its index link and unrelated obligations.
-        sections = observe_page_sections(markdown, locator, kind).sections
-        adapter = infrastructure_adapter_headings(markdown)
-        if any(s.level == 2 and s.ownership is SectionOwnership.UNKNOWN
-               and (s.title or "").casefold() not in adapter for s in sections):
-            gaps.add(f"Unsupported generated infrastructure heading at {destination}")
-        entries.append({"name": name, "type": info["type"],
-                        "label": generator.infrastructure_display_label(path, info)})
-        owners.append(ViewPage(destination, kind, locator, (), source=path))
-        pages[destination] = markdown
-    return entries, tuple(owners), pages
+    pages = {page: generator._generate_infrastructure_md(path, inventory[path], modules, unsupported)
+             for page, path in current.items()}
+    pages.update((page, notice) for page, (_, notice) in removed.items())
+    entries = [{"name": Path(page).stem, "type": inventory[path]["type"],
+                "label": generator.infrastructure_display_label(path, inventory[path])}
+               for page, path in current.items()]
+    # A sync lists every other page in this directory by its title.
+    standing = others - departed.keys() - removed.keys()
+    entries.extend({"name": Path(page).stem, "label": _markdown_title(pages.get(page) or texts[page])}
+                   for page in sorted(standing | removed.keys()))
+    owners = {**{page: path for page, (path, _) in removed.items()}, **current}
+    return _InfrastructureView(
+        entries, tuple(_infrastructure_page(page, path) for page, path in sorted(owners.items())), pages,
+        tuple(_infrastructure_page(page, path) for page, path in sorted(departed.items())), frozenset(standing),
+    )
 
 
 def _view_index(
     inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict,
     flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict],
-    *, log_present: bool,
+    *, standing: Mapping[str, str], log_present: bool,
 ) -> str:
+    others = {path: _standing_entry(text) for path, text in standing.items() if path not in flows and path not in workflows}
     return generator._generate_index_md(
         list(maps.entity_occurrence_page_name_cache.values()),
         [{"name": maps.module_page_map[path], "path": path, "docstring": data.get("module_docstring", "")}
          for path, data in inventory.items()],
         retired_entity_pages=retired, architecture_entries=architecture, api_contracts_present=api,
         guide_entries=guides, infra_entries=infrastructure, log_present=log_present,
-        workflow_entries=[{"name": Path(path).stem, "entry": row["entry"]} for path, row in workflows.items()],
-        flow_entries=[{"id": row["id"], "category": row["category"], "entry": row["symbol"]}
-                      for row in flows.values()],
+        workflow_entries=[
+            *({"name": Path(path).stem, "entry": row["entry"]} for path, row in workflows.items()),
+            *({"name": Path(path).stem, "entry": entry} for path, entry in others.items()
+              if path.startswith(f"{PageKind.WORKFLOWS.value}/")),
+        ],
+        flow_entries=[
+            *({"id": row["id"], "category": row["category"], "entry": row["symbol"]} for row in flows.values()),
+            *({"id": Path(path).stem, "category": Path(path).stem.partition("-")[0], "entry": entry}
+              for path, entry in others.items() if path.startswith(f"{PageKind.FLOWS.value}/")),
+        ],
     )
 
 
@@ -492,15 +541,16 @@ def project_views(
     excluded: set[str] = set()
     active: set[str] = set()
     verified: frozenset[str] | None = None
-    infrastructure_owners: tuple[ViewPage, ...] = ()
+    infrastructure_view = _InfrastructureView([], (), {}, ())
     inapplicable: set[str] = set()
     enumerated: set[PageKind] = set()
     uncertain: set[str] = set()
     omissions: dict[str, frozenset[str]] = {}
+    standing: dict[str, str] = {}
 
     def finish() -> ViewProjection:
         row = request.row(
-            rule, observed=len(targets) + len(infrastructure_owners) - len(inapplicable), emitted=len(pages),
+            rule, observed=len(targets) + len(infrastructure_view.owners) - len(inapplicable), emitted=len(pages),
             reason=", ".join(sorted(gaps)) or None,
             recovery="Verify accepted surface inputs and repeat view generation" if gaps else None,
         )
@@ -511,14 +561,16 @@ def project_views(
         return ViewProjection(
             MappingProxyType({p: normalize_markdown(text) for p, text in sorted(pages.items())}),
             RuleFacts(rule, "3", (request,), (row,), limitations=tuple(gaps)),
-            frozenset(excluded), verified, infrastructure_owners, frozenset(enumerated),
+            frozenset(excluded), verified, infrastructure_view.owners, infrastructure_view.departed,
+            frozenset(enumerated),
             frozenset(portable_path_key(path) for path in active).union(uncertain),
             MappingProxyType(omissions), MappingProxyType(verified_flows), analysis,
+            infrastructure_view.standing.union(standing),
         )
 
     source = endpoint.accepted
     expected = {p for p, outcome in source.admission.paths.items() if outcome.state == "extracted"}
-    if (mapping.sha != endpoint.sha or not source.admission.complete
+    if (mapping.sha != endpoint.sha or mapping.unread or not source.admission.complete
             or expected != source.inventory.inventory.keys()
             or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()):
         gaps.add("Unbound or incomplete source inventory for views")
@@ -587,9 +639,13 @@ def project_views(
                     omissions["workflows"] = frozenset(unresolved)
                 if not workflow_gaps or unresolved:
                     enumerated.add(PageKind.WORKFLOWS)
+                standing.update(_standing_pages(
+                    endpoint, wiki_dir, wiki, PageKind.WORKFLOWS, mapping.managed,
+                    {path: row["entry_module_path"] for path, row in workflows.items()}, limits,
+                ))
             except _INPUT_ERRORS:
                 workflow_gaps = {"Unavailable workflow roster"}
-            for path in sorted(workflows.keys() & requested.keys()):
+            for path in sorted((workflows.keys() & requested.keys()) - standing.keys()):
                 try:
                     workflow = workflows[path]
                     page = requested[path]
@@ -621,8 +677,14 @@ def project_views(
                         gaps.update(f"Colliding flow owners at {path}" for path in uncertain_flows)
                     flows = selected
                     active.update(flows)
-                    omitted = {canonical_path(PageKind.FLOWS, e["id"]) for e in detected} - flows.keys()
-                    inapplicable.update(omitted & requested.keys())
+                    standing.update(_standing_pages(
+                        endpoint, wiki_dir, wiki, PageKind.FLOWS, mapping.managed,
+                        {path: entry["file"] for path, entry in flows.items()}, limits,
+                    ))
+                    # Discovery also lists entries in modules that the generator
+                    # leaves out. Only the generator's own roster gets pages.
+                    inapplicable.update(path for path, page in requested.items() if page.kind is PageKind.FLOWS
+                                        and path not in flows and portable_path_key(path) not in uncertain_flows)
                 if api:
                     enumerated.add(PageKind.API_CONTRACTS)
                     path = canonical_path(PageKind.API_CONTRACTS)
@@ -640,11 +702,13 @@ def project_views(
                 if api:
                     excluded.add(generator.GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING.casefold())
 
+        active.update(standing)
+        inapplicable.update(standing.keys() & requested.keys())
         # Once the live roster is proven, unrelated gaps in index headings
         # or effect observations cannot conceal a retired flow or workflow.
         if not gaps and not requested.keys() - active - inapplicable:
             verified = frozenset(active)
-        selected_pages = {path: requested[path] for path in flows.keys() & requested.keys()}
+        selected_pages = {path: requested[path] for path in (flows.keys() & requested.keys()) - standing.keys()}
         if selected_pages:
             failure = _NO_FLOW_EVIDENCE
             try:
@@ -669,30 +733,30 @@ def project_views(
             except _INPUT_ERRORS:
                 excluded.update(("guides", "surface overview"))
                 gaps.add("Unsafe, unreadable or over-budget guide roster")
-            infrastructure = []
             try:
-                infrastructure, infrastructure_owners, infrastructure_pages = _view_infrastructure_entries(
-                    endpoint, wiki_dir, accepted_manifest, PageKind.INFRASTRUCTURE in enabled,
-                    modules, limits, gaps, prior,
+                infrastructure_view = _view_infrastructure_entries(
+                    endpoint, wiki_dir, accepted_manifest, mapping.manifest, PageKind.INFRASTRUCTURE in enabled,
+                    modules, limits,
                 )
                 enumerated.add(PageKind.INFRASTRUCTURE)
-                active.update(infrastructure_pages)
-                pages.update(infrastructure_pages)
+                active.update(infrastructure_view.pages)
+                pages.update(infrastructure_view.pages)
                 if verified is not None:
-                    verified = verified.union(infrastructure_pages)
+                    verified = verified.union(infrastructure_view.pages)
             except _INPUT_ERRORS:
                 excluded.update(("infrastructure", "surface overview"))
-                gaps.add("Changed, missing, ambiguous or over-budget infrastructure index inputs")
+                gaps.add("Missing, ambiguous or over-budget infrastructure index inputs")
             try:
                 retired = _index_retirements(accepted_manifest, wiki, endpoint, inventory, maps)
                 log = locate_exact_repository_path(_wiki_root(endpoint, wiki_dir), canonical_path(PageKind.LOG))
                 pages[index] = _view_index(
-                    inventory, maps, retired, workflows, flows, architecture, api, guides, infrastructure,
+                    inventory, maps, retired, workflows, flows, architecture, api, guides,
+                    infrastructure_view.entries, standing=standing,
                     log_present=log is not None and log.is_file(),
                 )
             except _INPUT_ERRORS:
                 gaps.add("Unverified index entries or retired entity custody")
 
-    if requested.keys() - pages.keys() - inapplicable:
-        gaps.add("Unresolved enabled view targets")
+    if unresolved_targets := requested.keys() - pages.keys() - inapplicable:
+        gaps.add(f"Unresolved enabled view targets: {named_paths(unresolved_targets)}")
     return finish()

@@ -3,8 +3,10 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from contextlib import nullcontext
+from dataclasses import replace
 from itertools import repeat
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,6 +22,7 @@ from llm_wiki_cli.services.drift_reachability import discover_flow_impact
 from llm_wiki_cli.services.drift_report import build_drift_report
 from llm_wiki_engine import source_selection as selection
 from llm_wiki_engine.host import Host, using_host
+from llm_wiki_engine.path_policy import EXCLUDED_DIRS
 from tests.test_change_selection import git
 from tests.test_drift_evidence import _inputs_with_plan
 from tests.test_drift_report import _example
@@ -167,7 +170,8 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
         assert "prepared rust helper" in (admission.paths["mod.rs"].reason or "")
         assert "comma" in (admission.paths["x,y.ts"].reason or "")
         assert admission.paths["A.java"].state == "unsupported"
-        assert set(source.inventory.path_outcomes) == set(admission.paths)
+        assert admission.unsupported == {"A.java"}
+        assert set(source.inventory.path_outcomes) == set(admission.paths) - {"A.java"}
         assert not pair.helpers
         missing, = admission.evidence("flow", scope="head", languages=["rust"])
         assert missing["status"] == "partial" and missing["omitted"] == 1
@@ -183,6 +187,34 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
             result = build_drift_report(**values)
             assert result["exit_code"] == expected
             assert result["findings"] == _example("drift-and-review")["findings"]
+
+
+def test_unsupported_languages_have_an_outcome_but_no_gap(repo, monkeypatch):
+    _write(repo, "ok.py", "class Ok: pass")
+    _write(repo, "tools/run.sh", "echo ok")
+    _write(repo, "static/js/app.min.js", "function a(){}")
+    _commit(repo, "base")
+    _write(repo, "A.java", "class A {}")
+    _commit(repo, "head")
+    _protect(monkeypatch)
+    # Neither consumer needs partial evidence, although no extractor reads these files.
+    with _capture(repo) as pair:
+        source = pair.head.accepted
+        admission = source.admission
+        assert admission.complete and pair.base.accepted.admission.complete
+        assert admission.unsupported == {"A.java", "static/js/app.min.js", "tools/run.sh"}
+        assert not any(admission.paths[path].complete for path in admission.unsupported)
+        assert "shell" not in source.inventory.statuses and not source.inventory.failed
+        assert [row["source"] for row in admission.evidence("flow", scope="head")] == ['["head","python","ok.py"]']
+        java, = admission.evidence("flow", scope="head", languages=["java"])
+        assert java["status"] == "partial" and java["reason"] == "Unsupported source language: java"
+        request, row = admission.language_evidence("languages", scope="head")
+        assert (row["origin"], row["source"]) == (request.origin, request.source) == ("languages", "head")
+        assert (row["status"], row["observed"], row["emitted"]) == ("partial", 4, 1)
+        assert "generated JavaScript bundle=1 (static/js/app.min.js), java=1 (A.java), shell=1 (tools/run.sh)" in row["reason"]
+        supported = {path: item for path, item in admission.paths.items() if item.supported}
+        _, row = replace(admission, paths=supported).language_evidence("languages", scope="head")
+        assert (row["status"], row["observed"], row["reason"]) == ("complete", 1, None)
 
 
 def test_deadline_includes_preparation_and_non_helper_work(repo, monkeypatch):
@@ -276,6 +308,19 @@ def test_missing_middle_batch_cannot_prove_deletion(repo, tmp_path, monkeypatch,
         assert set(view.inventory.inventory) == {p for p, item in paths.items() if item.complete}
         row, = view.admission.evidence("module", scope="head", languages=("python",))
         assert row["status"] == "complete"
+
+
+def test_directories_that_a_helper_skips_match_its_source():
+    """The check names these files instead of waiting for a response."""
+    scripts = Path(common.__file__).parent
+    source = (scripts / "go_scripts/main.go").read_text(encoding="utf-8")
+    skipped = {"go": set(re.findall(r'^\t"([^"]+)":\s+true,$', source, re.M))}
+    source = (scripts / "rust_scripts/src/main.rs").read_text(encoding="utf-8")
+    body = source.split("fn is_excluded_dir(name: &str) -> bool {")[1].split("\n}\n")[0]
+    skipped["rust"] = set(re.findall(r'"([^"]+)"', body))
+    assert skipped.keys() == drift_admission._SKIPPING_HELPERS
+    for names in skipped.values():
+        assert names - EXCLUDED_DIRS == drift_admission._SKIPPED_DIRECTORIES
 
 
 class _TypeScriptHost(_PreparedHost):

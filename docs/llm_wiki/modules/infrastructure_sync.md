@@ -58,13 +58,14 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [InfrastructureSyncPlan](../entities/InfrastructureSyncPlan.md) | 367 | — | One immutable infrastructure regeneration plan. |
+| [InfrastructureSyncPlan](../entities/InfrastructureSyncPlan.md) | 394 | — | One immutable infrastructure regeneration plan. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
 | `build_infrastructure_page_map` | `(source_paths: Mapping[str, object] \| tuple[str, ...] \| list[str] \| set[str]) -> dict[str, str]` | — | Return collision-safe page paths without changing legacy unique names. |
+| `infrastructure_page_names` | `(source_path: str) -> tuple[str, str]` | — | Return the usual page path of one source and the path used in a collision. |
 | `_source_hash` | `(snapshot: SourceSnapshot, source_path: str) -> str` | — | — |
 | `_observation_hash` | `(info: Mapping[str, object]) -> str` | — | — |
 | `_source_record` | `(snapshot: SourceSnapshot, source_path: str, info: Mapping[str, object], *, page_path: str) -> dict[str, object]` | — | — |
@@ -75,6 +76,7 @@ flowchart LR
 | `_move_key` | `(record: Mapping[str, object]) -> tuple[object, ...]` | — | — |
 | `_detect_moves` | `(prior_sources: Mapping[str, Mapping[str, object]], current_sources: Mapping[str, Mapping[str, object]], removed: set[str], added: set[str]) -> dict[str, str]` | — | — |
 | `_tombstone` | `(record: Mapping[str, object], *, reason: str, moved_to: str \| None = None) -> dict[str, object]` | — | — |
+| `infrastructure_tombstone_markdown` | `(source_path: str, record: Mapping[str, object]) -> str` | — | Render the page that a sync keeps for a removed source. |
 | `_discovery_status` | `(*, current_count: int, unsupported_count: int, candidate_count: int) -> str` | — | — |
 | `_selected_prior_tombstones` | `(snapshot: SourceSnapshot, raw_tombstones: Mapping[str, Mapping[str, object]]) -> tuple[dict[str, dict[str, object]], dict[str, dict[str, object]]]` | — | Split tombstones at the policy boundary without retaining move leaks. |
 | `_pruned_prior_discovery` | `(prior_state: Mapping[str, object], snapshot: SourceSnapshot, *, raw_source_count: int, selected_source_count: int) -> dict[str, object] \| None` | — | Return prior discovery metadata with out-of-policy paths removed. |

@@ -8,7 +8,7 @@ import subprocess
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 from llm_wiki_engine.canonical_json import compact_bytes
@@ -24,12 +24,21 @@ from .drift_evidence import Collector
 from .extraction_service import ExtractorStatus, InventoryResult
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .helper_runtime import required_helper_languages
-from .source_snapshot import KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS, SourceSnapshot
+from .source_snapshot import (
+    KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS, SourceSnapshot, format_unsupported_source_summary,
+)
 
 _LANGUAGES = {
     *EXTRACTOR_REGISTRY, *KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS,
     "javascript", GENERATED_JAVASCRIPT_BUNDLE_LANGUAGE,
 }
+# These causes lie in the file itself, so a sync meets them as well and leaves
+# the file out. A failed read or an interrupted helper says nothing about it.
+_FILE_CAUSES = frozenset({"syntax-error", "source-decode-failed", "extraction-error"})
+# The Go and Rust helpers never report files in the directories that their own
+# toolchains ignore. A missing response for any other file remains a gap.
+_SKIPPING_HELPERS = frozenset({"go", "rust"})
+_SKIPPED_DIRECTORIES = frozenset({"testdata", "vendor"})
 
 
 @dataclass(frozen=True)
@@ -44,18 +53,45 @@ class PathOutcome:
     def complete(self) -> bool:
         return self.state in {"extracted", "no-documentable-content", "admitted"}
 
+    @property
+    def supported(self) -> bool:
+        return self.state != "unsupported"
+
+    @property
+    def left_out(self) -> bool:
+        """The generator writes no page for this file, whoever runs it."""
+        return self.state in {"unsupported", "unreadable", "skipped"}
+
 
 @dataclass(frozen=True)
 class Admission:
-    """One outcome for every requested path, including every absent response."""
+    """One outcome for every requested path, including every absent response.
+
+    The generator leaves out a file in an unsupported language, one that cannot
+    be parsed and one that its extractor skips. Such a file keeps its outcome,
+    but the comparison lacks nothing.
+    """
 
     paths: Mapping[str, PathOutcome]
 
     @property
     def complete(self) -> bool:
-        return all(item.complete for item in self.paths.values())
+        return all(item.complete or item.left_out for item in self.paths.values())
 
-    def _requests(self, scope, languages):
+    @property
+    def readable(self) -> bool:
+        """Every file in a supported language was read, without exceptions."""
+        return all(item.complete for item in self.paths.values() if item.supported)
+
+    @property
+    def unsupported(self) -> frozenset[str]:
+        return frozenset(path for path, item in self.paths.items() if not item.supported)
+
+    @property
+    def left_out(self) -> frozenset[str]:
+        return frozenset(path for path, item in self.paths.items() if item.left_out)
+
+    def _requests(self, scope, languages, unread=False):
         if not isinstance(scope, str) or not scope.strip() or isinstance(languages, (str, bytes)):
             raise ValueError("Expected a snapshot scope and collection of languages")
         selected = None if languages is None else set(languages)
@@ -63,7 +99,8 @@ class Admission:
             raise ValueError("Expected known source languages")
         found = False
         for path, outcome in self.paths.items():
-            if selected is None or outcome.language in selected:
+            if ((not outcome.left_out or unread and outcome.supported) if selected is None
+                    else outcome.language in selected):
                 found = True
                 source = compact_bytes([scope, outcome.language, path]).decode()
                 yield Collector("extraction", source), outcome
@@ -74,20 +111,54 @@ class Admission:
             yield Collector("extraction", source.decode()), None
 
     def collectors(
-        self, *, scope: str, languages: Iterable[str] | None = None,
+        self, *, scope: str, languages: Iterable[str] | None = None, unread: bool = False,
     ) -> list[Collector]:
-        """The roster depends only on source selection, independent of responses."""
-        return [request for request, _ in self._requests(scope, languages)]
+        """The roster depends only on source selection, independent of responses.
+
+        A question about the source itself has to include the unread files.
+        """
+        return [request for request, _ in self._requests(scope, languages, unread)]
 
     def evidence(
-        self, rule: str, *, scope: str, languages: Iterable[str] | None = None,
+        self, rule: str, *, scope: str, languages: Iterable[str] | None = None, unread: bool = False,
     ) -> list[dict]:
         return [
             request.row(rule, observed=0, emitted=0) if item is None else
             request.row(rule, observed=1, emitted=int(item.complete),
                         reason=item.reason, recovery=item.recovery)
-            for request, item in self._requests(scope, languages)
+            for request, item in self._requests(scope, languages, unread)
         ]
+
+    def language_evidence(self, rule: str, *, scope: str) -> tuple[Collector, dict]:
+        """Name the files that no extractor reads in a single row."""
+        languages: dict[str, list[str]] = {}
+        for path in sorted(self.unsupported):
+            languages.setdefault(self.paths[path].language, []).append(path)
+        summary: dict[str, dict[str, object]] = {
+            language: {"count": len(paths), "paths": paths} for language, paths in languages.items()
+        }
+        request = Collector("languages", scope)
+        return request, request.row(
+            rule, observed=len(self.paths), emitted=len(self.paths) - len(self.unsupported),
+            reason=format_unsupported_source_summary(summary) or None,
+            recovery="Review these files separately. Generated pages do not describe them" if summary else None,
+        )
+
+    def file_evidence(self, rule: str, *, scope: str) -> tuple[Collector, dict]:
+        """Name the files that their own extractor could not read or skips."""
+        supported = {path: item for path, item in self.paths.items() if item.supported}
+        missed = sorted((path, item.reason) for path, item in supported.items() if item.left_out)
+        request = Collector("files", scope)
+        return request, request.row(
+            rule, observed=len(supported), emitted=len(supported) - len(missed),
+            reason=f"Files without a page: {named_paths(f'{path} ({why})' for path, why in missed)}" if missed else None,
+            recovery="Correct a file that cannot be parsed, or exclude it with a source selection" if missed else None,
+        )
+
+
+def named_paths(paths: Iterable[str], limit: int = 5) -> str:
+    names = sorted(paths)
+    return ", ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
 def spec_outcomes(
@@ -287,6 +358,12 @@ class ExtractionPlan:
         state = row.get("extraction_state")
         if state not in {"extracted", "no-documentable-content"}:
             cause = row.get("reason", "outcome-not-reported")
+            if state == "failed" and row.get("failure_scope") == "file" and cause in _FILE_CAUSES:
+                return gap(cause, "Correct the file or exclude it with a source selection", "unreadable")
+            if (language in _SKIPPING_HELPERS and cause == "outcome-not-reported"
+                    and any(part in _SKIPPED_DIRECTORIES or part.startswith((".", "_"))
+                            for part in PurePosixPath(path).parts[:-1])):
+                return gap(f"skipped by the {language} extractor", "Move the file if it needs a page", "skipped")
             prefix = f"{language} helper batch {batch}/{count}" if batch else language
             return gap(f"{prefix} extraction incomplete ({cause})",
                        state="failed" if state == "failed" else "unavailable")
@@ -312,14 +389,14 @@ class ExtractionPlan:
             }
             status = statuses.get(language)
             if (not status or status.files_found != len(files) or status.state != "ok"
-                    or status.message) and all(item.complete for item in records.values()):
+                    or status.message) and all(item.complete or item.left_out for item in records.values()):
                 # An unattributed failure cannot certify even apparently valid rows.
                 records = {
                     path: PathOutcome(item.language, "unavailable", item.batch,
                                       "Incomplete extractor status", "Repeat the full capture")
                     for path, item in records.items()
                 }
-            failure = next((item for item in records.values() if not item.complete), None)
+            failure = next((item for item in records.values() if not (item.complete or item.left_out)), None)
             if failure is not None:
                 statuses[language] = ExtractorStatus(
                     language, "failed", len(files), failure.reason or "Incomplete extraction",
@@ -327,21 +404,18 @@ class ExtractionPlan:
             outcomes.update(records)
         if outcomes.keys() != set(self.snapshot.all_source_paths):
             raise ValueError("Selected source paths differ from the extraction plan")
-        for language, files in self.snapshot.unsupported_files_by_language.items():
-            if not files:
-                continue
-            reason = f"Unsupported source language: {language}"
-            statuses[language] = ExtractorStatus(language, "failed", len(files), reason)
-            for source in files:
-                outcomes[source.rel_path] = PathOutcome(
-                    language, "unsupported", reason=reason,
-                    recovery="Review coverage or use a qualified language extractor",
-                )
-
         diagnostics = dict(result.path_outcomes)
         for path, item in outcomes.items():
             if not item.complete:
                 diagnostics[path] = {"extraction_state": item.state, "reason": item.reason}
         admitted = {path: entry for path, entry in result.inventory.items() if outcomes[path].complete}
+        # Keep the result as the generator sees it. A status for a language
+        # without an extractor would hide its copied files from Docker pages.
+        for language, files in self.snapshot.unsupported_files_by_language.items():
+            for source in files:
+                outcomes[source.rel_path] = PathOutcome(
+                    language, "unsupported", reason=f"Unsupported source language: {language}",
+                    recovery="Review coverage or use a qualified language extractor",
+                )
         return (replace(result, statuses=statuses, inventory=admitted, path_outcomes=diagnostics),
                 Admission(MappingProxyType(outcomes)))

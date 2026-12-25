@@ -19,6 +19,7 @@ from typing import Callable, Iterable
 from urllib.parse import quote
 
 from .knowledge_evidence import hash_json, sha256_bytes
+from .wiki_media import mask_fenced_code_blocks
 
 SECTION_ORDER_DOMAIN = "llm-wiki-markdown-section-order/v1"
 MIXED_TABLE_DOMAIN = "llm-wiki-mixed-table-projection/v1"
@@ -723,18 +724,23 @@ def replace_section_body(markdown: str, heading: str, body: str) -> str:
 def preserve_level_two_section_exact(
     existing: str, generated: str, heading: str
 ) -> str:
-    """Splice the first matching human-owned level-two section verbatim."""
+    """Splice the first matching human-owned level-two section verbatim.
+
+    A line in a code block can look like a heading. It does not end the section.
+    """
 
     pattern = re.compile(
         rf"(?ms)^##[ \t]+{re.escape(heading)}[ \t]*\r?\n.*?"
         rf"(?=^##[ \t]+|\Z)"
     )
-    old_match = pattern.search(existing)
-    new_match = pattern.search(generated)
+    old_match, new_match = (
+        pattern.search(mask_fenced_code_blocks(text)) or pattern.search(text)
+        for text in (existing, generated)
+    )
     if old_match is None or new_match is None:
         return generated
-    old_section = old_match.group(0)
-    if old_section == new_match.group(0):
+    old_section = existing[slice(*old_match.span())]
+    if old_section == generated[slice(*new_match.span())]:
         return generated
     return (
         generated[: new_match.start()]

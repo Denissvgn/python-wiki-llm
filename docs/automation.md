@@ -60,27 +60,119 @@ its declared edit location. See the
 [candidate action](../integrations/wiki-candidate/README.md) for direct use,
 policy inputs and artifact outputs.
 
-## Preview the read-only drift workflow
+## Install the read-only drift workflow
 
-The published 6.4.0 CLI has no drift profile. The 6.5.0 installer pins only
-the revision preview described below. The source checkout also provides
-[generated-content checks](cli-reference.md#sync) that are unavailable in
-6.5.0. If no managed wiki exists, run `bootstrap`, review the result and
-commit it before checking a commit range.
+The optional `drift` profile checks whether a pull request or merge queue run
+leaves the committed wiki out of date. It compares a pull request with the
+commit where it branched off, and a merge group with its parent in the queue.
+Accepted settings come from `main` as it is when the job runs. Findings appear
+in the job summary and in annotations. GitHub keeps the full JSON report for
+seven days. The job changes no files and posts no comments.
 
-The optional `drift` profile verifies which Git revisions a pull request or
-merge queue run would compare against `main`. **The pinned Action returns
-`incomplete` and exits with code 2 even when the revisions are valid.**
-It cannot yet determine architectural drift. Leave this job out of required
-checks and keep the [full integrity gate](#install-the-full-integrity-gate)
-for blocking validation.
+| Result | Job | Meaning |
+|---|---|---|
+| `clean` | Passes | All required checks completed without unresolved required drift. Review items may remain. |
+| `drift` | Passes | The check found required structural drift or a policy violation. |
+| `incomplete` | Fails | Required evidence is missing, so the check could not decide. |
 
-From a project with an initialized managed wiki, preview the workflow using
-the supported provider commit.
+The job is advisory and also passes when it finds drift. Leave it out of
+required checks and keep the
+[full integrity gate](#install-the-full-integrity-gate) for blocking
+validation. To run the same comparison locally, use
+[`sync --check`](cli-reference.md#sync).
+
+The check compares the structure of the pages with what `sync` would write for
+the same commit: which pages exist, and their signatures, tables and links. It
+does not compare descriptions, because people can edit them. A pull request
+that changes only docstrings therefore ends `clean`.
+
+The summary lists what the wiki does not cover as an advisory gap, without
+failing the job:
+
+- files in languages without an extractor, such as shell scripts or Java
+- source files that cannot be parsed, and Go or Rust files below `testdata`
+  or `vendor`
+- submodules, because a plain checkout leaves them empty
+- gaps that are older than the pull request, such as a page that somebody
+  edited without a `sync`
+
+A gap counts as older if the pull request touches nothing that any page
+depends on. Otherwise it must be the same before and after the change, on a
+page that the change leaves as it is.
+
+A gap makes the job end `incomplete` only if the change itself causes it.
+
+| Change | What to do |
+|---|---|
+| It adds or edits a source file that cannot be parsed. | Correct the file. To keep it as it is, first exclude it with a [source selection](wiki-guide.md#source-selection) in a separate pull request. |
+| It changes code, and a `sync` would then drop a description that differs from the docstring, usually because somebody edited it. An example is a renamed function. The report names the row. | Move the text to the page's Description section or to a page in `guides/`. Then run `sync` and commit the result. To keep the text in the table, run `sync`, put it in the new row and run `sync` again. |
+| It edits a module, entity, flow or workflow page by hand. | Run `sync` to record the edit and commit the result. The list below shows which text `sync` keeps. |
+| It adds a second script with the name of an existing one, such as another `main.py`. The page of the first one then gets a new name, and a page that you wrote still links to the old one. | Correct the link that the report names. |
+| It gives the flow page of a script a new name in this way or by renaming the script, and somebody has written its Behavior section. | The check cannot tell whether the text has moved, so the job stays `incomplete` for this pull request. Compare the two pages yourself. |
+| It edits a `.gitignore` file or the source selection, so that other files are selected. | Review which sources it adds or removes. |
+| It puts a symbolic link in place of a wiki page, an ignore file or a setting. | Use a regular file. |
+| It keeps only some of the definitions of a class that a file defines more than once, and their pages cannot be told apart. | `sync` stops as well and names the class. Review its pages yourself. |
+| It changes code, but a helper or a page's source is missing for the check, such as a file in a submodule. | Prepare the helper, or generate the wiki from a plain checkout. |
+| It changes code in a Rust project with well over 1,000 files. The extractor reads such a project in parts and cannot link all methods. | Run `sync` and review the affected pages yourself. |
+
+A `drift` result can include pages that were already out of date on `main`.
+The report marks them as `base-debt` if the pull request did not affect them.
+Run `sync --check` without `--diff` to see everything that is out of date,
+including descriptions that the next `sync` would drop.
+
+`sync` keeps hand-written text only in these places:
+
+- the Description section and the descriptions in the tables of a module or
+  entity page
+- the Behavior section of a flow or workflow page
+- the Notes section of an infrastructure, dependency, load-order or API
+  contract page
+- sections that you add to the index
+- pages in `guides/`
+
+Other text disappears. On a module or entity page, that happens when the source
+or the page name changes, and the check does not report it. On all other pages,
+it happens with the next `sync`.
+
+If a flow or workflow page with your Behavior text has to go, because its entry
+point has a new name or is gone, `sync` stops and names the page. Move the text
+first, then run `sync --force`.
+
+A Behavior or Notes section ends at the next line that starts with `## `,
+unless that line is in a fenced code block. A Description section ends at the
+next line that starts with `# ` or `## `, even in a code block.
+
+If somebody removes the generated sections of a flow or workflow page, or puts
+a page of their own in its place, `sync` leaves the page alone from then on.
+The check reports `drift` for that change only. To generate the page again,
+delete it and run `sync`.
+
+These instructions apply to the installer in the source checkout. The
+published 6.5.0 installer pins an earlier preview that always reports
+`incomplete`, and the 6.4.0 CLI has no drift profile. Installing again from
+the source checkout updates an unedited 6.5.0 workflow. Pass custom
+`--src-dir` and `--wiki-dir` values again, because an update without them
+resets both roots to their defaults.
+
+If no managed wiki exists, run `bootstrap`, review the result and commit it
+before checking a commit range. Then commit an unrelated change, such as an
+edit to the README, and check that commit locally. Prepare any
+[extractor helpers](cli-reference.md#sync) first.
+
+```bash
+llm-wiki sync --check --diff HEAD~1..HEAD --src-dir . --wiki-dir docs/llm_wiki
+```
+
+Exit code 2 means that the job would fail on every pull request. The report
+describes the gap. Two examples are a wiki without a complete manifest, which
+`sync` restores, and a symbolic link in a directory that a source selection
+includes, which `sync` does not accept either.
+
+After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
-  --action-ref 23481c67d91b0a699476e58591dde1a162c8ab37 --dry-run
+  --action-ref 7f1c7d25e7d8680d950b16e47c1ca51bb94dd75f --dry-run
 ```
 
 Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit

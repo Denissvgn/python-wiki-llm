@@ -21,7 +21,9 @@ by a complete response from another rule. No checkout or helper writes.
 8. `drift_history.prove_history`
 9. `validation.portable_path_key`
 10. `drift_evidence.Collector`
-11. `drift_facts.RuleFacts`
+11. `drift_evidence.Collector`
+12. `drift_evidence.Collector`
+13. `drift_facts.RuleFacts`
 
 ## Touches
 

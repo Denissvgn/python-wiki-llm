@@ -65,6 +65,25 @@ def _sync(wiki_dir: Path, **kwargs) -> None:
     )
 
 
+def test_description_of_a_property_follows_its_getter(tmp_path, monkeypatch):
+    source = (
+        "class Cart:\n    @property\n    def size(self):\n        \"\"\"Get the size.\"\"\"\n"
+        "    @size.setter\n    def size(self, value):\n        self._size = value\n"
+    )
+    project, wiki_dir = _bootstrap_project(tmp_path, monkeypatch, {"cart.py": source})
+    page = wiki_dir / "entities/Cart.md"
+    (project / "pkg/cart.py").write_text(source.replace("Get the size.", "Count the items."), encoding="utf-8")
+    _sync(wiki_dir)
+    text = page.read_text(encoding="utf-8")
+    assert "Count the items." in text and "Get the size." not in text
+
+    page.write_text(text.replace("Count the items.", "By hand."), encoding="utf-8")
+    _sync(wiki_dir)
+    (project / "pkg/cart.py").write_text(source.replace("Get the size.", "Add up."), encoding="utf-8")
+    _sync(wiki_dir)
+    assert "By hand." in page.read_text(encoding="utf-8")
+
+
 def _description(content: str) -> str:
     assert "\n## Description\n" in content, "Page has no Description section"
     return content.split("\n## Description\n", 1)[1].split("\n## ", 1)[0].strip()

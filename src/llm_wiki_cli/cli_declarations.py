@@ -711,7 +711,7 @@ def _add_install_ci_command(subparsers):
         "--profile",
         choices=("integrity", "documentation", "drift"),
         default="integrity",
-        help="Select the managed workflow (default: integrity). The drift profile is advisory and reports incomplete.",
+        help="Select the managed workflow (default: integrity). The drift profile is advisory.",
     )
     install_ci_parser.add_argument(
         "--src-dir",

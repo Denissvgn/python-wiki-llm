@@ -22,6 +22,38 @@ from .extraction_service import _legacy_workflow_name, _module_name, _qualified_
 from .publication_links import _line_offsets, _parsed_resources, _record_span
 
 
+_LEGACY_NEUTRAL_FLOW_BEHAVIOR = (
+    "_Describe what this flow does, when it is triggered, and its key side "
+    "effects or outputs. Replace this placeholder._"
+)
+_NEUTRAL_FLOW_BEHAVIOR_RE = re.compile(
+    r"This flow starts at `[^`]+` and is classified as `[^`]+`\. "
+    r"The generated call and data-flow sections are bounded static projections; "
+    r"runtime conditions and side effects require source-level confirmation\."
+)
+_NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile(
+    r"This workflow starts at `[^`]+`\. The generated sequence is a bounded "
+    r"static projection; runtime ordering, branching, and side effects require "
+    r"source-level confirmation\."
+)
+
+
+def has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:
+    """Whether nobody has written about the behavior on a flow or workflow page."""
+    body = section_body(markdown, "Behavior")
+    if body is None or not body.strip():
+        return True
+    normalized = " ".join(body.split())
+    if normalized == _LEGACY_NEUTRAL_FLOW_BEHAVIOR:
+        return True
+    pattern = (
+        _NEUTRAL_FLOW_BEHAVIOR_RE
+        if kind is PageKind.FLOWS
+        else _NEUTRAL_WORKFLOW_BEHAVIOR_RE
+    )
+    return pattern.fullmatch(normalized) is not None
+
+
 def has_generated_surface_shape(kind: PageKind, markdown: str) -> bool:
     if "**Entry point:** `" not in markdown:
         return False

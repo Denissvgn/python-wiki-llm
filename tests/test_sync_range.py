@@ -96,6 +96,20 @@ def test_expand_pending_changes_and_match_full_preview(repo, monkeypatch):
     }
 
 
+def test_unsupported_source_does_not_block_a_plan(repo):
+    _write(repo, "src/run.sh", "echo before\n")
+    landed = _land(repo)
+    _write(repo, "src/run.sh", "echo after\n")
+    _write(repo, "src/provider.py", "def service(value): return value\n")
+    _commit(repo, "new required argument beside a script")
+    plan = _plan(repo, landed)
+    assert plan.complete, plan.guards.reasons
+    assert plan.inventory == {"consumer.py", "provider.py", "stable.py"} and plan.pending == {"provider.py"}
+    api.sync_wiki("src", "wiki")
+    refreshed = {path for path in git(repo, "status", "--porcelain", "wiki").splitlines()}
+    assert {f" M wiki/{page.path}" for page in plan.pages} == {row for row in refreshed if row.endswith(".md")}
+
+
 def _guards(plan):
     return {reason.guard for reason in plan.guards.reasons}
 

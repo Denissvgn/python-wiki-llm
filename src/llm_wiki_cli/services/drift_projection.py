@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 
@@ -26,9 +26,11 @@ from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_mapping import EndpointMapping
 from .drift_owners import OwnedPage, _generator_inventory, _sections
-from .drift_snapshots import DriftEndpoint
+from .drift_snapshots import DriftEndpoint, DriftSource
 from .knowledge_orchestration import runtime_generation_options
 from .source_snapshot import SourceSnapshot
+from .sync_analysis import compute_sync_diff
+from .sync_transitions import PageTransition, plan_page_transitions
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,60 @@ class SyncProjection:
     staged: Mapping[str, str]
     regenerated: frozenset[str]
     retired_modules: frozenset[str]
+
+
+@dataclass(frozen=True)
+class SyncBasis:
+    """Where a sync of one commit takes the text of its source pages from.
+
+    It writes the pages of a source anew if the committed manifest records
+    another content or another page name for it. An origin names the earlier
+    page or the earlier source of a rendering whose text it carries over. It
+    refuses to write in place of the retained page of a file that is gone.
+    """
+
+    rewritten: frozenset[str] = frozenset()
+    origins: Mapping[str, PageTransition] = field(default_factory=dict)
+    refused: frozenset[str] = frozenset()
+    pages: frozenset[str] | None = None  # The current page of every source and class, if known.
+
+
+def sync_basis(
+    source: DriftSource, manifest: SyncManifest | None, wiki: Path | None, retained: frozenset[str],
+) -> SyncBasis:
+    """Ask the plan of a sync, which reads the committed manifest and page names only."""
+    if manifest is None or wiki is None:
+        return SyncBasis()
+    with using_pack(CODE_DOCS_PACK):
+        inventory = _generator_inventory(source, retained)
+    current = source.snapshot.captured_content_hashes
+    rewritten = {path for path in inventory if manifest.sources.get(path, {}).get("hash") != current.get(path)}
+    pages = None
+    try:
+        with using_pack(CODE_DOCS_PACK):
+            maps = generator._prepare_bootstrap_page_maps(inventory)
+        pages = frozenset(
+            canonical_path(kind, stem) for kind, stems in (
+                (PageKind.MODULES, maps.module_page_map), (PageKind.ENTITIES, maps.entity_occurrence_page_name_cache),
+            ) for stem in stems.values()
+        )
+        moves = compute_sync_diff(
+            manifest, inventory, str(source.snapshot.root), module_page_map=maps.module_page_map,
+            entity_page_cache=maps.entity_page_name_cache, source_content_hashes=current,
+        ).moved_entities
+        plan = plan_page_transitions(
+            wiki, manifest, inventory, module_page_map=maps.module_page_map,
+            entity_occurrence_page_map=maps.entity_occurrence_page_name_cache, moved_entities=moves,
+        ).transitions
+    except (KeyError, TypeError, ValueError, OSError):
+        # A sync refuses this commit. The content still shows what it would write.
+        return SyncBasis(frozenset(rewritten), refused=frozenset(manifest.tombstones), pages=pages)
+    rewritten.update(item.owner.source_path for item in plan
+                     if item.action == "rename" or item.old_path not in (None, item.final_path))
+    return SyncBasis(frozenset(rewritten), MappingProxyType({
+        item.final_path: item for item in plan if item.source_path is not None
+        and (item.source_path, item.previous_owner) != (item.final_path, item.owner)
+    }), pages=pages)
 
 
 def staged_source_pages(wiki: Path) -> Mapping[str, str]:
@@ -137,9 +193,11 @@ def _render_sources(
         path = canonical_path(kind, stem)
         locator = mcp_uri(kind, stem)
         markdown = normalize_markdown(text)
-        sections = _sections(markdown, locator, kind, gaps)
-        page = OwnedPage(source, path, kind, locator, sections, symbol, occurrence)
-        if expected is not None and expected.get(path) != page:
+        # Repeated headings come from docstrings here, and the comparison
+        # handles them. Only the source ownership has to be unambiguous.
+        page = OwnedPage(source, path, kind, locator, _sections(markdown, locator, kind, set()), symbol, occurrence)
+        projected = expected.get(path) if expected is not None else page
+        if projected is None or not projected.rendered_as(page):
             gaps.add("Generated sections disagree with source ownership")
             return
         pages[path] = markdown
@@ -157,8 +215,6 @@ def _render_sources(
         for cls in record.get("classes", ()):
             name = cls["name"]
             seen[name] += 1
-            if seen[name] > 1:
-                gaps.add("Ambiguous repeated entity in one source")
             stem = entities[name, source, seen[name]]
             add(source, PageKind.ENTITIES, stem, generator._generate_entity_md(
                 cls, source, relationships, modules[source], module_page_map=modules,
@@ -226,7 +282,7 @@ def project_sources(
     """Project only accepted sources, with retention supplied by the prior basis."""
     source = endpoint.accepted
     extracted = {path for path, outcome in source.admission.paths.items() if outcome.state == "extracted"}
-    if (endpoint.sha != mapping.sha or not source.admission.complete
+    if (endpoint.sha != mapping.sha or mapping.unread or not source.admission.complete
             or source.inventory.inventory.keys() != extracted
             or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()):
         return _source_projection(scope, {}, {"Incomplete or mismatched source capture"}, None)

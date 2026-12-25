@@ -19,7 +19,7 @@ import package is `llm_wiki_cli`.
 
 | Area | Coverage | Runtime requirement |
 |---|---|---|
-| Python | `ast` modules, declarations and bounded static calls | Python 3.11+ |
+| Python | stdlib `ast` | Python 3.11+ |
 | TypeScript / JavaScript / TSX / JSX | `ts-morph` syntax and supported static bindings | Node.js and npm |
 | Go | `go/ast` packages, declarations and supported HTTP registrations | Go |
 | Rust | `syn` syntax and declaration inventory | Cargo |
@@ -27,6 +27,10 @@ import package is `llm_wiki_cli`.
 | Docker / Compose | Dockerfile and bounded YAML summaries | Included |
 | Infrastructure / runtime YAML | Supported structured summaries | Included |
 | OpenAPI 3.0/3.1 JSON / YAML | Exported HTTP contracts | Included |
+
+Python extraction inventories modules and declarations and follows bounded static
+calls where ownership can be established. Dynamic or ambiguous calls may remain
+unresolved.
 
 Discovery honors `.gitignore`. Use a
 [source-selection profile](docs/wiki-guide.md#source-selection) to restrict the
@@ -58,7 +62,7 @@ uvx --from agent-wiki-cli==6.5.0 llm-wiki --version
 Use the same pinned provider for subsequent commands. The source checkout can
 be installed separately with the [source setup](docs/wiki-guide.md#working-from-source).
 Checkout-only interfaces may be newer than the published package.
-The [drift workflow](docs/automation.md#preview-the-read-only-drift-workflow)
+The [drift workflow](docs/automation.md#install-the-read-only-drift-workflow)
 is advisory. Use the integrity gate for blocking validation.
 
 For MCP support, install `pip install "agent-wiki-cli[mcp]"`.
