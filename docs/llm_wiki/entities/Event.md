@@ -1,6 +1,6 @@
 # _Event
 
-**Location:** `src/llm_wiki_cli/services/drift_action.py:22`
+**Location:** `src/llm_wiki_cli/services/drift_action.py:24`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_action](../modules/drift_action.md)

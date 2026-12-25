@@ -139,17 +139,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| section_body | _markdown_lines | 703 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 218 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 218 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 82 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 82 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 219 | `_line_content(line)` |
-| _line_content | line.endswith | 212 | `line.endswith('\n')` |
-| section_body | section_bounds | 704 | `section_bounds(lines, heading)` |
-| section_bounds | heading.casefold | 669 | `heading.casefold(data not statically known)` |
-| section_bounds | enumerate | 670 | `enumerate(lines)` |
-| section_bounds | _LEGACY_HEADING_RE.match | 671 | `_LEGACY_HEADING_RE.match(line.strip(...))` |
+| section_body | _markdown_lines | 704 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 219 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 220 | `_line_content(line)` |
+| _line_content | line.endswith | 213 | `line.endswith('\n')` |
+| section_body | section_bounds | 705 | `section_bounds(lines, heading)` |
+| section_bounds | heading.casefold | 670 | `heading.casefold(data not statically known)` |
+| section_bounds | enumerate | 671 | `enumerate(lines)` |
+| section_bounds | _LEGACY_HEADING_RE.match | 672 | `_LEGACY_HEADING_RE.match(line.strip(...))` |
 
 ### Boundary effects
 
@@ -159,13 +159,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 218 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 82 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 82 |
-| unresolved_call | `_line_content` | `line.endswith` | 212 |
-| unresolved_call | `section_bounds` | `heading.casefold` | 669 |
-| external_call | `section_bounds` | `enumerate` | 670 |
-| unresolved_call | `section_bounds` | `_LEGACY_HEADING_RE.match` | 671 |
+| external_call | `_markdown_lines` | `re.findall` | 219 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
+| unresolved_call | `_line_content` | `line.endswith` | 213 |
+| unresolved_call | `section_bounds` | `heading.casefold` | 670 |
+| external_call | `section_bounds` | `enumerate` | 671 |
+| unresolved_call | `section_bounds` | `_LEGACY_HEADING_RE.match` | 672 |
 | step_limit | `section_body` | `first 12 steps` | 0 |
 
 ## Behavior

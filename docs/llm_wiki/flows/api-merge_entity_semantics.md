@@ -182,12 +182,12 @@ flowchart LR
 | merge_entity_semantics | semantics.get | 1219 | `semantics.get('description')` |
 | merge_entity_semantics | merge_semantic_markdown | 1220 | `merge_semantic_markdown(existing, generated, (...), old_description=..., old_table_descriptions={...})` |
 | merge_semantic_markdown | normalize_markdown | 1158 | `normalize_markdown(generated)` |
-| normalize_markdown | text.replace(…).replace | 82 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 82 | `text.replace('\r\n', '\n')` |
+| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
 | merge_semantic_markdown | section_body | 1160 | `section_body(existing, 'Description')` |
-| section_body | _markdown_lines | 703 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 218 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 218 | `normalize_markdown(markdown)` |
+| section_body | _markdown_lines | 704 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 219 | `normalize_markdown(markdown)` |
 
 ### Boundary effects
 
@@ -200,9 +200,9 @@ flowchart LR
 | unresolved_call | `merge_entity_semantics` | `semantics.get` | 1217 |
 | unresolved_call | `merge_entity_semantics` | `semantics.get` | 1218 |
 | unresolved_call | `merge_entity_semantics` | `semantics.get` | 1219 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 82 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 82 |
-| external_call | `_markdown_lines` | `re.findall` | 218 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
+| external_call | `_markdown_lines` | `re.findall` | 219 |
 | step_limit | `merge_entity_semantics` | `first 12 steps` | 0 |
 
 ## Behavior

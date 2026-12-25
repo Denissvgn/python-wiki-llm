@@ -1,6 +1,6 @@
 # _RetiredEntry
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:273`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:305`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -16,7 +16,7 @@ _Auto-generated from `_RetiredEntry` in `src/llm_wiki_cli/services/drift_compari
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `digest` | `str` | *required* | — |
-| `authored` | `bool` | `False` | — |
+| `edited` | `str \| None` | `None` | — |
 | `table` | `int` | `0` | — |
 | `line` | `int` | `-1` | — |
 | `destination` | `str \| None` | `None` | — |
@@ -44,7 +44,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_comparison](../modules/drift_comparison.md) | 0 | `authored`, `destination`, `digest`, `line`, `table` |
+| [drift_comparison](../modules/drift_comparison.md) | 0 | `destination`, `digest`, `edited`, `line`, `table` |
 
 ### References
 

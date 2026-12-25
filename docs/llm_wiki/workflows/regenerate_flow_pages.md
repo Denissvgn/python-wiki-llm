@@ -1,7 +1,7 @@
 # regenerate_flow_pages
 
 **Entry point:** `sync_runtime._regenerate_flow_pages`
-**Modules involved:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [data_flow](../modules/data_flow.md), [entrypoints](../modules/entrypoints.md), [extraction_service](../modules/extraction_service.md), [host](../modules/host.md), [io](../modules/io.md), [plugins](../modules/plugins.md), [sync_runtime](../modules/sync_runtime.md), [wiki_surface](../modules/wiki_surface.md)
+**Modules involved:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [data_flow](../modules/data_flow.md), [entrypoints](../modules/entrypoints.md), [extraction_service](../modules/extraction_service.md), [host](../modules/host.md), [io](../modules/io.md), [plugins](../modules/plugins.md), [sync_runtime](../modules/sync_runtime.md), [wiki_surface](../modules/wiki_surface.md), [workflow_migration](../modules/workflow_migration.md)
 
 > Regenerate flow pages from the current inventory, preserving Behavior.
 
@@ -23,8 +23,9 @@ rewritten, and human-edited ``## Behavior`` is preserved by default.
 8. `plugins.runtime_plugin_fallback_root`
 9. `plugins.runtime_project_plugins_enabled`
 10. `io.read_md`
-11. `host.emit`
+11. `workflow_migration.has_neutral_generated_behavior`
 12. `host.emit`
+13. `host.emit`
 
 ## Touches
 
@@ -37,6 +38,7 @@ rewritten, and human-edited ``## Behavior`` is preserved by default.
 - [plugins](../modules/plugins.md)
 - [sync_runtime](../modules/sync_runtime.md)
 - [wiki_surface](../modules/wiki_surface.md)
+- [workflow_migration](../modules/workflow_migration.md)
 
 ## Behavior
 

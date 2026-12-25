@@ -98,4 +98,4 @@ flowchart LR
 | `_bound` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 | `_join` | type_reference | [drift_sections](../modules/drift_sections.md) | — |
 
-> References: showing 12 of 59 logical references; 47 omitted by the 12-row generated summary limit.
+> References: showing 12 of 58 logical references; 46 omitted by the 12-row generated summary limit.

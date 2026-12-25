@@ -16,13 +16,14 @@ Never read approvals or migration assertions from the proposed tree.
 | `.` | `entrypoints` |
 | `..extractors.python_bindings` | `_definition_expressions`, `_parameters`, `_scope_names` |
 | `..extractors.python_extractor` | `_is_main_guard` |
+| `.drift_admission` | `named_paths` |
 | `.drift_lookups` | `LookupLimits` |
 | `.drift_report` | `_require` |
 | `.drift_sections` | `RecordedOwnership`, `_identity`, `_wiki_root` |
 | `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
 | `.extraction_service` | `_allocated_workflows`, `_caller_components` |
 | `.python_imports` | `PythonModuleIndex` |
-| `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `rendered_workflow_references`, `rewrite_workflow_links` |
+| `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `has_neutral_generated_behavior`, `rendered_workflow_references`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
 | `ast` | `ast` |
 | `collections` | `Counter`, `defaultdict` |
@@ -63,7 +64,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (1) |
-| Outbound | `src` (18) |
+| Outbound | `src` (19) |
 
 ### External packages
 
@@ -71,15 +72,15 @@ flowchart LR
 |---|---:|---:|
 | python | 1 | 1 |
 
-> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [HistoricalProof](../entities/HistoricalProof.md) | 52 | — | — |
-| [_History](../entities/History.md) | 58 | — | One bounded read of retained Markdown, including non-registry documents. |
-| [_PackageSearch](../entities/PackageSearch.md) | 263 | `ast.NodeVisitor` | Check import-time code, including direct calls into captured registration modules. |
+| [HistoricalProof](../entities/HistoricalProof.md) | 54 | — | — |
+| [_History](../entities/History.md) | 60 | — | One bounded read of retained Markdown, including non-registry documents. |
+| [_PackageSearch](../entities/PackageSearch.md) | 265 | `ast.NodeVisitor` | Check import-time code, including direct calls into captured registration modules. |
 
 ## Functions
 
@@ -97,4 +98,5 @@ flowchart LR
 | `_links` | `(side, registry, paths, retired, limits)` | — | — |
 | `_retained_origins` | `(base, head, moves, origins)` | — | Corroborate a rename only for a unique exact document after link repair. |
 | `_check_references` | `(base, head, moves, limits)` | — | — |
+| `_open_removal` | `(old: str, base: _History, head: _History, limits: LookupLimits) -> str \| None` | — | Say what the removal of a page without a proven successor leaves open. |
 | `prove_history` | `(snapshots: DriftSnapshots, *, wiki_dir: str, limits: LookupLimits, prior: RecordedOwnership \| None, current: RecordedOwnership \| None) -> HistoricalProof` | — | Only prove deleted, previously committed entries with a verified successor. |

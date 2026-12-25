@@ -15,7 +15,7 @@ bodies need comparison, never the live roster used for links and retirements.
 |--------|---------|
 | `.` | `bootstrap_runtime` |
 | `.domain_pack` | `CODE_DOCS_PACK`, `using_pack` |
-| `.drift_comparison` | `infrastructure_adapter_headings` |
+| `.drift_admission` | `named_paths` |
 | `.drift_evidence` | `Collector`, `discovery_evidence` |
 | `.drift_facts` | `RuleFacts` |
 | `.drift_lookups` | `LookupLimits` |
@@ -28,8 +28,9 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.drift_views` | `ViewPage`, `_workflows` |
 | `.entrypoints` | `build_flow_context` |
 | `.extraction_service` | `AmbiguousWorkflowOwner`, `_allocated_workflows` |
-| `.infrastructure_sync` | `InfrastructureSyncPlan` |
+| `.infrastructure_sync` | `InfrastructureSyncPlan`, `infrastructure_page_names`, `infrastructure_tombstone_markdown` |
 | `.sync_analysis` | `compute_sync_diff` |
+| `.workflow_migration` | `has_generated_surface_shape` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
 | `collections.abc` | `Collection`, `Mapping` |
@@ -39,13 +40,13 @@ bodies need comparison, never the live roster used for links and retirements.
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
 | `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
 | `llm_wiki_engine.paths` | `is_test_source_path` |
-| `llm_wiki_engine.section_ownership` | `SectionOwnership`, `observe_page_sections` |
 | `llm_wiki_engine.source_retirement` | `discover_retired_entities` |
 | `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `mcp_uri` |
 | `pathlib` | `Path` |
+| `re` | `re` |
 | `types` | `MappingProxyType` |
 
 ## Local dependency map
@@ -75,7 +76,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ViewProjection](../entities/ViewProjection.md) | 56 | — | — |
+| [ViewProjection](../entities/ViewProjection.md) | 60 | — | — |
+| [_InfrastructureView](../entities/InfrastructureView.md) | 397 | — | — |
 
 ## Functions
 
@@ -85,12 +87,19 @@ flowchart LR
 | `_view_contracts` | `(endpoint: DriftEndpoint, inventory: dict, manifest: SyncManifest \| None) -> dict` | — | — |
 | `_view_entries` | `(endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path \| None, *, uncertain: set[str]) -> tuple[list[dict], dict[str, dict]]` | — | — |
 | `_view_workflows` | `(inventory: dict, *, uncertain: set[str] \| None = None) -> tuple[dict[str, dict], set[str]]` | — | — |
+| `_standing_pages` | `(endpoint: DriftEndpoint, wiki_dir: str, former: Path \| None, kind: PageKind, managed: Mapping[str, str] \| None, live: Mapping[str, str \| None], limits: LookupLimits) -> dict[str, str]` | — | Read the flow or workflow pages that a sync lists, but never writes again. |
+| `_standing_entry` | `(text: str) -> str` | — | — |
 | `_view_architecture` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, policy: dict, wiki: Path \| None, enabled: frozenset[PageKind], detail: str) -> dict[PageKind, str]` | — | — |
 | `_view_flow_pages` | `(endpoint: DriftEndpoint, inventory: dict, modules: dict, flows: dict[str, dict], selected: Mapping[str, ViewPage], contracts: dict \| None, data_flow: bool, uncertain_providers: frozenset[Owner])` | — | Share one graph across the affected entries without limiting the input roster. |
 | `_flow_analysis` | `(scope: str, roster: Collection[str], proofs: Mapping[str, FlowVerification], failure: str, data_flow: bool) -> RuleFacts` | — | Count the flows that static analysis could follow to the end. |
+| `_read_pages` | `(wiki: Path, paths: list[str], limits: LookupLimits) -> dict[str, str]` | — | Read committed pages twice within one budget. An edit in between is an error. |
+| `_markdown_title` | `(text: str) -> str` | — | Match sync_runtime._markdown_title without an unguarded second read. |
+| `_preamble` | `(text: str) -> str` | — | — |
 | `_view_guide_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, limits: LookupLimits) -> list[dict]` | — | Only authored guide titles and names feed sync's generated guide list. |
 | `_infrastructure_inventory` | `(endpoint: DriftEndpoint) -> dict` | — | — |
-| `_verify_changed_actions` | `(plan: InfrastructureSyncPlan, endpoint: DriftEndpoint, prior: DriftEndpoint \| None, manifest: SyncManifest \| None, wiki_dir: str, limits: LookupLimits) -> None` | — | Reconstruct only existing GitHub Actions with proven unchanged custody. |
-| `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits, gaps: set[str], prior: DriftEndpoint \| None) -> tuple[list[dict], tuple[ViewPage, ...], dict[str, str]]` | — | Derive new destinations from source even before the first page exists. |
-| `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, log_present: bool) -> str` | — | — |
+| `_infrastructure_page` | `(path: str, source: str) -> ViewPage` | — | — |
+| `_infrastructure_history` | `(plan: InfrastructureSyncPlan) -> dict[str, dict[str, object]]` | — | Return every source that the previous state knew and this commit no longer has. |
+| `_removal_notice` | `(page: str, text: str, inventory: Mapping[str, dict]) -> tuple[str, str] \| None` | — | Recognize the page that a sync keeps for a removed file, whatever state recorded it. |
+| `_view_infrastructure_entries` | `(endpoint: DriftEndpoint, wiki_dir: str, manifest: SyncManifest \| None, own: SyncManifest \| None, required: bool, modules: dict[str, str], limits: LookupLimits) -> _InfrastructureView` | — | Project every infrastructure page that a sync of this commit writes, keeps or deletes. |
+| `_view_index` | `(inventory: dict, maps: generator._BootstrapPageMaps, retired: list[str], workflows: dict, flows: dict, architecture: list[dict], api: bool, guides: list[dict], infrastructure: list[dict], *, standing: Mapping[str, str], log_present: bool) -> str` | — | — |
 | `project_views` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, *, retained_paths: frozenset[str], scope: str, enabled: frozenset[PageKind], prior: DriftEndpoint \| None = None, wiki_dir: str = 'wiki', accepted_manifest: SyncManifest \| None = None, data_flow: bool = True, dependency_graph_detail: str = 'auto', limits: LookupLimits = LookupLimits()) -> ViewProjection` | — | Consume only after snapshot verification and alongside mapping coverage. |

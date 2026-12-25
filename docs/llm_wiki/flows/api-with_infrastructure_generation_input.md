@@ -61,9 +61,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| with_infrastructure_generation_input | deepcopy | 584 | `deepcopy(dict(...))` |
-| with_infrastructure_generation_input | dict | 584 | `dict(generation_inputs)` |
-| with_infrastructure_generation_input | deepcopy | 585 | `deepcopy(plan.next_state)` |
+| with_infrastructure_generation_input | deepcopy | 611 | `deepcopy(dict(...))` |
+| with_infrastructure_generation_input | dict | 611 | `dict(generation_inputs)` |
+| with_infrastructure_generation_input | deepcopy | 612 | `deepcopy(plan.next_state)` |
 
 ### Boundary effects
 
@@ -73,8 +73,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `with_infrastructure_generation_input` | `deepcopy` | 584 |
-| external_call | `with_infrastructure_generation_input` | `deepcopy` | 585 |
+| external_call | `with_infrastructure_generation_input` | `deepcopy` | 611 |
+| external_call | `with_infrastructure_generation_input` | `deepcopy` | 612 |
 
 ## Behavior
 

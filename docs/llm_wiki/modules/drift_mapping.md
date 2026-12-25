@@ -26,7 +26,7 @@ the contents of the section.
 | `.drift_python` | `PythonExport`, `compare_python` |
 | `.drift_reachability` | `GraphLimits`, `Owner` |
 | `.drift_sections` | `ObservedSection`, `OwnerFailure`, `RecordedOwnership`, `SectionDiscovery`, `discover_sections`, `read_recorded_ownership` |
-| `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots` |
+| `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots`, `DriftSource` |
 | `.drift_views` | `ViewDiscovery`, `ViewPage`, `discover_views`, `paired_workflow_rosters` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
@@ -67,8 +67,8 @@ flowchart LR
 |-------|------|-------|-------------|
 | [PageTarget](../entities/PageTarget.md) | 42 | — | A missing projection or observation is meaningful only with its coverage. |
 | [EndpointMapping](../entities/EndpointMapping.md) | 68 | — | — |
-| [FactImpact](../entities/FactImpact.md) | 88 | — | Direct destinations. The endpoint also carries the shared indirect work. |
-| [SectionImpact](../entities/SectionImpact.md) | 98 | — | Destinations to inspect, under `rules`, and what is known about each. |
+| [FactImpact](../entities/FactImpact.md) | 89 | — | Direct destinations. The endpoint also carries the shared indirect work. |
+| [SectionImpact](../entities/SectionImpact.md) | 99 | — | Destinations to inspect, under `rules`, and what is known about each. |
 
 ## Functions
 
@@ -79,4 +79,5 @@ flowchart LR
 | `_bindings` | `(base: EndpointMapping, head: EndpointMapping) -> RuleFacts` | — | Count the projected pages that committed metadata assigns to the same owner. |
 | `_identities` | `(base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str]) -> tuple[tuple[PageTarget, PageTarget], ...]` | — | Pair governed observations only if provenance corroborates continuity. |
 | `_destinations` | `(endpoint: EndpointMapping)` | — | — |
+| `_selects_alike` | `(endpoint: DriftEndpoint) -> bool` | — | Whether the accepted and the endpoint's own controls admit the same inputs. |
 | `map_affected_sections` | `(snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir, public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] \| None = None, manifests: Iterable[str] = (), lockfiles: Iterable[str] = (), page_size: int = 100, lookup_limits: LookupLimits = LookupLimits(), graph_limits: GraphLimits = GraphLimits(), changed_pages: frozenset[str] = frozenset(), full_scope: bool = False, verify_unbound_inventory: bool = False) -> SectionImpact` | — | Discover candidates on both endpoints under the accepted source policy. |

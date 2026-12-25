@@ -118,7 +118,7 @@ still stop the operation.
 | `.extraction_service` | `InventoryResult`, `get_call_graph`, `get_inventory_result`, `get_docker_inventory`, `print_inventory_failures`, `resolve_call_observations`, `resolve_call_edges`, `InventoryRequest`, `prepare_inventory_helpers` |
 | `.historical_release` | `run_release` |
 | `.infrastructure_inventory` | `get_yaml_infrastructure_inventory`, `infrastructure_display_label` |
-| `.infrastructure_sync` | `InfrastructureSyncError`, `InfrastructureSyncPlan`, `build_infrastructure_sync_plan`, `with_infrastructure_deselection_generation_input`, `with_infrastructure_generation_input` |
+| `.infrastructure_sync` | `InfrastructureSyncError`, `InfrastructureSyncPlan`, `infrastructure_tombstone_markdown`, `build_infrastructure_sync_plan`, `with_infrastructure_deselection_generation_input`, `with_infrastructure_generation_input` |
 | `.inventory_cache` | `InventoryCacheOptions`, `cache_options_for`, `cache_options_from_args`, `prepare_cache_options`, `InventoryCacheStats`, `format_cache_stats` |
 | `.knowledge_orchestration` | `RUNTIME_GENERATION_OPTION_DEFAULTS`, `RuntimeKnowledgeInputs`, `CommittedKnowledgeState`, `capture_committed_knowledge`, `collect_runtime_repository_evidence`, `retain_recorded_repository_identity`, `committed_governance_bundle_id`, `committed_runtime_provenance`, `finalize_runtime_knowledge`, `runtime_generation_options`, `runtime_graph_analyzer_limitations`, `runtime_generation_options_hash`, `runtime_source_snapshot_hash` |
 | `.lint_service` | `build_report`, `render_text` |
@@ -133,7 +133,7 @@ still stop the operation.
 | `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `RetainedPageRepair` |
 | `.wiki_git_delivery` | `GitDelivery`, `check_proposed_delivery`, `ownership_write_refusal` |
 | `.wiki_lifecycle` | `WikiLifecycleState`, `bootstrap_guidance`, `classify_wiki_lifecycle`, `migration_guidance` |
-| `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `rendered_workflow_targets`, `rewrite_workflow_links` |
+| `.workflow_migration` | `WorkflowDestination`, `has_generated_surface_shape`, `has_neutral_generated_behavior`, `rendered_workflow_targets`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
 | `contextlib` | `contextmanager`, `nullcontext` |
@@ -203,25 +203,25 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 284 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 294 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 298 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 303 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 360 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 364 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 691 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 732 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 754 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1784 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1820 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1827 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1833 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1839 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1855 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1900 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1921 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1944 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1951 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 286 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 296 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 300 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 305 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 348 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 352 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 679 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 720 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 742 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1786 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1822 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1829 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1835 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1841 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1857 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1902 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1923 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1946 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1953 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -297,6 +297,7 @@ flowchart LR
 | `_apply_planned_diff` | `(ctx, diff, result, refresh_files, execution = None, *, refresh_unchanged_sections = True) -> None` | — | — |
 | `_apply_diff` | `(diff: SyncDiff, wiki_dir: Path, inventory: dict, src_dir: str, manifest: SyncManifest, *, entity_page_cache: dict[tuple[str, str], str] \| None = None, entity_occurrence_page_cache: dict[tuple[str, str, int], str] \| None = None, module_page_map: dict[str, str] \| None = None, generated_sections: _GeneratedSectionContext \| None = None, preserve_semantic: bool = True, include_plugins: bool = True, source_selection_policy: SourceSelectionPolicy \| None = None, transition_execution: PageTransitionExecution \| None = None, refresh_unchanged_sections: bool = True) -> SyncResult` | — | Regenerate pages for new/changed files, deprecate pages for removed files. |
 | `_removed_entity_page_name` | `(wiki_dir: Path, cls_name: str, filepath: str, old_info: dict) -> Optional[str]` | — | Resolve the existing entity page for a class whose source file was removed. |
+| `_removed_entity_page_names` | `(wiki_dir: Path, filepath: str, old_info: Mapping[str, object]) -> list[str]` | — | Return every page of a removed file's classes, including repeated ones. |
 | `_selection_pruning_has_changes` | `(prepared: _PreparedSyncRun) -> bool` | — | — |
 | `_applied_sync_has_changes` | `(options: _SyncRunOptions, prepared: _PreparedSyncRun, result: SyncResult) -> bool` | — | Return whether this command mode actually changed public wiki state. |
 | `_updated_surface_policies` | `(options: _SyncRunOptions, manifest: 'SyncManifest') -> tuple[dict[str, dict], bool]` | — | — |
@@ -341,7 +342,6 @@ flowchart LR
 | `_planned_workflow_moves` | `(wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState \| None) -> dict[str, str]` | — | Only a committed file owner and a matching generated header can move prose. |
 | `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False, migrate_workflows: bool = False, committed_state: CommittedKnowledgeState \| None = None) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
 | `_generated_surface_pages_without_index` | `(wiki_dir: Path) -> tuple[str, ...]` | — | Return recognizable generated flow/workflow pages lacking ownership state. |
-| `_has_neutral_generated_behavior` | `(kind: PageKind, markdown: str) -> bool` | — | — |
 | `_apply_surface_page_changes` | `(options: _SyncRunOptions, inventory: dict, page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, *, graph_observations: _RuntimeGraphObservations \| None = None, source_snapshot: SourceSnapshot \| None = None, result: SyncResult \| None = None) -> None` | — | — |
 | `_detect_sync_entry_points` | `(inventory: dict, src_dir: str, *, source_snapshot: SourceSnapshot \| None = None, include_plugins: bool = True) -> _SyncEntryPointAnalysis` | — | — |
 | `_selected_sync_flow_entries` | `(options: _SyncRunOptions, surface_plan: _SurfaceInitializationPlan) -> list[dict]` | — | — |
@@ -364,7 +364,6 @@ flowchart LR
 | `_merge_infrastructure_notes` | `(existing: str \| None, generated: str) -> str` | — | — |
 | `_record_infrastructure_write` | `(result: SyncResult, state: str, *, label: str) -> None` | — | — |
 | `_write_current_infrastructure_page` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, result: SyncResult, source_path: str, *, module_page_map: Mapping[str, str], unsupported_sources: Mapping[str, Mapping[str, object]], semantic_source: Path \| None = None) -> Path` | — | — |
-| `_infrastructure_tombstone_markdown` | `(source_path: str, record: Mapping[str, object]) -> str` | — | — |
 | `_qualify_infrastructure_page_drift` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, *, page_maps: _SyncPageMaps, source_snapshot: SourceSnapshot) -> InfrastructureSyncPlan` | — | Promote page drift without treating the semantic Notes body as generated. |
 | `_apply_infrastructure_plan` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, result: SyncResult, *, page_maps: _SyncPageMaps, source_snapshot: SourceSnapshot) -> None` | — | — |
 | `_apply_deselected_infrastructure_pages` | `(options: _SyncRunOptions, plan: InfrastructureSyncPlan, result: SyncResult) -> None` | — | — |

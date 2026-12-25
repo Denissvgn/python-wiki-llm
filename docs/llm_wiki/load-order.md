@@ -122,40 +122,40 @@ Topological module load / startup order and import-time side effects.
 115. [maintenance_shapes](modules/maintenance_shapes.md)
 116. [maintenance_state](modules/maintenance_state.md)
 117. [maintenance_projection](modules/maintenance_projection.md)
-118. [markdown_sections](modules/markdown_sections.md)
-119. [path_policy](modules/path_policy.md)
-120. [lint_request](modules/lint_request.md)
-121. [migrate_service](modules/migrate_service.md)
-122. [packages](modules/packages.md)
-123. [sync_service](modules/sync_service.md)
-124. [upgrade_service](modules/upgrade_service.md)
-125. [gitignore](modules/gitignore.md)
-126. [config](modules/config.md)
-127. [mcp_cmd](modules/mcp_cmd.md)
-128. [search_cmd](modules/search_cmd.md)
-129. [skills_cmd](modules/skills_cmd.md)
-130. [common](modules/common.md)
-131. [native_diagnostics](modules/native_diagnostics.md)
-132. [imports](modules/imports.md)
-133. [python_extractor](modules/python_extractor.md)
-134. [legacy_hooks](modules/legacy_hooks.md)
-135. [hook_cmd](modules/hook_cmd.md)
-136. [plugins](modules/plugins.md)
-137. [install_cmd](modules/install_cmd.md)
-138. [diagrams](modules/diagrams.md)
-139. [plugin_samples](modules/plugin_samples.md)
-140. [plugins_cmd](modules/plugins_cmd.md)
-141. [relationships](modules/relationships.md)
-142. [team](modules/team.md)
-143. [protected_artifacts](modules/protected_artifacts.md)
-144. [source_selection](modules/source_selection.md)
-145. [documentation_policy](modules/documentation_policy.md)
-146. [sync_manifest](modules/sync_manifest.md)
-147. [manifest_storage](modules/manifest_storage.md)
-148. [sync_transition_execution](modules/sync_transition_execution.md)
-149. [wiki_media](modules/wiki_media.md)
-150. [site_html_check](modules/site_html_check.md)
-151. [search_lexical](modules/search_lexical.md)
+118. [path_policy](modules/path_policy.md)
+119. [lint_request](modules/lint_request.md)
+120. [migrate_service](modules/migrate_service.md)
+121. [packages](modules/packages.md)
+122. [sync_service](modules/sync_service.md)
+123. [upgrade_service](modules/upgrade_service.md)
+124. [gitignore](modules/gitignore.md)
+125. [config](modules/config.md)
+126. [mcp_cmd](modules/mcp_cmd.md)
+127. [search_cmd](modules/search_cmd.md)
+128. [skills_cmd](modules/skills_cmd.md)
+129. [common](modules/common.md)
+130. [native_diagnostics](modules/native_diagnostics.md)
+131. [imports](modules/imports.md)
+132. [python_extractor](modules/python_extractor.md)
+133. [legacy_hooks](modules/legacy_hooks.md)
+134. [hook_cmd](modules/hook_cmd.md)
+135. [plugins](modules/plugins.md)
+136. [install_cmd](modules/install_cmd.md)
+137. [diagrams](modules/diagrams.md)
+138. [plugin_samples](modules/plugin_samples.md)
+139. [plugins_cmd](modules/plugins_cmd.md)
+140. [relationships](modules/relationships.md)
+141. [team](modules/team.md)
+142. [protected_artifacts](modules/protected_artifacts.md)
+143. [source_selection](modules/source_selection.md)
+144. [documentation_policy](modules/documentation_policy.md)
+145. [sync_manifest](modules/sync_manifest.md)
+146. [manifest_storage](modules/manifest_storage.md)
+147. [wiki_media](modules/wiki_media.md)
+148. [site_html_check](modules/site_html_check.md)
+149. [markdown_sections](modules/markdown_sections.md)
+150. [search_lexical](modules/search_lexical.md)
+151. [sync_transition_execution](modules/sync_transition_execution.md)
 152. [wiki_surface](modules/wiki_surface.md)
 153. [wiki_lifecycle](modules/wiki_lifecycle.md)
 154. [upgrade_runtime](modules/upgrade_runtime.md)
@@ -420,6 +420,7 @@ Topological module load / startup order and import-time side effects.
 | [documentation_wiki_input](modules/documentation_wiki_input.md) | `SUPPORTED_MANIFEST_VERSIONS = frozenset`, `FRESHNESS_POLICIES = frozenset`, `_HASH_RE = re.compile`, `_OPENAPI_GENERATION_INPUT_FIELDS = frozenset`, `_SUPPORTED_GENERATION_INPUTS = frozenset`, `_GENERATED_MARKER_RE = re.compile`, `_WINDOWS_RESERVED_NAMES = frozenset`, `_WINDOWS_FORBIDDEN_CHARS = frozenset`, `_CANONICAL_ROOT_FILES = frozenset`, `_CANONICAL_MARKDOWN_DIRS = frozenset`, `_REJECTED_DIRECTORY_NAMES = frozenset`, `_REJECTED_FILE_NAMES = frozenset` |
 | [documentation_worklist](modules/documentation_worklist.md) | `IMPORTED_PAGE_CLASSIFICATIONS = frozenset`, `GROUNDING_STATUSES = frozenset`, `WORK_ITEM_STATUSES = frozenset`, `_USER_PROFILE_DEFERRED_CATEGORIES = frozenset`, `_USER_PROFILE_INDEX_CATEGORIES = frozenset`, `_PRIMARY_FLOW_CATEGORIES = frozenset`, `_MARKDOWN_COMMENT_RE = re.compile`, `_MARKDOWN_LINK_RE = re.compile`, `_HEADING_RE = re.compile`, `_SOURCE_PATH_RE = re.compile` |
 | [domain_pack](modules/domain_pack.md) | `CODE_DOCS_PACK = DomainPack` |
+| [drift_admission](modules/drift_admission.md) | `_FILE_CAUSES = frozenset`, `_SKIPPING_HELPERS = frozenset`, `_SKIPPED_DIRECTORIES = frozenset` |
 | [drift_dependencies](modules/drift_dependencies.md) | `_REQUIREMENT = re.compile`, `_SPECIFIER = re.compile`, `_MARKER_NAMES = frozenset`, `_MARKER_OPERATORS = frozenset`, `_MARKER_TOKEN = re.compile`, `_HASH_START = re.compile`, `_HASH = re.compile` |
 | [drift_lookups](modules/drift_lookups.md) | `_FALLBACK_REASONS = frozenset` |
 | [drift_openapi](modules/drift_openapi.md) | `_VERSION = re.compile`, `_SLOT = re.compile`, `_UNSAFE_TOKEN = re.compile`, `_FIELD_SEPARATORS = re.compile` |
@@ -428,6 +429,7 @@ Topological module load / startup order and import-time side effects.
 | [drift_sections](modules/drift_sections.md) | `_JSON_TOKENS = re.compile` |
 | [drift_snapshots](modules/drift_snapshots.md) | `_OID = re.compile`, `_TEAM = TEAM_CONFIG_PATH.as_posix` |
 | [drift_traversal](modules/drift_traversal.md) | `_UNKNOWN = _Effect` |
+| [drift_view_projection](modules/drift_view_projection.md) | `_ENTRY_POINT = re.compile` |
 | [entrypoints](modules/entrypoints.md) | `_CLI_DECORATORS = frozenset`, `_HTTP_DECORATORS = frozenset`, `_MCP_DECORATORS = frozenset`, `_PLUGIN_CATEGORY_RE = re.compile`, `_NODE_HTTP_MODULES = frozenset`, `_GO_HTTP_MODULES = frozenset`, `_GO_HANDLE_FUNC_RE = re.compile`, `_GO_LISTEN_AND_SERVE_RE = re.compile`, `_GO_HTTP_SERVER_RE = re.compile`, `_HASKELL_SERVE_RE = re.compile`, `_HASKELL_WARP_RUN_RE = re.compile` |
 | [extraction_service](modules/extraction_service.md) | `_MISSING_INVENTORY_REQUEST = object`, `_INVALID_DIFF_PATH = object` |
 | [extractor_helpers](modules/extractor_helpers.md) | `GO_BUILD_RECIPE = ' '.join` |
@@ -466,12 +468,12 @@ Topological module load / startup order and import-time side effects.
 | [source_snapshot](modules/source_snapshot.md) | `_UNSET_EXPECTED_SELECTION_INPUTS = object` |
 | [storage_usage](modules/storage_usage.md) | `_AGED = frozenset` |
 | [sync_analysis_storage](modules/sync_analysis_storage.md) | `_CATALOG_SCHEMAS = frozenset`, `_HASH = re.compile` |
-| [sync_runtime](modules/sync_runtime.md) | `_OUTCOME = ContextVar`, `_FLOW_CATEGORY_RE = re.compile`, `_NEUTRAL_FLOW_BEHAVIOR_RE = re.compile`, `_NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile`, `_GENERATED_ENTRY_POINT_RE = re.compile` |
+| [sync_runtime](modules/sync_runtime.md) | `_OUTCOME = ContextVar`, `_FLOW_CATEGORY_RE = re.compile`, `_GENERATED_ENTRY_POINT_RE = re.compile` |
 | [task_context](modules/task_context.md) | `_LIVE_FACETS = frozenset`, `_NATIVE_FACETS = frozenset` |
 | [versioning](modules/versioning.md) | `VERSION_RE = re.compile`, `_TABLE_RE = re.compile` |
 | [wiki_git_delivery](modules/wiki_git_delivery.md) | `_OID = re.compile` |
 | [wiki_git_policy](modules/wiki_git_policy.md) | `_GIT_REPOSITORY_REDIRECTION_ENV = frozenset` |
-| [workflow_migration](modules/workflow_migration.md) | `_HREF = re.compile`, `_SUFFIX = re.compile` |
+| [workflow_migration](modules/workflow_migration.md) | `_NEUTRAL_FLOW_BEHAVIOR_RE = re.compile`, `_NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile`, `_HREF = re.compile`, `_SUFFIX = re.compile` |
 | [analysis_compatibility](modules/analysis_compatibility.md) | `POLICIES = frozenset`, `_ACTIVE = ContextVar`, `_HASH = re.compile`, `_FIELDS = frozenset`, `_P = ParamSpec`, `_R = TypeVar` |
 | [canonical_json](modules/canonical_json.md) | `_ESCAPED = re.compile`, `_SHORT = frozenset` |
 | [concept_identity](modules/concept_identity.md) | `_BUNDLE_ID_RE = re.compile`, `_QUALIFIED_KIND_RE = re.compile`, `_NATURAL_KEY_PREFIX_RE = re.compile`, `_NATURAL_KEY_PAYLOAD_RE = re.compile`, `_PERCENT_ESCAPE_RE = re.compile`, `_INVALID_PERCENT_RE = re.compile`, `_WINDOWS_ABSOLUTE_RE = re.compile`, `_URI_SCHEME_RE = re.compile`, `_COLLISION_CODE_RE = re.compile`, `_COLLISION_COORDINATE_TYPE_RE = re.compile`, `_UID_RE = re.compile`, `_RecordT = TypeVar` |

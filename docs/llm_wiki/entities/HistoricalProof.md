@@ -1,6 +1,6 @@
 # HistoricalProof
 
-**Location:** `src/llm_wiki_cli/services/drift_history.py:52`
+**Location:** `src/llm_wiki_cli/services/drift_history.py:54`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_history](../modules/drift_history.md)

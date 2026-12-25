@@ -52,7 +52,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| format_table_row | ' \| '.join | 514 | `' \| '.join(cells)` |
+| format_table_row | ' \| '.join | 515 | `' \| '.join(cells)` |
 
 ### Boundary effects
 
@@ -62,7 +62,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `format_table_row` | `' \| '.join` | 514 |
+| unresolved_call | `format_table_row` | `' \| '.join` | 515 |
 
 ## Behavior
 

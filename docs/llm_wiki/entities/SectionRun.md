@@ -1,6 +1,6 @@
 # _SectionRun
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:544`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:554`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)

@@ -189,40 +189,40 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| description_table_cells | _markdown_lines | 566 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 218 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 218 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 82 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 82 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 219 | `_line_content(line)` |
-| _line_content | line.endswith | 212 | `line.endswith('\n')` |
-| description_table_cells | enumerate | 567 | `enumerate(lines)` |
-| description_table_cells | split_table_row | 568 | `split_table_row(line)` |
-| split_table_row | line.strip | 475 | `line.strip(data not statically known)` |
-| split_table_row | stripped.startswith | 476 | `stripped.startswith('\|')` |
+| description_table_cells | _markdown_lines | 567 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 219 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 220 | `_line_content(line)` |
+| _line_content | line.endswith | 213 | `line.endswith('\n')` |
+| description_table_cells | enumerate | 568 | `enumerate(lines)` |
+| description_table_cells | split_table_row | 569 | `split_table_row(line)` |
+| split_table_row | line.strip | 476 | `line.strip(data not statically known)` |
+| split_table_row | stripped.startswith | 477 | `stripped.startswith('\|')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `cells.append` | `description_table_cells` | 589 |
-| mutation | `current.extend` | `split_table_row` | 486 |
-| mutation | `current.append` | `split_table_row` | 494 |
-| mutation | `cells.append` | `split_table_row` | 502 |
-| mutation | `current.append` | `split_table_row` | 505 |
-| mutation | `cells.append` | `split_table_row` | 507 |
+| mutation | `cells.append` | `description_table_cells` | 590 |
+| mutation | `current.extend` | `split_table_row` | 487 |
+| mutation | `current.append` | `split_table_row` | 495 |
+| mutation | `cells.append` | `split_table_row` | 503 |
+| mutation | `current.append` | `split_table_row` | 506 |
+| mutation | `cells.append` | `split_table_row` | 508 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 218 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 82 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 82 |
-| unresolved_call | `_line_content` | `line.endswith` | 212 |
-| external_call | `description_table_cells` | `enumerate` | 567 |
-| unresolved_call | `split_table_row` | `line.strip` | 475 |
-| unresolved_call | `split_table_row` | `stripped.startswith` | 476 |
+| external_call | `_markdown_lines` | `re.findall` | 219 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
+| unresolved_call | `_line_content` | `line.endswith` | 213 |
+| external_call | `description_table_cells` | `enumerate` | 568 |
+| unresolved_call | `split_table_row` | `line.strip` | 476 |
+| unresolved_call | `split_table_row` | `stripped.startswith` | 477 |
 | step_limit | `description_table_cells` | `first 12 steps` | 0 |
 
 ## Behavior
