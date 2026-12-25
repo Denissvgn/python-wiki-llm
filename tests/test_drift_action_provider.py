@@ -97,6 +97,22 @@ def test_action_checks_history_and_never_grants_a_writer_by_name(history, capsys
     assert self_policy["decision"] == "incomplete"
 
 
+def test_unsupported_language_is_advisory_for_an_unrelated_change(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-q", "-b", "main")
+    _write(tmp_path, "src/app.py", "def run(value: int) -> int: return value\n")
+    _write(tmp_path, "src/run.sh", "echo ready\n")
+    api.bootstrap_wiki("src", "docs/wiki")
+    base = _commit(tmp_path, "accepted")
+    _write(tmp_path, "README.md", "Notes\n")
+    head = _commit(tmp_path, "unrelated")
+    report = _invoke(capsys, tmp_path, base, base, head)
+    assert report["decision"] == "clean" and not report["findings"]
+    gap, = (row for row in report["coverage"] if row["status"] in ("partial", "unavailable"))
+    assert gap["rule"] == "source-languages" and "run.sh" in gap["reason"]
+    assert not report["rules"]["source-languages"]["required"]
+
+
 def test_merge_group_reports_its_own_changes_against_a_waiting_parent(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     git(tmp_path, "init", "-q", "-b", "main")

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from llm_wiki_cli import api
-from llm_wiki_cli.services import drift_content, drift_view_projection
+from llm_wiki_cli.services import drift_content, drift_view_projection, plugins
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
@@ -21,6 +21,7 @@ from tests.test_change_selection import git
 from tests.test_drift_report import _example, _inputs
 from tests.test_drift_snapshots import _protect, _state
 from tests.test_exact_change_ranges import _commit, _write
+from tests.test_plugins import _write_plugin
 
 _SRC = "project/src"
 _WIKI = "docs/wiki"
@@ -639,6 +640,137 @@ def test_first_infrastructure_source_has_no_code_dependency(repo):
     assert "Infrastructure" in _index_sections(result.introduced)
     assert any(r.path == "infrastructure/Dockerfile.md" and r.difference.reason == "missing-page"
                for r in result.introduced)
+
+
+def _languages(check):
+    facts, = (rule for rule in check.analysis if rule.rule == "source-languages")
+    row, = facts.coverage
+    return row
+
+
+def test_file_in_an_unsupported_language_does_not_qualify_the_verdict(repo):
+    _write(repo, f"{_SRC}/run.sh", "echo before\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/run.sh", "echo after\n")
+    _write(repo, f"{_SRC}/tools/other.sh", "echo new\n")
+    _commit(repo, "scripts only")
+    check = _check(repo)
+    assert check.complete and _decide(check) == ("clean", 0), _errors(check)
+    row = _languages(check)
+    assert (row["status"], row["observed"], row["emitted"]) == ("partial", 3, 1)
+    assert "shell=2 (run.sh, tools/other.sh)" in row["reason"]
+    assert _decide(check, required=("source-languages",)) == ("incomplete", 2)
+    _write(repo, f"{_SRC}/app.py", _NEW)
+    _commit(repo, "stale module page")
+    stale = _check(repo)
+    assert _functions(stale.introduced) and _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base="HEAD~2")) == ("clean", 0)
+
+
+@pytest.mark.parametrize("change", ["add", "remove", "move"])
+def test_docker_page_lists_copied_scripts_by_path(repo, change):
+    script = repo / _SRC / "run.sh"
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nCOPY run.sh app.py /srv/\n")
+    if change != "add":
+        script.write_text("echo ready\n", encoding="utf-8")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    page = repo / _WIKI / "infrastructure/Dockerfile.md"
+    assert ("Unsupported Copied Sources" in page.read_text(encoding="utf-8")) is (change != "add")
+    _commit(repo, "accepted wiki")
+    if change == "add":
+        script.write_text("echo ready\n", encoding="utf-8")
+    elif change == "remove":
+        script.unlink()
+    else:
+        script.rename(script.with_name("start.sh"))
+    _commit(repo, "only the script")
+    stale = _check(repo)
+    assert {item.path for item in stale.introduced} == {"infrastructure/Dockerfile.md"}
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    refreshed = _check(repo, base="HEAD~2")
+    assert not refreshed.introduced and _decide(refreshed) == ("clean", 0), _errors(refreshed)
+
+
+def test_removed_script_leaves_earlier_debt_with_the_base(repo):
+    """Both sides inspect the same pages, even if only one of them has the script."""
+    _write(repo, f"{_SRC}/Dockerfile", "FROM scratch\nCOPY run.sh /srv/\n")
+    _write(repo, f"{_SRC}/run.sh", "echo ready\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/start.py", "from app import run\n\nif __name__ == '__main__':\n    run(1)\n")
+    _commit(repo, "new entry point without a refresh")
+    (repo / _SRC / "run.sh").unlink()
+    _commit(repo, "remove the script")
+    check = _check(repo)
+    assert check.complete and not check.unclassified, _errors(check)
+    assert {item.path for item in check.introduced} == {"infrastructure/Dockerfile.md"}
+    assert "flows/process-start.md" in {item.path for item in check.base_debt}
+
+
+def test_module_replaced_by_a_script_leaves_an_obsolete_page(repo):
+    _write(repo, f"{_SRC}/tool.py", "def tool():\n    return 1\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted wiki")
+    (repo / _SRC / "tool.py").unlink()
+    _write(repo, f"{_SRC}/tool.sh", "echo tool\n")
+    _commit(repo, "port to shell")
+    stale = _check(repo)
+    assert any(item.path == "modules/tool.md" and item.difference.reason == "obsolete-page"
+               for item in stale.introduced)
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base="HEAD~2")) == ("clean", 0)
+
+
+def test_pages_from_a_language_plugin_cannot_be_certified(repo, monkeypatch):
+    """The check loads no plugins, so it cannot tell whether such a page is current."""
+    _write(repo, f"{_SRC}/run.sh", "start() {\n}\n")
+    plugin = _write_plugin(
+        repo / _SRC / "vendor/shell", plugin_id="shell-extractor",
+        components=[{"type": "extractor", "id": "shell", "language": "shell", "entry_point": "shell:Shell"}],
+        extra_files={"shell.py": """
+            from pathlib import Path
+
+            class Shell:
+                def extract(self, src_dir, only_files=None, deep=False):
+                    return {
+                        path.name: {"language": "shell", "classes": [], "imports": [],
+                                    "functions": [{"name": "start", "line": 1}]}
+                        for path in Path(src_dir).glob("*.sh")
+                    }
+        """},
+    )
+    with monkeypatch.context() as patch:
+        patch.chdir(repo / _SRC)
+        plugins.install_plugin(str(plugin), yes=True)
+    api.bootstrap_wiki(_SRC, _WIKI, trust_source_plugins=True)
+    assert "start" in (repo / _WIKI / "modules/run.md").read_text(encoding="utf-8")
+    _commit(repo, "accepted wiki")
+    _write(repo, f"{_SRC}/run.sh", "stop() {\n}\n")
+    _commit(repo, "outdated plugin page")
+    check = _check(repo)
+    assert not check.complete and _decide(check) == ("incomplete", 2)
+    assert ("section-owners", "Committed pages describe unsupported sources: run.sh") in _errors(check)
+    # Other pages list the plugin's sources as well. Report no debt for them.
+    assert not check.introduced and not check.base_debt and not check.unclassified
+    projections = {f"{kind}-projection-{side}" for kind in ("source", "view") for side in ("base", "head")}
+    assert projections <= {rule for rule, _ in _errors(check)}
+
+    # The page outlives its script. Restoring the script does not make it current.
+    script = repo / _SRC / "run.sh"
+    script.unlink()
+    _commit(repo, "remove the script without a refresh")
+    script.write_text("start() {\n}\n", encoding="utf-8")
+    _commit(repo, "restore the script")
+    restored = _check(repo)
+    assert restored.mapping.base.unread == restored.mapping.head.unread == {"run.sh"}
+    assert not restored.complete and _decide(restored) == ("incomplete", 2)
 
 
 def test_log_presence_drives_index_links_but_log_prose_is_authored(repo):

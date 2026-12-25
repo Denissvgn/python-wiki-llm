@@ -10,7 +10,7 @@ import sys
 
 from llm_wiki_engine.knowledge_evidence import hash_json
 from . import change_selection, helper_cache
-from .drift_content import manifest_present, verify_generated_content
+from .drift_content import language_coverage, manifest_present, verify_generated_content
 from .drift_dependencies import compare_dependencies
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
@@ -206,7 +206,7 @@ def _preview(snapshots, selection, wiki, policy, findings, *, missing, head_pres
     baseline = _gap("wiki-baseline", "baseline", reason, recovery)
     facts, changes = _preview_source_facts(snapshots, selection)
     source = facts[0]
-    facts = (*facts, baseline, policy)
+    facts = (*facts, language_coverage(snapshots.head), baseline, policy)
     required = {source.rule, baseline.rule, policy.rule}
     rules = {fact.rule: fact.definition(required=fact.rule in required) for fact in facts}
     return _report(_comparison(selection, wiki, "source-only", "missing" if missing else "unavailable",

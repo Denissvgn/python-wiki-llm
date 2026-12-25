@@ -663,7 +663,7 @@ def _capture(
         def require_complete(outcomes):
             if not allow_partial:
                 for path, item in outcomes.items():
-                    if not item.complete:
+                    if item.supported and not item.complete:
                         raise DriftSnapshotError(
                             f"{endpoint.sha} {path!r}: {item.reason}. {item.recovery}"
                         )

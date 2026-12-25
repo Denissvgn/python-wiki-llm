@@ -106,6 +106,13 @@ def manifest_present(endpoint: DriftEndpoint, wiki: str) -> bool:
     return locate_exact_repository_path(endpoint.root, path) is not None
 
 
+def language_coverage(endpoint: DriftEndpoint) -> RuleFacts:
+    """Keep files in unsupported languages visible. No generated page claims their contents."""
+    rule = "source-languages"
+    request, row = endpoint.accepted.admission.language_evidence(rule, scope="head")
+    return RuleFacts(rule, "1", (request,), (row,))
+
+
 def _committed_wiki(
     endpoint: DriftEndpoint, wiki_dir: str,
 ) -> _Wiki:
@@ -520,6 +527,7 @@ def verify_generated_content(
     return ContentVerification(
         mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved,
         (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence),
-        (mapping.binding, *mapping.analysis, *before.views.analysis, *after.views.analysis),
+        (mapping.binding, *mapping.analysis, *before.views.analysis, *after.views.analysis,
+         language_coverage(snapshots.head)),
         before.views.flow_verification, after.views.flow_verification,
     )

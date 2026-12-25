@@ -59,6 +59,8 @@ class PageOwnership:
     head: EndpointOwnership
     changed_paths: frozenset[str]
     evidence: RuleFacts
+    # Sources that the committed wiki describes and this capture cannot read.
+    unread: frozenset[str] = frozenset()
 
 
 def _generator_inventory(source: DriftSource, retained: frozenset[str]) -> dict:
@@ -143,7 +145,7 @@ def _pages(
 
 
 def _capture_page_owners(
-    source: DriftSource, scope: str, retained: frozenset[str], rule: str,
+    source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], rule: str,
     collectors: list[Collector], rows: list[dict],
 ) -> EndpointOwnership:
     collectors.extend(source.admission.collectors(scope=scope))
@@ -153,10 +155,15 @@ def _capture_page_owners(
     expected = {p for p, outcome in source.admission.paths.items() if outcome.state == "extracted"}
     complete = (source.admission.complete and expected == source.inventory.inventory.keys()
                 and set(source.snapshot.all_source_paths) <= source.admission.paths.keys())
+    reason = None if complete else "Incomplete source inventory, collision names are provisional"
+    recovery = None if complete else "Restore the complete selection and repeat page discovery"
+    if unread:
+        named = ", ".join(sorted(unread)[:5]) + (f" and {len(unread) - 5} more" if len(unread) > 5 else "")
+        reason = f"Committed pages describe unsupported sources: {named}"
+        recovery = "Check these pages with the tools that generated them"
     rows.append(request.row(
         rule, observed=len(expected) if complete else None, emitted=len(source.inventory.inventory),
-        reason=None if complete else "Incomplete source inventory, collision names are provisional",
-        recovery=None if complete else "Restore the complete selection and repeat page discovery",
+        reason=reason, recovery=recovery,
     ))
 
     inventory = _generator_inventory(source, retained)
@@ -197,15 +204,19 @@ def build_page_ownership(
     retained_paths: frozenset[str] = frozenset(),
 ) -> PageOwnership:
     """Project accepted captures, using only trusted base paths for prior retention."""
+    # An extractor plugin can describe a language that this capture does not
+    # read. Its pages, and every index that lists them, cannot be projected.
+    before, after = snapshots.base.accepted.admission, snapshots.head.accepted.admission
+    unread = retained_paths & (before.unsupported | (after.unsupported - before.paths.keys()))
     collectors: list[Collector] = []
     rows: list[dict] = []
     with using_pack(CODE_DOCS_PACK):
-        base = _capture_page_owners(snapshots.base.accepted, "base", retained_paths, rule, collectors, rows)
+        base = _capture_page_owners(snapshots.base.accepted, "base", retained_paths, unread, rule, collectors, rows)
         head = _capture_page_owners(
-            snapshots.head.accepted, "head", retained_paths.union(base.pages), rule, collectors, rows,
+            snapshots.head.accepted, "head", retained_paths.union(base.pages), unread, rule, collectors, rows,
         )
     changed = frozenset(
         source for source in base.pages.keys() | head.pages.keys()
         if _destinations(base.pages.get(source, ())) != _destinations(head.pages.get(source, ()))
     )
-    return PageOwnership(base, head, changed, RuleFacts(rule, "1", tuple(collectors), tuple(rows)))
+    return PageOwnership(base, head, changed, RuleFacts(rule, "1", tuple(collectors), tuple(rows)), unread)
