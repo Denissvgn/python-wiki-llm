@@ -29,8 +29,8 @@ _Auto-generated from `PythonImportScope` in `src/llm_wiki_cli/services/python_im
 ```mermaid
 flowchart LR
     n0["PythonImportScope (src/llm_wiki_cli/services/python_imports.py)"]
-    n1["PythonModuleIndex._scope_candidates (src/llm_wiki_cli/services/python_imports.py)"]
-    n2["PythonModuleIndex.build (src/llm_wiki_cli/services/python_imports.py)"]
+    n1["PythonModuleIndex.build (src/llm_wiki_cli/services/python_imports.py)"]
+    n2["PythonModuleIndex.scope (src/llm_wiki_cli/services/python_imports.py)"]
     n1 --> n0
     n2 --> n0
     click n0 "../modules/python_imports.md"
@@ -48,5 +48,5 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `PythonModuleIndex._scope_candidates` | type_reference | [python_imports](../modules/python_imports.md) | — |
 | `PythonModuleIndex.build` | call | [python_imports](../modules/python_imports.md) | 3 |
+| `PythonModuleIndex.scope` | type_reference | [python_imports](../modules/python_imports.md) | — |

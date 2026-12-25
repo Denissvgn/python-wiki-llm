@@ -62,7 +62,7 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [_Graph](../entities/drift_dependencies_Graph.md) | 139 | — | — |
-| [_Manifest](../entities/drift_dependencies_Manifest.md) | 430 | — | — |
+| [_Manifest](../entities/drift_dependencies_Manifest.md) | 432 | — | — |
 
 ## Functions
 

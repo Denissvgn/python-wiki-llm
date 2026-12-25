@@ -151,7 +151,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 887; effect analysis evaluated: 725, partial: 42, unavailable: 120. Counts include steps omitted from the displayed trace.
 
-Collector observations for 767 source steps with known totals: observed: 4627, emitted: 4492, omitted: 135. Unavailable totals are excluded.
+Collector observations for 767 source steps with known totals: observed: 4630, emitted: 4495, omitted: 135. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -228,7 +228,7 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | extract_source | build_extract_payload | 1422 | `extract_cmd.build_extract_payload(src_dir, changed=changed, summary=summary, deep=deep, paths=paths, package_filter=package, include_empty=include_empty, allow_external_src=allow_external_src, read_only=read_only, source_selection=source_selection)` |
-| build_extract_payload | validate_source_root | 2473 | `validate_source_root(src_dir, '--src-dir', allow_external=allow_external_src)` |
+| build_extract_payload | validate_source_root | 2474 | `validate_source_root(src_dir, '--src-dir', allow_external=allow_external_src)` |
 | validate_source_root | validate_path | 127 | `validate_path(path, label)` |
 | validate_path | PathValidationError | 102 | `PathValidationError(...)` |
 | validate_path | (…).resolve (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `(current_host().cwd() / path).resolve(data not statically known)` |

@@ -15,7 +15,7 @@ source root).  Each discovered package is represented as a
 
 | Source | Symbols |
 |--------|---------|
-| `.python_imports` | `normalized_root`, `under_root` |
+| `.python_imports` | `normalized_root`, `stamp_folder_roots`, `under_root` |
 | `.source_snapshot` | `SourceSnapshot` |
 | `__future__` | `annotations` |
 | `ast` | `ast` |
@@ -105,5 +105,5 @@ flowchart LR
 | `_package_marker_paths` | `(src_path: Path, source_snapshot: SourceSnapshot \| None) -> tuple[list[Path], list[Path]]` | — | — |
 | `discover_packages` | `(src_dir: str, *, source_snapshot: SourceSnapshot \| None = None) -> list[PackageInfo]` | — | Return all Python packages found under *src_dir*. |
 | `package_for_path` | `(filepath: str, packages: Sequence[PackageInfo]) -> PackageInfo \| None` | — | Return the nearest project owner without matching partial path prefixes. |
-| `stamp_inventory_packages` | `(inventory: dict, packages: Sequence[PackageInfo], *, source_paths: Sequence[str] = ()) -> None` | — | Add a ``"package"`` key to each inventory entry in-place. |
+| `stamp_inventory_packages` | `(inventory: dict, packages: Sequence[PackageInfo], *, source_paths: Sequence[str] = (), project_root: str \| Path \| None = None) -> None` | — | Add a ``"package"`` key to each inventory entry in-place. |
 | `_package_import_scope` | `(package: PackageInfo, source_paths: set[str]) -> dict` | — | — |

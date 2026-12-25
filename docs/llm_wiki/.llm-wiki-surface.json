@@ -26,10 +26,10 @@
       "load-order": 1,
       "log": 1,
       "modules": 363,
-      "workflows": 420
+      "workflows": 421
     },
     "dependency_architecture": 2,
-    "total": 2257
+    "total": 2258
   },
   "dependency_pages": {
     "count": 2,
@@ -2110,9 +2110,10 @@
             "src/llm_wiki_cli/services/imports.py",
             "src/llm_wiki_cli/services/packages.py",
             "src/llm_wiki_cli/services/python_imports.py",
+            "src/llm_wiki_cli/services/python_stdlib.py",
             "src/llm_wiki_engine/path_policy.py"
           ],
-          "step_count": 961,
+          "step_count": 946,
           "truncated": true
         }
       },
@@ -3086,7 +3087,7 @@
             "src/llm_wiki_cli/services/canonical_pages.py",
             "src/llm_wiki_cli/services/health_policy.py"
           ],
-          "step_count": 3355,
+          "step_count": 3361,
           "truncated": true
         }
       },
@@ -5621,9 +5622,10 @@
             "src/llm_wiki_cli/services/packages.py",
             "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_cli/services/python_stdlib.py",
             "src/llm_wiki_engine/path_policy.py"
           ],
-          "step_count": 613,
+          "step_count": 652,
           "truncated": true
         }
       },
@@ -10619,10 +10621,10 @@
             "src/llm_wiki_cli/services/data_flow.py",
             "src/llm_wiki_engine/host.py",
             "src/llm_wiki_cli/services/packages.py",
+            "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_cli/services/imports.py",
             "src/llm_wiki_cli/services/go_calls.py",
             "src/llm_wiki_cli/extractors/python_contracts.py",
-            "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_engine/filesystem_guard.py",
             "src/llm_wiki_cli/services/dockerfile_parser.py",
             "src/llm_wiki_cli/services/yaml_syntax.py",
@@ -10650,7 +10652,7 @@
             "src/llm_wiki_engine/knowledge_kinds.py",
             "src/llm_wiki_engine/sync_manifest.py"
           ],
-          "step_count": 3238,
+          "step_count": 3239,
           "truncated": true
         }
       },
@@ -36436,7 +36438,7 @@
             "src/llm_wiki_cli/services/health_summary.py",
             "src/llm_wiki_cli/services/metrics.py"
           ],
-          "step_count": 4375,
+          "step_count": 4381,
           "truncated": true
         }
       },
@@ -36994,12 +36996,6 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 2780,
-              "step": "run",
-              "target": "getattr"
-            },
-            {
-              "kind": "external_call",
               "line": 2781,
               "step": "run",
               "target": "getattr"
@@ -37055,6 +37051,12 @@
             {
               "kind": "external_call",
               "line": 2790,
+              "step": "run",
+              "target": "getattr"
+            },
+            {
+              "kind": "external_call",
+              "line": 2791,
               "step": "run",
               "target": "getattr"
             },
@@ -40691,10 +40693,10 @@
             "src/llm_wiki_cli/services/python_observations.py",
             "src/llm_wiki_cli/services/data_flow.py",
             "src/llm_wiki_cli/services/packages.py",
+            "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_cli/services/imports.py",
             "src/llm_wiki_cli/services/go_calls.py",
             "src/llm_wiki_cli/extractors/python_contracts.py",
-            "src/llm_wiki_cli/services/python_imports.py",
             "src/llm_wiki_cli/services/dockerfile_parser.py",
             "src/llm_wiki_cli/services/yaml_syntax.py",
             "src/llm_wiki_cli/services/infrastructure_inventory.py",
@@ -40706,7 +40708,7 @@
             "src/llm_wiki_engine/knowledge_storage_lifecycle.py",
             "src/llm_wiki_engine/source_retirement.py"
           ],
-          "step_count": 2619,
+          "step_count": 2620,
           "truncated": true
         }
       },
@@ -43693,20 +43695,22 @@
         "flow": {
           "modules_touched": [
             "integrations/wiki-candidate/run.py",
-            "src/llm_wiki_cli/services/publication_impact.py",
-            "src/llm_wiki_engine/knowledge_storage_io.py",
-            "src/llm_wiki_cli/services/publication_contracts.py",
-            "src/llm_wiki_cli/services/publication_candidate.py",
-            "src/llm_wiki_engine/knowledge_evidence.py",
-            "src/llm_wiki_engine/canonical_json.py",
+            "integrations/wiki-candidate/checkout.py",
+            "src/llm_wiki_cli/services/publication_config.py",
+            "src/llm_wiki_engine/source_selection.py",
             "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_cli/services/publication_candidate.py",
+            "src/llm_wiki_engine/knowledge_storage_io.py",
             "src/llm_wiki_engine/io.py",
-            "src/llm_wiki_engine/host.py",
             "src/llm_wiki_engine/knowledge_storage.py",
             "src/llm_wiki_cli/services/publication_delivery.py",
-            "src/llm_wiki_cli/services/publication_config.py"
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_engine/filesystem_guard.py",
+            "src/llm_wiki_cli/services/publication_impact.py",
+            "src/llm_wiki_cli/services/publication_contracts.py",
+            "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 442,
+          "step_count": 697,
           "truncated": true
         }
       },
@@ -45885,6 +45889,7 @@
         "workflows/review_storage.md",
         "workflows/reviewed_publication.md",
         "workflows/run_check.md",
+        "workflows/run_flow.md",
         "workflows/run_packet_output.md",
         "workflows/run_protocol.md",
         "workflows/run_release.md",
@@ -58799,7 +58804,8 @@
         "modules/knowledge_storage_io.md",
         "modules/publication_candidate.md",
         "modules/publication_config.md",
-        "modules/publication_impact.md"
+        "modules/publication_impact.md",
+        "modules/run.md"
       ],
       "role": "semantic",
       "source_path": "integrations/wiki-candidate/checkout.py",
@@ -63236,6 +63242,7 @@
       "kind": "modules",
       "mcp_uri": "llm-wiki://modules/run",
       "outgoing_internal_links": [
+        "modules/checkout.md",
         "modules/knowledge_evidence.md",
         "modules/publication_candidate.md",
         "modules/publication_impact.md",
@@ -70177,6 +70184,21 @@
       "title": "run_check"
     },
     {
+      "canonical_path": "workflows/run_flow.md",
+      "id": "run_flow",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/run_flow",
+      "outgoing_internal_links": [
+        "modules/canonical_json.md",
+        "modules/checkout.md",
+        "modules/publication_impact.md",
+        "modules/run.md"
+      ],
+      "role": "mixed",
+      "source_path": "integrations/wiki-candidate/run.py",
+      "title": "run_flow"
+    },
+    {
       "canonical_path": "workflows/run_packet_output.md",
       "id": "run_packet_output",
       "kind": "workflows",
@@ -72460,6 +72482,7 @@
         "modules/path_policy.md",
         "modules/paths.md",
         "modules/python_imports.md",
+        "modules/python_stdlib.md",
         "modules/source_selection.md",
         "modules/validation.md"
       ],
@@ -73577,6 +73600,7 @@
         "modules/path_policy.md",
         "modules/paths.md",
         "modules/python_imports.md",
+        "modules/python_stdlib.md",
         "modules/validation.md"
       ],
       "role": "mixed",
@@ -83259,7 +83283,8 @@
       "mcp_uri": "llm-wiki://flows/process-run",
       "outgoing_internal_links": [
         "modules/canonical_json.md",
-        "modules/host.md",
+        "modules/checkout.md",
+        "modules/filesystem_guard.md",
         "modules/io.md",
         "modules/knowledge_evidence.md",
         "modules/knowledge_storage.md",
@@ -83270,6 +83295,7 @@
         "modules/publication_delivery.md",
         "modules/publication_impact.md",
         "modules/run.md",
+        "modules/source_selection.md",
         "modules/validation.md"
       ],
       "role": "mixed",
@@ -84088,5 +84114,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:d38cb636192d78b18f2809917533d9c699abc6799a605ed37ab321f0798cab28"
+  "source_hash": "sha256:727313fec9c930024e061b56df43eeb93db9460d96956da31f0240e5f01ea2ba"
 }
