@@ -1,6 +1,6 @@
 # _Manifest
 
-**Location:** `src/llm_wiki_cli/services/drift_dependencies.py:430`
+**Location:** `src/llm_wiki_cli/services/drift_dependencies.py:432`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_dependencies](../modules/drift_dependencies.md)

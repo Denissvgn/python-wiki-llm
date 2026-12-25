@@ -133,7 +133,7 @@ flowchart LR
 | [_ExtractionOutcome](../entities/ExtractionOutcome.md) | 302 | — | — |
 | [_InventoryBuildContext](../entities/InventoryBuildContext.md) | 315 | — | — |
 | [_InventoryPlanningResult](../entities/InventoryPlanningResult.md) | 343 | — | — |
-| [AmbiguousWorkflowOwner](../entities/AmbiguousWorkflowOwner.md) | 3139 | `SyncOwnershipError` | Multiple workflow declarations have the same source and qualified symbol. |
+| [AmbiguousWorkflowOwner](../entities/AmbiguousWorkflowOwner.md) | 3140 | `SyncOwnershipError` | Multiple workflow declarations have the same source and qualified symbol. |
 
 ## Functions
 

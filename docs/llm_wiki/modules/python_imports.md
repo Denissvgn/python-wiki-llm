@@ -15,9 +15,9 @@ Separates module-root resolution from module namespace authority. Captured Pytho
 | `.python_stdlib` | `python_stdlib_module_names` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
-| `collections.abc` | `Mapping` |
-| `dataclasses` | `dataclass` |
-| `pathlib` | `PurePosixPath` |
+| `collections.abc` | `Iterable`, `Mapping` |
+| `dataclasses` | `dataclass`, `field` |
+| `pathlib` | `Path`, `PurePosixPath` |
 | `posixpath` | `posixpath` |
 | `sys` | `sys` |
 
@@ -59,4 +59,6 @@ flowchart LR
 | `is_python_source` | `(filepath: str, data: object = None) -> bool` | — | — |
 | `normalized_root` | `(value: object) -> str \| None` | — | — |
 | `under_root` | `(path: str, root: str) -> bool` | — | — |
+| `stamp_folder_roots` | `(inventory: Mapping[str, dict], source_paths: Iterable[str] = (), project_root: str \| Path \| None = None) -> None` | — | Record the folders that explain imports which no import root explains. |
+| `_folders_above` | `(path: str) -> tuple[str, ...]` | — | — |
 | `_relative_target` | `(module: str, importer: str) -> str \| None` | — | — |
