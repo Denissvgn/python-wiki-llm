@@ -327,6 +327,23 @@ def test_subset_execution_cannot_green_missing_or_unaccounted_work(problem):
         ci.verify_lane(lane_plan(), "ubuntu", observed, raw, code)
 
 
+def test_list_of_a_large_suite_has_its_own_limit(tmp_path):
+    names = [f"test_case[{number:0280d}]" for number in range(8000)]
+    listed, raw = collection(names), xml([(name, None) for name in names])
+    report = tmp_path / "pr-ci-tests-ubuntu-2"
+    report.mkdir()
+    path = report / "collection.json"
+    path.write_text(json.dumps(listed), encoding="utf-8")
+    assert ci.MAX_JSON < path.stat().st_size < ci.MAX_COLLECTION
+    with pytest.raises(ci.SelectionError, match="oversized input"):
+        ci.read_json(path)
+    (report / "junit.xml").write_bytes(raw)
+    saved = ci.verify_lane(lane_plan(), "ubuntu", listed, raw, 0)
+    saved["runtime"].update(platform="linux", python="3.13.18")
+    ci.write_json(report / "result.json", saved)
+    assert ci.lane_reports(lane_plan(), tmp_path)["ubuntu"]["passed"] == 8000
+
+
 def needs_for(plan):
     return {name: {"result": "success"} for name in {*plan["jobs"], "plan", "test"}}
 
