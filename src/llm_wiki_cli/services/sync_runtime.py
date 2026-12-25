@@ -1288,11 +1288,8 @@ def _deprecate_removed_entities(
     execution: PageTransitionExecution | None = None,
 ) -> None:
     retained_page_keys = {portable_path_key(name) for name in retained_page_names}
-    for cls_name in old_info.get("entities", []):
-        entity_page_name = _removed_entity_page_name(
-            wiki_dir, cls_name, filepath, old_info
-        )
-        if entity_page_name and portable_path_key(entity_page_name) not in retained_page_keys:
+    for entity_page_name in _removed_entity_page_names(wiki_dir, filepath, old_info):
+        if portable_path_key(entity_page_name) not in retained_page_keys:
             entity_path = wiki_dir / "entities" / f"{entity_page_name}.md"
             _deprecate_existing_page(entity_path, result, "entity", entity_page_name, execution=execution)
 
@@ -1352,16 +1349,8 @@ def _remove_deselected_file_pages(
 ) -> None:
     """Remove generated pages whose still-existing source left the policy set."""
 
-    raw_entities = old_info.get("entities", [])
-    entity_names = raw_entities if isinstance(raw_entities, list | tuple) else ()
-    for entity_name in entity_names:
-        page_name = _removed_entity_page_name(
-            ctx.wiki_dir,
-            str(entity_name),
-            filepath,
-            dict(old_info),
-        )
-        if page_name is None or portable_path_key(page_name) in ctx.current_entity_page_keys:
+    for page_name in _removed_entity_page_names(ctx.wiki_dir, filepath, old_info):
+        if portable_path_key(page_name) in ctx.current_entity_page_keys:
             continue
         page = ctx.wiki_dir / "entities" / f"{page_name}.md"
         if page.is_file():
@@ -1775,6 +1764,31 @@ def _removed_entity_page_name(
 
     matches = sorted((wiki_dir / "entities").glob(f"*_{cls_name}.md"))
     return matches[0].stem if matches else None
+
+
+def _removed_entity_page_names(
+    wiki_dir: Path, filepath: str, old_info: Mapping[str, object]
+) -> list[str]:
+    """Return every page of a removed file's classes, including repeated ones."""
+    directory = wiki_dir / "entities"
+    entities = old_info.get("entities", [])
+    names = [
+        _removed_entity_page_name(wiki_dir, str(name), filepath, dict(old_info))
+        for name in (entities if isinstance(entities, list | tuple) else ())
+    ]
+    # A class that a file defines twice has one page for each definition.
+    occurrences = old_info.get("entity_page_occurrences", [])
+    names.extend(
+        str(row["page"])
+        for row in (occurrences if isinstance(occurrences, list | tuple) else ())
+        if isinstance(row, Mapping) and row.get("page")
+    )
+    # A committed manifest names these pages, so keep to the entity directory.
+    return [
+        name
+        for name in dict.fromkeys(names)
+        if name and (directory / f"{name}.md").parent == directory
+    ]
 
 
 # ── run ───────────────────────────────────────────────────────────────────────

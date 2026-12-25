@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependency links, and their imports were listed as undeclared packages. The
   next `sync` can add links and workflow pages for them. An import that
   several files match is reported as ambiguous.
+- `sync` now updates the page of every definition when a file goes away that
+  defines the same class more than once, for example in both branches of an
+  `if`. Before, only the page of the first definition was marked as stale, or
+  removed if the source selection had changed.
 
 ## [6.5.0] - 2026-12-18
 

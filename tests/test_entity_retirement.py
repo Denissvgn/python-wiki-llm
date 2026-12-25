@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from llm_wiki_cli.commands import sync_cmd
+from llm_wiki_cli.services import sync_runtime
+from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
 from llm_wiki_engine.knowledge_model import KnowledgeLoadState
 from llm_wiki_engine.knowledge_storage_diagnostics import storage_report
@@ -658,6 +660,58 @@ def test_deselection_prunes_retired_members_without_reclassifying_them_live(
     assert "entities/Draft.md" not in manifest.page_source_mappings
     assert "entities/Draft.md" not in _retirement_pages(manifest)
     _assert_converged(wiki, source_selection=profile.relative_to(project))
+
+
+@pytest.mark.parametrize("deselected", [False, True], ids=["removed", "deselected"])
+def test_pages_of_every_repeated_class_leave_with_their_file(tmp_path, monkeypatch, deselected):
+    project, wiki = _bootstrap_project(
+        tmp_path,
+        monkeypatch,
+        {
+            "model.py": _draft_source("First draft.") + "\n" + _draft_source("Second draft."),
+            "keeper.py": _draft_source("Live keeper.", name="Keeper"),
+        },
+    )
+    pages = [
+        wiki / relative
+        for relative, owner in SyncManifest.load(wiki).page_source_mappings.items()
+        if owner.scope == "entity" and owner.source_path == "pkg/model.py"
+    ]
+    assert len(pages) == 2
+    options = {}
+    if deselected:
+        profile = project / ".llm-wiki/source-selection.json"
+        profile.parent.mkdir(exist_ok=True)
+        selection = {"schema_version": SOURCE_SELECTION_SCHEMA_VERSION, "include": ["pkg/keeper.py"], "exclude": []}
+        profile.write_text(json.dumps(selection), encoding="utf-8")
+        options = {"source_selection": profile.relative_to(project)}
+    else:
+        (project / "pkg/model.py").unlink()
+
+    _sync(wiki, **options)
+
+    if deselected:
+        assert not any(page.exists() for page in pages)
+        _assert_converged(wiki, **options)
+    else:
+        assert all(page.read_text(encoding="utf-8").startswith(STALE_HEADER) for page in pages)
+        settled = _snapshot(wiki)
+        _sync(wiki)
+        assert _snapshot(wiki) == settled
+
+
+def test_recorded_page_name_cannot_leave_the_entity_directory(tmp_path):
+    (tmp_path / "entities").mkdir()
+    names = ["Draft", "Draft__2", "../notes", "../../notes", "nested/Draft", str(tmp_path / "notes"), ""]
+    recorded = {
+        "entities": ["Draft", "Other"],
+        "entity_pages": {"Draft": "Draft", "Other": "../notes"},
+        "entity_page_occurrences": [{"name": "Draft", "page": name, "occurrence": 1} for name in names],
+    }
+    for page in ("entities/Draft.md", "notes.md"):
+        (tmp_path / page).write_text("# Page\n", encoding="utf-8")
+
+    assert sync_runtime._removed_entity_page_names(tmp_path, "model.py", recorded) == ["Draft", "Draft__2"]
 
 
 def test_retirement_dry_run_leaves_all_wiki_bytes_and_mtimes_unchanged(
