@@ -7,6 +7,7 @@ import pytest
 from llm_wiki_cli import api
 from llm_wiki_cli.services import bootstrap_runtime, drift_snapshots, sync_runtime
 from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
+from llm_wiki_cli.services.drift_admission import Admission
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_mapping import map_affected_sections
 from llm_wiki_cli.services.drift_projection import SyncProjection, accepted_source_depth, project_sources
@@ -171,18 +172,30 @@ def test_only_previous_owners_survive_empty_source_and_missing_graph_is_partial(
         assert not missing.evidence.complete and missing.evidence.coverage[0]["omitted"] == 1
 
 
-def test_incomplete_or_ambiguous_evidence_cannot_certify_source_pages(repo):
+def test_incomplete_or_mismatched_evidence_cannot_certify_source_pages(repo):
     _write(repo, "src/model.py", "class X: pass\nclass X: pass\n")
-    _commit(repo, "ambiguous owners")
+    _commit(repo, "one page for each definition")
     _write(repo, "src/model.py", "def (\n")
-    _commit(repo, "missing capture")
+    _commit(repo, "no module any more")
     with _capture(repo, allow_partial=True) as pair:
         result = map_affected_sections(pair)
+
+        def project(endpoint, mapping):
+            return project_sources(endpoint, mapping, retained_paths=frozenset(), scope="source")
+
+        repeated = project(pair.base, result.base)
+        assert repeated.evidence.complete
+        assert set(repeated.pages) == {"modules/model.md", "entities/X.md", "entities/X_2.md"}
+        assert not project(pair.head, result.head).pages
+        source = pair.head.accepted
+        lost = replace(pair.head, accepted=replace(source, admission=Admission({
+            path: replace(item, state="unavailable") for path, item in source.admission.paths.items()
+        })))
         for endpoint, mapping in (
-            (pair.base, result.head), (pair.head, result.head), (pair.base, result.base),
+            (pair.base, result.head), (lost, result.head),
             (pair.base, replace(result.base, targets=result.base.targets[:-1])),
         ):
-            projected = project_sources(endpoint, mapping, retained_paths=frozenset(), scope="source")
+            projected = project(endpoint, mapping)
             assert not projected.evidence.complete and projected.evidence.limitations
 
 

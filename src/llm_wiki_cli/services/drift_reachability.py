@@ -377,9 +377,9 @@ def _capture(
     graph.entries, graph.roster = _entry_roster(source, scope, rule)
     (manifest, script_row), (discovery, found) = graph.roster
     row = dict(found)  # The graph can qualify its own copy, never the roster.
-    collectors.extend(source.admission.collectors(scope=scope))
+    collectors.extend(source.admission.collectors(scope=scope, unread=True))
     collectors.extend((nodes, discovery, calls, manifest))
-    coverage.extend(source.admission.evidence(rule, scope=scope))
+    coverage.extend(source.admission.evidence(rule, scope=scope, unread=True))
     coverage.extend((script_row, row))
 
     inventory = source.inventory.inventory
@@ -438,7 +438,7 @@ def _capture(
         rule, observed=expected, emitted=len(graph.calls), reason=", ".join(gaps) or None,
         recovery="Resolve owners and repeat call collection" if gaps else None,
     ))
-    graph.admitted = (source.admission.complete and not graph.unverified and len(rows) == expected
+    graph.admitted = (source.admission.readable and not graph.unverified and len(rows) == expected
                       and row["status"] == script_row["status"] == "complete")
     return graph
 

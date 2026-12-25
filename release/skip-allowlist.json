@@ -3452,6 +3452,18 @@
     },
     {
       "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_action_provider.py::test_links_and_submodules_leave_the_verdict_to_the_change",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_action_provider.py::test_refused_snapshot_names_its_reason",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
       "node_id": "tests/test_drift_snapshots.py::test_another_spelling_cannot_lead_a_link_out_of_the_tree",
       "owner_lane": "core-ubuntu-3.11",
       "reason": "Links need a POSIX file system"

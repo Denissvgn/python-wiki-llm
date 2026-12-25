@@ -3,11 +3,12 @@
 import pytest
 from markdown_it import MarkdownIt
 
-from llm_wiki_cli.services.bootstrap_runtime import _generate_index_md, _generate_module_md
+from llm_wiki_cli.services.bootstrap_runtime import _generate_entity_md, _generate_index_md, _generate_module_md
 from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
-from llm_wiki_cli.services.drift_comparison import PageComparison, compare_page
+from llm_wiki_cli.services.drift_comparison import PageComparison, compare_page, described_row
 from llm_wiki_cli.services.sync_generated_sections import repair_source_sections
-from llm_wiki_engine.markdown_sections import GENERATED_OVERLOADS_HEADING
+from llm_wiki_engine.markdown_sections import GENERATED_OVERLOADS_HEADING, normalize_markdown
+from llm_wiki_engine.section_ownership import merge_entity_semantics
 from llm_wiki_engine.wiki_surface import PageKind, mcp_uri
 
 _LOCATOR = mcp_uri(PageKind.MODULES, "app")
@@ -84,8 +85,6 @@ def test_ambiguous_repeated_ownership_keeps_an_independent_discrepancy(extra):
 
 
 @pytest.mark.parametrize("actual", [
-    _MODULE + "| [Item](../entities/Item.md) | 9 | `Base` | authored |\n",
-    _MODULE.rstrip() + "\n| [Item](../entities/Other.md) | 9 | `Base` | — |\n",
     _MODULE.replace("— |", "— | extra |"),
     _MODULE.replace("Bases", "Description"),
     _MODULE.replace("[Item]", "[Old]").replace("—", "Authored"),
@@ -93,6 +92,68 @@ def test_ambiguous_repeated_ownership_keeps_an_independent_discrepancy(extra):
 def test_mixed_ambiguity_is_explicit_and_never_masks_structural_changes(actual):
     result = _compared(actual)
     assert result.limitations and result.differences
+
+
+@pytest.mark.parametrize("row", [
+    "| [Item](../entities/Item.md) | 9 | `Base` | authored |", "| [Item](../entities/Other.md) | 9 | `Base` | — |",
+])
+def test_repeated_row_is_a_plain_difference_while_its_name_keeps_a_row(row):
+    result = _compared(_MODULE.rstrip() + f"\n{row}\n")
+    assert result.differences and not result.limitations
+
+
+def test_only_a_description_that_nobody_generated_needs_a_person():
+    documented = _MODULE.replace("— |", "Holds one item. |")
+    without = _INTRO + _IMPORTS
+    unknown = _compared(documented, without)
+    assert unknown.differences and unknown.limitations == ("A sync would drop the edited Description cell of a row: Item",)
+
+    def check(**basis) -> PageComparison:
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=without, actual=documented, **basis)
+
+    # The accepted source or an earlier sync wrote the same text.
+    for basis in ({"previous": documented}, {"recorded": {described_row("`Item`", "Holds one  item.")}}):
+        assert check(**basis).differences == unknown.differences and not check(**basis).limitations
+    assert check(previous=documented.replace("one", "an")).limitations == unknown.limitations
+    renamed = compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=documented, expected=without,
+                           actual=without + "\n## My classes\n\n" + documented.split("## Classes\n\n")[1])
+    assert renamed.differences and not renamed.limitations
+
+
+def test_description_section_can_keep_a_retired_row():
+    documented = _MODULE.replace("— |", "Holds one item. |")
+    table = documented.split("## Classes\n\n")[1]
+    without = _INTRO + _IMPORTS
+
+    def check(actual):
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR, expected=without, previous=documented, actual=actual)
+
+    assert check(without.replace("Overview", "Former classes:\n\n" + table)) == _CLEAN
+    assert check(without + "## Former classes\n\n" + table).differences
+    # A sync keeps only the first section with this heading.
+    assert check(without + "## Description\n\n" + table).differences
+
+
+@pytest.mark.parametrize("prose", ["# Examples\n\nText.", "## Classes\n\n| Class | Description |\n|---|---|\n| x | y |",
+                                   "# Notes\n\n## Classes\n\n- item"])
+def test_headings_in_a_docstring_do_not_hide_the_generated_sections(prose):
+    expected = _MODULE.replace("Overview\n", "Overview\n\n" + prose + "\n")
+    assert _compared(expected, expected) == _CLEAN
+    stale = _compared(expected.replace("[Item]", "[Old]"), expected)
+    assert stale.differences and not stale.limitations
+    assert _compared(expected.replace("## Imports", "## Other"), expected).differences
+    # After an edit of the docstring, the page still contains the old heading.
+    edited = compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=expected, expected=_MODULE, actual=expected)
+    assert not edited.limitations and bool(edited.differences) == ("## Classes" in prose)
+
+
+def test_retired_row_below_a_second_title_is_still_found():
+    previous = _INTRO + "## Functions\n\n" + _TABLE_HEADER + _ESCAPED_ROW
+    moved = _INTRO + _IMPORTS + "\n# Appendix\n\n" + _TABLE_HEADER + _ESCAPED_ROW
+    result = compare_page(kind=PageKind.MODULES, locator=_LOCATOR, previous=previous, previous_actual=previous,
+                          expected=_INTRO + _IMPORTS, actual=moved)
+    item, = result.differences
+    assert item.reason == "obsolete-section" and item.heading_path[-1] == "Functions"
 
 
 def test_retired_section_with_unmatched_authored_cells():
@@ -157,7 +218,7 @@ def test_generated_views_check_header_descendants_and_links(kind, header, sectio
     assert check(edited.replace(header.split(":")[0], "Other", 1)).differences[0].reason == "stale-header"
 
 
-def test_source_proven_repeated_names_keep_all_rows_and_require_unambiguous_description_ownership():
+def test_source_proven_repeated_names_keep_all_rows_and_any_description():
     overloaded = _INTRO + (
         "## Functions\n\n| Function | Signature | Description |\n|---|---|---|\n"
         "| `get` | `(x: int)` | — |\n| `get` | `(x: str)` | — |\n"
@@ -165,8 +226,8 @@ def test_source_proven_repeated_names_keep_all_rows_and_require_unambiguous_desc
     assert _compared(overloaded, overloaded) == _CLEAN
     changed = _compared(overloaded.replace("x: str", "x: float"), overloaded)
     assert changed.differences and not changed.limitations
-    authored = _compared(overloaded.replace("—", "Personal", 1), overloaded)
-    assert authored.limitations and not authored.differences
+    # A sync merges descriptions by name, so this one keeps its row.
+    assert _compared(overloaded.replace("—", "Personal", 1), overloaded) == _CLEAN
 
 
 def test_indented_rows_cannot_be_treated_as_an_intact_description_table():
@@ -274,8 +335,11 @@ def test_unattributable_renamed_retirement_keeps_independent_drift():
     result = compare_page(kind=PageKind.DEPENDENCIES, locator=mcp_uri(PageKind.DEPENDENCIES),
                           previous=expected + "## Cycles\n\n" + links + "## Fan-in / Fan-out\n\n" + links,
                           expected=expected, actual=expected.replace("Graph", "Old") + "## History\n\n" + links)
-    assert result.limitations
-    assert result.differences[0].reason == "stale-section"
+    # A sync keeps nothing of this page but its notes, whoever wrote the history.
+    assert not result.limitations
+    assert [(row.heading_path[-1], row.reason) for row in result.differences] == [
+        ("History", "obsolete-section"), ("Module graph", "stale-section"),
+    ]
 
 
 @pytest.mark.parametrize("fence", ["```", "~~~~", " ````"])
@@ -327,13 +391,13 @@ def test_preexisting_example_is_not_a_retained_generated_table_or_a_waiver_for_n
 
 
 def test_matching_only_part_of_a_multitable_retirement_is_incomplete():
-    expected = "# Dependencies\n\n## Module graph\n\nGraph\n\n"
+    expected = _INTRO + _IMPORTS
     first = "| Name | Version |\n|---|---|\n| One | 1 |\n\n"
     second = first.replace("One", "Two")
-    previous = expected + "## External dependencies\n\n### Python\n\n" + first + "### Node\n\n" + second
+    previous = expected + "## Module Signals\n\n### Python\n\n" + first + "### Node\n\n" + second
 
     def check(text: str):
-        return compare_page(kind=PageKind.DEPENDENCIES, locator=mcp_uri(PageKind.DEPENDENCIES),
+        return compare_page(kind=PageKind.MODULES, locator=_LOCATOR,
                             previous=previous, previous_actual=previous, expected=expected, actual=text)
 
     assert check(expected + "## History\n\n" + first).limitations
@@ -586,16 +650,38 @@ def test_retired_index_table_in_intro_preserves_accepted_examples_and_code():
     assert check("".join("    " + line for line in table.splitlines(keepends=True))) == _CLEAN
 
 
-@pytest.mark.parametrize("heading", ["Inputs", "Runtime", "Steps", "Action references"])
-def test_action_sections_are_structural_only_on_action_pages(heading):
-    template = ("# github action: action.yml\n\n**Path:** `action.yml`\n**Format:** `github_action`\n\n"
+@pytest.mark.parametrize("name", ["github_action", "circle_ci", "kustomize"])
+@pytest.mark.parametrize("heading", ["Inputs", "Runtime", "Patch files"])
+def test_all_sections_of_an_infrastructure_page_are_structural_except_notes(name, heading):
+    template = (f"# {name}: action.yml\n\n**Path:** `action.yml`\n**Format:** `{name}`\n\n"
                 "## Outputs\n\nValue\n\n## " + heading + "\n\nOld\n\n## Notes\n\nMine\n")
     def check(page):
         return compare_page(kind=PageKind.INFRASTRUCTURE, locator=mcp_uri(PageKind.INFRASTRUCTURE, "action"),
                             expected=page, actual=page.replace("Old", "New").replace("Mine", "Ours"))
-    assert check(template.replace("github_action", "compose")) == _CLEAN
+    assert check(template.replace("Old", "Same")) == _CLEAN
     item, = check(template).differences
     assert item.heading_path[-1] == heading and item.reason == "stale-section"
+
+
+@pytest.mark.parametrize("kind, kept", [
+    (PageKind.INFRASTRUCTURE, "Notes"), (PageKind.DEPENDENCIES, "Notes"), (PageKind.LOAD_ORDER, "Notes"),
+    (PageKind.API_CONTRACTS, "Notes"), (PageKind.FLOWS, "Behavior"), (PageKind.WORKFLOWS, "Behavior"),
+])
+def test_sync_keeps_one_section_of_a_page_that_it_writes_anew(kind, kept):
+    page = f"# Page\n\n**Path:** `x`\n\n## Generated\n\nText\n\n## {kept}\n\nDefault\n"
+
+    def check(text):
+        result = compare_page(kind=kind, locator=mcp_uri(kind, "x") if kind not in (
+            PageKind.DEPENDENCIES, PageKind.LOAD_ORDER, PageKind.API_CONTRACTS) else mcp_uri(kind), expected=page, actual=text)
+        assert not result.limitations
+        return [(row.heading_path[-1:], row.reason) for row in result.differences]
+
+    assert not check(page.replace("Default", "By hand.\n\n```sh\n## a comment\n```\n\nMore."))
+    assert check(page + "\n## Runbook\n\nBy hand.\n") == [(("Runbook",), "obsolete-section")]
+    assert check(page.partition(f"## {kept}")[0]) == [((kept,), "missing-section")]
+    first, _, second = page.partition("## Generated")
+    moved = first + f"## {kept}\n\nDefault\n\n## Generated" + second.partition(f"## {kept}")[0]
+    assert check(moved) == [((), "reordered-sections")]
 
 
 def test_retired_reference_links_use_the_whole_documents_definitions():
@@ -616,3 +702,47 @@ def test_retired_reference_links_use_the_whole_documents_definitions():
     assert check(alias + definitions, alias + definitions.replace("ship.md", "other.md")) == retired
     assert check(alias + definitions.replace("ship.md", "else.md")) == _CLEAN
     assert check(alias + "\n```\n[catalog]: workflows/ship.md\n```\n") == _CLEAN
+
+
+_DOCSTRINGS = {
+    "plain": "Text.",
+    "same-table": "Text.\n\n## Methods\n\n| Method | Signature | Decorators | Description |\n|---|---|---|---|\n"
+                  "| `run` | `()` | — | from the docstring |",
+    "other-table": "Text.\n\n## Methods\n\n| Name | Meaning |\n|---|---|\n| run | starts |",
+    "attributes": "Text.\n\n## Attributes\n\nNone of them matter.",
+    "title": "Text.\n\n# Title\n\n| Method | Signature | Decorators | Description |\n|---|---|---|---|\n"
+             "| `run` | `()` | — | from the docstring |",
+}
+
+
+@pytest.mark.parametrize("before", _DOCSTRINGS)
+@pytest.mark.parametrize("after", _DOCSTRINGS)
+def test_headings_in_docstrings_follow_the_merge_of_a_sync(before, after):
+    def render(docstring, method):
+        with using_pack(CODE_DOCS_PACK):
+            return normalize_markdown(_generate_entity_md({
+                "name": "Item", "docstring": _DOCSTRINGS[docstring],
+                "methods": [{"name": method, "docstring": "Generated."}, {"name": "stay", "docstring": "Generated."}],
+            }, "app.py", {}, "app"))
+
+    recorded = {described_row(name, "Generated.") for name in ("run", "walk", "stay")}
+    options = {"kind": PageKind.ENTITIES, "locator": mcp_uri(PageKind.ENTITIES, "Item"), "recorded": recorded}
+    old = render(before, "run")
+    by_hand = old[::-1].replace("Generated."[::-1], "By hand."[::-1], 1)[::-1]  # The row that stays.
+    assert compare_page(expected=old, actual=by_hand, previous=old, **options) == _CLEAN
+    for method, page in ((method, page) for method in ("run", "walk") for page in (old, by_hand)):
+        new = render(after, method)
+        if new == old:
+            continue
+        # The recorded description lets the merge replace the generated prose.
+        prose = old.partition("## Description\n")[2].partition("\n## ")[0].partition("\n# ")[0].strip()
+        merged = normalize_markdown(merge_entity_semantics(page, new, {
+            "description": prose, "methods": {"run": "Generated.", "stay": "Generated."},
+        }).text)
+        common = {"expected": new, "previous": old, "previous_actual": page, "rewritten": True, **options}
+        assert compare_page(actual=merged, **common) == _CLEAN
+        stale = compare_page(actual=page, **common)
+        lost = page is by_hand and "By hand." not in merged
+        assert stale.limitations == (("A sync would drop the edited Description cell of a row: stay",) if lost else ())
+        assert bool(stale.differences) == (method != "run" or {before, after} & {"same-table", "other-table", "attributes"} != set())
+

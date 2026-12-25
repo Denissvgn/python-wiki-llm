@@ -316,12 +316,16 @@ def evaluate_ownership(
         boundaries=dict(policy.boundaries), manifests=policy.manifests,
         lockfiles=policy.lockfiles, lookup_limits=lookup_limits,
     )
+    if not writer:
+        content = content.attributed()
     trunk = bool(owner and owner.trunk_owned)
     claimed = change.writer is not None or (
         owner is not None and change.head_repository_id == policy.repository_id and owner.may_write(change.branch)
     )
     defer = trusted and trunk and not writer and not claimed
     findings = []
+    # With both manifests, a page that differs is stale, whoever left it so.
+    bound = bool(content.mapping.base.manifest and content.mapping.head.manifest)
     team = TEAM_CONFIG_PATH.as_posix()
     if trunk and not writer:
         if claimed:
@@ -350,10 +354,10 @@ def evaluate_ownership(
     for items, kind in (
         (content.introduced, "review" if defer else "structural"),
         (content.base_debt, "structural" if writer else "base-debt"),
-        (content.unclassified, "structural" if writer else "review"),
+        (content.unclassified, "structural" if writer or (bound and not defer) else "review"),
     ):
         findings.extend(_structural(item, kind, pending=defer and kind == "review") for item in items)
-    if content.unclassified:
+    if content.unclassified and (writer or not bound):
         gaps.add("Unverified baseline for a generated obligation")
     pending = defer and bool(content.introduced or content.base_debt)
     if trunk:
@@ -366,7 +370,8 @@ def evaluate_ownership(
                     "Refresh the manifest from the current source inventory",
                 ))
         except (ValueError, KeyError, TypeError, OSError):
-            gaps.add("Cannot verify current source and manifest bindings")
+            if writer or content.reaches_wiki:
+                gaps.add("Cannot verify current source and manifest bindings")
     narrative, reviewed = _narratives(
         snapshots, policy if trusted else replace(policy, reviews=()), findings, lookup_limits,
     )

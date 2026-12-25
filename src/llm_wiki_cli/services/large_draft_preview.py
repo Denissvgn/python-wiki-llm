@@ -169,7 +169,7 @@ def _measure(base: Path, head: Path, paths: frozenset[str]) -> _Output:
 def _dry_run(snapshots: DriftSnapshots, lease: DraftLease, expected_digest: str) -> SyncGuardPlan:
     """Use V01's ordinary planner on the sealed target with no checkout authority."""
     base = snapshots.base
-    if not base.accepted.admission.complete or not snapshots.head.accepted.admission.complete:
+    if not base.accepted.admission.readable or not snapshots.head.accepted.admission.readable:
         return SyncGuardPlan(()).failed(
             "invalid", "incomplete-extraction", "source-coverage",
             "Restore complete source coverage and trusted prepared helpers",

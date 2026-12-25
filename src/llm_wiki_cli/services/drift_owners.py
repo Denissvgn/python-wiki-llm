@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from llm_wiki_engine.canonical_json import compact_text
@@ -18,9 +18,10 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, mcp_uri
 
 from . import bootstrap_runtime as generator
 from .domain_pack import CODE_DOCS_PACK, using_pack
+from .drift_admission import named_paths
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
-from .drift_snapshots import DriftSnapshots, DriftSource
+from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .extraction_service import _unreferenced_python_modules
 
 
@@ -45,10 +46,22 @@ class OwnedPage:
     symbol: str | None = None
     occurrence: int | None = None
 
+    def rendered_as(self, page: OwnedPage) -> bool:
+        """Recognize this page in a rendering that includes the docstrings.
+
+        A docstring can contain headings of its own. They can repeat the name of
+        a generated section or become its parent, but cannot remove a section.
+        """
+        names = {section.title.casefold() for section in page.sections}
+        return (replace(self, sections=()) == replace(page, sections=())
+                and all(section.title.casefold() in names for section in self.sections))
+
 
 @dataclass(frozen=True)
 class EndpointOwnership:
     pages: Mapping[str, tuple[OwnedPage, ...]]
+    # Sources that the committed wiki describes and this capture cannot read.
+    unread: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -59,8 +72,6 @@ class PageOwnership:
     head: EndpointOwnership
     changed_paths: frozenset[str]
     evidence: RuleFacts
-    # Sources that the committed wiki describes and this capture cannot read.
-    unread: frozenset[str] = frozenset()
 
 
 def _generator_inventory(source: DriftSource, retained: frozenset[str]) -> dict:
@@ -120,8 +131,6 @@ def _pages(
             # Description is authored prose. A docstring can itself contain a
             # canonical heading. Never derive an obligation from such text.
             sections = _sections(render({**record, doc: ""}), locator, kind, gaps)
-            if record.get(doc) and _sections(render(record), locator, kind, gaps) != sections:
-                gaps.add("Source prose changes generated section ownership")
             if not sections:
                 gaps.add("Missing generated sections")
         except (KeyError, TypeError, ValueError):
@@ -133,20 +142,32 @@ def _pages(
     counts: Counter[str] = Counter()
     for entity in data.get("classes", []):
         name = entity["name"]
+        # The generator gives each repeated declaration its own page. Both
+        # carry the relationships of their name, here as in a sync.
         counts[name] += 1
         occurrence = counts[name]
-        if occurrence > 1:
-            # The renderer distinguishes occurrences, but a bare declaration
-            # name or a relationship lookup cannot distinguish their owners.
-            gaps.add("Ambiguous repeated entity in one source")
         add(PageKind.ENTITIES, entities.get((name, path, occurrence)), entity,
             render_entity, "docstring", name, occurrence)
     return tuple(pages)
 
 
+def _unread_sources(endpoint: DriftEndpoint, paths: frozenset[str]) -> frozenset[str]:
+    """Find recorded sources that this capture leaves out, or that lie below a submodule.
+
+    An extractor plugin can describe a language that this capture does not
+    read, and a checkout can contain submodules. Such pages, and every index
+    that lists them, cannot be projected. A sync refuses to touch the page of
+    a file that no longer parses.
+    """
+    source_root = endpoint.proposed.snapshot.root.relative_to(endpoint.root).as_posix()
+    prefix = "" if source_root == "." else source_root + "/"
+    roots = tuple(path.removeprefix(prefix) + "/" for path in endpoint.submodules if path.startswith(prefix))
+    return paths & endpoint.accepted.admission.left_out | {path for path in paths if path.startswith(roots)}
+
+
 def _capture_page_owners(
-    source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], rule: str,
-    collectors: list[Collector], rows: list[dict],
+    source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], broken: frozenset[str],
+    rule: str, collectors: list[Collector], rows: list[dict],
 ) -> EndpointOwnership:
     collectors.extend(source.admission.collectors(scope=scope))
     rows.extend(source.admission.evidence(rule, scope=scope))
@@ -158,9 +179,11 @@ def _capture_page_owners(
     reason = None if complete else "Incomplete source inventory, collision names are provisional"
     recovery = None if complete else "Restore the complete selection and repeat page discovery"
     if unread:
-        named = ", ".join(sorted(unread)[:5]) + (f" and {len(unread) - 5} more" if len(unread) > 5 else "")
-        reason = f"Committed pages describe unsupported sources: {named}"
-        recovery = "Check these pages with the tools that generated them"
+        reason = f"Committed pages describe sources that this check cannot read: {named_paths(unread)}"
+        recovery = "Correct a file that cannot be parsed. Check all other pages with the tools that wrote them"
+    elif broken:
+        reason = f"The change adds or edits files that cannot be parsed: {named_paths(broken)}"
+        recovery = "Correct these files or exclude them with a source selection"
     rows.append(request.row(
         rule, observed=len(expected) if complete else None, emitted=len(source.inventory.inventory),
         reason=reason, recovery=recovery,
@@ -192,7 +215,7 @@ def _capture_page_owners(
             reason=", ".join(sorted(gaps[path])) or None,
             recovery="Resolve the source and verify unique generated destinations" if gaps[path] else None,
         ))
-    return EndpointOwnership(MappingProxyType(pages))
+    return EndpointOwnership(MappingProxyType(pages), unread)
 
 
 def _destinations(pages: tuple[OwnedPage, ...]) -> set[tuple]:
@@ -204,19 +227,24 @@ def build_page_ownership(
     retained_paths: frozenset[str] = frozenset(),
 ) -> PageOwnership:
     """Project accepted captures, using only trusted base paths for prior retention."""
-    # An extractor plugin can describe a language that this capture does not
-    # read. Its pages, and every index that lists them, cannot be projected.
-    before, after = snapshots.base.accepted.admission, snapshots.head.accepted.admission
-    unread = retained_paths & (before.unsupported | (after.unsupported - before.paths.keys()))
+    old, new = snapshots.base.accepted, snapshots.head.accepted
+    broken = frozenset(
+        path for path, item in new.admission.paths.items() if item.state == "unreadable"
+        and old.snapshot.captured_content_hashes.get(path) != new.snapshot.captured_content_hashes.get(path)
+    )
     collectors: list[Collector] = []
     rows: list[dict] = []
     with using_pack(CODE_DOCS_PACK):
-        base = _capture_page_owners(snapshots.base.accepted, "base", retained_paths, unread, rule, collectors, rows)
+        base = _capture_page_owners(
+            old, "base", retained_paths, _unread_sources(snapshots.base, retained_paths), frozenset(),
+            rule, collectors, rows,
+        )
         head = _capture_page_owners(
-            snapshots.head.accepted, "head", retained_paths.union(base.pages), unread, rule, collectors, rows,
+            new, "head", retained_paths.union(base.pages), _unread_sources(snapshots.head, retained_paths), broken,
+            rule, collectors, rows,
         )
     changed = frozenset(
         source for source in base.pages.keys() | head.pages.keys()
         if _destinations(base.pages.get(source, ())) != _destinations(head.pages.get(source, ()))
     )
-    return PageOwnership(base, head, changed, RuleFacts(rule, "1", tuple(collectors), tuple(rows)), unread)
+    return PageOwnership(base, head, changed, RuleFacts(rule, "1", tuple(collectors), tuple(rows)))

@@ -10,7 +10,7 @@ import sys
 
 from llm_wiki_engine.knowledge_evidence import hash_json
 from . import change_selection, helper_cache
-from .drift_content import language_coverage, manifest_present, verify_generated_content
+from .drift_content import file_coverage, language_coverage, manifest_present, verify_generated_content
 from .drift_dependencies import compare_dependencies
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
@@ -206,7 +206,7 @@ def _preview(snapshots, selection, wiki, policy, findings, *, missing, head_pres
     baseline = _gap("wiki-baseline", "baseline", reason, recovery)
     facts, changes = _preview_source_facts(snapshots, selection)
     source = facts[0]
-    facts = (*facts, language_coverage(snapshots.head), baseline, policy)
+    facts = (*facts, language_coverage(snapshots.head), file_coverage(snapshots.head), baseline, policy)
     required = {source.rule, baseline.rule, policy.rule}
     rules = {fact.rule: fact.definition(required=fact.rule in required) for fact in facts}
     return _report(_comparison(selection, wiki, "source-only", "missing" if missing else "unavailable",
@@ -283,6 +283,8 @@ def _verify(snapshots, selection, wiki, mode, *, source_only: bool):
             return _preview(snapshots, selection, wiki, policy, findings, missing=missing, head_present=head_present)
         return _verify_without_historical_manifest(snapshots, selection, wiki, policy, findings)
     content = verify_generated_content(snapshots, wiki_dir=wiki, full_scope=mode == "snapshot")
+    if mode == "range":
+        content = content.attributed()
     facts = (*content.rules, *content.analysis, policy)
     rules = content.definitions()
     rules[policy.rule] = policy.definition(required=True)
@@ -292,7 +294,7 @@ def _verify(snapshots, selection, wiki, mode, *, source_only: bool):
         (content.unclassified, "structural"),
     ):
         findings.extend(_structural(item, kind) for item in items)
-    if content.unclassified:
+    if content.unclassified and not (mode == "range" and content.mapping.base.manifest and content.mapping.head.manifest):
         gap = _gap("baseline-attribution", "baseline", "Unverified baseline for a generated obligation",
                    "Restore the committed baseline and repeat structural verification")
         facts = (*facts, gap)
@@ -324,7 +326,7 @@ def check_sync(request: SyncCheckRequest) -> dict:
         helpers = _trusted_helpers(root, request.helper_cache_dir)
         with open_drift_snapshots(
             root, selection, policy_sha=selection.base_sha, source_selection=request.source_selection,
-            include_tests=request.include_tests, trusted_helpers=helpers, allow_partial=True,
+            include_tests=request.include_tests, trusted_helpers=helpers, allow_partial=True, allow_links=True,
         ) as snapshots:
             report = _verify(snapshots, selection, wiki, mode, source_only=request.source_only)
         return report

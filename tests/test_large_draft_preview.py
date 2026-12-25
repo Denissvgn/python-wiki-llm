@@ -234,10 +234,15 @@ def test_missing_blob_information_and_changed_locks_are_never_discounted(tmp_pat
         _measure(base, head, frozenset())
 
 
-def test_unavailable_helper_blocks_without_attempting_setup(tmp_path, monkeypatch):
+@pytest.mark.parametrize("path, text", [
+    ("src/missing.ts", "export function example() { return 1 }\n"),
+    # The check of a pull request can leave this file out. A writer cannot.
+    ("src/broken.py", "def broken(:\n"),
+])
+def test_unread_source_blocks_without_attempting_setup(tmp_path, monkeypatch, path, text):
     lease = _build(tmp_path, monkeypatch)
-    _write(tmp_path, "src/missing.ts", "export function example() { return 1 }\n")
-    head = _commit(tmp_path, "introduce an unqualified helper input")
+    _write(tmp_path, path, text)
+    head = _commit(tmp_path, "introduce an input that cannot be read")
     lease = replace(lease, change=_event(lease.accepted.tip_sha, head))
     _protect(monkeypatch)
     result = preview_large_draft(tmp_path, read_lease=lambda: lease)

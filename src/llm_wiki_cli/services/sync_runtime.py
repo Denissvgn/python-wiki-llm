@@ -21,6 +21,7 @@ from llm_wiki_engine.knowledge_links import iter_resolved_page_links
 from .workflow_migration import (
     WorkflowDestination,
     has_generated_surface_shape as _has_generated_surface_shape,
+    has_neutral_generated_behavior as _has_neutral_generated_behavior,
     rendered_workflow_targets as _rendered_workflow_targets,
     rewrite_workflow_links,
 )
@@ -90,6 +91,7 @@ from .infrastructure_inventory import (
 from .infrastructure_sync import (
     InfrastructureSyncError,
     InfrastructureSyncPlan,
+    infrastructure_tombstone_markdown,
     build_infrastructure_sync_plan,
     with_infrastructure_deselection_generation_input,
     with_infrastructure_generation_input,
@@ -338,20 +340,6 @@ _GUARD_PATH_SAMPLE_LIMIT = 8
 _GUARD_PREVIEW_COMMAND_LIMIT = 3072
 _FLOW_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _DEPRECATION_HEADER = historical.STALE_HEADER
-_LEGACY_NEUTRAL_FLOW_BEHAVIOR = (
-    "_Describe what this flow does, when it is triggered, and its key side "
-    "effects or outputs. Replace this placeholder._"
-)
-_NEUTRAL_FLOW_BEHAVIOR_RE = re.compile(
-    r"This flow starts at `[^`]+` and is classified as `[^`]+`\. "
-    r"The generated call and data-flow sections are bounded static projections; "
-    r"runtime conditions and side effects require source-level confirmation\."
-)
-_NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile(
-    r"This workflow starts at `[^`]+`\. The generated sequence is a bounded "
-    r"static projection; runtime ordering, branching, and side effects require "
-    r"source-level confirmation\."
-)
 _GENERATED_ENTRY_POINT_RE = re.compile(
     r"(?m)^\*\*Entry point:\*\* `([^`\r\n]+)`"
 )
@@ -3641,21 +3629,6 @@ def _generated_surface_pages_without_index(wiki_dir: Path) -> tuple[str, ...]:
     return tuple(generated)
 
 
-def _has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:
-    body = _section_body(markdown, "Behavior")
-    if body is None or not body.strip():
-        return True
-    normalized = " ".join(body.split())
-    if normalized == _LEGACY_NEUTRAL_FLOW_BEHAVIOR:
-        return True
-    pattern = (
-        _NEUTRAL_FLOW_BEHAVIOR_RE
-        if kind is PageKind.FLOWS
-        else _NEUTRAL_WORKFLOW_BEHAVIOR_RE
-    )
-    return pattern.fullmatch(normalized) is not None
-
-
 def _apply_surface_page_changes(
     options: _SyncRunOptions,
     inventory: dict,
@@ -4992,24 +4965,6 @@ def _write_current_infrastructure_page(
     return path
 
 
-def _infrastructure_tombstone_markdown(
-    source_path: str,
-    record: Mapping[str, object],
-) -> str:
-    adapter = str(record.get("adapter") or "unknown")
-    return (
-        f"# Removed infrastructure: {source_path}\n\n"
-        "> ⚠️ **Stale observation:** The mapped infrastructure source is no longer "
-        "present in the current discovery snapshot.\n\n"
-        f"**Path:** `{source_path}`\n"
-        f"**Type:** `{adapter}`\n"
-        "**Observation State:** `source-removed`\n\n"
-        "## Notes\n\n"
-        "_Add retained operational context here; this page is not current source "
-        "evidence._\n"
-    )
-
-
 def _qualify_infrastructure_page_drift(
     options: _SyncRunOptions,
     plan: InfrastructureSyncPlan,
@@ -5058,7 +5013,7 @@ def _qualify_infrastructure_page_drift(
         existing = read_md(path) if path.is_file() else None
         expected = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, raw_record),
+            infrastructure_tombstone_markdown(source_path, raw_record),
         )
         if existing is None or _normalize_md(existing) != _normalize_md(expected):
             repair_tombstones.append(source_path)
@@ -5165,7 +5120,7 @@ def _apply_current_infrastructure_plan(
         existing = read_md(path) if path.is_file() else None
         tombstone = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, record),
+            infrastructure_tombstone_markdown(source_path, record),
         )
         state = _write_md_if_changed(path, tombstone)
         _record_infrastructure_write(result, state, label=f"{source_path} (removed)")
@@ -5178,7 +5133,7 @@ def _apply_current_infrastructure_plan(
         existing = read_md(path) if path.is_file() else None
         tombstone = _merge_infrastructure_notes(
             existing if options.preserve_semantic else None,
-            _infrastructure_tombstone_markdown(source_path, record),
+            infrastructure_tombstone_markdown(source_path, record),
         )
         state = _write_md_if_changed(path, tombstone)
         _record_infrastructure_write(result, state, label=f"{source_path} (removed)")
@@ -6632,6 +6587,7 @@ def _list_existing_pages(directory: Path, extra_key: str) -> list[dict]:
     return [
         {"name": p.stem, "label": _markdown_title(p), extra_key: ""}
         for p in sorted(directory.glob("*.md"))
+        if p.is_file()
     ]
 
 
