@@ -63,10 +63,11 @@ policy inputs and artifact outputs.
 ## Install the read-only drift workflow
 
 The optional `drift` profile checks whether a pull request or merge queue run
-leaves the committed wiki out of date. It compares the exact revisions with
-`main` and shows its findings in the job summary and in annotations. GitHub
-keeps the full JSON report for seven days. The job changes no files and posts
-no comments.
+leaves the committed wiki out of date. It compares a pull request with the
+commit where it branched off, and a merge group with its parent in the queue.
+Accepted settings come from `main` as it is when the job runs. Findings appear
+in the job summary and in annotations. GitHub keeps the full JSON report for
+seven days. The job changes no files and posts no comments.
 
 | Result | Job | Meaning |
 |---|---|---|
@@ -80,14 +81,42 @@ required checks and keep the
 validation. To run the same comparison locally, use
 [`sync --check`](cli-reference.md#sync).
 
+Files in languages without an extractor, such as shell scripts or Java, do not
+make the result `incomplete`. The summary lists them as an advisory coverage
+gap. Only Docker pages depend on such files, because they list the scripts
+that an image copies.
+
+The check cannot decide about some changes and reports `incomplete` for them.
+
+| Change | What to do |
+|---|---|
+| It edits or removes a file that has an infrastructure page, such as a Dockerfile or a GitHub workflow. Only edits to action definitions are compared. | Refresh the wiki with `sync` and review that page yourself. |
+| It edits the source selection or a `.gitignore` file in the source root. | Review which sources it adds or removes. |
+| `main` changed one of those settings after the pull request branched off. | Update the branch from `main`. |
+| It waits in the merge queue behind a change to those settings. | Rely on the result of the pull request. |
+| It refreshes the wiki after an earlier change on `main` removed a source file. | Review the pages that `sync` marks as stale. |
+
 These instructions apply to the installer in the source checkout. The
 published 6.5.0 installer pins an earlier preview that always reports
 `incomplete`, and the 6.4.0 CLI has no drift profile. Installing again from
 the source checkout updates an unedited 6.5.0 workflow.
 
 If no managed wiki exists, run `bootstrap`, review the result and commit it
-before checking a commit range. Then preview the workflow using the supported
-provider commit.
+before checking a commit range. Then commit an unrelated change, such as an
+edit to the README, and check that commit locally. Prepare any
+[extractor helpers](cli-reference.md#sync) first.
+
+```bash
+llm-wiki sync --check --diff HEAD~1..HEAD --src-dir . --wiki-dir docs/llm_wiki
+```
+
+Exit code 2 means that the job would fail on every pull request. The report
+describes the gap. Repositories with symbolic links or submodules are not
+supported yet. A source file that cannot be parsed or that defines the same
+class twice has the same effect. Correct such a file or exclude it with a
+[source selection](wiki-guide.md#source-selection).
+
+After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
