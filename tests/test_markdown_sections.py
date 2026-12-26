@@ -322,7 +322,7 @@ def test_bare_heading_at_the_end_of_a_docstring_takes_no_generated_section(descr
 
 def test_section_is_found_in_lines_with_their_ends():
     lines = "## Setup\r\n\r\n```sh\r\n# build\r\n```\r\n## Next\r\n".splitlines(keepends=True)
-    assert section_bounds(lines, "Setup") == (0, 1, 5)
+    assert section_bounds([*lines], "Setup") == (0, 1, 5)
 
 
 @pytest.mark.parametrize("text, missing", [

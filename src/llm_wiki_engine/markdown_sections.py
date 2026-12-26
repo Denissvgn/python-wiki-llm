@@ -16,7 +16,6 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
-from operator import itemgetter
 from typing import Callable, Iterable
 from urllib.parse import quote
 
