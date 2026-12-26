@@ -186,10 +186,10 @@ flowchart LR
 | _texts | tuple (src/llm_wiki_engine/section_ownership.py:_texts) | 1257 | `tuple(...)` |
 | _texts | isinstance (src/llm_wiki_engine/section_ownership.py:_texts) | 1257 | `isinstance(text, str)` |
 | _merge_page | describe_new_page | 1293 | `describe_new_page(generated, docstring)` |
-| describe_new_page | normalize_markdown | 1116 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
-| describe_new_page | _markdown_lines | 1117 | `_markdown_lines(text)` |
+| describe_new_page | normalize_markdown | 1115 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| describe_new_page | _markdown_lines | 1116 | `_markdown_lines(text)` |
 
 ### Boundary effects
 
@@ -201,8 +201,8 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `_texts` | `isinstance` | 1256 |
 | external_call | `_texts` | `isinstance` | 1257 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | step_limit | `merge_semantic_markdown` | `first 12 steps` | 0 |
 | truncated_flow | `merge_semantic_markdown` | `depth limit` | 0 |
 

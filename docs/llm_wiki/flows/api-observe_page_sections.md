@@ -209,23 +209,23 @@ flowchart LR
 | _coerce_page_kind | PageKind | 275 | `PageKind(page_kind)` |
 | _coerce_page_kind | ValueError (src/llm_wiki_engine/secti…ship.py:_coerce_page_kind) | 277 | `ValueError(...)` |
 | observe_page_sections | parse_markdown_document | 550 | `parse_markdown_document(markdown, page_locator)` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 402 | `isinstance(markdown, str)` |
-| parse_markdown_document | TypeError | 403 | `TypeError('markdown must be a string')` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 404 | `isinstance(page_locator, str)` |
-| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…y:parse_markdown_document) | 405 | `ValueError('page_locator must be a non-empty string')` |
-| parse_markdown_document | normalize_markdown | 407 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 401 | `isinstance(markdown, str)` |
+| parse_markdown_document | TypeError | 402 | `TypeError('markdown must be a string')` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 403 | `isinstance(page_locator, str)` |
+| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…y:parse_markdown_document) | 404 | `ValueError('page_locator must be a non-empty string')` |
+| parse_markdown_document | normalize_markdown | 406 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
 | mutation | `observations.append` | `observe_page_sections` | 581 |
-| mutation | `stack.pop` | `parse_markdown_document` | 415 |
-| mutation | `candidates.append` | `parse_markdown_document` | 427 |
-| mutation | `stack.append` | `parse_markdown_document` | 439 |
-| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 443 |
-| mutation | `sections.append` | `parse_markdown_document` | 470 |
+| mutation | `stack.pop` | `parse_markdown_document` | 414 |
+| mutation | `candidates.append` | `parse_markdown_document` | 426 |
+| mutation | `stack.append` | `parse_markdown_document` | 438 |
+| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 442 |
+| mutation | `sections.append` | `parse_markdown_document` | 469 |
 
 ### Static analysis gaps
 
@@ -233,11 +233,11 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `_coerce_page_kind` | `isinstance` | 272 |
 | external_call | `_coerce_page_kind` | `ValueError` | 277 |
-| external_call | `parse_markdown_document` | `isinstance` | 402 |
-| external_call | `parse_markdown_document` | `TypeError` | 403 |
-| external_call | `parse_markdown_document` | `isinstance` | 404 |
-| external_call | `parse_markdown_document` | `ValueError` | 405 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
+| external_call | `parse_markdown_document` | `isinstance` | 401 |
+| external_call | `parse_markdown_document` | `TypeError` | 402 |
+| external_call | `parse_markdown_document` | `isinstance` | 403 |
+| external_call | `parse_markdown_document` | `ValueError` | 404 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
 | step_limit | `observe_page_sections` | `first 12 steps` | 0 |
 
 ## Behavior

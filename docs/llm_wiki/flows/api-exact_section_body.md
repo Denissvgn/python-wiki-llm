@@ -150,11 +150,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| exact_section_body | _exact_section | 1282 | `_exact_section(text, heading)` |
-| _exact_section | re.compile | 1271 | `re.compile(...)` |
-| _exact_section | re.escape | 1272 | `re.escape(heading)` |
-| _exact_section | pattern.search | 1275 | `pattern.search(mask_fenced_code_blocks(...))` |
-| _exact_section | mask_fenced_code_blocks | 1275 | `mask_fenced_code_blocks(text)` |
+| exact_section_body | _exact_section | 1281 | `_exact_section(text, heading)` |
+| _exact_section | re.compile | 1270 | `re.compile(...)` |
+| _exact_section | re.escape | 1271 | `re.escape(heading)` |
+| _exact_section | pattern.search | 1274 | `pattern.search(mask_fenced_code_blocks(...))` |
+| _exact_section | mask_fenced_code_blocks | 1274 | `mask_fenced_code_blocks(text)` |
 | mask_fenced_code_blocks | content.splitlines | 138 | `content.splitlines(keepends=True)` |
 | mask_fenced_code_blocks | _fence_marker | 139 | `_fence_marker(line)` |
 | _fence_marker | line.lstrip | 255 | `line.lstrip(data not statically known)` |
@@ -174,9 +174,9 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_exact_section` | `re.compile` | 1271 |
-| external_call | `_exact_section` | `re.escape` | 1272 |
-| unresolved_call | `_exact_section` | `pattern.search` | 1275 |
+| external_call | `_exact_section` | `re.compile` | 1270 |
+| external_call | `_exact_section` | `re.escape` | 1271 |
+| unresolved_call | `_exact_section` | `pattern.search` | 1274 |
 | unresolved_call | `mask_fenced_code_blocks` | `content.splitlines` | 138 |
 | unresolved_call | `_fence_marker` | `line.lstrip` | 255 |
 | unresolved_call | `_fence_marker` | `stripped.startswith` | 256 |

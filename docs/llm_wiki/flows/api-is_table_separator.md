@@ -62,9 +62,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_table_separator | all | 591 | `all(...)` |
-| is_table_separator | re.fullmatch | 591 | `re.fullmatch(':?-{3,}:?', cell.replace(...))` |
-| is_table_separator | cell.replace | 591 | `cell.replace(' ', '')` |
+| is_table_separator | all | 590 | `all(...)` |
+| is_table_separator | re.fullmatch | 590 | `re.fullmatch(':?-{3,}:?', cell.replace(...))` |
+| is_table_separator | cell.replace | 590 | `cell.replace(' ', '')` |
 
 ### Boundary effects
 
@@ -74,9 +74,9 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `is_table_separator` | `all` | 591 |
-| external_call | `is_table_separator` | `re.fullmatch` | 591 |
-| unresolved_call | `is_table_separator` | `cell.replace` | 591 |
+| external_call | `is_table_separator` | `all` | 590 |
+| external_call | `is_table_separator` | `re.fullmatch` | 590 |
+| unresolved_call | `is_table_separator` | `cell.replace` | 590 |
 
 ## Behavior
 

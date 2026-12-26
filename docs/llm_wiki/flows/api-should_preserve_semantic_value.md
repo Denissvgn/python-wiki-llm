@@ -78,12 +78,12 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| should_preserve_semantic_value | is_placeholder_description | 624 | `is_placeholder_description(existing)` |
-| is_placeholder_description | value.strip | 607 | `value.strip(data not statically known)` |
-| is_placeholder_description | _AUTO_GENERATED_RE.match | 610 | `_AUTO_GENERATED_RE.match(stripped)` |
-| should_preserve_semantic_value | isinstance | 626 | `isinstance(old_generated, str)` |
-| should_preserve_semantic_value | (…).strip (src/llm_wiki_engine/markd…ld_preserve_semantic_value) | 627 | `(existing or '').strip(data not statically known)` |
-| should_preserve_semantic_value | (…).strip (src/llm_wiki_engine/markd…preserve_semantic_value, 1) | 628 | `(text or '').strip(data not statically known)` |
+| should_preserve_semantic_value | is_placeholder_description | 623 | `is_placeholder_description(existing)` |
+| is_placeholder_description | value.strip | 606 | `value.strip(data not statically known)` |
+| is_placeholder_description | _AUTO_GENERATED_RE.match | 609 | `_AUTO_GENERATED_RE.match(stripped)` |
+| should_preserve_semantic_value | isinstance | 625 | `isinstance(old_generated, str)` |
+| should_preserve_semantic_value | (…).strip (src/llm_wiki_engine/markd…ld_preserve_semantic_value) | 626 | `(existing or '').strip(data not statically known)` |
+| should_preserve_semantic_value | (…).strip (src/llm_wiki_engine/markd…preserve_semantic_value, 1) | 627 | `(text or '').strip(data not statically known)` |
 
 ### Boundary effects
 
@@ -93,11 +93,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `is_placeholder_description` | `value.strip` | 607 |
-| unresolved_call | `is_placeholder_description` | `_AUTO_GENERATED_RE.match` | 610 |
-| external_call | `should_preserve_semantic_value` | `isinstance` | 626 |
-| unresolved_call | `should_preserve_semantic_value` | `(existing or '').strip` | 627 |
-| unresolved_call | `should_preserve_semantic_value` | `(text or '').strip` | 628 |
+| unresolved_call | `is_placeholder_description` | `value.strip` | 606 |
+| unresolved_call | `is_placeholder_description` | `_AUTO_GENERATED_RE.match` | 609 |
+| external_call | `should_preserve_semantic_value` | `isinstance` | 625 |
+| unresolved_call | `should_preserve_semantic_value` | `(existing or '').strip` | 626 |
+| unresolved_call | `should_preserve_semantic_value` | `(text or '').strip` | 627 |
 
 ## Behavior
 

@@ -164,33 +164,33 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| description_parts | _markdown_lines | 1052 | `_markdown_lines(text)` |
-| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 288 | `_line_content(line)` |
-| _line_content | line.endswith | 281 | `line.endswith('\n')` |
-| description_parts | _part_texts | 1053 | `_part_texts(lines, _part_names(...))` |
-| _part_texts | names.items | 1037 | `names.items(data not statically known)` |
-| _part_texts | close_open_block | 1039 | `close_open_block(...)` |
-| close_open_block | _scan_blocks | 887 | `_scan_blocks(_markdown_lines(...))` |
+| description_parts | _markdown_lines | 1051 | `_markdown_lines(text)` |
+| _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 287 | `_line_content(line)` |
+| _line_content | line.endswith | 280 | `line.endswith('\n')` |
+| description_parts | _part_texts | 1052 | `_part_texts(lines, _part_names(...))` |
+| _part_texts | names.items | 1036 | `names.items(data not statically known)` |
+| _part_texts | close_open_block | 1038 | `close_open_block(...)` |
+| close_open_block | _scan_blocks | 886 | `_scan_blocks(_markdown_lines(...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `comments.append` | `_scan_blocks` | 864 |
+| mutation | `comments.append` | `_scan_blocks` | 863 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 287 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
-| unresolved_call | `_line_content` | `line.endswith` | 281 |
-| unresolved_call | `_part_texts` | `names.items` | 1037 |
+| external_call | `_markdown_lines` | `re.findall` | 286 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
+| unresolved_call | `_line_content` | `line.endswith` | 280 |
+| unresolved_call | `_part_texts` | `names.items` | 1036 |
 | step_limit | `description_parts` | `first 12 steps` | 0 |
 
 ## Behavior

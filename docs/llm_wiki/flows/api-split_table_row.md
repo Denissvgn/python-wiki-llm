@@ -120,35 +120,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| split_table_row | line.strip | 544 | `line.strip(data not statically known)` |
-| split_table_row | stripped.startswith | 545 | `stripped.startswith('\|')` |
-| split_table_row | stripped.endswith | 545 | `stripped.endswith('\|')` |
-| split_table_row | len | 552 | `len(body)` |
-| split_table_row | len | 554 | `len(body)` |
-| split_table_row | current.extend | 555 | `current.extend((...))` |
-| split_table_row | len | 560 | `len(body)` |
-| split_table_row | current.append | 563 | `current.append(...)` |
-| split_table_row | cells.append | 571 | `cells.append(...)` |
-| split_table_row | (…).join(…).strip | 571 | `''.join(current).strip(data not statically known)` |
-| split_table_row | ''.join | 571 | `''.join(current)` |
+| split_table_row | line.strip | 543 | `line.strip(data not statically known)` |
+| split_table_row | stripped.startswith | 544 | `stripped.startswith('\|')` |
+| split_table_row | stripped.endswith | 544 | `stripped.endswith('\|')` |
+| split_table_row | len | 551 | `len(body)` |
+| split_table_row | len | 553 | `len(body)` |
+| split_table_row | current.extend | 554 | `current.extend((...))` |
+| split_table_row | len | 559 | `len(body)` |
+| split_table_row | current.append | 562 | `current.append(...)` |
+| split_table_row | cells.append | 570 | `cells.append(...)` |
+| split_table_row | (…).join(…).strip | 570 | `''.join(current).strip(data not statically known)` |
+| split_table_row | ''.join | 570 | `''.join(current)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `current.extend` | `split_table_row` | 555 |
-| mutation | `current.append` | `split_table_row` | 563 |
-| mutation | `cells.append` | `split_table_row` | 571 |
-| mutation | `current.append` | `split_table_row` | 574 |
-| mutation | `cells.append` | `split_table_row` | 576 |
+| mutation | `current.extend` | `split_table_row` | 554 |
+| mutation | `current.append` | `split_table_row` | 562 |
+| mutation | `cells.append` | `split_table_row` | 570 |
+| mutation | `current.append` | `split_table_row` | 573 |
+| mutation | `cells.append` | `split_table_row` | 575 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `split_table_row` | `line.strip` | 544 |
-| unresolved_call | `split_table_row` | `stripped.startswith` | 545 |
-| unresolved_call | `split_table_row` | `stripped.endswith` | 545 |
+| unresolved_call | `split_table_row` | `line.strip` | 543 |
+| unresolved_call | `split_table_row` | `stripped.startswith` | 544 |
+| unresolved_call | `split_table_row` | `stripped.endswith` | 544 |
 | step_limit | `split_table_row` | `first 12 steps` | 0 |
 
 ## Behavior

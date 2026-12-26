@@ -141,8 +141,8 @@ flowchart LR
 | source_page_header | _divide_header | 1192 | `_divide_header(text)` |
 | _divide_header | normalize_markdown(…).split | 1169 | `normalize_markdown(text).split('\n')` |
 | _divide_header | normalize_markdown | 1169 | `normalize_markdown(text)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _divide_header | written.append | 1171 | `written.append(line)` |
 | _divide_header | line.startswith | 1173 | `line.startswith('```')` |
 | _divide_header | written.append | 1174 | `written.append(line)` |
@@ -162,8 +162,8 @@ flowchart LR
 | unresolved_call | `source_page_header` | `'\n'.join` | 1190 |
 | external_call | `source_page_header` | `re.sub` | 1191 |
 | unresolved_call | `_divide_header` | `normalize_markdown(text).split` | 1169 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | unresolved_call | `_divide_header` | `line.startswith` | 1173 |
 | step_limit | `repair_source_page_header` | `first 12 steps` | 0 |
 

@@ -182,34 +182,34 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| mixed_table_projection | normalize_markdown | 682 | `normalize_markdown(section_markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
-| mixed_table_projection | _markdown_lines | 683 | `_markdown_lines(normalized)` |
-| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
-| _markdown_lines | _line_content | 288 | `_line_content(line)` |
-| _line_content | line.endswith | 281 | `line.endswith('\n')` |
-| mixed_table_projection | normalized.endswith | 684 | `normalized.endswith('\n')` |
-| mixed_table_projection | description_table_cells | 685 | `description_table_cells(normalized)` |
-| description_table_cells | _markdown_lines | 635 | `_markdown_lines(markdown)` |
+| mixed_table_projection | normalize_markdown | 681 | `normalize_markdown(section_markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| mixed_table_projection | _markdown_lines | 682 | `_markdown_lines(normalized)` |
+| _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
+| _markdown_lines | _line_content | 287 | `_line_content(line)` |
+| _line_content | line.endswith | 280 | `line.endswith('\n')` |
+| mixed_table_projection | normalized.endswith | 683 | `normalized.endswith('\n')` |
+| mixed_table_projection | description_table_cells | 684 | `description_table_cells(normalized)` |
+| description_table_cells | _markdown_lines | 634 | `_markdown_lines(markdown)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `semantic_cells.sort` | `mixed_table_projection` | 706 |
-| mutation | `cells.append` | `description_table_cells` | 658 |
+| mutation | `semantic_cells.sort` | `mixed_table_projection` | 705 |
+| mutation | `cells.append` | `description_table_cells` | 657 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
-| external_call | `_markdown_lines` | `re.findall` | 287 |
-| unresolved_call | `_line_content` | `line.endswith` | 281 |
-| unresolved_call | `mixed_table_projection` | `normalized.endswith` | 684 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
+| external_call | `_markdown_lines` | `re.findall` | 286 |
+| unresolved_call | `_line_content` | `line.endswith` | 280 |
+| unresolved_call | `mixed_table_projection` | `normalized.endswith` | 683 |
 | step_limit | `mixed_table_projection` | `first 12 steps` | 0 |
 
 ## Behavior

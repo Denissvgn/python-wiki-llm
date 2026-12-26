@@ -25,7 +25,6 @@ historical first-match and duplicate-table-row behavior.
 | `collections` | `Counter`, `defaultdict` |
 | `collections.abc` | `Collection`, `Mapping` |
 | `dataclasses` | `dataclass`, `replace` |
-| `operator` | `itemgetter` |
 | `re` | `re` |
 | `typing` | `Callable`, `Iterable` |
 | `urllib.parse` | `quote` |
@@ -57,13 +56,13 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [MarkdownSection](../entities/MarkdownSection.md) | 155 | — | One ATX heading and its exact normalized section extent. |
-| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 225 | — | Normalized Markdown plus its ordered hierarchy commitment. |
-| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 246 | — | One table Description cell without lossy duplicate-key collapse. |
-| [MixedTableProjection](../entities/MixedTableProjection.md) | 258 | — | Separate structural and semantic commitments for one mixed section. |
-| [_HeadingCandidate](../entities/HeadingCandidate.md) | 269 | — | — |
-| [DescribedPage](../entities/DescribedPage.md) | 979 | — | A module or entity page, divided at its Description. |
-| [_IndexSection](../entities/IndexSection.md) | 1301 | — | — |
+| [MarkdownSection](../entities/MarkdownSection.md) | 154 | — | One ATX heading and its exact normalized section extent. |
+| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 224 | — | Normalized Markdown plus its ordered hierarchy commitment. |
+| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 245 | — | One table Description cell without lossy duplicate-key collapse. |
+| [MixedTableProjection](../entities/MixedTableProjection.md) | 257 | — | Separate structural and semantic commitments for one mixed section. |
+| [_HeadingCandidate](../entities/HeadingCandidate.md) | 268 | — | — |
+| [DescribedPage](../entities/DescribedPage.md) | 978 | — | A module or entity page, divided at its Description. |
+| [_IndexSection](../entities/IndexSection.md) | 1300 | — | — |
 
 ## Functions
 

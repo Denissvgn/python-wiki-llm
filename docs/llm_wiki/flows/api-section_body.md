@@ -165,35 +165,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| section_body | _markdown_lines | 1221 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 288 | `_line_content(line)` |
-| _line_content | line.endswith | 281 | `line.endswith('\n')` |
-| section_body | section_bounds | 1222 | `section_bounds(lines, heading, sections)` |
-| section_bounds | next (src/llm_wiki_engine/markd…sections.py:section_bounds) | 975 | `next(iter(...), None)` |
-| section_bounds | iter | 975 | `iter(_level_two_bounds(...))` |
-| section_bounds | _level_two_bounds | 975 | `_level_two_bounds(lines, heading, sections)` |
+| section_body | _markdown_lines | 1220 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 287 | `_line_content(line)` |
+| _line_content | line.endswith | 280 | `line.endswith('\n')` |
+| section_body | section_bounds | 1221 | `section_bounds(lines, heading, sections)` |
+| section_bounds | next (src/llm_wiki_engine/markd…sections.py:section_bounds) | 974 | `next(iter(...), None)` |
+| section_bounds | iter | 974 | `iter(_level_two_bounds(...))` |
+| section_bounds | _level_two_bounds | 974 | `_level_two_bounds(lines, heading, sections)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `found.append` | `_level_two_bounds` | 948 |
-| mutation | `found.append` | `_level_two_bounds` | 951 |
+| mutation | `found.append` | `_level_two_bounds` | 947 |
+| mutation | `found.append` | `_level_two_bounds` | 950 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 287 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
-| unresolved_call | `_line_content` | `line.endswith` | 281 |
-| external_call | `section_bounds` | `next` | 975 |
-| external_call | `section_bounds` | `iter` | 975 |
+| external_call | `_markdown_lines` | `re.findall` | 286 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
+| unresolved_call | `_line_content` | `line.endswith` | 280 |
+| external_call | `section_bounds` | `next` | 974 |
+| external_call | `section_bounds` | `iter` | 974 |
 | step_limit | `section_body` | `first 12 steps` | 0 |
 
 ## Behavior

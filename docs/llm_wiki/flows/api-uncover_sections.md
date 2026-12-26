@@ -167,36 +167,36 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| uncover_sections | _markdown_lines | 900 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 288 | `_line_content(line)` |
-| _line_content | line.endswith | 281 | `line.endswith('\n')` |
-| uncover_sections | _headings | 901 | `_headings(lines, is_section)` |
-| _headings | line.rstrip | 923 | `line.rstrip('\r\n')` |
-| _headings | _block_lines | 924 | `_block_lines(plain, is_section, lacking)` |
-| _block_lines | heading[…].casefold | 788 | `heading[1].casefold(data not statically known)` |
+| uncover_sections | _markdown_lines | 899 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 287 | `_line_content(line)` |
+| _line_content | line.endswith | 280 | `line.endswith('\n')` |
+| uncover_sections | _headings | 900 | `_headings(lines, is_section)` |
+| _headings | line.rstrip | 922 | `line.rstrip('\r\n')` |
+| _headings | _block_lines | 923 | `_block_lines(plain, is_section, lacking)` |
+| _block_lines | heading[…].casefold | 787 | `heading[1].casefold(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `marks.append` | `_block_lines` | 802 |
-| mutation | `marks.append` | `_block_lines` | 805 |
-| mutation | `hidden.update` | `_block_lines` | 847 |
+| mutation | `marks.append` | `_block_lines` | 801 |
+| mutation | `marks.append` | `_block_lines` | 804 |
+| mutation | `hidden.update` | `_block_lines` | 846 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 287 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
-| unresolved_call | `_line_content` | `line.endswith` | 281 |
-| unresolved_call | `_headings` | `line.rstrip` | 923 |
-| unresolved_call | `_block_lines` | `heading[1].casefold` | 788 |
+| external_call | `_markdown_lines` | `re.findall` | 286 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
+| unresolved_call | `_line_content` | `line.endswith` | 280 |
+| unresolved_call | `_headings` | `line.rstrip` | 922 |
+| unresolved_call | `_block_lines` | `heading[1].casefold` | 787 |
 | step_limit | `uncover_sections` | `first 12 steps` | 0 |
 
 ## Behavior

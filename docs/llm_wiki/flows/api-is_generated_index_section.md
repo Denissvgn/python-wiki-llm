@@ -91,15 +91,15 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_generated_index_section | line.strip | 1354 | `line.strip(data not statically known)` |
-| is_generated_index_section | title.casefold | 1355 | `title.casefold(data not statically known)` |
-| is_generated_index_section | all | 1356 | `all(...)` |
-| is_generated_index_section | line.startswith | 1356 | `line.startswith('\|')` |
-| is_generated_index_section | _INDEX_LINKS.get | 1357 | `_INDEX_LINKS.get(title.casefold(...), (...))` |
-| is_generated_index_section | title.casefold | 1357 | `title.casefold(data not statically known)` |
-| is_generated_index_section | _INDEX_LINK_RE.match | 1360 | `_INDEX_LINK_RE.match(line)` |
-| is_generated_index_section | link[…].startswith | 1361 | `link[1].startswith(targets)` |
-| is_generated_index_section | _INDEX_OTHER_LINE_RE.match | 1363 | `_INDEX_OTHER_LINE_RE.match(line)` |
+| is_generated_index_section | line.strip | 1353 | `line.strip(data not statically known)` |
+| is_generated_index_section | title.casefold | 1354 | `title.casefold(data not statically known)` |
+| is_generated_index_section | all | 1355 | `all(...)` |
+| is_generated_index_section | line.startswith | 1355 | `line.startswith('\|')` |
+| is_generated_index_section | _INDEX_LINKS.get | 1356 | `_INDEX_LINKS.get(title.casefold(...), (...))` |
+| is_generated_index_section | title.casefold | 1356 | `title.casefold(data not statically known)` |
+| is_generated_index_section | _INDEX_LINK_RE.match | 1359 | `_INDEX_LINK_RE.match(line)` |
+| is_generated_index_section | link[…].startswith | 1360 | `link[1].startswith(targets)` |
+| is_generated_index_section | _INDEX_OTHER_LINE_RE.match | 1362 | `_INDEX_OTHER_LINE_RE.match(line)` |
 
 ### Boundary effects
 
@@ -109,15 +109,15 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `is_generated_index_section` | `line.strip` | 1354 |
-| unresolved_call | `is_generated_index_section` | `title.casefold` | 1355 |
-| external_call | `is_generated_index_section` | `all` | 1356 |
-| unresolved_call | `is_generated_index_section` | `line.startswith` | 1356 |
-| unresolved_call | `is_generated_index_section` | `_INDEX_LINKS.get` | 1357 |
-| unresolved_call | `is_generated_index_section` | `title.casefold` | 1357 |
-| unresolved_call | `is_generated_index_section` | `_INDEX_LINK_RE.match` | 1360 |
-| unresolved_call | `is_generated_index_section` | `link[1].startswith` | 1361 |
-| unresolved_call | `is_generated_index_section` | `_INDEX_OTHER_LINE_RE.match` | 1363 |
+| unresolved_call | `is_generated_index_section` | `line.strip` | 1353 |
+| unresolved_call | `is_generated_index_section` | `title.casefold` | 1354 |
+| external_call | `is_generated_index_section` | `all` | 1355 |
+| unresolved_call | `is_generated_index_section` | `line.startswith` | 1355 |
+| unresolved_call | `is_generated_index_section` | `_INDEX_LINKS.get` | 1356 |
+| unresolved_call | `is_generated_index_section` | `title.casefold` | 1356 |
+| unresolved_call | `is_generated_index_section` | `_INDEX_LINK_RE.match` | 1359 |
+| unresolved_call | `is_generated_index_section` | `link[1].startswith` | 1360 |
+| unresolved_call | `is_generated_index_section` | `_INDEX_OTHER_LINE_RE.match` | 1362 |
 
 ## Behavior
 

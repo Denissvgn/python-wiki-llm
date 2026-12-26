@@ -1,6 +1,6 @@
 # _IndexSection
 
-**Location:** `src/llm_wiki_engine/markdown_sections.py:1301`
+**Location:** `src/llm_wiki_engine/markdown_sections.py:1300`
 **Kind:** Class
 **Bases:** —
 **Module:** [markdown_sections](../modules/markdown_sections.md)

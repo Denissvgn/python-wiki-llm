@@ -1,6 +1,6 @@
 # DescribedPage
 
-**Location:** `src/llm_wiki_engine/markdown_sections.py:979`
+**Location:** `src/llm_wiki_engine/markdown_sections.py:978`
 **Kind:** Class
 **Bases:** —
 **Module:** [markdown_sections](../modules/markdown_sections.md)

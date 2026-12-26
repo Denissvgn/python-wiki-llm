@@ -6875,7 +6875,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 864,
+              "line": 863,
               "step": "_scan_blocks",
               "step_index": 2,
               "target": "comments.append"
@@ -6884,37 +6884,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 861,
+              "line": 860,
               "step": "_scan_blocks",
               "target": "enumerate"
             },
             {
               "kind": "unresolved_call",
-              "line": 867,
+              "line": 866,
               "step": "_scan_blocks",
               "target": "_FENCE_OPEN_RE.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 869,
+              "line": 868,
               "step": "_scan_blocks",
               "target": "match.groups"
             },
             {
               "kind": "unresolved_call",
-              "line": 873,
+              "line": 872,
               "step": "_scan_blocks",
               "target": "info.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 875,
+              "line": 874,
               "step": "_scan_blocks",
               "target": "_COMMENT_OPEN_RE.match"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
@@ -9875,37 +9875,37 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 1081,
+              "line": 1080,
               "step": "_description_line",
               "target": "next"
             },
             {
               "kind": "unresolved_call",
-              "line": 1085,
+              "line": 1084,
               "step": "_description_line",
               "target": "title.casefold"
             },
@@ -9946,37 +9946,37 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 1081,
+              "line": 1080,
               "step": "_description_line",
               "target": "next"
             },
             {
               "kind": "unresolved_call",
-              "line": 1085,
+              "line": 1084,
               "step": "_description_line",
               "target": "title.casefold"
             },
@@ -10017,7 +10017,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 864,
+              "line": 863,
               "step": "_scan_blocks",
               "step_index": 12,
               "target": "comments.append"
@@ -10026,31 +10026,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 1037,
+              "line": 1036,
               "step": "_part_texts",
               "target": "names.items"
             },
@@ -10091,7 +10091,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 658,
+              "line": 657,
               "step": "description_table_cells",
               "step_index": 1,
               "target": "cells.append"
@@ -10099,7 +10099,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 555,
+              "line": 554,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.extend"
@@ -10107,7 +10107,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 563,
+              "line": 562,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.append"
@@ -10115,7 +10115,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 571,
+              "line": 570,
               "step": "split_table_row",
               "step_index": 10,
               "target": "cells.append"
@@ -10123,7 +10123,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 574,
+              "line": 573,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.append"
@@ -10131,7 +10131,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 576,
+              "line": 575,
               "step": "split_table_row",
               "step_index": 10,
               "target": "cells.append"
@@ -10140,43 +10140,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 636,
+              "line": 635,
               "step": "description_table_cells",
               "target": "enumerate"
             },
             {
               "kind": "unresolved_call",
-              "line": 544,
+              "line": 543,
               "step": "split_table_row",
               "target": "line.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 545,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.startswith"
             },
@@ -11361,19 +11361,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1271,
+              "line": 1270,
               "step": "_exact_section",
               "target": "re.compile"
             },
             {
               "kind": "external_call",
-              "line": 1272,
+              "line": 1271,
               "step": "_exact_section",
               "target": "re.escape"
             },
             {
               "kind": "unresolved_call",
-              "line": 1275,
+              "line": 1274,
               "step": "_exact_section",
               "target": "pattern.search"
             },
@@ -12967,7 +12967,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 583,
+              "line": 582,
               "step": "format_table_row",
               "target": "' | '.join"
             }
@@ -16024,55 +16024,55 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 1354,
+              "line": 1353,
               "step": "is_generated_index_section",
               "target": "line.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 1355,
+              "line": 1354,
               "step": "is_generated_index_section",
               "target": "title.casefold"
             },
             {
               "kind": "external_call",
-              "line": 1356,
+              "line": 1355,
               "step": "is_generated_index_section",
               "target": "all"
             },
             {
               "kind": "unresolved_call",
-              "line": 1356,
+              "line": 1355,
               "step": "is_generated_index_section",
               "target": "line.startswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 1357,
+              "line": 1356,
               "step": "is_generated_index_section",
               "target": "_INDEX_LINKS.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 1357,
+              "line": 1356,
               "step": "is_generated_index_section",
               "target": "title.casefold"
             },
             {
               "kind": "unresolved_call",
-              "line": 1360,
+              "line": 1359,
               "step": "is_generated_index_section",
               "target": "_INDEX_LINK_RE.match"
             },
             {
               "kind": "unresolved_call",
-              "line": 1361,
+              "line": 1360,
               "step": "is_generated_index_section",
               "target": "link[1].startswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 1363,
+              "line": 1362,
               "step": "is_generated_index_section",
               "target": "_INDEX_OTHER_LINE_RE.match"
             }
@@ -16107,49 +16107,49 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 748,
+              "line": 747,
               "step": "_is_generated",
               "target": "title.casefold"
             },
             {
               "kind": "unresolved_call",
-              "line": 749,
+              "line": 748,
               "step": "_is_generated",
               "target": "_GENERATED_STARTS.get"
             },
             {
               "kind": "external_call",
-              "line": 750,
+              "line": 749,
               "step": "_is_generated",
               "target": "any"
             },
             {
               "kind": "unresolved_call",
-              "line": 753,
+              "line": 752,
               "step": "_is_generated",
               "target": "_RELATIONSHIP_RE.match"
             },
             {
               "kind": "external_call",
-              "line": 754,
+              "line": 753,
               "step": "_is_generated",
               "target": "map"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -16190,13 +16190,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 607,
+              "line": 606,
               "step": "is_placeholder_description",
               "target": "value.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 610,
+              "line": 609,
               "step": "is_placeholder_description",
               "target": "_AUTO_GENERATED_RE.match"
             }
@@ -16532,19 +16532,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 591,
+              "line": 590,
               "step": "is_table_separator",
               "target": "all"
             },
             {
               "kind": "external_call",
-              "line": 591,
+              "line": 590,
               "step": "is_table_separator",
               "target": "re.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 591,
+              "line": 590,
               "step": "is_table_separator",
               "target": "cell.replace"
             }
@@ -18723,13 +18723,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -18791,13 +18791,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -18859,13 +18859,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -19064,7 +19064,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 706,
+              "line": 705,
               "step": "mixed_table_projection",
               "step_index": 1,
               "target": "semantic_cells.sort"
@@ -19072,7 +19072,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 658,
+              "line": 657,
               "step": "description_table_cells",
               "step_index": 11,
               "target": "cells.append"
@@ -19081,31 +19081,31 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 684,
+              "line": 683,
               "step": "mixed_table_projection",
               "target": "normalized.endswith"
             },
@@ -20026,13 +20026,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             }
@@ -20539,7 +20539,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 415,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "stack.pop"
@@ -20547,7 +20547,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 427,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "candidates.append"
@@ -20555,7 +20555,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 439,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "stack.append"
@@ -20563,7 +20563,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 443,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "utf8_prefix_lengths.append"
@@ -20571,7 +20571,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 470,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "sections.append"
@@ -20592,31 +20592,31 @@
             },
             {
               "kind": "external_call",
-              "line": 402,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 403,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 404,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 405,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
@@ -21330,7 +21330,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 415,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "stack.pop"
@@ -21338,7 +21338,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 427,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "candidates.append"
@@ -21346,7 +21346,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 439,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "stack.append"
@@ -21354,7 +21354,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 443,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "utf8_prefix_lengths.append"
@@ -21362,7 +21362,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 470,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "sections.append"
@@ -21371,43 +21371,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 402,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 403,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 404,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 405,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
@@ -21450,7 +21450,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 415,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "stack.pop"
@@ -21458,7 +21458,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 427,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "candidates.append"
@@ -21466,7 +21466,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 439,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "stack.append"
@@ -21474,7 +21474,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 443,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "utf8_prefix_lengths.append"
@@ -21482,7 +21482,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 470,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "sections.append"
@@ -21491,37 +21491,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 402,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 403,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 404,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 405,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -22655,19 +22655,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1271,
+              "line": 1270,
               "step": "_exact_section",
               "target": "re.compile"
             },
             {
               "kind": "external_call",
-              "line": 1272,
+              "line": 1271,
               "step": "_exact_section",
               "target": "re.escape"
             },
             {
               "kind": "unresolved_call",
-              "line": 1275,
+              "line": 1274,
               "step": "_exact_section",
               "target": "pattern.search"
             },
@@ -22727,7 +22727,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 1504,
+              "line": 1503,
               "step": "preserve_table_description_cells",
               "step_index": 1,
               "target": "rows.append"
@@ -22735,7 +22735,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -22743,7 +22743,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -22752,37 +22752,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "iter"
             },
@@ -25799,13 +25799,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -25853,7 +25853,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 11,
               "target": "found.append"
@@ -25861,7 +25861,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 11,
               "target": "found.append"
@@ -25870,31 +25870,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 939,
+              "line": 938,
               "step": "_level_two_bounds",
               "target": "heading.casefold"
             },
@@ -25935,7 +25935,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -25943,7 +25943,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -25952,25 +25952,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
@@ -26018,7 +26018,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -26026,7 +26026,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -26035,37 +26035,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "iter"
             },
@@ -29738,7 +29738,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -29746,7 +29746,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 12,
               "target": "found.append"
@@ -29755,37 +29755,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "iter"
             },
@@ -29826,7 +29826,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 4,
               "target": "found.append"
@@ -29834,7 +29834,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 4,
               "target": "found.append"
@@ -29842,7 +29842,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 802,
+              "line": 801,
               "step": "_block_lines",
               "step_index": 8,
               "target": "marks.append"
@@ -29850,7 +29850,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 805,
+              "line": 804,
               "step": "_block_lines",
               "step_index": 8,
               "target": "marks.append"
@@ -29858,7 +29858,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 847,
+              "line": 846,
               "step": "_block_lines",
               "step_index": 8,
               "target": "hidden.update"
@@ -29867,43 +29867,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 975,
+              "line": 974,
               "step": "section_bounds",
               "target": "iter"
             },
             {
               "kind": "unresolved_call",
-              "line": 939,
+              "line": 938,
               "step": "_level_two_bounds",
               "target": "heading.casefold"
             },
             {
               "kind": "unresolved_call",
-              "line": 923,
+              "line": 922,
               "step": "_headings",
               "target": "line.rstrip"
             },
             {
               "kind": "unresolved_call",
-              "line": 788,
+              "line": 787,
               "step": "_block_lines",
               "target": "heading[1].casefold"
             },
             {
               "kind": "external_call",
-              "line": 789,
+              "line": 788,
               "step": "_block_lines",
               "target": "enumerate"
             },
             {
               "kind": "unresolved_call",
-              "line": 310,
+              "line": 309,
               "step": "_atx_heading",
               "target": "_ATX_HEADING_RE.fullmatch"
             },
@@ -29944,19 +29944,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 377,
+              "line": 376,
               "step": "section_locator",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 378,
+              "line": 377,
               "step": "section_locator",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 380,
+              "line": 379,
+              "step": "section_locator",
+              "target": "ValueError"
+            },
+            {
+              "kind": "external_call",
+              "line": 383,
               "step": "section_locator",
               "target": "ValueError"
             },
@@ -29964,23 +29970,17 @@
               "kind": "external_call",
               "line": 384,
               "step": "section_locator",
-              "target": "ValueError"
-            },
-            {
-              "kind": "external_call",
-              "line": 385,
-              "step": "section_locator",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 385,
+              "line": 384,
               "step": "section_locator",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 386,
+              "line": 385,
               "step": "section_locator",
               "target": "ValueError"
             },
@@ -30244,31 +30244,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 597,
+              "line": 596,
               "step": "semantic_table_key",
               "target": "re.sub"
             },
             {
               "kind": "unresolved_call",
-              "line": 598,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace('`', '').replace('*', '').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 598,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace('`', '').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 598,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 599,
+              "line": 598,
               "step": "semantic_table_key",
               "target": "key.strip"
             }
@@ -30928,31 +30928,31 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 607,
+              "line": 606,
               "step": "is_placeholder_description",
               "target": "value.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 610,
+              "line": 609,
               "step": "is_placeholder_description",
               "target": "_AUTO_GENERATED_RE.match"
             },
             {
               "kind": "external_call",
-              "line": 626,
+              "line": 625,
               "step": "should_preserve_semantic_value",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 627,
+              "line": 626,
               "step": "should_preserve_semantic_value",
               "target": "(existing or '').strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 628,
+              "line": 627,
               "step": "should_preserve_semantic_value",
               "target": "(text or '').strip"
             }
@@ -31086,13 +31086,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -31492,7 +31492,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 555,
+              "line": 554,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.extend"
@@ -31500,7 +31500,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 563,
+              "line": 562,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.append"
@@ -31508,7 +31508,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 571,
+              "line": 570,
               "step": "split_table_row",
               "step_index": 1,
               "target": "cells.append"
@@ -31516,7 +31516,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 574,
+              "line": 573,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.append"
@@ -31524,7 +31524,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 576,
+              "line": 575,
               "step": "split_table_row",
               "step_index": 1,
               "target": "cells.append"
@@ -31533,19 +31533,19 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 544,
+              "line": 543,
               "step": "split_table_row",
               "target": "line.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 545,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.startswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 545,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.endswith"
             },
@@ -32233,7 +32233,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 948,
+              "line": 947,
               "step": "_level_two_bounds",
               "step_index": 10,
               "target": "found.append"
@@ -32241,7 +32241,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 951,
+              "line": 950,
               "step": "_level_two_bounds",
               "step_index": 10,
               "target": "found.append"
@@ -32250,31 +32250,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 939,
+              "line": 938,
               "step": "_level_two_bounds",
               "target": "heading.casefold"
             },
@@ -32478,13 +32478,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 1206,
+              "line": 1205,
               "step": "trim_blank_lines",
               "target": "lines[start].strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 1208,
+              "line": 1207,
               "step": "trim_blank_lines",
               "target": "lines[end - 1].strip"
             }
@@ -32684,7 +32684,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 802,
+              "line": 801,
               "step": "_block_lines",
               "step_index": 11,
               "target": "marks.append"
@@ -32692,7 +32692,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 805,
+              "line": 804,
               "step": "_block_lines",
               "step_index": 11,
               "target": "marks.append"
@@ -32700,7 +32700,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 847,
+              "line": 846,
               "step": "_block_lines",
               "step_index": 11,
               "target": "hidden.update"
@@ -32709,37 +32709,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 287,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 151,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 281,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 923,
+              "line": 922,
               "step": "_headings",
               "target": "line.rstrip"
             },
             {
               "kind": "unresolved_call",
-              "line": 788,
+              "line": 787,
               "step": "_block_lines",
               "target": "heading[1].casefold"
             },
@@ -85650,5 +85650,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:209788544b60d0cb7c1e37b40a1004cf86a422b3ba82cd17891b4219db0d4f9c"
+  "source_hash": "sha256:70f39b45d1ace2d23078192d09c88331e7f7e95e9bb933bdaecd5b2d2c3d6764"
 }
