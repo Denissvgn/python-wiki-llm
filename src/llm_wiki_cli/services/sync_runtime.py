@@ -251,6 +251,8 @@ from .bootstrap_runtime import (
     build_entity_occurrence_page_map,
     build_entity_page_map,
     build_module_page_map,
+    shown_docstring,
+    shown_semantics,
 )
 from .extraction_service import (
     InventoryResult,
@@ -497,7 +499,7 @@ def _preserve_table_description_cells(
     markdown: str,
     heading: str,
     descriptions: dict[str, str],
-    old_descriptions: dict[str, str] | None = None,
+    old_descriptions: Mapping[str, str | tuple[str, ...]] | None = None,
 ) -> tuple[str, int]:
     return _service_preserve_table_description_cells(
         markdown,
@@ -528,17 +530,31 @@ def _merge_semantic_markdown(
 def _merge_entity_semantics(
     existing: str,
     generated: str,
-    old_semantics: dict | None = None,
+    old_semantics: Mapping | None = None,
+    *,
+    docstring: str | None = None,
 ) -> SemanticMergeResult:
-    return _service_merge_entity_semantics(existing, generated, old_semantics)
+    """Keep what a person has written on an entity page.
+
+    The recorded semantics belong to the existing page and the docstring to the
+    generated one.
+    """
+    return _service_merge_entity_semantics(
+        existing, generated, shown_semantics(old_semantics), description=shown_docstring(docstring),
+    )
 
 
 def _merge_module_semantics(
     existing: str,
     generated: str,
-    old_semantics: dict | None = None,
+    old_semantics: Mapping | None = None,
+    *,
+    docstring: str | None = None,
 ) -> SemanticMergeResult:
-    return _service_merge_module_semantics(existing, generated, old_semantics)
+    """Keep what a person has written on a module page."""
+    return _service_merge_module_semantics(
+        existing, generated, shown_semantics(old_semantics), description=shown_docstring(docstring),
+    )
 
 
 # ``SyncManifest`` and its manifest constants are imported above and intentionally
@@ -951,7 +967,7 @@ def _record_page_write(
         emit(f"  SKIP {page_kind} (unchanged): {page_name}")
 
 
-def _merge_revived_source_page(ctx, path, existing, generated, kind):
+def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
     relative = path.relative_to(ctx.wiki_dir).as_posix()
     row = ctx.manifest.generation_inputs.get(historical.INPUT, {}).get("pages", {}).get(relative)
     if row is None and not ctx.preserve_semantic:
@@ -966,7 +982,7 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind):
     # Begin from the original body. Replace only recognized generated structures;
     # all authored, mixed-table descriptions, nested and unknown sections stay in place.
     original = existing if sha256_bytes(existing.encode("utf-8")) == body_hash else existing.removeprefix(_DEPRECATION_HEADER)
-    return SemanticMergeResult(repair_source_sections(original, generated, kind, relative))
+    return SemanticMergeResult(repair_source_sections(original, generated, kind, relative, docstring))
 
 
 def _merge_entity_page(
@@ -974,25 +990,31 @@ def _merge_entity_page(
     entity_path: Path,
     generated: str,
     result: SyncResult,
+    docstring: str | None,
 ) -> SemanticMergeResult:
     merge_result = SemanticMergeResult(generated)
     existing = _read_transition_page(ctx, entity_path)
-    revived = _merge_revived_source_page(ctx, entity_path, existing, generated, PageKind.ENTITIES)
+    revived = _merge_revived_source_page(ctx, entity_path, existing, generated, PageKind.ENTITIES, docstring)
     if revived is not None:
         return revived
     if ctx.preserve_semantic and existing is not None:
+        previous = _previous_entity_semantics(ctx, entity_path)
         merge_result = _merge_entity_semantics(
             existing,
             generated,
-            _previous_entity_semantics(ctx, entity_path),
+            previous,
+            docstring=docstring,
         )
         if existing.startswith(SOURCE_MEMBER_REMOVED_HEADER):
             # Unknown/custom sections remain retained authored context on exact
             # owner revival; generated sections still come from the new source.
-            from llm_wiki_engine.markdown_sections import parse_markdown_document
+            from llm_wiki_engine.markdown_sections import description_parts, parse_markdown_document
             generated_doc = parse_markdown_document(merge_result.text, "revived-generated")
             old_doc = parse_markdown_document(existing, "revived-retained")
             known = {section.title.casefold() for section in generated_doc.sections if section.level == 2}
+            # A heading of the old docstring is no section of somebody's own.
+            written = shown_docstring((previous or {}).get("description"))
+            known.update(title.casefold() for level, title, _ in description_parts(written or "") if level == 2)
             extra = [old_doc.normalized_markdown[section.start:section.end] for section in old_doc.sections if section.level == 2 and section.title.casefold() not in known]
             if extra:
                 markdown = merge_result.text.rstrip() + "\n\n" + "\n\n".join(section.rstrip() for section in extra) + "\n"
@@ -1007,10 +1029,11 @@ def _merge_module_page(
     generated: str,
     old_generated_semantics: dict,
     result: SyncResult,
+    docstring: str | None,
 ) -> SemanticMergeResult:
     merge_result = SemanticMergeResult(generated)
     existing = _read_transition_page(ctx, module_path)
-    revived = _merge_revived_source_page(ctx, module_path, existing, generated, PageKind.MODULES)
+    revived = _merge_revived_source_page(ctx, module_path, existing, generated, PageKind.MODULES, docstring)
     if revived is not None:
         return revived
     if ctx.preserve_semantic and existing is not None:
@@ -1023,6 +1046,7 @@ def _merge_module_page(
             existing,
             generated,
             old_module_semantics,
+            docstring=docstring,
         )
         result.preserved_semantic += merge_result.preserved
     return merge_result
@@ -1072,6 +1096,7 @@ def _apply_entity_page(
         entity_path,
         generated,
         result,
+        cls.get("docstring"),
     )
     write_state = _write_transition_page(ctx, entity_path, merge_result.text)
     _record_page_write(
@@ -1133,7 +1158,7 @@ def _apply_module_page(
     )
     result.rendered_module_hashes[relative_path] = module_retirement.rendered_hash(generated)
     merge_result = _merge_module_page(
-        ctx, module_path, generated, old_generated_semantics, result
+        ctx, module_path, generated, old_generated_semantics, result, file_data.get("module_docstring"),
     )
     write_state = _write_transition_page(ctx, module_path, merge_result.text)
     _record_page_write(

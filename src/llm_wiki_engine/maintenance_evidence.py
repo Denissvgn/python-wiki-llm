@@ -666,7 +666,9 @@ def _reconcile_existing_maintenance(
         previous = deleted_implementations.setdefault(coordinate, historical["implementation"])
         if previous != historical["implementation"]:
             divergent_deleted_coordinates.add(coordinate)
-    for key in sorted(incoming):
+    # Observing a known section updates the source of all sections of its
+    # declaration. A new section can only join them after that.
+    for key in sorted(incoming, key=lambda key: (key not in existing, key)):
         observed = incoming[key]
         record_id = existing.get(key)
         if record_id in unresolved_ids or key in unresolved_keys:

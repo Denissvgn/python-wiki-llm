@@ -3973,6 +3973,13 @@ class TestSyncFlowRegeneration:
         assert sync_cmd._has_neutral_generated_behavior(
             sync_cmd.PageKind.FLOWS, legacy_flow
         )
+        for own in ("Mine.", "### Details", "# Details\n\nMine.", "```sh\n## run\n```"):
+            assert not sync_cmd._has_neutral_generated_behavior(
+                sync_cmd.PageKind.FLOWS, f"{legacy_flow}\n{own}\n"
+            )
+        assert sync_cmd._has_neutral_generated_behavior(
+            sync_cmd.PageKind.FLOWS, f"{legacy_flow}\n## Mine\n\nText.\n"
+        )
         assert sync_cmd._has_generated_surface_shape(
             sync_cmd.PageKind.WORKFLOWS, legacy_workflow
         )

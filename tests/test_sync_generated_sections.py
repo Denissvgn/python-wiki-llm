@@ -7,9 +7,14 @@ from unittest.mock import patch
 import pytest
 
 from llm_wiki_cli.commands import bootstrap_cmd, sync_cmd
-from llm_wiki_engine.markdown_sections import section_body
+from llm_wiki_cli.services.bootstrap_runtime import _generate_entity_md, _generate_module_md
+from llm_wiki_cli.services.drift_comparison import compare_page
+from llm_wiki_cli.services.sync_generated_sections import repair_source_sections
+from llm_wiki_cli.services.sync_transitions import PageTransitionError
+from llm_wiki_engine.markdown_sections import normalize_markdown, section_body
 from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
+from llm_wiki_engine.wiki_surface import PageKind
 from llm_wiki_cli.services.lint_service import build_report
 
 SOURCE = """import math
@@ -145,7 +150,7 @@ def test_signature_repair_keeps_authored_table_cell_and_notes(project):
     assert "AUTHORED entity note." in page.read_text()
 
 
-@pytest.mark.parametrize("case", ["orphan", "duplicate", "heading"])
+@pytest.mark.parametrize("case", ["orphan", "duplicate"])
 def test_ambiguous_semantics_fail_before_any_wiki_write(project, case):
     page = Path("wiki/modules/app.md")
     text = page.read_text()
@@ -153,19 +158,28 @@ def test_ambiguous_semantics_fail_before_any_wiki_write(project, case):
     authored = line.replace("— |", "AUTHORED cell. |")
     if case == "orphan":
         text = text.replace(line, authored.replace("`compute`", "`invented`"))
-    elif case == "duplicate":
-        text = text.replace(line, authored + "\n" + authored)
     else:
-        text = (
-            text.replace("value: int = 3", "value: str = 99")
-            + "\n\n## Functions\n\nAUTHORED repeated heading.\n"
-        )
+        text = text.replace(line, authored + "\n" + authored)
     page.write_text(text)
     before = snapshots()
     with pytest.raises(SystemExit) as error:
         sync()
     assert error.value.code == 2
     assert snapshots() == before
+
+
+@pytest.mark.parametrize("text", ["AUTHORED text.", "- **compute**: AUTHORED.", "| Function | Purpose |\n|---|---|\n| `compute` | AUTHORED. |"])
+def test_section_of_a_person_can_have_a_generated_title_anywhere(project, text):
+    page = Path("wiki/modules/app.md")
+    good = page.read_text()
+    own = f"## Functions\n\n{text}\n\n"
+    for before in ("## Imports", "## Functions", "## Operator notes"):
+        edited = good.replace(before, own + before, 1)
+        page.write_text(edited.replace("value: int = 3", "value: str = 99"))
+        sync()
+        assert page.read_text() == edited
+    page.write_text(good)
+    sync()
 
 
 def test_dry_run_and_failed_finalization_keep_recovery_contract(project, monkeypatch):
@@ -267,3 +281,231 @@ def test_unowned_and_excluded_page_is_not_repaired(project):
     sync()
     assert page.read_text() == text
     assert "| `compute` |" in target.read_text()
+
+
+def _shop(description):
+    text = description.replace("\n", "\n    ")
+    return f'''class Shop:
+    """{text}"""
+
+    size: int = 1
+
+    def open(self):
+        """Open."""
+        return self.size
+
+
+def run():
+    """Run."""
+    return Shop().open()
+
+
+if __name__ == "__main__":
+    run()
+'''
+
+
+_CODE = "Intro.\n\n```python\nx = 1\n# comment\ny = 2\n```"
+
+
+def _shop_page(monkeypatch, tmp_path, description):
+    monkeypatch.chdir(tmp_path)
+    Path("src").mkdir()
+    Path("src/app.py").write_text(_shop(description))
+    bootstrap_cmd.run(NS(src_dir="src", wiki_dir="wiki", depth="full", overwrite=False, source_adapter=True))
+    assert list(Path("wiki/flows").glob("*.md"))
+    return Path("wiki/entities/Shop.md")
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_docstring_with_a_comment_in_code_can_change(tmp_path, monkeypatch, by_hand):
+    page = _shop_page(monkeypatch, tmp_path, _CODE)
+    original = page.read_text()
+    kept = _CODE.replace("Intro.", "By hand.")
+    if by_hand:
+        page.write_text(original.replace(_CODE, kept))
+        sync()
+    Path("src/app.py").write_text(_shop("New text."))
+    # The first half of the code block used to stay, and the sync stopped.
+    sync()
+    header, description, generated = original.partition(_CODE)
+    assert description and page.read_text() == header + (kept if by_hand else "New text.") + generated
+    assert build_report("wiki", "src", strict=True).passed
+    stable = snapshots()
+    sync()
+    assert snapshots() == stable
+
+
+@pytest.mark.parametrize("copies", [0, 2])
+@pytest.mark.parametrize("damaged", [
+    "By hand.\n\n```python\nx = 1", "By hand.\n\n# comment\ny = 2\n```", "By hand.\n\n## comment\ny = 2\n```",
+])
+def test_page_with_an_open_code_block_gets_its_sections_back(tmp_path, monkeypatch, damaged, copies):
+    page = _shop_page(monkeypatch, tmp_path, "New text.")
+    original = page.read_text()
+    generated = original[original.index("## Attributes"):original.index("## Relationships")].rstrip()
+    page.write_text(original.replace("New text.", damaged).rstrip() + f"\n\n{generated}" * copies + "\n")
+    sync()
+    assert page.read_text() == original.replace("New text.", damaged + "\n```")
+    stable = snapshots()
+    sync()
+    assert snapshots() == stable
+
+
+def _module_page(docstring):
+    functions = [{"name": "run", "args": [], "docstring": "Run."}]
+    return normalize_markdown(_generate_module_md("app.py", {"module_docstring": docstring, "functions": functions}))
+
+
+def test_repair_leaves_an_edited_text_below_a_docstring_heading_alone():
+    docstring = "Intro.\n\n## Functions\n\nCall `run`."
+    generated = _module_page(docstring)
+    page = generated.replace("Call `run`.", "By hand.").replace("| Run. |", "| By hand. |")
+    assert repair_source_sections(page, generated, PageKind.MODULES, "modules/app.md", docstring) == page
+    # A section of somebody's own in front of it changes nothing.
+    page = page.replace("## Functions", "## Mine\n\nText.\n\n## Functions", 1)
+    assert repair_source_sections(page, generated, PageKind.MODULES, "modules/app.md", docstring) == page
+    outdated = page.replace("`()`", "`(old)`")
+    assert outdated != page
+    assert repair_source_sections(outdated, generated, PageKind.MODULES, "modules/app.md", docstring) == page
+
+
+def test_rows_with_one_name_belong_together_in_their_order():
+    functions = [{"name": "size", "args": [], "docstring": text} for text in ("Get it.", "Set it.")]
+    generated = normalize_markdown(_generate_module_md("app.py", {"functions": functions}))
+    page = generated.replace("Set it.", "By hand.")
+    # A formatter has aligned the table, or somebody has added a line above it.
+    aligned = page.replace("|----------|-----------|------------|-------------|", "| -------- | --------- | ---------- | ----------- |")
+    assert aligned != page
+    for changed in (aligned, page.replace("## Functions", "## Functions\n\nTwo.")):
+        assert repair_source_sections(changed, generated, PageKind.MODULES, "modules/app.md") == page
+    fewer = page.replace("| `size` | `()` | — | Get it. |\n", "")
+    with pytest.raises(PageTransitionError, match="ambiguous Description cell for 'size'"):
+        repair_source_sections(fewer, generated, PageKind.MODULES, "modules/app.md")
+
+
+_TITLES = {PageKind.MODULES: ("Imports", "Classes", "Functions"), PageKind.ENTITIES: ("Attributes", "Methods")}
+
+
+@pytest.mark.parametrize("change", ["deleted", "other column", "column removed", "prose", "other title"])
+@pytest.mark.parametrize("kind, title", [(kind, title) for kind in _TITLES for title in _TITLES[kind]])
+def test_changed_section_is_repaired_in_its_place(kind, title, change):
+    methods = [{"name": "run", "args": [], "docstring": "Run."}]
+    item = {"name": "Item", "line": 5, "bases": [], "docstring": "Text.", "methods": methods, "attributes": [
+        {"name": "size", "type": "int", "line": 6, "description": "Size."},
+    ]}
+    generated = normalize_markdown(_generate_entity_md(item, "app.py", {}, "app") if kind is PageKind.ENTITIES else (
+        _generate_module_md("app.py", {
+            "module_docstring": "Text.", "imports": [{"module": "os", "name": "path"}], "classes": [item], "functions": methods,
+        }, {"Item": "Item"})
+    ))
+    start = generated.index(f"## {title}\n")
+    section = generated[start:(generated + "\n## ").index("\n## ", start) + 1]
+    rows = [line.strip("| ").split(" | ") if " | " in line else line.strip("|").split("|") for line in section.splitlines()[2:] if line]
+    changed = {
+        "deleted": "", "prose": f"## {title}\n\nWe wrote this.\n\n", "other title": section.replace(title, f"Our {title.lower()}"),
+        "other column": section.replace(f"| {rows[0][1]} |", "| Mine |", 1),
+        "column removed": f"## {title}\n\n" + "\n".join(f"| {' | '.join([*row[:1], *row[2:]])} |" for row in rows) + "\n\n",
+    }[change]
+    assert changed != section
+    path = "entities/Item.md" if kind is PageKind.ENTITIES else "modules/app.md"
+    page = generated.replace(section, changed)
+    repaired = repair_source_sections(page, generated, kind, path, "Text.")
+    assert repair_source_sections(repaired, generated, kind, path, "Text.") == repaired
+    if change in ("deleted", "other column", "column removed"):
+        assert repaired.rstrip() == generated.rstrip()
+    result = compare_page(kind=kind, locator="llm-wiki://page", expected=generated, actual=repaired)
+    assert not result.differences and not result.limitations
+
+
+def test_unchanged_docstring_can_contain_a_generated_table():
+    docstring = "Intro.\n\n## Functions\n\n| Function | Signature | Decorators | Description |\n|---|---|---|---|\n| `old` | `()` | — | Old. |"
+    generated = _module_page(docstring)
+    assert repair_source_sections(generated, generated, PageKind.MODULES, "modules/app.md", docstring) == generated
+    outdated = generated.replace("| `run` | `()` |", "| `run` | `(old)` |")
+    assert repair_source_sections(outdated, generated, PageKind.MODULES, "modules/app.md", docstring) == generated
+
+
+def test_section_of_somebody_with_an_unused_title_stays():
+    generated = _module_page("Intro.")
+    for title in ("Module Signals", "Classes", "Mine"):
+        page = f"{generated}\n## {title}\n\nWe wrote this.\n"
+        assert repair_source_sections(page, generated, PageKind.MODULES, "modules/app.md") == page
+    page = f"{generated}\n## Module Signals\n\n| Signal | Values |\n|---|---|\n| Exports | `run` |\n"
+    assert repair_source_sections(page, generated, PageKind.MODULES, "modules/app.md").rstrip() == generated.rstrip()
+
+
+def test_repair_restores_changed_lines_above_the_description():
+    generated = _module_page("Intro.")
+    mine = generated.replace("Intro.", "Mine.")
+    note = "Ask team A.\n\n```sh\nmake\n```\n\n"
+    noted = mine.replace("**Path:**", f"{note}**Path:**")
+    assert repair_source_sections(noted, generated, PageKind.MODULES, "modules/app.md") == noted
+    for page in (noted.replace("# app Module", "# Shop"), *(noted.replace("**Path:** `app.py`", changed) for changed in (
+        "**Path:** `old.py`", "**Path:** `app.py` moved", "", "**Path:** `app.py`\n**Kind:** Class",
+    ))):
+        # Lines of somebody stay, but below the others, except front matter.
+        for top in ("", "---\ntags: [shop]\n---\n\n"):
+            repaired = repair_source_sections(top + page, generated, PageKind.MODULES, "modules/app.md")
+            assert repaired == top + mine.replace("## Description", f"{note}## Description")
+        assert repair_source_sections(page.replace(note, ""), generated, PageKind.MODULES, "modules/app.md") == mine
+
+
+def test_definition_of_a_type_is_repaired_and_a_note_below_it_stays():
+    generated = normalize_markdown(_generate_entity_md({
+        "name": "Key", "line": 3, "kind": "type_alias", "target": "| A\n\n| B", "bases": [], "methods": [], "attributes": [],
+    }, "app.ts", {}, "app"))
+    noted = generated.replace("## Description", "Use Name instead.\n\n## Description")
+    assert repair_source_sections(noted, generated, PageKind.ENTITIES, "entities/Key.md") == noted
+    assert repair_source_sections(noted.replace("| B", "| C"), generated, PageKind.ENTITIES, "entities/Key.md") == noted
+
+
+def test_repair_leaves_a_section_above_the_description_there():
+    generated = _module_page("Intro.")
+    head, description, table = generated.partition("## Description\n\nIntro.\n\n")
+    page = f"{head}{table}\n{description.rstrip()}\n"
+    assert repair_source_sections(page, generated, PageKind.MODULES, "modules/app.md") == page
+    outdated = page.replace("`()`", "`(old)`")
+    assert repair_source_sections(outdated, generated, PageKind.MODULES, "modules/app.md") == page
+
+
+def test_open_code_block_between_generated_sections_hides_none_of_them():
+    data = {"imports": [{"module": "os", "name": "path"}], "functions": [{"name": "run", "args": [], "docstring": "Run."}]}
+    generated = normalize_markdown(_generate_module_md("app.py", data))
+    page = generated.replace("## Functions", "## Mine\n\n```sh\n# build\nmake\n\n## Functions")
+    healed = page.replace("make\n", "make\n```\n")
+    assert page.count("## Functions") == 1 and healed != page
+    for existing in (page, healed):
+        assert repair_source_sections(existing, generated, PageKind.MODULES, "modules/app.md") == healed
+
+
+def test_section_of_somebody_is_no_copy_of_a_generated_one():
+    generated = normalize_markdown(_generate_module_md("app.py", {
+        "module_docstring": "Intro.", "functions": [{"name": "run", "args": [], "docstring": "Run."}],
+        "classes": [{"name": "Item", "line": 3, "bases": [], "methods": [], "attributes": []}],
+    }, {"Item": "Item"}))
+    table = generated[generated.index("## Functions"):].rstrip()
+    page = generated.replace("Intro.", "```sh\nmake").replace("## Functions", "## Functions\n\nMine.\n\n## Functions")
+    healed = page.replace("make", "make\n```")
+    assert repair_source_sections(f"{page}\n{table}\n", generated, PageKind.MODULES, "modules/app.md") == healed
+
+
+def test_formatted_note_is_restored_in_its_place():
+    generated = normalize_markdown(_generate_entity_md({"name": "Item", "line": 3, "bases": [], "methods": [], "attributes": []}, "app.py", {}, "app"))
+    page = generated.replace("*No annotated attributes found.*", "_No annotated attributes found._")
+    assert page != generated and repair_source_sections(page, generated, PageKind.ENTITIES, "entities/Item.md") == generated
+
+
+def test_repeated_table_with_an_edited_cell_is_never_removed():
+    generated = _module_page("Intro.")
+    table = generated[generated.index("## Functions"):].rstrip()
+    page = generated.replace("Intro.", "```sh\nmake")
+    healed = generated.replace("Intro.", "```sh\nmake\n```")
+    assert repair_source_sections(f"{page}\n{table}\n", generated, PageKind.MODULES, "modules/app.md") == healed
+    edited = table.replace("| Run. |", "| By hand. |")
+    for first in (page, page.replace("`()`", "`(old)`")):
+        kept = repair_source_sections(f"{first}\n{edited}\n", generated, PageKind.MODULES, "modules/app.md")
+        assert kept == f"{first.replace('make', f'make{chr(10)}```')}\n{edited}\n"
+    with pytest.raises(PageTransitionError, match="ambiguous repeated heading"):
+        old = page.replace("`()`", "`(old)`")
+        repair_source_sections(f"{old}\n{old[old.index('## Functions'):]}", generated, PageKind.MODULES, "modules/app.md")

@@ -8,11 +8,12 @@ from llm_wiki_engine.contracts import (
     SECTION_OWNERSHIP_EXTENSION_KEY,
     SECTION_OWNERSHIP_SCHEMA_VERSION,
 )
-from llm_wiki_engine.markdown_sections import table_description_cells
+from llm_wiki_engine.markdown_sections import normalize_markdown, table_description_cells
 from llm_wiki_engine.section_ownership import (
     SectionOwnership,
     SectionOwnershipError,
     merge_entity_semantics,
+    merge_module_semantics,
     observe_page_sections,
     replace_generated_section,
     section_ownership_extension,
@@ -500,6 +501,18 @@ Generated description.
     assert "Human description." in merged.text
 
 
+def test_rows_with_one_name_keep_their_own_descriptions():
+    page = (
+        "# Value\n\n## Description\n\nA value.\n\n## Methods\n\n| Method | Signature | Description |\n|---|---|---|\n"
+        "| `from` | `(a)` | From a. |\n| `from` | `(b)` | From b. |\n| `from` | `(c)` | — |\n"
+    )
+    # Version 6.5.0 recorded nothing for a name whose last row has no description.
+    recorded = {"description": "A value.", "methods": {}}
+    assert merge_entity_semantics(page, page, recorded).text == page
+    edited = page.replace("From b.", "By hand.")
+    assert merge_entity_semantics(edited, page, recorded).text.count("By hand.") == 3
+
+
 def test_generated_section_replacement_is_surgical_and_newline_compatible():
     existing = "# Entity\n\n## Relationships\n\nOld.\n\n## Custom\n\nKeep.\n"
     generated = "# Entity\n\n## Relationships\n\nNew.\n"
@@ -529,7 +542,6 @@ Authored guidance belongs to the user.
 
 def test_adding_overloads_keeps_authored_implementation_description():
     from llm_wiki_cli.services.bootstrap_runtime import _generate_module_md
-    from llm_wiki_engine.section_ownership import merge_module_semantics
     before = {'name': 'read', 'line': 3, 'params': [{'name': 'value', 'type': 'unknown'}]}
     old = _generate_module_md('types.ts', {'classes': [], 'functions': [before]})
     old = old.replace('| `read` | `(value: unknown)` | — | — |', '| `read` | `(value: unknown)` | — | AUTHORED meaning |')
@@ -543,7 +555,6 @@ def test_adding_overloads_keeps_authored_implementation_description():
 
 @pytest.mark.parametrize('merge', ['entity', 'module'])
 def test_unmarked_overload_guidance_survives_regeneration_and_removal(merge):
-    from llm_wiki_engine.section_ownership import merge_module_semantics
     apply = merge_entity_semantics if merge == 'entity' else merge_module_semantics
     authored = '## Overloads\n\nAUTHORED guidance.\n\n### Details\n\nKeep exact context.\n'
     current = '# Example\n\n## Description\n\nHuman meaning.\n\n' + authored
@@ -568,3 +579,271 @@ def test_semantic_merge_keeps_the_final_newline_after_a_preserved_description() 
 
     assert merged.preserved == 1
     assert merged.text == existing
+
+
+_CODE = "Intro.\n\n```python\nx = 1\n# comment\ny = 2\n```\n\nLast words."
+_DOCSTRINGS = {
+    "heading": "Intro.\n\n# Examples\n\nUse it.",
+    "comment in code": _CODE,
+    "generated heading": "Intro.\n\n## Functions\n\n| Function | Description |\n|---|---|\n| `run` | In the docstring. |",
+    "link": "Intro, see [the guide](guide.md).",
+    "title with tildes": "Library\n~~~~~~~\n\nIntro.",
+    "indented code": "    # comment\n    code\n\nIntro.",
+}
+
+
+def _module_page(docstring, summary="Run.", **data):
+    from llm_wiki_cli.services.bootstrap_runtime import _generate_module_md
+    from llm_wiki_engine.sync_manifest import generated_semantics_for_file
+
+    data = {"module_docstring": docstring, "functions": [
+        {"name": "run", "args": [], "docstring": summary}, {"name": "stop", "args": [], "docstring": "Stop."},
+    ], **data}
+    record = generated_semantics_for_file("app.py", data)["module"]
+    return normalize_markdown(_generate_module_md("app.py", data)), record
+
+
+def _merged(existing, before, after, summary="Run.", new_summary="Run."):
+    from llm_wiki_cli.services.sync_runtime import _merge_module_semantics
+
+    generated, _ = _module_page(after, new_summary)
+    _, record = _module_page(before, summary)
+    merged = _merge_module_semantics(existing, generated, record, docstring=after).text
+    again = _merge_module_semantics(merged, generated, _module_page(after, new_summary)[1], docstring=after).text
+    assert again == merged
+    return merged, generated
+
+
+@pytest.mark.parametrize("before", _DOCSTRINGS)
+@pytest.mark.parametrize("after", [*_DOCSTRINGS, "new intro"])
+def test_text_from_a_docstring_is_no_hand_edit(before, after):
+    old = _DOCSTRINGS[before]
+    new = _DOCSTRINGS.get(after, old.replace("Intro", "New text"))
+    merged, generated = _merged(_module_page(old)[0], old, new)
+    assert merged == generated
+
+
+@pytest.mark.parametrize("summary", [
+    "Get a|b.", "Read [the guide](guide.md).", "Use `a|b` | c.", "Read [the\nguide](guide.md) | x.",
+    "Read [the guide](guide\n.md).", "Read [the\nguide](https://example.org).", "An open [bracket | here.",
+])
+def test_table_cell_from_a_docstring_is_no_hand_edit(summary):
+    merged, generated = _merged(_module_page("Shop.", summary)[0], "Shop.", "Shop.", summary, "New summary.")
+    assert merged == generated and "New summary." in merged
+
+
+@pytest.mark.parametrize("before", _DOCSTRINGS)
+def test_edited_cell_stays_with_any_docstring(before):
+    docstring = _DOCSTRINGS[before]
+    page = _module_page(docstring)[0].replace("| Run. |", "| By hand. |")
+    merged, _ = _merged(page, docstring, docstring.replace("Intro", "New text"))
+    assert merged.count("| By hand. |") == 1 and "New text" in merged
+
+
+@pytest.mark.parametrize("mine", [
+    "By hand.\n\n```sh\n# build\nmake\n## all\nmake all\n```\n\nThe end.", "    # by hand\n    code\n\nThe end.",
+])
+def test_hand_written_description_keeps_its_code_and_what_follows(mine):
+    page = _module_page("Shop.")[0].replace("Shop.", mine)
+    merged, generated = _merged(page, "Shop.", "New shop.")
+    assert merged == generated.replace("New shop.", mine)
+
+
+def test_hand_written_text_stays_with_the_heading_of_the_docstring():
+    docstring = "Intro.\n\n# Examples\n\nUse it.\n\n# Errors\n\nNone."
+    page = _module_page(docstring)[0].replace("Use it.", "Use it by hand.")
+    new = docstring.replace("Intro.", "New intro.").replace("None.", "One.")
+    assert _merged(page, docstring, new)[0] == _module_page(new)[0].replace("Use it.", "Use it by hand.")
+    # The docstring decides which headings the text has.
+    gone = new.replace("# Examples", "# Usage")
+    assert _merged(page, docstring, gone)[0] == _module_page(gone)[0]
+    edited = _module_page(docstring)[0].replace("Intro.", "Mine.")
+    assert _merged(edited, docstring, new)[0] == _module_page(new)[0].replace("New intro.", "Mine.")
+
+
+@pytest.mark.parametrize("mine", [
+    "# Shop\n\nIntro.\n\n# Examples\n\nUse it.", "# Examples\n\nUse it.", "# Shop\n\nIntro.", "## Mine\n\nText.",
+])
+@pytest.mark.parametrize("new", ["New intro.\n\n# Examples\n\nUse it.", "New intro."])
+def test_headings_of_somebody_leave_no_gap(mine, new):
+    docstring = "Intro.\n\n# Examples\n\nUse it."
+    page = _module_page(docstring)[0].replace(docstring, mine)
+    assert _merged(page, docstring, new)[0] == _module_page(new)[0]
+
+
+@pytest.mark.parametrize("own", ["# Mine\n\nText.", "## Mine\n\nText.", "## Mine\n\n```sh\n# build\nmake\n```"])
+def test_text_below_a_docstring_heading_stays_behind_a_section_of_somebody(own):
+    docstring = "Intro.\n\n# Examples\n\nUse it.\n\n## Functions\n\nCall `run`."
+    page = _module_page(docstring)[0].replace("# Examples\n\nUse it.", f"{own}\n\n# Examples\n\nBy hand.")
+    page = page.replace("| Run. |", "| By hand. |")
+    new = docstring.replace("Intro.", "New intro.")
+    assert _merged(page, docstring, new)[0] == (
+        _module_page(new)[0].replace("Use it.", "By hand.").replace("| Run. |", "| By hand. |")
+    )
+
+
+@pytest.mark.parametrize("heading", ["## Details", "# Mine\n\nText.", "## Methods\n\nCall `run`."])
+@pytest.mark.parametrize("docstring, below", [
+    ("First.\n\nSecond.", "Second."), ("First.\n\n# Usage\n\nCall it.\n\nThen stop.", "Then stop."),
+    ("First.\n\n# Usage\n\nCall it.\n\nThen stop.\n\n# End\n\nBye.", "Then stop."),
+])
+def test_heading_in_the_text_of_a_docstring_is_no_edit_of_the_text_above_it(heading, docstring, below):
+    page = _module_page(docstring)[0].replace(f"\n{below}\n", f"\n{heading}\n\n{below}\n", 1)
+    new = docstring.replace("First.", "New.").replace(below, f"{below} More.")
+    assert _merged(page, docstring, new)[0] == _module_page(new)[0]
+    # An edit above the heading stays, and the docstring no longer changes this part.
+    upper = docstring.partition(f"\n\n{below}")[0].split("\n\n")[-1]
+    edited = page.replace(f"\n{upper}\n", "\nMine.\n", 1)
+    assert "\nMine.\n" in _merged(edited, docstring, new)[0] and below not in _merged(edited, docstring, new)[0]
+
+
+def test_text_without_its_end_is_an_edit():
+    docstring = "First.\n\nSecond.\n\n# Usage\n\nCall it.\n\nThen stop."
+    page = _module_page(docstring)[0].replace("\n\nSecond.", "").replace("\n\nThen stop.", "")
+    new = docstring.replace("First.", "New.").replace("Call it.", "Call it now.")
+    assert _merged(page, docstring, new)[0] == _module_page("First.\n\n# Usage\n\nCall it.")[0]
+
+
+def test_table_in_a_docstring_describes_no_generated_row():
+    docstring = "Shop.\n\n## Functions\n\n| Function | Description |\n|---|---|\n| `run` | Not this. |"
+    page, record = _module_page(docstring, functions=[])
+    generated, _ = _module_page(docstring)
+    assert merge_module_semantics(page, generated, {"description": docstring}, description=docstring).text == generated
+
+
+def test_docstring_can_change_the_capitals_of_a_heading():
+    old, new = "Text.\n\n# Usage\n\nCall it.", "New.\n\n# USAGE\n\nCall it now."
+    page = _module_page(old)[0].replace("Call it.", "By hand.")
+    assert _merged(page, old, new)[0] == _module_page(new)[0].replace("# USAGE\n\nCall it now.", "# Usage\n\nBy hand.")
+
+
+def test_description_can_stand_below_the_tables():
+    page, _ = _module_page("Shop.")
+    head, description, table = page.partition("## Description\n\nShop.\n\n")
+    moved = f"{head}{table.replace('| Run. |', '| By hand. |')}\n{description.rstrip()}\n"
+    merged, generated = _merged(moved, "Shop.", "New shop.")
+    assert merged == generated.replace("| Run. |", "| By hand. |")
+
+
+@pytest.mark.parametrize("own", ["## Relationships\n\nIt belongs to a shop.", "## Relationships\n\n- **owner**: the shop"])
+def test_new_relationships_do_not_replace_a_section_of_somebody(own):
+    comment = "<!-- Auto-generated relationship summary. Do not edit by hand. -->"
+    page = f"# Item\n\n## Description\n\nText.\n\n{own}\n\n## Relationships\n\n{comment}\nOld.\n"
+    new = f"# Item\n\n## Description\n\nText.\n\n## Relationships\n\n{comment}\nNew.\n"
+    assert replace_generated_section(page, new, "Relationships") == page.replace("Old.", "New.")
+
+
+@pytest.mark.parametrize("before, after", [("Intro.\n\nMore.", "Intro.\n\n\nMore."), ("Intro.", "Intro.  "), ("## A", "\n## A\n")])
+def test_spaces_and_blank_lines_are_no_edit(before, after):
+    docstring = "Intro.\n\nMore.\n\n## A\n\nText."
+    page = _module_page(docstring)[0]
+    assert before in page
+    assert _merged(page.replace(before, after, 1), docstring, "New.\n\n## A\n\nOther.")[0] == (
+        _module_page("New.\n\n## A\n\nOther.")[0]
+    )
+
+
+def test_edit_in_a_repeated_table_stays():
+    page, _ = _module_page("Shop.")
+    table = page[page.index("## Functions"):].rstrip()
+    copies = page.replace("| Stop. |", "| First. |") + f"\n{table}\n\n" + table.replace("| Run. |", "| Mine. |") + "\n"
+    merged, generated = _merged(copies, "Shop.", "New shop.")
+    assert merged == generated.replace("| Run. |", "| Mine. |").replace("| Stop. |", "| First. |")
+
+
+def test_text_below_a_docstring_heading_stays_when_a_section_with_its_name_appears():
+    docstring = "Intro.\n\n## Imports\n\nLoads nothing."
+    page = _module_page(docstring)[0].replace("Loads nothing.", "By hand.")
+    generated, _ = _module_page(docstring, imports=[{"module": "os", "name": "path"}])
+    assert generated.count("## Imports") == 2
+    merged = merge_module_semantics(page, generated, {"description": docstring}, description=docstring).text
+    assert merged == generated.replace("Loads nothing.", "By hand.")
+
+
+def test_docstring_that_an_early_release_wrote_with_its_links_is_no_hand_edit():
+    docstring = _DOCSTRINGS["link"]
+    page, _ = _module_page(docstring)
+    early = page.replace("Intro, see the guide (`guide.md`).", docstring)
+    assert early != page
+    merged, generated = _merged(early, docstring, "New text.")
+    assert merged == generated
+
+
+@pytest.mark.parametrize("block", ["```sh\nmake", "```sh\n# build\nmake\n## all\nmake all", "~~~\n## Functions x"])
+def test_open_code_block_in_a_hand_written_description_hides_no_section(block):
+    page = _module_page("Shop.")[0].replace("Shop.", f"By hand.\n\n{block}")
+    merged, generated = _merged(page, "Shop.", "New shop.")
+    assert merged == generated.replace("New shop.", f"By hand.\n\n{block}\n{block[:3]}")
+
+
+@pytest.mark.parametrize("recorded, named", [(False, False), (True, False), (False, True)])
+def test_caller_that_names_no_docstring_or_record_keeps_only_the_first_text(recorded, named):
+    before, after = "Shop.\n\n# Examples\n\nUse it.", "New shop.\n\n# Examples\n\nUse it twice."
+    page = _module_page(before)[0].replace("Use it.", "By hand.")
+    generated = _module_page(after)[0]
+    merged = merge_module_semantics(
+        page, generated, {"description": before} if recorded else None, description=after if named else None,
+    )
+    assert merged.text == (generated if recorded else generated.replace("New shop.", "Shop."))
+
+
+def _class_page(docstring, *attributes, **data):
+    from llm_wiki_cli.services.bootstrap_runtime import _generate_entity_md
+    from llm_wiki_engine.sync_manifest import generated_semantics_for_file
+
+    data = {"name": "Shop", "line": 1, "bases": [], "docstring": docstring, "attributes": [
+        {"name": name, "type": "int", "line": 2, "description": text} for name, text in attributes
+    ], "methods": [{"name": "run", "args": [], "docstring": "Run."}], **data}
+    record = generated_semantics_for_file("app.py", {"classes": [data]})["entities"]["Shop"]
+    return normalize_markdown(_generate_entity_md(data, "app.py", {}, "app")), record
+
+
+def _merged_class(existing, before, after, *attributes):
+    from llm_wiki_cli.services.sync_runtime import _merge_entity_semantics
+
+    generated, _ = _class_page(after, *attributes)
+    return _merge_entity_semantics(existing, generated, before[1], docstring=after).text, generated
+
+
+@pytest.mark.parametrize("text", ["Left | right.", "Left or right."])
+def test_attribute_description_from_the_source_is_no_hand_edit(text):
+    before = _class_page("Shop.", ("size", text))
+    merged, generated = _merged_class(before[0], before, "Shop.", ("size", "New."))
+    assert merged == generated and "| New. |" in merged
+
+
+def test_section_of_a_class_changes_its_form_below_a_replaced_docstring():
+    docstring = "Shop.\n\n## Attributes\n\nSee below."
+    before = _class_page(docstring)
+    assert "\n*No annotated attributes found.*\n" in before[0]
+    merged, generated = _merged_class(before[0].replace(docstring, "Mine."), before, docstring, ("size", "Size."))
+    assert merged == generated.replace("Shop.\n\n", "Mine.\n\n", 1)
+
+
+@pytest.mark.parametrize("own", ["## Functions", "## Imports", "## Local dependency map"])
+def test_section_of_the_other_page_kind_does_not_end_a_description(own):
+    docstring = "Shop.\n\n## Usage\n\nRun it."
+    before = _class_page(docstring)
+    page = before[0].replace("## Usage\n\nRun it.", f"{own}\n\nMine.\n\n## Usage\n\nBy hand.")
+    merged, generated = _merged_class(page, before, docstring.replace("Shop.", "New shop."))
+    assert merged == generated.replace("Run it.", "By hand.")
+
+
+def test_page_that_already_shows_the_new_docstring_keeps_its_table_out_of_the_generated_one():
+    # After a Git merge, the pages can be newer than the record.
+    new = "New.\n\n## Functions\n\n| Function | Description |\n|---|---|\n| `run` | Not this. |"
+    merged, generated = _merged(_module_page(new)[0], "Shop.", new)
+    assert merged == generated
+
+
+def test_generated_section_is_replaced_below_a_docstring_with_its_heading():
+    docstring = "Text.\n\n## Relationships\n\nWritten in the source."
+    page = "# Item\n\n## Description\n\n{}\n\n## Relationships\n\n{}\n"
+    assert replace_generated_section(
+        page.format(docstring, "Old."), page.format(docstring, "New."), "Relationships",
+    ) == page.format(docstring, "New.")
+    # A person has removed the text from the docstring.
+    assert replace_generated_section(
+        page.format("Mine.", "Old."), page.format(docstring, "New."), "Relationships",
+    ) == page.format("Mine.", "New.")
+    assert replace_generated_section("# Item\n", page.format("Text.", "New."), "Relationships") == "# Item\n"

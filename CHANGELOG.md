@@ -33,9 +33,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   docstring. Before, it kept the first description that it had written, as if a
   person had edited it. After the upgrade, run `sync` once before you change
   such a docstring.
-- `sync` no longer cuts a Notes or Behavior section at a line in a code block
-  that starts with `## `, such as a comment in a shell script. Before, it
-  dropped the rest of the section.
+- `sync` no longer cuts hand-written text at a line in a code block that looks
+  like a heading, such as a comment in a shell script. Before, it dropped the
+  rest of a Notes or Behavior section, of an edited Description or of a section
+  that you had added to the index.
+- `sync` now updates the Description of a module or class if its docstring
+  contains a heading, a link, a title underlined with tildes, or a code block
+  with a comment, or if you have only added a heading with one or two `#`
+  between its paragraphs. Before, it took the text for an edited one and kept
+  it. The same happened to a table description with a link or a `|`.
+- Text that you edit below a heading from the docstring now stays as long as the
+  docstring has that heading. Edited descriptions in a table now stay even if
+  the docstring contains the heading of that table, such as `## Methods`.
+- `sync` no longer stops with `ambiguous repeated heading` if a Description
+  contains a heading such as `## Methods`. It also no longer stops with
+  `ambiguous Description cell` because a table lists a name twice and somebody
+  has formatted it or added a line above it.
+- `sync` no longer stops with `shared-implementation-mismatch` when a docstring
+  gets a new heading, or loses a heading or a code block. Before, that depended
+  on the names, and every further `sync` stopped as well.
+- The first `sync` after an upgrade no longer copies one generated description
+  into all rows with the same name, such as several `from` functions in Rust.
+- Changing a docstring that contains a code block no longer damages the page.
+  Before, `sync` could keep half of the block, which hid the tables below it,
+  and every further `sync` added the same tables again.
+- The index now keeps sections of yours that start with a single `#`, and those
+  with a title that it does not use itself at the moment, such as
+  `## Architecture`.
+
+### Compatibility
+
+- The first `sync` after the upgrade writes every page again and repairs those
+  that 6.5.0 has damaged. It keeps hand-written text in the places that the
+  [guide](docs/automation.md#what-sync-keeps) lists. With 10 or more source
+  files, it needs `--force`.
+- Compare the Description of a damaged page with the source, because it can be
+  incomplete. To find these pages, run `llm-wiki sync --check --format json`
+  before the first `sync`. It lists them with the reason `missing-section` or
+  `duplicate-section`.
+- A description that 6.5.0 has left outdated looks like an edited one. `sync`
+  keeps it, and no check can find it. To renew a page, delete it and run
+  `sync`. For a class, delete the page of its module, too.
+- If neither a person nor an agent has edited the wiki, you can renew all pages
+  instead: run the first `sync` with `--force --no-preserve-semantic`. Do not
+  use `--no-preserve-semantic` later. It then leaves outdated descriptions as
+  they are, but deletes hand-written text in other places.
 
 ## [6.5.0] - 2026-12-18
 

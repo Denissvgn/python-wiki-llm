@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 from urllib.parse import quote, unquote, urlsplit
 
 from llm_wiki_engine.canonical_json import compact_bytes, sha256_digest
-from llm_wiki_engine.markdown_sections import section_body
+from llm_wiki_engine.markdown_sections import exact_section_body, section_body
 from llm_wiki_engine.sync_retained_links import _new_destination
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_media import iter_mermaid_click_targets
@@ -40,8 +40,8 @@ _NEUTRAL_WORKFLOW_BEHAVIOR_RE = re.compile(
 
 def has_neutral_generated_behavior(kind: PageKind, markdown: str) -> bool:
     """Whether nobody has written about the behavior on a flow or workflow page."""
-    body = section_body(markdown, "Behavior")
-    if body is None or not body.strip():
+    body = exact_section_body(markdown, "Behavior")
+    if not body:
         return True
     normalized = " ".join(body.split())
     if normalized == _LEGACY_NEUTRAL_FLOW_BEHAVIOR:

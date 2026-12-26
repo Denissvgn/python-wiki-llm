@@ -25,7 +25,7 @@ from typing import Any
 
 from .gitignore import build_gitignore_matcher
 from .host import current_host, emit
-from .markdown_sections import replace_section_body, section_body
+from .markdown_sections import close_open_block, replace_section_body, section_body
 from .pack_interfaces import DomainPack, EntityPageRequest, ModulePageRequest, active_pack
 from .path_policy import EXCLUDED_DIRS
 from .sync_manifest import MANIFEST_FILENAME, SyncManifest, SyncManifestError
@@ -34,6 +34,7 @@ INDEX_PAGE = "index.md"
 LOG_PAGE = "log.md"
 _PLACEHOLDER_PREFIX = "_Auto-generated from "
 _REVIEWED_SECTION = "Description"
+_GENERATED_SECTIONS = ("classes", "functions", "methods")
 
 
 class WikiOperationError(Exception):
@@ -303,10 +304,10 @@ def _index_markdown(pages: Iterable[str]) -> str:
 def _keep_reviewed_text(new: str, old: str | None) -> str:
     if old is None:
         return new
-    body = section_body(old, _REVIEWED_SECTION)
+    body = section_body(old, _REVIEWED_SECTION, _GENERATED_SECTIONS)
     if not body or body.startswith(_PLACEHOLDER_PREFIX):
         return new
-    return replace_section_body(new, _REVIEWED_SECTION, body)
+    return replace_section_body(new, _REVIEWED_SECTION, close_open_block(body))
 
 
 def _write(path: Path, text: str) -> None:
