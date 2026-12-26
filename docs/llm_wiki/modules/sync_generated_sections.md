@@ -27,15 +27,15 @@ checked before a repair can become output work.
 
 | Source | Symbols |
 |--------|---------|
-| `.bootstrap_runtime` | `_generate_entity_md`, `_generate_module_md` |
+| `.bootstrap_runtime` | `_generate_entity_md`, `_generate_module_md`, `shown_docstring` |
 | `.sync_transitions` | `PageTransitionError`, `PageTransitionPlan`, `RetainedPageRepair` |
 | `__future__` | `annotations` |
-| `collections` | `Counter` |
+| `collections` | `Counter`, `defaultdict` |
 | `dataclasses` | `replace` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
-| `llm_wiki_engine.markdown_sections` | `description_table_cells`, `is_placeholder_description`, `mixed_table_projection`, `normalize_markdown`, `parse_markdown_document`, `preserve_table_description_cells` |
-| `llm_wiki_engine.section_ownership` | `observe_page_sections`, `SectionOwnership` |
+| `llm_wiki_engine.markdown_sections` | `MarkdownSection`, `close_open_block`, `describe_new_page`, `describe_page`, `description_table_cells`, `format_table_row`, `is_generated_section`, `is_placeholder_description`, `mixed_table_projection`, `normalize_markdown`, `parse_markdown_document`, `uncover_sections` |
+| `llm_wiki_engine.section_ownership` | `SectionOwnership`, `classify_section_ownership`, `repair_source_page_header` |
 | `llm_wiki_engine.sync_manifest` | `ManifestPageSource` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 | `pathlib` | `Path` |
@@ -118,9 +118,11 @@ flowchart LR
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `_sections` | `(markdown, kind)` | — | — |
+| `_sections` | `(markdown, kind)` | — | Return each generated section with its ownership and all of its copies. |
 | `_structural` | `(section, ownership)` | — | — |
 | `_preserve_cells` | `(current, generated, path)` | — | Reject ambiguous attribution instead of using last-duplicate-wins. |
-| `repair_source_sections` | `(existing: str, generated: str, kind: PageKind, path: str) -> str` | — | Replace only source-derived generated projections, retaining other text. |
-| `_source_markdown` | `(owner, inventory, module_pages, entity_pages, module_renderer, entity_renderer)` | — | — |
+| `_level_two` | `(markdown: str) -> list[tuple[str, MarkdownSection]]` | — | Return the level-two sections with their titles in lower case. |
+| `_divide` | `(existing: str, generated: str, docstring: str \| None) -> tuple[str, str, str]` | — | Return a page up to its generated sections, and the rest of both pages. |
+| `repair_source_sections` | `(existing: str, generated: str, kind: PageKind, path: str, docstring: str \| None = None) -> str` | — | Replace only source-derived generated projections, retaining other text. |
+| `_source_markdown` | `(owner, inventory, module_pages, entity_pages, module_renderer, entity_renderer)` | — | Return the generated page of one owner and its docstring. |
 | `plan_generated_source_repairs` | `(wiki_dir: Path, plan: PageTransitionPlan, inventory: Mapping, module_pages: Mapping, entity_pages: Mapping, *, module_renderer = _generate_module_md, entity_renderer = _generate_entity_md) -> tuple[PageTransitionPlan, dict[str, ManifestPageSource]]` | — | Preflight all retained owners and semantic attribution before any write. |

@@ -1,6 +1,6 @@
 # SyncRequest
 
-**Location:** `src/llm_wiki_engine/wiki_operations.py:52`
+**Location:** `src/llm_wiki_engine/wiki_operations.py:53`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_operations](../modules/wiki_operations.md)

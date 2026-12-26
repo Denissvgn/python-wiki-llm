@@ -211,25 +211,25 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| lint | _pack | 404 | `_pack(data not statically known)` |
-| _pack | active_pack | 119 | `active_pack(data not statically known)` |
+| lint | _pack | 405 | `_pack(data not statically known)` |
+| _pack | active_pack | 120 | `active_pack(data not statically known)` |
 | active_pack | _ACTIVE_PACK.get | 643 | `_ACTIVE_PACK.get(data not statically known)` |
-| _pack | WikiOperationError | 121 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
-| lint | _roots | 405 | `_roots(request)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 126 | `Path(request.source_root)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.wiki_root)` |
-| _roots | source.is_dir | 128 | `source.is_dir(data not statically known)` |
-| _roots | WikiOperationError | 129 | `WikiOperationError(...)` |
-| lint | SyncManifest.load | 408 | `SyncManifest.load(wiki)` |
+| _pack | WikiOperationError | 122 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
+| lint | _roots | 406 | `_roots(request)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.source_root)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 128 | `Path(request.wiki_root)` |
+| _roots | source.is_dir | 129 | `source.is_dir(data not statically known)` |
+| _roots | WikiOperationError | 130 | `WikiOperationError(...)` |
+| lint | SyncManifest.load | 409 | `SyncManifest.load(wiki)` |
 | SyncManifest.load | manifest_path.exists | 1066 | `manifest_path.exists(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `issues.append` | `lint` | 423 |
-| mutation | `issues.append` | `lint` | 425 |
-| mutation | `issues.append` | `lint` | 429 |
+| mutation | `issues.append` | `lint` | 424 |
+| mutation | `issues.append` | `lint` | 426 |
+| mutation | `issues.append` | `lint` | 430 |
 | filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1087 |
 
 ### Static analysis gaps
@@ -237,7 +237,7 @@ flowchart LR
 | Kind | Step | Target | Line |
 |---|---|---|---:|
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
-| unresolved_call | `_roots` | `source.is_dir` | 128 |
+| unresolved_call | `_roots` | `source.is_dir` | 129 |
 | unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1066 |
 | step_limit | `lint` | `first 12 steps` | 0 |
 | truncated_flow | `lint` | `depth limit` | 0 |

@@ -13,82 +13,83 @@
 sequenceDiagram
     participant p0 as table_description_cells
     participant p1 as _markdown_lines
-    participant p2 as section_bounds
-    participant p3 as split_table_row
-    participant p4 as is_table_separator
-    participant p5 as semantic_table_key
-    participant p6 as is_placeholder_description
+    participant p2 as _generated_bounds
+    participant p3 as _description_table
+    participant p4 as _level_two_bounds
+    participant p5 as _headings
+    participant p6 as _block_lines
     participant p7 as normalize_markdown
-    participant p8 as _line_content
-    participant p9 as range (src/llm_wiki_engine/markd…py:table_description_cells)
-    participant p10 as headers.index
-    participant p11 as len (src/llm_wiki_engine/markd…py:table_description_cells)
-    participant p12 as row[…].strip
-    participant p13 as re.findall
-    participant p14 as heading.casefold
-    participant p15 as line.strip (src/llm_wiki_engine/markd…ections.py:split_table_row)
-    participant p16 as all
-    participant p17 as re.sub
-    participant p18 as value.strip
-    participant p19 as enumerate
-    participant p20 as stripped.startswith
-    participant p21 as re.fullmatch
-    participant p22 as key.replace(…).replace(…).replace
-    participant p23 as _AUTO_GENERATED_RE.match
-    participant p24 as _LEGACY_HEADING_RE.match
-    participant p25 as stripped.endswith
-    participant p26 as cell.replace
-    participant p27 as key.replace(…).replace
-    participant p28 as line.strip (src/llm_wiki_engine/markd…sections.py:section_bounds)
-    participant p29 as len (src/llm_wiki_engine/markd…ections.py:split_table_row)
+    participant p8 as _is_generated
+    participant p9 as split_table_row
+    participant p10 as _line_content
+    participant p11 as is_table_separator
+    participant p12 as semantic_table_key
+    participant p13 as is_placeholder_description
+    participant p14 as _atx_heading
+    participant p15 as _first_line
+    participant p16 as _scan_blocks
+    participant p17 as isinstance
+    participant p18 as copy.items
+    participant p19 as (…).get (src/llm_wiki_engine/markd…y:table_description_cells)
+    participant p20 as re.findall
+    participant p21 as range (src/llm_wiki_engine/markd…ons.py:_description_table)
+    participant p22 as headers.index
+    participant p23 as len (src/llm_wiki_engine/markd…ons.py:_description_table)
+    participant p24 as row[…].strip
+    participant p25 as text.replace(…).replace
+    participant p26 as line.endswith
+    participant p27 as heading.casefold
+    participant p28 as title.casefold (src/llm_wiki_engine/markd…sections.py:_is_generated)
+    participant p29 as line.strip
     p0->>p1: _markdown_lines
-    p0->>p2: section_bounds
-    p0->>p3: split_table_row
-    p0->>p4: is_table_separator
-    p0->>p5: semantic_table_key
-    p0->>p6: is_placeholder_description
+    p0->>p2: _generated_bounds
+    p0->>p3: _description_table
+    p2->>p4: _level_two_bounds
+    p4->>p5: _headings
+    p5->>p6: _block_lines
     p1->>p7: normalize_markdown
-    p1->>p8: _line_content
-    p0-->>p9: range (src/llm_wiki_engine/markd…py:table_description_cells)(start, end)
-    p0-->>p10: headers.index('Description')
-    p0-->>p9: range (src/llm_wiki_engine/markd…py:table_description_cells)(row_start, end)
-    p0-->>p11: len (src/llm_wiki_engine/markd…py:table_description_cells)(row)
-    p0-->>p12: row[…].strip
-    p1-->>p13: re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))
-    p2-->>p14: heading.casefold
-    p3-->>p15: line.strip (src/llm_wiki_engine/markd…ections.py:split_table_row)
-    p4-->>p16: all(...)
-    p5-->>p17: re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cell)
-    p6-->>p18: value.strip
-    p2-->>p19: enumerate(lines)
-    p3-->>p20: stripped.startswith('|')
-    p4-->>p21: re.fullmatch(':?-{3,}:?', cell.replace(...))
-    p5-->>p22: key.replace(…).replace(…).replace('\\|', '|')
-    p6-->>p23: _AUTO_GENERATED_RE.match(stripped)
-    p2-->>p24: _LEGACY_HEADING_RE.match(line.strip(...))
-    p3-->>p25: stripped.endswith('|')
-    p4-->>p26: cell.replace(' ', '')
-    p5-->>p27: key.replace(…).replace('*', '')
-    p2-->>p28: line.strip (src/llm_wiki_engine/markd…sections.py:section_bounds)
-    p3-->>p29: len (src/llm_wiki_engine/markd…ections.py:split_table_row)(body)
+    p2->>p8: _is_generated
+    p3->>p9: split_table_row
+    p1->>p10: _line_content
+    p3->>p11: is_table_separator
+    p3->>p12: semantic_table_key
+    p3->>p13: is_placeholder_description
+    p5->>p14: _atx_heading
+    p6->>p15: _first_line
+    p6->>p16: _scan_blocks
+    p0-->>p17: isinstance(known, str)
+    p0-->>p18: copy.items
+    p0-->>p19: (…).get (src/llm_wiki_engine/markd…y:table_description_cells)(key, (...))
+    p1-->>p20: re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))
+    p3-->>p21: range (src/llm_wiki_engine/markd…ons.py:_description_table)(start, end)
+    p3-->>p22: headers.index('Description')
+    p3-->>p21: range (src/llm_wiki_engine/markd…ons.py:_description_table)(row_start, end)
+    p3-->>p23: len (src/llm_wiki_engine/markd…ons.py:_description_table)(row)
+    p3-->>p24: row[…].strip
+    p7-->>p25: text.replace(…).replace('\r', '\n')
+    p10-->>p26: line.endswith('\n')
+    p4-->>p27: heading.casefold
+    p8-->>p28: title.casefold (src/llm_wiki_engine/markd…sections.py:_is_generated)
+    p9-->>p29: line.strip
 ```
 
-> Call sequence diagram shows 30 of 60 interactions; 30 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 114 interactions; 84 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 9 of 16 (7 omitted); unresolved 13 of 34 (21 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 5 of 40 (35 omitted); unresolved 9 of 54 (45 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
-| `src/llm_wiki_engine/markdown_sections.py:normalize_markdown` | 4 | - | unresolved | 2 |
-| `src/llm_wiki_engine/markdown_sections.py:_line_content` | 7 | - | unresolved | 1 |
-| `src/llm_wiki_engine/markdown_sections.py:section_bounds` | 9 | - | external | 5 |
-| `src/llm_wiki_engine/markdown_sections.py:section_bounds` | 9 | - | unresolved | 7 |
-| `src/llm_wiki_engine/markdown_sections.py:split_table_row` | 27 | - | external | 2 |
-| `src/llm_wiki_engine/markdown_sections.py:split_table_row` | 27 | - | unresolved | 9 |
-| `src/llm_wiki_engine/markdown_sections.py:table_description_cells` | 1 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 2 |
-| `src/llm_wiki_engine/markdown_sections.py:semantic_table_key` | 52 | - | unresolved | 2 |
+| `src/llm_wiki_engine/markdown_sections.py:normalize_markdown` | 4 | - | unresolved | 1 |
+| `src/llm_wiki_engine/markdown_sections.py:_headings` | 12 | - | unresolved | 1 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 14 | - | unresolved | 11 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 14 | - | external | 17 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 14 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 2 |
+| `src/llm_wiki_engine/markdown_sections.py:_atx_heading` | 17 | - | unresolved | 3 |
+| `src/llm_wiki_engine/markdown_sections.py:_atx_heading` | 17 | - | external | 3 |
+| `src/llm_wiki_engine/markdown_sections.py:_first_line` | 29 | - | unresolved | 1 |
+> Omission summary shows 8 of 24 groups; 16 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -99,9 +100,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis evaluated.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 11; effect analysis evaluated: 11, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
+Source steps: 21; effect analysis evaluated: 21, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 11 source steps with known totals: observed: 50, emitted: 50, omitted: 0. Unavailable totals are excluded.
+Collector observations for 21 source steps with known totals: observed: 92, emitted: 92, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -113,10 +114,10 @@ flowchart LR
     s6["6. text.replace"]
     s7["7. _line_content"]
     s8["8. line.endswith"]
-    s9["9. section_bounds"]
-    s10["10. heading.casefold"]
-    s11["11. enumerate"]
-    s12["12. _LEGACY_HEADING_RE.match"]
+    s9["9. _generated_bounds"]
+    s10["10. _level_two_bounds"]
+    s11["11. heading.casefold"]
+    s12["12. _headings"]
     s1 -->|"_markdown_lines(markdown)"| s2
     s2 -. "re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))" .-> s3
     s2 -->|"normalize_markdown(markdown)"| s4
@@ -124,22 +125,31 @@ flowchart LR
     s4 -. "text.replace('\r\n', '\n')" .-> s6
     s2 -->|"_line_content(line)"| s7
     s7 -. "line.endswith('\n')" .-> s8
-    s1 -->|"section_bounds(lines, heading)"| s9
-    s9 -. "heading.casefold(data not statically known)" .-> s10
-    s9 -. "enumerate(lines)" .-> s11
-    s9 -. "_LEGACY_HEADING_RE.match(line.strip(...))" .-> s12
+    s1 -->|"_generated_bounds(lines, heading)"| s9
+    s9 -->|"_level_two_bounds(lines, heading)"| s10
+    s10 -. "heading.casefold(data not statically known)" .-> s11
+    s10 -->|"_headings(lines, lacking=...)"| s12
+    b0["mutation found.append"]
+    s10 -. "mutation found.append" .-> b0
+    b1["mutation found.append"]
+    s10 -. "mutation found.append" .-> b1
     click s1 "../modules/markdown_sections.md"
     click s2 "../modules/markdown_sections.md"
     click s4 "../modules/markdown_sections.md"
     click s7 "../modules/markdown_sections.md"
     click s9 "../modules/markdown_sections.md"
+    click s10 "../modules/markdown_sections.md"
+    click s12 "../modules/markdown_sections.md"
+    classDef boundary stroke:#b45309,stroke-dasharray: 4 2
+    class b0 boundary
+    class b1 boundary
 ```
 
 ### Step data
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `table_description_cells` | `markdown: str`, `heading: str` | - | `descriptions[...]` | `{...}`, `descriptions`, `{...}` |
+| `table_description_cells` | `markdown: str`, `heading: str`, `old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None` | - | `descriptions[...]` | `{...}`, `descriptions` |
 | `_markdown_lines` | `markdown: str`, `keepends: bool` | - | - | `...` |
 | `re.findall` | - | - | - | - |
 | `normalize_markdown` | `text: str` | - | - | `...` |
@@ -147,42 +157,43 @@ flowchart LR
 | `text.replace` | - | - | - | - |
 | `_line_content` | `line: str` | - | - | `...` |
 | `line.endswith` | - | - | - | - |
-| `section_bounds` | `lines: list[str]`, `heading: str` | - | - | `(...)`, `None` |
+| `_generated_bounds` | `lines: list[str]`, `heading: str` | - | - | `...` |
+| `_level_two_bounds` | `lines: list[str]`, `heading: str`, `sections: Collection[str]` | - | - | `found` |
 | `heading.casefold` | - | - | - | - |
-| `enumerate` | - | - | - | - |
-| `_LEGACY_HEADING_RE.match` | - | - | - | - |
+| `_headings` | `lines: list[str]`, `is_section: Callable[[str, list[str]], bool] \| None`, `lacking: Mapping[tuple[int, str], Collection[str]] \| None` | - | - | `...` |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| table_description_cells | _markdown_lines | 851 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 219 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 220 | `_line_content(line)` |
-| _line_content | line.endswith | 213 | `line.endswith('\n')` |
-| table_description_cells | section_bounds | 852 | `section_bounds(lines, heading)` |
-| section_bounds | heading.casefold | 670 | `heading.casefold(data not statically known)` |
-| section_bounds | enumerate | 671 | `enumerate(lines)` |
-| section_bounds | _LEGACY_HEADING_RE.match | 672 | `_LEGACY_HEADING_RE.match(line.strip(...))` |
+| table_description_cells | _markdown_lines | 1449 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 288 | `_line_content(line)` |
+| _line_content | line.endswith | 281 | `line.endswith('\n')` |
+| table_description_cells | _generated_bounds | 1452 | `_generated_bounds(lines, heading)` |
+| _generated_bounds | _level_two_bounds | 961 | `_level_two_bounds(lines, heading)` |
+| _level_two_bounds | heading.casefold | 939 | `heading.casefold(data not statically known)` |
+| _level_two_bounds | _headings | 942 | `_headings(lines, lacking=...)` |
 
 ### Boundary effects
 
-*No boundary-effect observations were captured in this static trace.*
+| Kind | Target | Step | Line |
+|---|---|---|---:|
+| mutation | `found.append` | `_level_two_bounds` | 948 |
+| mutation | `found.append` | `_level_two_bounds` | 951 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 219 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
-| unresolved_call | `_line_content` | `line.endswith` | 213 |
-| unresolved_call | `section_bounds` | `heading.casefold` | 670 |
-| external_call | `section_bounds` | `enumerate` | 671 |
-| unresolved_call | `section_bounds` | `_LEGACY_HEADING_RE.match` | 672 |
+| external_call | `_markdown_lines` | `re.findall` | 287 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
+| unresolved_call | `_line_content` | `line.endswith` | 281 |
+| unresolved_call | `_level_two_bounds` | `heading.casefold` | 939 |
 | step_limit | `table_description_cells` | `first 12 steps` | 0 |
 
 ## Behavior

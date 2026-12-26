@@ -18,64 +18,64 @@ sequenceDiagram
     participant p4 as is_table_separator
     participant p5 as semantic_table_key
     participant p6 as format_table_row
-    participant p7 as normalize_markdown
-    participant p8 as _line_content
-    participant p9 as range (src/llm_wiki_engine/markd…ve_table_description_cells)
-    participant p10 as headers.index
-    participant p11 as len (src/llm_wiki_engine/markd…ve_table_description_cells)
-    participant p12 as descriptions.get
-    participant p13 as (…).get
-    participant p14 as predicate
-    participant p15 as '\n'.join
-    participant p16 as markdown.endswith
-    participant p17 as re.findall
-    participant p18 as heading.casefold
-    participant p19 as line.strip (src/llm_wiki_engine/markd…ections.py:split_table_row)
-    participant p20 as all
-    participant p21 as re.sub
-    participant p22 as ' | '.join
-    participant p23 as enumerate
-    participant p24 as stripped.startswith
-    participant p25 as re.fullmatch
-    participant p26 as key.replace(…).replace(…).replace
-    participant p27 as _LEGACY_HEADING_RE.match
-    participant p28 as stripped.endswith
-    participant p29 as cell.replace
+    participant p7 as _level_two_bounds
+    participant p8 as _headings
+    participant p9 as _block_lines
+    participant p10 as normalize_markdown
+    participant p11 as _line_content
+    participant p12 as _atx_heading
+    participant p13 as _first_line
+    participant p14 as _scan_blocks
+    participant p15 as range (src/llm_wiki_engine/markd…e_table_description_cells)
+    participant p16 as headers.index
+    participant p17 as len (src/llm_wiki_engine/markd…e_table_description_cells)
+    participant p18 as rows.append
+    participant p19 as descriptions.get
+    participant p20 as (…).get (src/llm_wiki_engine/markd…e_table_description_cells)
+    participant p21 as predicate
+    participant p22 as '\n'.join
+    participant p23 as markdown.endswith
+    participant p24 as re.findall
+    participant p25 as next (src/llm_wiki_engine/markd…ections.py:section_bounds)
+    participant p26 as line.strip
+    participant p27 as all
+    participant p28 as re.sub (src/llm_wiki_engine/markd…ons.py:semantic_table_key)
+    participant p29 as ' | '.join
     p0->>p1: _markdown_lines
     p0->>p2: section_bounds
     p0->>p3: split_table_row
     p0->>p4: is_table_separator
     p0->>p5: semantic_table_key
     p0->>p6: format_table_row
-    p1->>p7: normalize_markdown
-    p1->>p8: _line_content
-    p0-->>p9: range (src/llm_wiki_engine/markd…ve_table_description_cells)(start, end)
-    p0-->>p10: headers.index('Description')
-    p0-->>p9: range (src/llm_wiki_engine/markd…ve_table_description_cells)(row_start, end)
-    p0-->>p11: len (src/llm_wiki_engine/markd…ve_table_description_cells)(row)
-    p0-->>p12: descriptions.get(key)
-    p0-->>p13: (…).get(key)
-    p0-->>p14: predicate(existing_description, row[...], old_description)
-    p0-->>p15: '\n'.join(lines)
-    p0-->>p16: markdown.endswith('\n')
-    p1-->>p17: re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))
-    p2-->>p18: heading.casefold
-    p3-->>p19: line.strip (src/llm_wiki_engine/markd…ections.py:split_table_row)
-    p4-->>p20: all(...)
-    p5-->>p21: re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cell)
-    p6-->>p22: ' | '.join(cells)
-    p2-->>p23: enumerate(lines)
-    p3-->>p24: stripped.startswith('|')
-    p4-->>p25: re.fullmatch(':?-{3,}:?', cell.replace(...))
-    p5-->>p26: key.replace(…).replace(…).replace('\\|', '|')
-    p2-->>p27: _LEGACY_HEADING_RE.match(line.strip(...))
-    p3-->>p28: stripped.endswith('|')
-    p4-->>p29: cell.replace(' ', '')
+    p2->>p7: _level_two_bounds
+    p7->>p8: _headings
+    p8->>p9: _block_lines
+    p1->>p10: normalize_markdown
+    p1->>p11: _line_content
+    p8->>p12: _atx_heading
+    p9->>p13: _first_line
+    p9->>p14: _scan_blocks
+    p0-->>p15: range (src/llm_wiki_engine/markd…e_table_description_cells)(start, end)
+    p0-->>p16: headers.index('Description')
+    p0-->>p15: range (src/llm_wiki_engine/markd…e_table_description_cells)(row_start, end)
+    p0-->>p17: len (src/llm_wiki_engine/markd…e_table_description_cells)(row)
+    p0-->>p18: rows.append((...))
+    p0-->>p19: descriptions.get(key)
+    p0-->>p20: (…).get (src/llm_wiki_engine/markd…e_table_description_cells)(key)
+    p0-->>p21: predicate(existing_description, row[...], old_description)
+    p0-->>p22: '\n'.join(lines)
+    p0-->>p23: markdown.endswith('\n')
+    p1-->>p24: re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))
+    p2-->>p25: next (src/llm_wiki_engine/markd…ections.py:section_bounds)(iter(...), None)
+    p3-->>p26: line.strip
+    p4-->>p27: all(...)
+    p5-->>p28: re.sub (src/llm_wiki_engine/markd…ons.py:semantic_table_key)('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cell)
+    p6-->>p29: ' | '.join(cells)
 ```
 
-> Call sequence diagram shows 30 of 63 interactions; 33 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 111 interactions; 81 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 8 of 16 (8 omitted); unresolved 14 of 37 (23 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 7 of 39 (32 omitted); unresolved 9 of 53 (44 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -83,12 +83,13 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_engine/markdown_sections.py:normalize_markdown` | 4 | - | unresolved | 2 |
 | `src/llm_wiki_engine/markdown_sections.py:_line_content` | 7 | - | unresolved | 1 |
-| `src/llm_wiki_engine/markdown_sections.py:section_bounds` | 9 | - | unresolved | 8 |
-| `src/llm_wiki_engine/markdown_sections.py:section_bounds` | 9 | - | external | 5 |
-| `src/llm_wiki_engine/markdown_sections.py:split_table_row` | 27 | - | external | 3 |
-| `src/llm_wiki_engine/markdown_sections.py:split_table_row` | 27 | - | unresolved | 9 |
-| `src/llm_wiki_engine/markdown_sections.py:preserve_table_description_cells` | 1 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 2 |
-| `src/llm_wiki_engine/markdown_sections.py:semantic_table_key` | 52 | - | unresolved | 3 |
+| `src/llm_wiki_engine/markdown_sections.py:section_bounds` | 9 | - | external | 1 |
+| `src/llm_wiki_engine/markdown_sections.py:_level_two_bounds` | 12 | - | unresolved | 4 |
+| `src/llm_wiki_engine/markdown_sections.py:_headings` | 14 | - | unresolved | 1 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 16 | - | unresolved | 11 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 16 | - | external | 17 |
+| `src/llm_wiki_engine/markdown_sections.py:_block_lines` | 16 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 2 |
+> Omission summary shows 8 of 22 groups; 14 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -99,9 +100,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis evaluated.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 11; effect analysis evaluated: 11, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
+Source steps: 20; effect analysis evaluated: 20, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 11 source steps with known totals: observed: 54, emitted: 54, omitted: 0. Unavailable totals are excluded.
+Collector observations for 20 source steps with known totals: observed: 89, emitted: 89, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -114,9 +115,9 @@ flowchart LR
     s7["7. _line_content"]
     s8["8. line.endswith"]
     s9["9. section_bounds"]
-    s10["10. heading.casefold"]
-    s11["11. enumerate"]
-    s12["12. _LEGACY_HEADING_RE.match"]
+    s10["10. next (src/llm_wiki_engine/markd…ections.py:section_bounds)"]
+    s11["11. iter"]
+    s12["12. _level_two_bounds"]
     s1 -->|"_markdown_lines(markdown)"| s2
     s2 -. "re.findall('[^\\n]*\\n|[^\\n]+$', normalize_markdown(...))" .-> s3
     s2 -->|"normalize_markdown(markdown)"| s4
@@ -125,21 +126,32 @@ flowchart LR
     s2 -->|"_line_content(line)"| s7
     s7 -. "line.endswith('\n')" .-> s8
     s1 -->|"section_bounds(lines, heading)"| s9
-    s9 -. "heading.casefold(data not statically known)" .-> s10
-    s9 -. "enumerate(lines)" .-> s11
-    s9 -. "_LEGACY_HEADING_RE.match(line.strip(...))" .-> s12
+    s9 -. "next (src/llm_wiki_engine/markd…ections.py:section_bounds)(iter(...), None)" .-> s10
+    s9 -. "iter(_level_two_bounds(...))" .-> s11
+    s9 -->|"_level_two_bounds(lines, heading, sections)"| s12
+    b0["mutation rows.append"]
+    s1 -. "mutation rows.append" .-> b0
+    b1["mutation found.append"]
+    s12 -. "mutation found.append" .-> b1
+    b2["mutation found.append"]
+    s12 -. "mutation found.append" .-> b2
     click s1 "../modules/markdown_sections.md"
     click s2 "../modules/markdown_sections.md"
     click s4 "../modules/markdown_sections.md"
     click s7 "../modules/markdown_sections.md"
     click s9 "../modules/markdown_sections.md"
+    click s12 "../modules/markdown_sections.md"
+    classDef boundary stroke:#b45309,stroke-dasharray: 4 2
+    class b0 boundary
+    class b1 boundary
+    class b2 boundary
 ```
 
 ### Step data
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `preserve_table_description_cells` | `markdown: str`, `heading: str`, `descriptions: dict[str, str]`, `old_descriptions: dict[str, str] \| None`, `should_preserve: Callable[[str \| None, str \| None, str \| None], bool] \| None` | `should_preserve_semantic_value` | `row[...]`, `lines[...]` | `(...)`, `(...)`, `(...)`, `(...)` |
+| `preserve_table_description_cells` | `markdown: str`, `heading: str`, `descriptions: dict[str, str]`, `old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None`, `should_preserve: Callable[[str \| None, str \| None, str \| tuple[str, ...] \| None], bool] \| None` | `should_preserve_semantic_value` | `row[...]`, `lines[...]` | `(...)`, `(...)`, `(...)`, `(...)` |
 | `_markdown_lines` | `markdown: str`, `keepends: bool` | - | - | `...` |
 | `re.findall` | - | - | - | - |
 | `normalize_markdown` | `text: str` | - | - | `...` |
@@ -147,42 +159,45 @@ flowchart LR
 | `text.replace` | - | - | - | - |
 | `_line_content` | `line: str` | - | - | `...` |
 | `line.endswith` | - | - | - | - |
-| `section_bounds` | `lines: list[str]`, `heading: str` | - | - | `(...)`, `None` |
-| `heading.casefold` | - | - | - | - |
-| `enumerate` | - | - | - | - |
-| `_LEGACY_HEADING_RE.match` | - | - | - | - |
+| `section_bounds` | `lines: list[str]`, `heading: str`, `sections: Collection[str]` | - | - | `next(...)` |
+| `next (src/llm_wiki_engine/markd…ections.py:section_bounds)` | - | - | - | - |
+| `iter` | - | - | - | - |
+| `_level_two_bounds` | `lines: list[str]`, `heading: str`, `sections: Collection[str]` | - | - | `found` |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| preserve_table_description_cells | _markdown_lines | 896 | `_markdown_lines(markdown)` |
-| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
-| _markdown_lines | normalize_markdown | 219 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
-| _markdown_lines | _line_content | 220 | `_line_content(line)` |
-| _line_content | line.endswith | 213 | `line.endswith('\n')` |
-| preserve_table_description_cells | section_bounds | 897 | `section_bounds(lines, heading)` |
-| section_bounds | heading.casefold | 670 | `heading.casefold(data not statically known)` |
-| section_bounds | enumerate | 671 | `enumerate(lines)` |
-| section_bounds | _LEGACY_HEADING_RE.match | 672 | `_LEGACY_HEADING_RE.match(line.strip(...))` |
+| preserve_table_description_cells | _markdown_lines | 1482 | `_markdown_lines(markdown)` |
+| _markdown_lines | re.findall | 287 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| _markdown_lines | normalize_markdown | 287 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
+| _markdown_lines | _line_content | 288 | `_line_content(line)` |
+| _line_content | line.endswith | 281 | `line.endswith('\n')` |
+| preserve_table_description_cells | section_bounds | 1483 | `section_bounds(lines, heading)` |
+| section_bounds | next (src/llm_wiki_engine/markd…ections.py:section_bounds) | 975 | `next(iter(...), None)` |
+| section_bounds | iter | 975 | `iter(_level_two_bounds(...))` |
+| section_bounds | _level_two_bounds | 975 | `_level_two_bounds(lines, heading, sections)` |
 
 ### Boundary effects
 
-*No boundary-effect observations were captured in this static trace.*
+| Kind | Target | Step | Line |
+|---|---|---|---:|
+| mutation | `rows.append` | `preserve_table_description_cells` | 1504 |
+| mutation | `found.append` | `_level_two_bounds` | 948 |
+| mutation | `found.append` | `_level_two_bounds` | 951 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_markdown_lines` | `re.findall` | 219 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
-| unresolved_call | `_line_content` | `line.endswith` | 213 |
-| unresolved_call | `section_bounds` | `heading.casefold` | 670 |
-| external_call | `section_bounds` | `enumerate` | 671 |
-| unresolved_call | `section_bounds` | `_LEGACY_HEADING_RE.match` | 672 |
+| external_call | `_markdown_lines` | `re.findall` | 287 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
+| unresolved_call | `_line_content` | `line.endswith` | 281 |
+| external_call | `section_bounds` | `next` | 975 |
+| external_call | `section_bounds` | `iter` | 975 |
 | step_limit | `preserve_table_description_cells` | `first 12 steps` | 0 |
 
 ## Behavior

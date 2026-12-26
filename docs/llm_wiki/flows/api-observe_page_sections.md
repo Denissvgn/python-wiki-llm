@@ -204,40 +204,40 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| observe_page_sections | _coerce_page_kind | 546 | `_coerce_page_kind(page_kind)` |
-| _coerce_page_kind | isinstance (src/llm_wiki_engine/secti…ship.py:_coerce_page_kind) | 269 | `isinstance(page_kind, PageKind)` |
-| _coerce_page_kind | PageKind | 272 | `PageKind(page_kind)` |
-| _coerce_page_kind | ValueError (src/llm_wiki_engine/secti…ship.py:_coerce_page_kind) | 274 | `ValueError(...)` |
-| observe_page_sections | parse_markdown_document | 547 | `parse_markdown_document(markdown, page_locator)` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 334 | `isinstance(markdown, str)` |
-| parse_markdown_document | TypeError | 335 | `TypeError('markdown must be a string')` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 336 | `isinstance(page_locator, str)` |
-| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…y:parse_markdown_document) | 337 | `ValueError('page_locator must be a non-empty string')` |
-| parse_markdown_document | normalize_markdown | 339 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| observe_page_sections | _coerce_page_kind | 549 | `_coerce_page_kind(page_kind)` |
+| _coerce_page_kind | isinstance (src/llm_wiki_engine/secti…ship.py:_coerce_page_kind) | 272 | `isinstance(page_kind, PageKind)` |
+| _coerce_page_kind | PageKind | 275 | `PageKind(page_kind)` |
+| _coerce_page_kind | ValueError (src/llm_wiki_engine/secti…ship.py:_coerce_page_kind) | 277 | `ValueError(...)` |
+| observe_page_sections | parse_markdown_document | 550 | `parse_markdown_document(markdown, page_locator)` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 402 | `isinstance(markdown, str)` |
+| parse_markdown_document | TypeError | 403 | `TypeError('markdown must be a string')` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…y:parse_markdown_document) | 404 | `isinstance(page_locator, str)` |
+| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…y:parse_markdown_document) | 405 | `ValueError('page_locator must be a non-empty string')` |
+| parse_markdown_document | normalize_markdown | 407 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `observations.append` | `observe_page_sections` | 578 |
-| mutation | `stack.pop` | `parse_markdown_document` | 347 |
-| mutation | `candidates.append` | `parse_markdown_document` | 359 |
-| mutation | `stack.append` | `parse_markdown_document` | 371 |
-| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 375 |
-| mutation | `sections.append` | `parse_markdown_document` | 402 |
+| mutation | `observations.append` | `observe_page_sections` | 581 |
+| mutation | `stack.pop` | `parse_markdown_document` | 415 |
+| mutation | `candidates.append` | `parse_markdown_document` | 427 |
+| mutation | `stack.append` | `parse_markdown_document` | 439 |
+| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 443 |
+| mutation | `sections.append` | `parse_markdown_document` | 470 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_coerce_page_kind` | `isinstance` | 269 |
-| external_call | `_coerce_page_kind` | `ValueError` | 274 |
-| external_call | `parse_markdown_document` | `isinstance` | 334 |
-| external_call | `parse_markdown_document` | `TypeError` | 335 |
-| external_call | `parse_markdown_document` | `isinstance` | 336 |
-| external_call | `parse_markdown_document` | `ValueError` | 337 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
+| external_call | `_coerce_page_kind` | `isinstance` | 272 |
+| external_call | `_coerce_page_kind` | `ValueError` | 277 |
+| external_call | `parse_markdown_document` | `isinstance` | 402 |
+| external_call | `parse_markdown_document` | `TypeError` | 403 |
+| external_call | `parse_markdown_document` | `isinstance` | 404 |
+| external_call | `parse_markdown_document` | `ValueError` | 405 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
 | step_limit | `observe_page_sections` | `first 12 steps` | 0 |
 
 ## Behavior

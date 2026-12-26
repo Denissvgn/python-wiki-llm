@@ -1,6 +1,6 @@
 # SectionObservation
 
-**Location:** `src/llm_wiki_engine/section_ownership.py:70`
+**Location:** `src/llm_wiki_engine/section_ownership.py:73`
 **Kind:** Class
 **Bases:** —
 **Module:** [section_ownership](../modules/section_ownership.md)

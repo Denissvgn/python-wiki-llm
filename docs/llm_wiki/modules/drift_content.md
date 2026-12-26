@@ -16,7 +16,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `.` | `bootstrap_runtime` |
 | `.change_selection` | `_safe_diff_path` |
 | `.drift_admission` | `named_paths` |
-| `.drift_comparison` | `SectionDifference`, `compare_page`, `described_row`, `described_rows` |
+| `.drift_comparison` | `Docstrings`, `SectionDifference`, `compare_page`, `described_row`, `described_rows` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `RuleFacts` |
 | `.drift_lookups` | `LookupLimits` |
@@ -81,7 +81,7 @@ flowchart LR
 | [ContentVerification](../entities/ContentVerification.md) | 70 | — | Carry identical mismatches or proven subsets for the same owner. |
 | [_Wiki](../entities/Wiki.md) | 119 | — | — |
 | [_Expected](../entities/Expected.md) | 200 | — | — |
-| [_Inspection](../entities/Inspection.md) | 332 | — | — |
+| [_Inspection](../entities/Inspection.md) | 343 | — | — |
 
 ## Functions
 
@@ -96,11 +96,11 @@ flowchart LR
 | `_expected_content` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, scope: str, retained: frozenset[str], *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits) -> _Expected` | — | — |
 | `_retired_content` | `(path: str, text: str, owner: OwnedPage \| ViewPage, prior: _Wiki, wiki: _Wiki) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |
 | `_recorded_page` | `(path: str, recorded: ManifestPageSource) -> OwnedPage` | — | — |
-| `_recorded_rows` | `(manifests: Iterable[SyncManifest \| None], owner: OwnedPage \| ViewPage) -> set[tuple[str, str]]` | — | Return the descriptions that earlier syncs generated for one source page. |
+| `_recorded_texts` | `(manifests: Iterable[SyncManifest \| None], owner: OwnedPage \| ViewPage) -> tuple[set[tuple[str, str]], tuple[str, ...], Mapping \| None]` | — | Return what earlier syncs wrote on one source page: its table rows and docstrings. |
 | `_difference` | `(owner: OwnedPage \| ViewPage, difference: SectionDifference) -> ContentMismatch` | — | — |
 | `_row_mismatches` | `(item: ContentMismatch) -> tuple[ContentMismatch, ...]` | — | Keep row identities qualified by the same page, owner and locator. |
 | `_partial_repair` | `(item: ContentMismatch, prior: ContentMismatch \| None) -> bool` | — | The owner and expected content must be unchanged for a live section. |
-| `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], basis: SyncBasis, unbound: Set[str] = frozenset(), previous: Mapping[str, str] \| None = None, previous_actual: Mapping[str, str] \| None = None, split: frozenset[str] = frozenset()) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
+| `_inspect_content` | `(scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits, prior: _Wiki, retired: Mapping[str, OwnedPage \| ViewPage], unowned: Set[str], basis: SyncBasis, unbound: Set[str] = frozenset(), previous: _Expected \| None = None, previous_actual: Mapping[str, str] \| None = None, split: frozenset[str] = frozenset()) -> _Inspection` | — | Bound the read and its mandatory recheck together, separately per endpoint. |
 | `_reaches_wiki` | `(snapshots: DriftSnapshots, wiki_dir: str) -> bool` | — | Whether any page can depend on something that this change contains. |
 | `_endpoint_of` | `(source: str) -> tuple[str \| None, str]` | — | Split a collector's source into its endpoint and the subject at that endpoint. |
 | `_attribute_gaps` | `(snapshots: DriftSnapshots, wiki_dir: str, reaches: bool, rules: tuple[RuleFacts, ...], after: _Expected, candidate: _Inspection, settled: Set[str], unchanged: Set[str], edited: Set[str]) -> tuple[tuple[RuleFacts, ...], RuleFacts \| None]` | — | Separate the gaps that this change causes from older ones. |

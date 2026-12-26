@@ -11,9 +11,8 @@ headings and the code/frontmatter constructs that can make heading-looking
 lines non-structural, but it is not intended to be a complete CommonMark
 parser.  All parsing and hashing is pure over the supplied strings.
 
-The legacy helpers at the end of the module preserve the historical sync
-command contract.  In particular, they intentionally keep first-match and
-duplicate-table-row behavior that predates the hierarchy parser.
+The helpers at the end of the module serve the sync command.  They keep its
+historical first-match and duplicate-table-row behavior.
 
 ## Imports
 
@@ -22,8 +21,11 @@ duplicate-table-row behavior that predates the hierarchy parser.
 | `.knowledge_evidence` | `hash_json`, `sha256_bytes` |
 | `.wiki_media` | `mask_fenced_code_blocks` |
 | `__future__` | `annotations` |
-| `collections` | `defaultdict` |
+| `bisect` | `bisect_right` |
+| `collections` | `Counter`, `defaultdict` |
+| `collections.abc` | `Collection`, `Mapping` |
 | `dataclasses` | `dataclass`, `replace` |
+| `operator` | `itemgetter` |
 | `re` | `re` |
 | `typing` | `Callable`, `Iterable` |
 | `urllib.parse` | `quote` |
@@ -55,11 +57,13 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [MarkdownSection](../entities/MarkdownSection.md) | 87 | — | One ATX heading and its exact normalized section extent. |
-| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 157 | — | Normalized Markdown plus its ordered hierarchy commitment. |
-| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 178 | — | One table Description cell without lossy duplicate-key collapse. |
-| [MixedTableProjection](../entities/MixedTableProjection.md) | 190 | — | Separate structural and semantic commitments for one mixed section. |
-| [_HeadingCandidate](../entities/HeadingCandidate.md) | 201 | — | — |
+| [MarkdownSection](../entities/MarkdownSection.md) | 155 | — | One ATX heading and its exact normalized section extent. |
+| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 225 | — | Normalized Markdown plus its ordered hierarchy commitment. |
+| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 246 | — | One table Description cell without lossy duplicate-key collapse. |
+| [MixedTableProjection](../entities/MixedTableProjection.md) | 258 | — | Separate structural and semantic commitments for one mixed section. |
+| [_HeadingCandidate](../entities/HeadingCandidate.md) | 269 | — | — |
+| [DescribedPage](../entities/DescribedPage.md) | 979 | — | A module or entity page, divided at its Description. |
+| [_IndexSection](../entities/IndexSection.md) | 1301 | — | — |
 
 ## Functions
 
@@ -79,18 +83,40 @@ flowchart LR
 | `is_table_separator` | `(cells: list[str]) -> bool` | — | Return whether every supplied cell is a Markdown separator cell. |
 | `semantic_table_key` | `(cell: str) -> str` | — | Normalize the first cell exactly as the historical sync merger does. |
 | `is_placeholder_description` | `(value: str \| None) -> bool` | — | Return whether a Description cell/body is not human semantic content. |
-| `should_preserve_semantic_value` | `(existing: str \| None, generated: str \| None, old_generated: str \| None) -> bool` | — | Apply the historical three-way semantic preservation decision. |
+| `should_preserve_semantic_value` | `(existing: str \| None, generated: str \| None, old_generated: str \| tuple[str, ...] \| None) -> bool` | — | Decide whether a person has written ``existing``. |
 | `description_table_cells` | `(markdown: str) -> tuple[TableDescriptionCell, ...]` | — | Return first-table Description cells with duplicate occurrences intact. |
 | `mixed_table_projection` | `(section_markdown: str) -> MixedTableProjection` | — | Build structural/semantic projections for the first Description table. |
-| `section_bounds` | `(lines: list[str], heading: str) -> tuple[int, int, int] \| None` | — | Return historical level-two ``(heading, body_start, body_end)`` bounds. |
+| `_plain_line` | `(line: str) -> str` | — | Return a line without the changes of a formatter. |
+| `_is_generated` | `(title: str, lines: Iterable[str], start: str = '') -> bool` | — | Return whether a sync has written a section of a module or entity page. |
+| `is_generated_section` | `(title: str, body: str) -> bool` | — | Return whether a sync has written a section of a module or entity page. |
+| `_first_line` | `(lines: Iterable[str]) -> str` | — | — |
+| `_block_lines` | `(lines: list[str], is_section: Callable[[str, list[str]], bool] \| None = None, lacking: Mapping[tuple[int, str], Collection[str]] \| None = None) -> set[int]` | — | Return the lines of all code blocks and HTML comments with several lines. |
+| `_scan_blocks` | `(lines: Iterable[str]) -> tuple[str, list[tuple[int, int]]]` | — | Return what would close the last block, and the extent of each comment. |
+| `close_open_block` | `(text: str) -> str` | — | Close a code block or an HTML comment that the text leaves open. |
+| `uncover_sections` | `(markdown: str, starts: Mapping[str, str]) -> str` | — | Close each open code block or comment above a generated section. |
+| `_headings` | `(lines: list[str], is_section: Callable[[str, list[str]], bool] \| None = None, lacking: Mapping[tuple[int, str], Collection[str]] \| None = None) -> list[tuple[int, int, str]]` | — | Return ``(line, level, title)`` of each heading outside code and comments. |
+| `_level_two_bounds` | `(lines: list[str], heading: str, sections: Collection[str] = ()) -> list[tuple[int, int, int]]` | — | Return ``(heading, body_start, body_end)`` of each section with a title. |
+| `_generated_bounds` | `(lines: list[str], heading: str) -> list[tuple[int, int, int]]` | — | Return the bounds of sections that a sync has written with this title. |
+| `section_bounds` | `(lines: list[str], heading: str, sections: Collection[str] = ()) -> tuple[int, int, int] \| None` | — | Return ``(heading, body_start, body_end)`` of the first such section. |
+| `_part_names` | `(headings: Iterable[tuple[int, int, str]]) -> dict[int, tuple[int, str, int]]` | — | Name the headings of level one and two by level, title and occurrence. |
+| `_part_texts` | `(lines: list[str], names: Mapping[int, tuple[int, str, int]]) -> dict[tuple[int, str, int], str]` | — | — |
+| `description_parts` | `(text: str) -> dict[tuple[int, str, int], str]` | — | Divide a docstring at its headings of level one and two. |
+| `_describe` | `(text: str, lines: list[str], first: int, end: int, headings: Iterable[tuple[int, int, str]]) -> DescribedPage` | — | Divide a page whose description has these lines and headings. |
+| `_description_line` | `(headings: Iterable[tuple[int, int, str]]) -> int \| None` | — | — |
+| `_shown_docstring` | `(lines: list[str], heading: int, docstring: str \| None) -> tuple[int, list[tuple[int, int, str]]]` | — | Return the line below the docstring and its headings, or the line below |
+| `describe_new_page` | `(markdown: str, docstring: str \| None = None) -> DescribedPage \| None` | — | Divide a newly generated page, or return ``None`` without a Description. |
+| `describe_page` | `(markdown: str, docstring: str \| None = None, starts: Mapping[str, str] \| None = None) -> DescribedPage \| None` | — | Divide an existing page, or return ``None`` if it has no Description. |
 | `trim_blank_lines` | `(lines: list[str]) -> list[str]` | — | Trim blank lines exactly as the historical sync helper does. |
-| `section_body` | `(markdown: str, heading: str) -> str \| None` | — | Return the trimmed body of the first historical level-two section. |
-| `replace_section_body` | `(markdown: str, heading: str, body: str) -> str` | — | Replace the first historical level-two body byte-compatibly. |
+| `section_body` | `(markdown: str, heading: str, sections: Collection[str] = ()) -> str \| None` | — | Return the trimmed body of the first level-two section with a title. |
+| `_replace_lines` | `(lines: list[str], bounds: tuple[int, int, int], body: str) -> str` | — | — |
+| `replace_section_body` | `(markdown: str, heading: str, body: str) -> str` | — | Replace the body of the first level-two section with a title. |
+| `replace_generated_body` | `(existing: str, generated: str, heading: str) -> str` | — | Copy one generated section to another page. |
+| `_exact_section` | `(text: str, heading: str) -> tuple[int, int] \| None` | — | Locate the first level-two section with a title, up to the next one. |
+| `exact_section_body` | `(text: str, heading: str) -> str \| None` | — | Return the text that :func:`preserve_level_two_section_exact` keeps. |
 | `preserve_level_two_section_exact` | `(existing: str, generated: str, heading: str) -> str` | — | Splice the first matching human-owned level-two section verbatim. |
-| `_legacy_heading_title` | `(line: str) -> str \| None` | — | — |
-| `_legacy_level_two_sections` | `(lines: list[str]) -> list[tuple[str, list[str]]]` | — | — |
-| `_index_intro_lines` | `(lines: list[str]) -> list[str]` | — | — |
-| `_merge_index_intro_into_notes` | `(sections: list[tuple[str, list[str]]], intro: list[str]) -> list[tuple[str, list[str]]]` | — | — |
-| `preserve_index_custom_sections` | `(old_markdown: str, new_markdown: str) -> str` | — | Preserve historical custom index prose and level-two sections. |
-| `table_description_cells` | `(markdown: str, heading: str) -> dict[str, str]` | — | Return the historical duplicate-collapsing Description mapping. |
-| `preserve_table_description_cells` | `(markdown: str, heading: str, descriptions: dict[str, str], old_descriptions: dict[str, str] \| None = None, *, should_preserve: Callable[[str \| None, str \| None, str \| None], bool] \| None = None) -> tuple[str, int]` | — | Restore historical semantic cells without changing duplicate handling. |
+| `_index_sections` | `(lines: list[str], generated: Collection[str] = ()) -> tuple[list[str], list[_IndexSection]]` | — | Return the text above the first section of an index, and its sections. |
+| `is_generated_index_section` | `(title: str, body: Iterable[str]) -> bool` | — | Return whether a section only lists pages that a sync lists below a title. |
+| `preserve_index_custom_sections` | `(old_markdown: str, new_markdown: str) -> str` | — | Preserve the introduction and sections that people add to the index. |
+| `_description_table` | `(lines: list[str], start: int, end: int) -> tuple[list[str], dict[str, str]] \| None` | — | Return the columns and descriptions of the first table that has any. |
+| `table_description_cells` | `(markdown: str, heading: str, old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None = None) -> dict[str, str]` | — | Return the descriptions in the first table below a heading. |
+| `preserve_table_description_cells` | `(markdown: str, heading: str, descriptions: dict[str, str], old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None = None, *, should_preserve: Callable[[str \| None, str \| None, str \| tuple[str, ...] \| None], bool] \| None = None) -> tuple[str, int]` | — | Restore historical semantic cells without changing duplicate handling. |

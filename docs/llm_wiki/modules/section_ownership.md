@@ -17,7 +17,7 @@ behavior can identify without guessing.
 |--------|---------|
 | `.contracts` | `SECTION_OWNERSHIP_EXTENSION_KEY`, `SECTION_OWNERSHIP_SCHEMA_VERSION` |
 | `.knowledge_evidence` | `hash_json`, `sha256_bytes` |
-| `.markdown_sections` | `GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING`, `GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING`, `GENERATED_OVERLOADS_HEADING`, `SECTION_ORDER_DOMAIN`, `MarkdownSection`, `MarkdownSectionDocument`, `mixed_table_projection`, `normalize_markdown`, `parse_markdown_document`, `preserve_table_description_cells`, `replace_section_body`, `section_locator`, `section_body`, `should_preserve_semantic_value`, `table_description_cells` |
+| `.markdown_sections` | `GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING`, `GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING`, `GENERATED_OVERLOADS_HEADING`, `SECTION_ORDER_DOMAIN`, `DescribedPage`, `MarkdownSection`, `MarkdownSectionDocument`, `describe_new_page`, `describe_page`, `description_parts`, `is_placeholder_description`, `mixed_table_projection`, `normalize_markdown`, `parse_markdown_document`, `preserve_table_description_cells`, `replace_generated_body`, `section_locator`, `table_description_cells` |
 | `.validation` | `require_exact_fields`, `require_int_at_least`, `require_mapping`, `require_nonempty_text`, `require_sequence`, `require_sha256` |
 | `.wiki_surface` | `PageKind` |
 | `__future__` | `annotations` |
@@ -55,11 +55,11 @@ flowchart LR
 
 | Class | Kind | Line | Bases / Target | Description |
 |-------|------|------|----------------|-------------|
-| [SectionOwnership](../entities/SectionOwnership.md) | Enum | 51 | `str`, `Enum` | The authority boundary of one parsed Markdown section. |
-| [SectionOwnershipError](../entities/SectionOwnershipError.md) | Class | 60 | `ValueError` | Field-specific failure for the persisted section ownership contract. |
-| [SectionObservation](../entities/SectionObservation.md) | Class | 70 | — | One ordered section plus its exact and ownership-scoped commitments. |
-| [PageSectionObservations](../entities/PageSectionObservations.md) | Class | 112 | — | All ordered section observations for one final Markdown page. |
-| [SemanticMergeResult](../entities/SemanticMergeResult.md) | Class | 134 | — | Regenerated Markdown and the number of semantic values restored. |
+| [SectionOwnership](../entities/SectionOwnership.md) | Enum | 54 | `str`, `Enum` | The authority boundary of one parsed Markdown section. |
+| [SectionOwnershipError](../entities/SectionOwnershipError.md) | Class | 63 | `ValueError` | Field-specific failure for the persisted section ownership contract. |
+| [SectionObservation](../entities/SectionObservation.md) | Class | 73 | — | One ordered section plus its exact and ownership-scoped commitments. |
+| [PageSectionObservations](../entities/PageSectionObservations.md) | Class | 115 | — | All ordered section observations for one final Markdown page. |
+| [SemanticMergeResult](../entities/SemanticMergeResult.md) | Class | 137 | — | Regenerated Markdown and the number of semantic values restored. |
 
 ## Functions
 
@@ -85,8 +85,17 @@ flowchart LR
 | `_section_string_array` | `(value: object, path: str) -> list[str]` | — | — |
 | `_section_int_array` | `(value: object, path: str, *, minimum: int) -> list[int]` | — | — |
 | `section_ownership_extension` | `(pages: Iterable[PageSectionObservations]) -> dict[str, object]` | — | Return the namespaced knowledge-index extension mapping. |
-| `merge_semantic_markdown` | `(existing: str, generated: str, table_headings: tuple[str, ...], *, old_description: str \| None = None, old_table_descriptions: dict[str, dict[str, str]] \| None = None) -> SemanticMergeResult` | — | Preserve historical semantic fields in regenerated wiki Markdown. |
+| `_divide_header` | `(text: str) -> tuple[list[str], list[str], list[str]]` | — | Divide the lines above a Description by who has written them. |
+| `source_page_header` | `(text: str) -> str` | — | Return what a sync writes above the Description of a module or entity page. |
+| `repair_source_page_header` | `(existing: str, generated: str) -> str` | — | Restore changed lines above the Description, and keep those of a person. |
+| `_text_lines` | `(text: str) -> list[str]` | — | Return the lines without blank ones and spaces at their end. |
+| `_same_text` | `(left: str, right: str) -> bool` | — | — |
+| `_merge_description` | `(old: DescribedPage, new: DescribedPage, written: Iterable[str], *, headings: bool) -> str` | — | Return the Description of a regenerated module or entity page. |
+| `_texts` | `(value: object) -> tuple[str, ...]` | — | Return the recorded forms of one text. |
+| `merge_semantic_markdown` | `(existing: str, generated: str, table_headings: tuple[str, ...], *, old_description: str \| tuple[str, ...] \| None = None, old_table_descriptions: Mapping[str, Mapping[str, str \| tuple[str, ...]]] \| None = None, description: str \| None = None) -> SemanticMergeResult` | — | Preserve what a person has written in regenerated wiki Markdown. |
+| `_merge_page` | `(existing: str, generated: str, table_headings: tuple[str, ...], old_description: object, old_tables: Mapping[str, Mapping[str, str \| tuple[str, ...]]], docstring: str \| None, *, overloads: bool = True) -> SemanticMergeResult` | — | Merge the Description first, and the generated sections behind it separately. |
 | `_retain_unmarked_overload_guidance` | `(existing: str, result: SemanticMergeResult) -> SemanticMergeResult` | — | The new generated overload section cannot consume authored namesakes. |
-| `merge_entity_semantics` | `(existing: str, generated: str, old_semantics: Mapping[str, object] \| None = None) -> SemanticMergeResult` | — | Apply the current entity Description/Attributes/Methods policy. |
-| `merge_module_semantics` | `(existing: str, generated: str, old_semantics: Mapping[str, object] \| None = None) -> SemanticMergeResult` | — | Apply the current module Description/Classes/Functions policy. |
+| `_tables` | `(semantics: Mapping[str, object], *headings: str) -> dict[str, Mapping]` | — | Return the recorded descriptions by the heading of their table. |
+| `merge_entity_semantics` | `(existing: str, generated: str, old_semantics: Mapping[str, object] \| None = None, *, description: str \| None = None) -> SemanticMergeResult` | — | Apply the current entity Description/Attributes/Methods policy. |
+| `merge_module_semantics` | `(existing: str, generated: str, old_semantics: Mapping[str, object] \| None = None, *, description: str \| None = None) -> SemanticMergeResult` | — | Apply the current module Description/Classes/Functions policy. |
 | `replace_generated_section` | `(existing: str, generated: str, heading: str) -> str` | — | Replace one current generated section without touching other bytes. |

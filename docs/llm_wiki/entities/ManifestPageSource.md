@@ -35,7 +35,7 @@ Last observed source coordinate for one module or entity page.
 flowchart LR
     n0["ManifestPageSource (src/llm_wiki_engine/sync_manifest.py)"]
     n1["_recorded_page (src/llm_wiki_cli/services/drift_content.py)"]
-    n2["_recorded_rows (src/llm_wiki_cli/services/drift_content.py)"]
+    n2["_recorded_texts (src/llm_wiki_cli/services/drift_content.py)"]
     n3["_original_owners (src/llm_wiki_cli/services/historical_retirement.py)"]
     n4["_lint_retired_entity_mappings (src/llm_wiki_cli/services/lint_service.py)"]
     n5["src/llm_wiki_cli/services/publication_contracts.py"]
@@ -81,7 +81,7 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_recorded_page` | type_reference | [drift_content](../modules/drift_content.md) | — |
-| `_recorded_rows` | call | [drift_content](../modules/drift_content.md) | 1 |
+| `_recorded_texts` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_original_owners` | call | [historical_retirement](../modules/historical_retirement.md) | 2 |
 | `_lint_retired_entity_mappings` | type_reference | [lint_service](../modules/lint_service.md) | — |
 | `publication_contracts` | import | [publication_contracts](../modules/publication_contracts.md) | — |

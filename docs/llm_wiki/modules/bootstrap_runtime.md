@@ -66,7 +66,7 @@ Python reference rendering distinguishes captured module-level type uses from le
 | `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `GovernanceError`, `load_governance` |
 | `llm_wiki_engine.knowledge_packs` | `LOCAL_PACKED_SCHEMA` |
 | `llm_wiki_engine.maintenance_protocol` | `guard_maintenance_owner`, `maintenance_write_operation` |
-| `llm_wiki_engine.markdown_sections` | `GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING`, `GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING`, `GENERATED_INDEX_INTRO_WITH_GUIDES`, `GENERATED_INDEX_INTRO_WITHOUT_GUIDES`, `GENERATED_OVERLOADS_HEADING`, `normalize_markdown`, `preserve_level_two_section_exact` |
+| `llm_wiki_engine.markdown_sections` | `GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING`, `GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING`, `GENERATED_INDEX_INTRO_WITH_GUIDES`, `GENERATED_INDEX_INTRO_WITHOUT_GUIDES`, `GENERATED_OVERLOADS_HEADING`, `close_open_block`, `normalize_markdown`, `preserve_level_two_section_exact` |
 | `llm_wiki_engine.paths` | `normalize_source_path`, `portable_source_root_label` |
 | `llm_wiki_engine.source_selection` | `SourceSelectionError`, `resolve_source_selection`, `validate_persisted_source_selection_identity` |
 | `llm_wiki_engine.sync_manifest` | `SyncManifest`, `SyncManifestError` |
@@ -107,19 +107,19 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_BoundedGeneratedDiagram](../entities/BoundedGeneratedDiagram.md) | 655 | — | — |
-| [_ModuleDependencyDiagram](../entities/ModuleDependencyDiagram.md) | 933 | — | — |
-| [_RootDependencyDiagram](../entities/RootDependencyDiagram.md) | 3422 | — | — |
-| [_BootstrapRunOptions](../entities/BootstrapRunOptions.md) | 4811 | — | — |
-| [_BootstrapRunState](../entities/BootstrapRunState.md) | 4838 | — | — |
-| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4853 | — | — |
-| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4860 | — | — |
-| [_WorkflowResult](../entities/WorkflowResult.md) | 4868 | — | — |
-| [_FlowResult](../entities/FlowResult.md) | 4874 | — | — |
-| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4885 | — | — |
-| [_DependencyResult](../entities/DependencyResult.md) | 4896 | — | — |
-| [_ApiContractResult](../entities/ApiContractResult.md) | 4904 | — | — |
-| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4911 | — | — |
+| [_BoundedGeneratedDiagram](../entities/BoundedGeneratedDiagram.md) | 675 | — | — |
+| [_ModuleDependencyDiagram](../entities/ModuleDependencyDiagram.md) | 953 | — | — |
+| [_RootDependencyDiagram](../entities/RootDependencyDiagram.md) | 3442 | — | — |
+| [_BootstrapRunOptions](../entities/BootstrapRunOptions.md) | 4831 | — | — |
+| [_BootstrapRunState](../entities/BootstrapRunState.md) | 4858 | — | — |
+| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4873 | — | — |
+| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4880 | — | — |
+| [_WorkflowResult](../entities/WorkflowResult.md) | 4888 | — | — |
+| [_FlowResult](../entities/FlowResult.md) | 4894 | — | — |
+| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4905 | — | — |
+| [_DependencyResult](../entities/DependencyResult.md) | 4916 | — | — |
+| [_ApiContractResult](../entities/ApiContractResult.md) | 4924 | — | — |
+| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4931 | — | — |
 
 ## Functions
 
@@ -128,6 +128,9 @@ flowchart LR
 | `_preserve_source_doc_link` | `(target: str) -> bool` | — | — |
 | `_sanitize_source_doc_markdown` | `(value: object) -> str` | — | Keep extracted source prose readable without creating broken wiki links. |
 | `_source_doc_first_line` | `(value: object) -> str` | — | — |
+| `shown_docstring` | `(value: object) -> str \| None` | — | Return a docstring as the Description section of a page shows it. |
+| `_shown_cells` | `(line: str) -> tuple[str, ...]` | — | Return the forms in which a table can show the first line of a docstring. |
+| `shown_semantics` | `(recorded: Mapping \| None) -> dict[str, Any] \| None` | — | Return each recorded text as a page shows it, and the text itself. |
 | `_source_doc_first_paragraph` | `(value: object) -> str` | — | Return a whitespace-normalized first paragraph from extracted prose. |
 | `_generated_diagram_style` | `(surface: str, *, root: str \| Path = '.', fallback_root: str \| Path \| None = None, include_plugins: bool = True, **context: Any) -> dict[str, Any]` | — | — |
 | `_module_name_from_path` | `(filepath: str) -> str` | — | Derive a short module name from a file path. |

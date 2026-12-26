@@ -15,8 +15,9 @@
 5. `drift_comparison.SectionDifference`
 6. `drift_comparison.described_rows`
 7. `drift_comparison.compare_page`
-8. `knowledge_storage_io.StorageReadSession.recheck`
-9. `drift_facts.RuleFacts`
+8. `drift_comparison.Docstrings`
+9. `knowledge_storage_io.StorageReadSession.recheck`
+10. `drift_facts.RuleFacts`
 
 ## Touches
 

@@ -1,6 +1,6 @@
 # _CustomBlock
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:84`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:91`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -31,11 +31,14 @@ flowchart LR
     n0["_CustomBlock (src/llm_wiki_cli/services/drift_comparison.py)"]
     n1["_comparison_entries (src/llm_wiki_cli/services/drift_comparison.py)"]
     n2["_comparison_page (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n3["_set_own_sections_apart (src/llm_wiki_cli/services/drift_comparison.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/drift_comparison.md"
     click n1 "../modules/drift_comparison.md"
     click n2 "../modules/drift_comparison.md"
+    click n3 "../modules/drift_comparison.md"
 ```
 
 ### Summary
@@ -50,3 +53,4 @@ flowchart LR
 |---|---|---|---:|
 | `_comparison_entries` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_comparison_page` | call | [drift_comparison](../modules/drift_comparison.md) | 3 |
+| `_set_own_sections_apart` | call | [drift_comparison](../modules/drift_comparison.md) | 1 |

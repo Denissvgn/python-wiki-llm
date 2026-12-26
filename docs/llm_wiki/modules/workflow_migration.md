@@ -19,7 +19,7 @@ Read-only evidence shared by workflow planning and historical comparison.
 | `html` | `unescape` |
 | `html.parser` | `HTMLParser` |
 | `llm_wiki_engine.canonical_json` | `compact_bytes`, `sha256_digest` |
-| `llm_wiki_engine.markdown_sections` | `section_body` |
+| `llm_wiki_engine.markdown_sections` | `exact_section_body`, `section_body` |
 | `llm_wiki_engine.sync_retained_links` | `_new_destination` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_media` | `iter_mermaid_click_targets` |

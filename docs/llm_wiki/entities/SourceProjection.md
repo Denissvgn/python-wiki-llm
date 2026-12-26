@@ -17,6 +17,7 @@ _Auto-generated from `SourceProjection` in `src/llm_wiki_cli/services/drift_proj
 |------|------|---------|-------------|
 | `pages` | `Mapping[str, str]` | *required* | — |
 | `evidence` | `RuleFacts` | *required* | — |
+| `docstrings` | `Mapping[str, str]` | `field(default_factory=dict)` | — |
 
 ## Methods
 
@@ -44,7 +45,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_projection](../modules/drift_projection.md) | 0 | `evidence`, `pages` |
+| [drift_projection](../modules/drift_projection.md) | 0 | `docstrings`, `evidence`, `pages` |
 
 ### References
 

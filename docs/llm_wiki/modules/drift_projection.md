@@ -66,8 +66,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [SourceProjection](../entities/SourceProjection.md) | 37 | — | — |
-| [SyncProjection](../entities/SyncProjection.md) | 43 | — | Keep actual preview decisions separate from independent expectations. |
-| [SyncBasis](../entities/SyncBasis.md) | 53 | — | Where a sync of one commit takes the text of its source pages from. |
+| [SyncProjection](../entities/SyncProjection.md) | 45 | — | Keep actual preview decisions separate from independent expectations. |
+| [SyncBasis](../entities/SyncBasis.md) | 55 | — | Where a sync of one commit takes the text of its source pages from. |
 
 ## Functions
 
@@ -77,7 +77,7 @@ flowchart LR
 | `staged_source_pages` | `(wiki: Path) -> Mapping[str, str]` | — | Include skipped and retained source pages before the private copy disappears. |
 | `accepted_source_depth` | `(manifest: SyncManifest \| None) -> str` | — | Only the committed base can establish a shallow generation profile. |
 | `_shallow_python_inventory` | `(inventory: dict) -> dict \| None` | — | Recover the Python extractor's slim records without re-reading source. |
-| `_source_projection` | `(scope: str, pages: dict[str, str], gaps: set[str], count: int \| None) -> SourceProjection` | — | — |
-| `_render_sources` | `(inventory: dict, snapshot: SourceSnapshot, selected: set[str], expected: Mapping[str, OwnedPage] \| None, pages: dict[str, str], gaps: set[str], *, dependencies_enabled: bool, deep: bool) -> None` | — | — |
+| `_source_projection` | `(scope: str, pages: dict[str, str], gaps: set[str], count: int \| None, docstrings: dict[str, str] \| None = None) -> SourceProjection` | — | — |
+| `_render_sources` | `(inventory: dict, snapshot: SourceSnapshot, selected: set[str], expected: Mapping[str, OwnedPage] \| None, pages: dict[str, str], gaps: set[str], *, dependencies_enabled: bool, deep: bool, docstrings: dict[str, str]) -> None` | — | — |
 | `project_inventory` | `(inventory: dict, snapshot: SourceSnapshot, *, scope: str, mapping: EndpointMapping \| None = None, dependencies_enabled: bool = True, depth: str = 'full') -> SourceProjection` | — | Render a prepared full inventory, optionally restricted to mapped pages. |
 | `project_sources` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, *, retained_paths: frozenset[str], scope: str, dependencies_enabled: bool = True, depth: str = 'full') -> SourceProjection` | — | Project only accepted sources, with retention supplied by the prior basis. |

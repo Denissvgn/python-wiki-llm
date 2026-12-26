@@ -62,9 +62,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| trim_blank_lines | len | 693 | `len(lines)` |
-| trim_blank_lines | lines[…].strip (src/llm_wiki_engine/markd…ons.py:trim_blank_lines, 1) | 694 | `lines[start].strip(data not statically known)` |
-| trim_blank_lines | lines[…].strip (src/llm_wiki_engine/markd…ctions.py:trim_blank_lines) | 696 | `lines[end - 1].strip(data not statically known)` |
+| trim_blank_lines | len | 1205 | `len(lines)` |
+| trim_blank_lines | lines[…].strip (src/llm_wiki_engine/markd…ons.py:trim_blank_lines, 1) | 1206 | `lines[start].strip(data not statically known)` |
+| trim_blank_lines | lines[…].strip (src/llm_wiki_engine/markd…ctions.py:trim_blank_lines) | 1208 | `lines[end - 1].strip(data not statically known)` |
 
 ### Boundary effects
 
@@ -74,8 +74,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `trim_blank_lines` | `lines[start].strip` | 694 |
-| unresolved_call | `trim_blank_lines` | `lines[end - 1].strip` | 696 |
+| unresolved_call | `trim_blank_lines` | `lines[start].strip` | 1206 |
+| unresolved_call | `trim_blank_lines` | `lines[end - 1].strip` | 1208 |
 
 ## Behavior
 

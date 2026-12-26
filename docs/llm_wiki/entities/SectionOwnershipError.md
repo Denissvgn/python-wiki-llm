@@ -1,6 +1,6 @@
 # SectionOwnershipError
 
-**Location:** `src/llm_wiki_engine/section_ownership.py:60`
+**Location:** `src/llm_wiki_engine/section_ownership.py:63`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [section_ownership](../modules/section_ownership.md)

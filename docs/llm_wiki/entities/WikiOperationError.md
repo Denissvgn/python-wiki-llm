@@ -1,6 +1,6 @@
 # WikiOperationError
 
-**Location:** `src/llm_wiki_engine/wiki_operations.py:39`
+**Location:** `src/llm_wiki_engine/wiki_operations.py:40`
 **Kind:** Class
 **Bases:** `Exception`
 **Module:** [wiki_operations](../modules/wiki_operations.md)

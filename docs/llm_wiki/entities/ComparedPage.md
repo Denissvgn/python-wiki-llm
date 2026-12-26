@@ -1,6 +1,6 @@
 # _ComparedPage
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:91`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:130`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -33,15 +33,18 @@ flowchart LR
     n2["_comparison_retired (src/llm_wiki_cli/services/drift_comparison.py)"]
     n3["_described_rows (src/llm_wiki_cli/services/drift_comparison.py)"]
     n4["_dropped_descriptions (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n5["_set_own_sections_apart (src/llm_wiki_cli/services/drift_comparison.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
+    n5 --> n0
     click n0 "../modules/drift_comparison.md"
     click n1 "../modules/drift_comparison.md"
     click n2 "../modules/drift_comparison.md"
     click n3 "../modules/drift_comparison.md"
     click n4 "../modules/drift_comparison.md"
+    click n5 "../modules/drift_comparison.md"
 ```
 
 ### Summary
@@ -59,3 +62,4 @@ flowchart LR
 | `_comparison_retired` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_described_rows` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_dropped_descriptions` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_set_own_sections_apart` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |

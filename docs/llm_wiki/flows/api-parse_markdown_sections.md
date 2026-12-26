@@ -189,38 +189,38 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| parse_markdown_sections | parse_markdown_document | 466 | `parse_markdown_document(markdown, page_locator)` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 334 | `isinstance(markdown, str)` |
-| parse_markdown_document | TypeError | 335 | `TypeError('markdown must be a string')` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 336 | `isinstance(page_locator, str)` |
-| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…py:parse_markdown_document) | 337 | `ValueError('page_locator must be a non-empty string')` |
-| parse_markdown_document | normalize_markdown | 339 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
-| parse_markdown_document | list | 340 | `list(_iter_structural_headings(...))` |
-| parse_markdown_document | _iter_structural_headings | 340 | `_iter_structural_headings(normalized)` |
-| _iter_structural_headings | _markdown_lines | 260 | `_markdown_lines(markdown, keepends=True)` |
+| parse_markdown_sections | parse_markdown_document | 534 | `parse_markdown_document(markdown, page_locator)` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 402 | `isinstance(markdown, str)` |
+| parse_markdown_document | TypeError | 403 | `TypeError('markdown must be a string')` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 404 | `isinstance(page_locator, str)` |
+| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…py:parse_markdown_document) | 405 | `ValueError('page_locator must be a non-empty string')` |
+| parse_markdown_document | normalize_markdown | 407 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 151 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 151 | `text.replace('\r\n', '\n')` |
+| parse_markdown_document | list | 408 | `list(_iter_structural_headings(...))` |
+| parse_markdown_document | _iter_structural_headings | 408 | `_iter_structural_headings(normalized)` |
+| _iter_structural_headings | _markdown_lines | 328 | `_markdown_lines(markdown, keepends=True)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `stack.pop` | `parse_markdown_document` | 347 |
-| mutation | `candidates.append` | `parse_markdown_document` | 359 |
-| mutation | `stack.append` | `parse_markdown_document` | 371 |
-| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 375 |
-| mutation | `sections.append` | `parse_markdown_document` | 402 |
+| mutation | `stack.pop` | `parse_markdown_document` | 415 |
+| mutation | `candidates.append` | `parse_markdown_document` | 427 |
+| mutation | `stack.append` | `parse_markdown_document` | 439 |
+| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 443 |
+| mutation | `sections.append` | `parse_markdown_document` | 470 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `parse_markdown_document` | `isinstance` | 334 |
-| external_call | `parse_markdown_document` | `TypeError` | 335 |
-| external_call | `parse_markdown_document` | `isinstance` | 336 |
-| external_call | `parse_markdown_document` | `ValueError` | 337 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
+| external_call | `parse_markdown_document` | `isinstance` | 402 |
+| external_call | `parse_markdown_document` | `TypeError` | 403 |
+| external_call | `parse_markdown_document` | `isinstance` | 404 |
+| external_call | `parse_markdown_document` | `ValueError` | 405 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 151 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 151 |
 | step_limit | `parse_markdown_sections` | `first 12 steps` | 0 |
 
 ## Behavior

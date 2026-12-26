@@ -1,6 +1,6 @@
 # SemanticMergeResult
 
-**Location:** `src/llm_wiki_engine/section_ownership.py:134`
+**Location:** `src/llm_wiki_engine/section_ownership.py:137`
 **Kind:** Class
 **Bases:** —
 **Module:** [section_ownership](../modules/section_ownership.md)
@@ -34,9 +34,8 @@ flowchart LR
     n4["_merge_module_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
     n5["_merge_revived_source_page (src/llm_wiki_cli/services/sync_runtime.py)"]
     n6["_merge_semantic_markdown (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_retain_unmarked_overload_guidance (src/llm_wiki_engine/section_ownership.py)"]
-    n8["merge_entity_semantics (src/llm_wiki_engine/section_ownership.py)"]
-    n9["merge_module_semantics (src/llm_wiki_engine/section_ownership.py)"]
+    n7["_merge_page (src/llm_wiki_engine/section_ownership.py)"]
+    n8["_retain_unmarked_overload_guidance (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -45,7 +44,6 @@ flowchart LR
     n6 --> n0
     n7 --> n0
     n8 --> n0
-    n9 --> n0
     click n0 "../modules/section_ownership.md"
     click n1 "../modules/sync_runtime.md"
     click n2 "../modules/sync_runtime.md"
@@ -55,7 +53,6 @@ flowchart LR
     click n6 "../modules/sync_runtime.md"
     click n7 "../modules/section_ownership.md"
     click n8 "../modules/section_ownership.md"
-    click n9 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -76,9 +73,9 @@ flowchart LR
 | `_merge_module_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_merge_revived_source_page` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_merge_semantic_markdown` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_merge_page` | call | [section_ownership](../modules/section_ownership.md) | 2 |
+| `_merge_page` | type_reference | [section_ownership](../modules/section_ownership.md) | — |
 | `_retain_unmarked_overload_guidance` | call | [section_ownership](../modules/section_ownership.md) | 1 |
 | `_retain_unmarked_overload_guidance` | type_reference | [section_ownership](../modules/section_ownership.md) | — |
-| `merge_entity_semantics` | type_reference | [section_ownership](../modules/section_ownership.md) | — |
-| `merge_module_semantics` | type_reference | [section_ownership](../modules/section_ownership.md) | — |
 
-> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.
+> References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.
