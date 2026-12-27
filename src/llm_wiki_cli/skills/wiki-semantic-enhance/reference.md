@@ -70,9 +70,9 @@ of recomputing a second ranking.
 
 | Surface | Agent may edit | Protected |
 |---|---|---|
-| `index.md` human introduction/custom trailing prose | Yes | Registry-owned surface tables/navigation |
+| `index.md` human introduction, and sections of your own below a `#` or `##` heading | Yes | Registry-owned surface tables/navigation |
 | `guides/*.md` and other declared agent-owned narrative pages | Yes | Generated/exported mirrors |
-| Entity/module `## Description` prose | Yes, when packet-owned and evidence-backed | Generated table rows/shape and ownership markers |
+| Entity/module `## Description` prose, with headings of level three or deeper | Yes, when packet-owned and evidence-backed | Generated table rows/shape and ownership markers |
 | Flow `## Behavior` | Yes | Call/data-flow diagrams and generated metadata |
 | API/dependency/load-order `## Notes` | Yes | Generated inventories, graphs, diagnostics |
 | Infrastructure `## Notes` | Yes | Generated source observations, inventories, and diagnostics |

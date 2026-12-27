@@ -59,7 +59,7 @@ flowchart LR
 |-------|------|-------|-------------|
 | [MaintenanceCapture](../entities/MaintenanceCapture.md) | 122 | — | — |
 | [_StrictMaintenanceReconciliation](../entities/StrictMaintenanceReconciliation.md) | 581 | — | — |
-| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 742 | — | — |
+| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 744 | — | — |
 
 ## Functions
 

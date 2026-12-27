@@ -195,17 +195,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| bootstrap | _pack | 346 | `_pack(data not statically known)` |
-| _pack | active_pack | 119 | `active_pack(data not statically known)` |
+| bootstrap | _pack | 347 | `_pack(data not statically known)` |
+| _pack | active_pack | 120 | `active_pack(data not statically known)` |
 | active_pack | _ACTIVE_PACK.get | 643 | `_ACTIVE_PACK.get(data not statically known)` |
-| _pack | WikiOperationError | 121 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
-| bootstrap | _roots | 347 | `_roots(request)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 126 | `Path(request.source_root)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.wiki_root)` |
-| _roots | source.is_dir | 128 | `source.is_dir(data not statically known)` |
-| _roots | WikiOperationError | 129 | `WikiOperationError(...)` |
-| bootstrap | (…).exists | 348 | `(wiki / MANIFEST_FILENAME).exists(data not statically known)` |
-| bootstrap | WikiOperationError | 349 | `WikiOperationError(...)` |
+| _pack | WikiOperationError | 122 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
+| bootstrap | _roots | 348 | `_roots(request)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.source_root)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 128 | `Path(request.wiki_root)` |
+| _roots | source.is_dir | 129 | `source.is_dir(data not statically known)` |
+| _roots | WikiOperationError | 130 | `WikiOperationError(...)` |
+| bootstrap | (…).exists | 349 | `(wiki / MANIFEST_FILENAME).exists(data not statically known)` |
+| bootstrap | WikiOperationError | 350 | `WikiOperationError(...)` |
 
 ### Boundary effects
 
@@ -216,8 +216,8 @@ flowchart LR
 | Kind | Step | Target | Line |
 |---|---|---|---:|
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
-| unresolved_call | `_roots` | `source.is_dir` | 128 |
-| unresolved_call | `bootstrap` | `(wiki / MANIFEST_FILENAME).exists` | 348 |
+| unresolved_call | `_roots` | `source.is_dir` | 129 |
+| unresolved_call | `bootstrap` | `(wiki / MANIFEST_FILENAME).exists` | 349 |
 | step_limit | `bootstrap` | `first 12 steps` | 0 |
 | truncated_flow | `bootstrap` | `depth limit` | 0 |
 

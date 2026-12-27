@@ -23,7 +23,7 @@ infrastructure, knowledge bundles) run their own use cases instead.
 |--------|---------|
 | `.gitignore` | `build_gitignore_matcher` |
 | `.host` | `current_host`, `emit` |
-| `.markdown_sections` | `replace_section_body`, `section_body` |
+| `.markdown_sections` | `close_open_block`, `replace_section_body`, `section_body` |
 | `.pack_interfaces` | `DomainPack`, `EntityPageRequest`, `ModulePageRequest`, `active_pack` |
 | `.path_policy` | `EXCLUDED_DIRS` |
 | `.sync_manifest` | `MANIFEST_FILENAME`, `SyncManifest`, `SyncManifestError` |
@@ -88,14 +88,14 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [WikiOperationError](../entities/WikiOperationError.md) | 39 | `Exception` | A wiki use case cannot complete; the message says why. |
-| [BootstrapRequest](../entities/wiki_operations_BootstrapRequest.md) | 44 | — | Create a wiki at ``wiki_root`` from the sources under ``source_root``. |
-| [SyncRequest](../entities/wiki_operations_SyncRequest.md) | 52 | — | Bring the wiki at ``wiki_root`` up to date with ``source_root``. |
-| [LintRequest](../entities/wiki_operations_LintRequest.md) | 60 | — | Check the wiki at ``wiki_root`` against ``source_root``. |
-| [BootstrapResult](../entities/wiki_operations_BootstrapResult.md) | 68 | — | — |
-| [SyncResult](../entities/wiki_operations_SyncResult.md) | 77 | — | — |
-| [LintIssue](../entities/wiki_operations_LintIssue.md) | 87 | — | — |
-| [LintReport](../entities/wiki_operations_LintReport.md) | 94 | — | — |
+| [WikiOperationError](../entities/WikiOperationError.md) | 40 | `Exception` | A wiki use case cannot complete; the message says why. |
+| [BootstrapRequest](../entities/wiki_operations_BootstrapRequest.md) | 45 | — | Create a wiki at ``wiki_root`` from the sources under ``source_root``. |
+| [SyncRequest](../entities/wiki_operations_SyncRequest.md) | 53 | — | Bring the wiki at ``wiki_root`` up to date with ``source_root``. |
+| [LintRequest](../entities/wiki_operations_LintRequest.md) | 61 | — | Check the wiki at ``wiki_root`` against ``source_root``. |
+| [BootstrapResult](../entities/wiki_operations_BootstrapResult.md) | 69 | — | — |
+| [SyncResult](../entities/wiki_operations_SyncResult.md) | 78 | — | — |
+| [LintIssue](../entities/wiki_operations_LintIssue.md) | 88 | — | — |
+| [LintReport](../entities/wiki_operations_LintReport.md) | 95 | — | — |
 
 ## Functions
 

@@ -18,18 +18,18 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 937,
-      "flows": 522,
+      "entities": 941,
+      "flows": 533,
       "guides": 11,
       "index": 1,
       "infrastructure": 6,
       "load-order": 1,
       "log": 1,
       "modules": 363,
-      "workflows": 426
+      "workflows": 428
     },
     "dependency_architecture": 2,
-    "total": 2269
+    "total": 2286
   },
   "dependency_pages": {
     "count": 2,
@@ -1804,13 +1804,13 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 128,
+              "line": 129,
               "step": "_roots",
               "target": "source.is_dir"
             },
             {
               "kind": "unresolved_call",
-              "line": 348,
+              "line": 349,
               "step": "bootstrap",
               "target": "(wiki / MANIFEST_FILENAME).exists"
             },
@@ -1908,37 +1908,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 6939,
+              "line": 6959,
               "step": "execute_bootstrap",
               "target": "io.StringIO"
             },
             {
               "kind": "unresolved_call",
-              "line": 4992,
+              "line": 5012,
               "step": "_bootstrap_run_options_from_request",
               "target": "Path(request.source_root).expanduser().resolve"
             },
             {
               "kind": "unresolved_call",
-              "line": 4992,
+              "line": 5012,
               "step": "_bootstrap_run_options_from_request",
               "target": "Path(request.source_root).expanduser"
             },
             {
               "kind": "unresolved_call",
-              "line": 4993,
+              "line": 5013,
               "step": "_bootstrap_run_options_from_request",
               "target": "source_root.is_dir"
             },
             {
               "kind": "unresolved_call",
-              "line": 4997,
+              "line": 5017,
               "step": "_bootstrap_run_options_from_request",
               "target": "Path(request.wiki_root).expanduser().resolve"
             },
             {
               "kind": "unresolved_call",
-              "line": 4997,
+              "line": 5017,
               "step": "_bootstrap_run_options_from_request",
               "target": "Path(request.wiki_root).expanduser"
             },
@@ -6709,31 +6709,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 269,
+              "line": 272,
               "step": "_coerce_page_kind",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 274,
+              "line": 277,
               "step": "_coerce_page_kind",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 284,
+              "line": 287,
               "step": "_top_level_policy",
               "target": "title.casefold"
             },
             {
               "kind": "unresolved_call",
-              "line": 289,
+              "line": 292,
               "step": "_top_level_policy",
               "target": "_LOG_DATE_HEADING_RE.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 387,
+              "line": 390,
               "step": "_top_level_policy",
               "target": "_HTTP_OPERATION_HEADING_RE.match"
             }
@@ -6859,6 +6859,86 @@
         }
       },
       "id": "api-classify_wiki_lifecycle",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "close_open_block",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "close_open_block"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 863,
+              "step": "_scan_blocks",
+              "step_index": 2,
+              "target": "comments.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 860,
+              "step": "_scan_blocks",
+              "target": "enumerate"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 866,
+              "step": "_scan_blocks",
+              "target": "_FENCE_OPEN_RE.fullmatch"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 868,
+              "step": "_scan_blocks",
+              "target": "match.groups"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 872,
+              "step": "_scan_blocks",
+              "target": "info.strip"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 874,
+              "step": "_scan_blocks",
+              "target": "_COMMENT_OPEN_RE.match"
+            },
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "close_open_block",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 18,
+          "truncated": false
+        }
+      },
+      "id": "api-close_open_block",
       "language": "python"
     },
     {
@@ -9785,6 +9865,222 @@
       "category": "api",
       "detector": "builtin",
       "entry_point": {
+        "label": "describe_new_page",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "describe_new_page"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "external_call",
+              "line": 1080,
+              "step": "_description_line",
+              "target": "next"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1084,
+              "step": "_description_line",
+              "target": "title.casefold"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "describe_new_page",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 105,
+          "truncated": false
+        }
+      },
+      "id": "api-describe_new_page",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "describe_page",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "describe_page"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "external_call",
+              "line": 1080,
+              "step": "_description_line",
+              "target": "next"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1084,
+              "step": "_description_line",
+              "target": "title.casefold"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "describe_page",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 128,
+          "truncated": false
+        }
+      },
+      "id": "api-describe_page",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "description_parts",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "description_parts"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 863,
+              "step": "_scan_blocks",
+              "step_index": 12,
+              "target": "comments.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1036,
+              "step": "_part_texts",
+              "target": "names.items"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "description_parts",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 78,
+          "truncated": false
+        }
+      },
+      "id": "api-description_parts",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
         "label": "description_table_cells",
         "source_path": "src/llm_wiki_engine/markdown_sections.py",
         "symbol": "description_table_cells"
@@ -9795,7 +10091,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 590,
+              "line": 657,
               "step": "description_table_cells",
               "step_index": 1,
               "target": "cells.append"
@@ -9803,7 +10099,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 487,
+              "line": 554,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.extend"
@@ -9811,7 +10107,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 495,
+              "line": 562,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.append"
@@ -9819,7 +10115,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 503,
+              "line": 570,
               "step": "split_table_row",
               "step_index": 10,
               "target": "cells.append"
@@ -9827,7 +10123,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 506,
+              "line": 573,
               "step": "split_table_row",
               "step_index": 10,
               "target": "current.append"
@@ -9835,7 +10131,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 508,
+              "line": 575,
               "step": "split_table_row",
               "step_index": 10,
               "target": "cells.append"
@@ -9844,43 +10140,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "external_call",
-              "line": 568,
+              "line": 635,
               "step": "description_table_cells",
               "target": "enumerate"
             },
             {
               "kind": "unresolved_call",
-              "line": 476,
+              "line": 543,
               "step": "split_table_row",
               "target": "line.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 477,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.startswith"
             },
@@ -11024,6 +11320,103 @@
         }
       },
       "id": "api-evaluated_envelope_to_payload",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "exact_section_body",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "exact_section_body"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 141,
+              "step": "mask_fenced_code_blocks",
+              "step_index": 6,
+              "target": "masked.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 152,
+              "step": "mask_fenced_code_blocks",
+              "step_index": 6,
+              "target": "masked.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 154,
+              "step": "mask_fenced_code_blocks",
+              "step_index": 6,
+              "target": "masked.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 1270,
+              "step": "_exact_section",
+              "target": "re.compile"
+            },
+            {
+              "kind": "external_call",
+              "line": 1271,
+              "step": "_exact_section",
+              "target": "re.escape"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1274,
+              "step": "_exact_section",
+              "target": "pattern.search"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 138,
+              "step": "mask_fenced_code_blocks",
+              "target": "content.splitlines"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 255,
+              "step": "_fence_marker",
+              "target": "line.lstrip"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 256,
+              "step": "_fence_marker",
+              "target": "stripped.startswith"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "exact_section_body",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py",
+            "src/llm_wiki_engine/wiki_media.py"
+          ],
+          "step_count": 33,
+          "truncated": false
+        }
+      },
+      "id": "api-exact_section_body",
       "language": "python"
     },
     {
@@ -12574,7 +12967,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 515,
+              "line": 582,
               "step": "format_table_row",
               "target": "' | '.join"
             }
@@ -15621,6 +16014,172 @@
       "category": "api",
       "detector": "builtin",
       "entry_point": {
+        "label": "is_generated_index_section",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "is_generated_index_section"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "unresolved_call",
+              "line": 1353,
+              "step": "is_generated_index_section",
+              "target": "line.strip"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1354,
+              "step": "is_generated_index_section",
+              "target": "title.casefold"
+            },
+            {
+              "kind": "external_call",
+              "line": 1355,
+              "step": "is_generated_index_section",
+              "target": "all"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1355,
+              "step": "is_generated_index_section",
+              "target": "line.startswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1356,
+              "step": "is_generated_index_section",
+              "target": "_INDEX_LINKS.get"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1356,
+              "step": "is_generated_index_section",
+              "target": "title.casefold"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1359,
+              "step": "is_generated_index_section",
+              "target": "_INDEX_LINK_RE.match"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1360,
+              "step": "is_generated_index_section",
+              "target": "link[1].startswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1362,
+              "step": "is_generated_index_section",
+              "target": "_INDEX_OTHER_LINE_RE.match"
+            }
+          ],
+          "generated": true,
+          "step_count": 10,
+          "transfer_count": 9,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 10,
+          "truncated": false
+        }
+      },
+      "id": "api-is_generated_index_section",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "is_generated_section",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "is_generated_section"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [],
+          "gaps": [
+            {
+              "kind": "unresolved_call",
+              "line": 747,
+              "step": "_is_generated",
+              "target": "title.casefold"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 748,
+              "step": "_is_generated",
+              "target": "_GENERATED_STARTS.get"
+            },
+            {
+              "kind": "external_call",
+              "line": 749,
+              "step": "_is_generated",
+              "target": "any"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 752,
+              "step": "_is_generated",
+              "target": "_RELATIONSHIP_RE.match"
+            },
+            {
+              "kind": "external_call",
+              "line": 753,
+              "step": "_is_generated",
+              "target": "map"
+            },
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "is_generated_section",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 14,
+          "truncated": false
+        }
+      },
+      "id": "api-is_generated_section",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
         "label": "is_placeholder_description",
         "source_path": "src/llm_wiki_engine/markdown_sections.py",
         "symbol": "is_placeholder_description"
@@ -15631,13 +16190,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 539,
+              "line": 606,
               "step": "is_placeholder_description",
               "target": "value.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 542,
+              "line": 609,
               "step": "is_placeholder_description",
               "target": "_AUTO_GENERATED_RE.match"
             }
@@ -15973,19 +16532,19 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 523,
+              "line": 590,
               "step": "is_table_separator",
               "target": "all"
             },
             {
               "kind": "external_call",
-              "line": 523,
+              "line": 590,
               "step": "is_table_separator",
               "target": "re.fullmatch"
             },
             {
               "kind": "unresolved_call",
-              "line": 523,
+              "line": 590,
               "step": "is_table_separator",
               "target": "cell.replace"
             }
@@ -16623,7 +17182,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 423,
+              "line": 424,
               "step": "lint",
               "step_index": 1,
               "target": "issues.append"
@@ -16631,7 +17190,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 425,
+              "line": 426,
               "step": "lint",
               "step_index": 1,
               "target": "issues.append"
@@ -16639,7 +17198,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 429,
+              "line": 430,
               "step": "lint",
               "step_index": 1,
               "target": "issues.append"
@@ -16662,7 +17221,7 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 128,
+              "line": 129,
               "step": "_roots",
               "target": "source.is_dir"
             },
@@ -18151,52 +18710,46 @@
           "boundary_effects": [],
           "gaps": [
             {
-              "kind": "unresolved_call",
-              "line": 1217,
-              "step": "merge_entity_semantics",
-              "target": "semantics.get"
+              "kind": "external_call",
+              "line": 1256,
+              "step": "_texts",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 1257,
+              "step": "_texts",
+              "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 1218,
-              "step": "merge_entity_semantics",
-              "target": "semantics.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 1219,
-              "step": "merge_entity_semantics",
-              "target": "semantics.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
-            },
-            {
-              "kind": "external_call",
-              "line": 219,
-              "step": "_markdown_lines",
-              "target": "re.findall"
             },
             {
               "kind": "step_limit",
               "line": 0,
               "step": "merge_entity_semantics",
               "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "merge_entity_semantics",
+              "target": "depth limit"
             }
           ],
           "generated": true,
           "step_count": 12,
           "transfer_count": 11,
-          "truncated": false
+          "truncated": true
         },
         "flow": {
           "modules_touched": [
@@ -18205,8 +18758,8 @@
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 209,
-          "truncated": false
+          "step_count": 352,
+          "truncated": true
         }
       },
       "id": "api-merge_entity_semantics",
@@ -18225,52 +18778,46 @@
           "boundary_effects": [],
           "gaps": [
             {
-              "kind": "unresolved_call",
-              "line": 1241,
-              "step": "merge_module_semantics",
-              "target": "semantics.get"
+              "kind": "external_call",
+              "line": 1256,
+              "step": "_texts",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 1257,
+              "step": "_texts",
+              "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 1242,
-              "step": "merge_module_semantics",
-              "target": "semantics.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 1243,
-              "step": "merge_module_semantics",
-              "target": "semantics.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
-            },
-            {
-              "kind": "external_call",
-              "line": 219,
-              "step": "_markdown_lines",
-              "target": "re.findall"
             },
             {
               "kind": "step_limit",
               "line": 0,
               "step": "merge_module_semantics",
               "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "merge_module_semantics",
+              "target": "depth limit"
             }
           ],
           "generated": true,
           "step_count": 12,
           "transfer_count": 11,
-          "truncated": false
+          "truncated": true
         },
         "flow": {
           "modules_touched": [
@@ -18279,8 +18826,8 @@
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 209,
-          "truncated": false
+          "step_count": 352,
+          "truncated": true
         }
       },
       "id": "api-merge_module_semantics",
@@ -18299,54 +18846,56 @@
           "boundary_effects": [],
           "gaps": [
             {
+              "kind": "external_call",
+              "line": 1256,
+              "step": "_texts",
+              "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 1257,
+              "step": "_texts",
+              "target": "isinstance"
+            },
+            {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
-            },
-            {
-              "kind": "external_call",
-              "line": 219,
-              "step": "_markdown_lines",
-              "target": "re.findall"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 213,
-              "step": "_line_content",
-              "target": "line.endswith"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 670,
-              "step": "section_bounds",
-              "target": "heading.casefold"
             },
             {
               "kind": "step_limit",
               "line": 0,
               "step": "merge_semantic_markdown",
               "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "merge_semantic_markdown",
+              "target": "depth limit"
             }
           ],
           "generated": true,
           "step_count": 12,
           "transfer_count": 11,
-          "truncated": false
+          "truncated": true
         },
         "flow": {
           "modules_touched": [
             "src/llm_wiki_engine/section_ownership.py",
-            "src/llm_wiki_engine/markdown_sections.py"
+            "src/llm_wiki_engine/markdown_sections.py",
+            "src/llm_wiki_engine/canonical_json.py",
+            "src/llm_wiki_engine/knowledge_evidence.py"
           ],
-          "step_count": 106,
-          "truncated": false
+          "step_count": 346,
+          "truncated": true
         }
       },
       "id": "api-merge_semantic_markdown",
@@ -18515,7 +19064,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 638,
+              "line": 705,
               "step": "mixed_table_projection",
               "step_index": 1,
               "target": "semantic_cells.sort"
@@ -18523,7 +19072,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 590,
+              "line": 657,
               "step": "description_table_cells",
               "step_index": 11,
               "target": "cells.append"
@@ -18532,31 +19081,31 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 616,
+              "line": 683,
               "step": "mixed_table_projection",
               "target": "normalized.endswith"
             },
@@ -19477,13 +20026,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             }
@@ -19982,7 +20531,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 578,
+              "line": 581,
               "step": "observe_page_sections",
               "step_index": 1,
               "target": "observations.append"
@@ -19990,7 +20539,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 347,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "stack.pop"
@@ -19998,7 +20547,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 359,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "candidates.append"
@@ -20006,7 +20555,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 371,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "stack.append"
@@ -20014,7 +20563,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 375,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "utf8_prefix_lengths.append"
@@ -20022,7 +20571,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 402,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 6,
               "target": "sections.append"
@@ -20031,43 +20580,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 269,
+              "line": 272,
               "step": "_coerce_page_kind",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 274,
+              "line": 277,
               "step": "_coerce_page_kind",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 334,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 335,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 336,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 337,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
@@ -20781,7 +21330,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 347,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "stack.pop"
@@ -20789,7 +21338,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 359,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "candidates.append"
@@ -20797,7 +21346,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 371,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "stack.append"
@@ -20805,7 +21354,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 375,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "utf8_prefix_lengths.append"
@@ -20813,7 +21362,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 402,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 1,
               "target": "sections.append"
@@ -20822,43 +21371,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 334,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 335,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 336,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 337,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
@@ -20901,7 +21450,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 347,
+              "line": 414,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "stack.pop"
@@ -20909,7 +21458,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 359,
+              "line": 426,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "candidates.append"
@@ -20917,7 +21466,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 371,
+              "line": 438,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "stack.append"
@@ -20925,7 +21474,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 375,
+              "line": 442,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "utf8_prefix_lengths.append"
@@ -20933,7 +21482,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 402,
+              "line": 469,
               "step": "parse_markdown_document",
               "step_index": 2,
               "target": "sections.append"
@@ -20942,37 +21491,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 334,
+              "line": 401,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 335,
+              "line": 402,
               "step": "parse_markdown_document",
               "target": "TypeError"
             },
             {
               "kind": "external_call",
-              "line": 336,
+              "line": 403,
               "step": "parse_markdown_document",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 337,
+              "line": 404,
               "step": "parse_markdown_document",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
@@ -22083,7 +22632,7 @@
               "kind": "mutation",
               "line": 141,
               "step": "mask_fenced_code_blocks",
-              "step_index": 5,
+              "step_index": 6,
               "target": "masked.append"
             },
             {
@@ -22091,7 +22640,7 @@
               "kind": "mutation",
               "line": 152,
               "step": "mask_fenced_code_blocks",
-              "step_index": 5,
+              "step_index": 6,
               "target": "masked.append"
             },
             {
@@ -22099,27 +22648,27 @@
               "kind": "mutation",
               "line": 154,
               "step": "mask_fenced_code_blocks",
-              "step_index": 5,
+              "step_index": 6,
               "target": "masked.append"
             }
           ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 732,
-              "step": "preserve_level_two_section_exact",
+              "line": 1270,
+              "step": "_exact_section",
               "target": "re.compile"
             },
             {
               "kind": "external_call",
-              "line": 733,
-              "step": "preserve_level_two_section_exact",
+              "line": 1271,
+              "step": "_exact_section",
               "target": "re.escape"
             },
             {
               "kind": "unresolved_call",
-              "line": 737,
-              "step": "preserve_level_two_section_exact",
+              "line": 1274,
+              "step": "_exact_section",
               "target": "pattern.search"
             },
             {
@@ -22141,12 +22690,6 @@
               "target": "stripped.startswith"
             },
             {
-              "kind": "unresolved_call",
-              "line": 257,
-              "step": "_fence_marker",
-              "target": "stripped.lstrip"
-            },
-            {
               "kind": "step_limit",
               "line": 0,
               "step": "preserve_level_two_section_exact",
@@ -22163,7 +22706,7 @@
             "src/llm_wiki_engine/markdown_sections.py",
             "src/llm_wiki_engine/wiki_media.py"
           ],
-          "step_count": 34,
+          "step_count": 33,
           "truncated": false
         }
       },
@@ -22180,49 +22723,68 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1503,
+              "step": "preserve_table_description_cells",
+              "step_index": 1,
+              "target": "rows.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            }
+          ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
-              "kind": "unresolved_call",
-              "line": 670,
+              "kind": "external_call",
+              "line": 974,
               "step": "section_bounds",
-              "target": "heading.casefold"
+              "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 671,
+              "line": 974,
               "step": "section_bounds",
-              "target": "enumerate"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "_LEGACY_HEADING_RE.match"
+              "target": "iter"
             },
             {
               "kind": "step_limit",
@@ -22240,7 +22802,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 64,
+          "step_count": 112,
           "truncated": false
         }
       },
@@ -25184,54 +25746,79 @@
       "category": "api",
       "detector": "builtin",
       "entry_point": {
-        "label": "replace_generated_section",
+        "label": "repair_source_page_header",
         "source_path": "src/llm_wiki_engine/section_ownership.py",
-        "symbol": "replace_generated_section"
+        "symbol": "repair_source_page_header"
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1171,
+              "step": "_divide_header",
+              "step_index": 5,
+              "target": "written.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1174,
+              "step": "_divide_header",
+              "step_index": 5,
+              "target": "written.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1177,
+              "step": "_divide_header",
+              "step_index": 5,
+              "target": "written.append"
+            }
+          ],
           "gaps": [
             {
+              "kind": "unresolved_call",
+              "line": 1190,
+              "step": "source_page_header",
+              "target": "'\\n'.join"
+            },
+            {
               "kind": "external_call",
-              "line": 219,
-              "step": "_markdown_lines",
-              "target": "re.findall"
+              "line": 1191,
+              "step": "source_page_header",
+              "target": "re.sub"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 1169,
+              "step": "_divide_header",
+              "target": "normalize_markdown(text).split"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
-              "step": "_line_content",
-              "target": "line.endswith"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 670,
-              "step": "section_bounds",
-              "target": "heading.casefold"
-            },
-            {
-              "kind": "external_call",
-              "line": 671,
-              "step": "section_bounds",
-              "target": "enumerate"
+              "line": 1173,
+              "step": "_divide_header",
+              "target": "line.startswith"
             },
             {
               "kind": "step_limit",
               "line": 0,
-              "step": "replace_generated_section",
+              "step": "repair_source_page_header",
               "target": "first 12 steps"
             }
           ],
@@ -25245,8 +25832,173 @@
             "src/llm_wiki_engine/section_ownership.py",
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 40,
+          "step_count": 25,
           "truncated": false
+        }
+      },
+      "id": "api-repair_source_page_header",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "replace_generated_body",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "replace_generated_body"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 11,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 11,
+              "target": "found.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 938,
+              "step": "_level_two_bounds",
+              "target": "heading.casefold"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "replace_generated_body",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 89,
+          "truncated": false
+        }
+      },
+      "id": "api-replace_generated_body",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "replace_generated_section",
+        "source_path": "src/llm_wiki_engine/section_ownership.py",
+        "symbol": "replace_generated_section"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "replace_generated_section",
+              "target": "first 12 steps"
+            },
+            {
+              "kind": "truncated_flow",
+              "line": 0,
+              "step": "replace_generated_section",
+              "target": "depth limit"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": true
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/section_ownership.py",
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 75,
+          "truncated": true
         }
       },
       "id": "api-replace_generated_section",
@@ -25262,49 +26014,60 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            }
+          ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
-              "kind": "unresolved_call",
-              "line": 670,
+              "kind": "external_call",
+              "line": 974,
               "step": "section_bounds",
-              "target": "heading.casefold"
+              "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 671,
+              "line": 974,
               "step": "section_bounds",
-              "target": "enumerate"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "_LEGACY_HEADING_RE.match"
+              "target": "iter"
             },
             {
               "kind": "step_limit",
@@ -25322,7 +26085,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 27,
+          "step_count": 74,
           "truncated": false
         }
       },
@@ -28971,49 +29734,60 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 12,
+              "target": "found.append"
+            }
+          ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
-              "kind": "unresolved_call",
-              "line": 670,
+              "kind": "external_call",
+              "line": 974,
               "step": "section_bounds",
-              "target": "heading.casefold"
+              "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 671,
+              "line": 974,
               "step": "section_bounds",
-              "target": "enumerate"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "_LEGACY_HEADING_RE.match"
+              "target": "iter"
             },
             {
               "kind": "step_limit",
@@ -29031,7 +29805,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 31,
+          "step_count": 77,
           "truncated": false
         }
       },
@@ -29048,61 +29822,90 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 4,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 4,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 801,
+              "step": "_block_lines",
+              "step_index": 8,
+              "target": "marks.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 804,
+              "step": "_block_lines",
+              "step_index": 8,
+              "target": "marks.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 846,
+              "step": "_block_lines",
+              "step_index": 8,
+              "target": "hidden.update"
+            }
+          ],
           "gaps": [
             {
-              "kind": "unresolved_call",
-              "line": 670,
+              "kind": "external_call",
+              "line": 974,
               "step": "section_bounds",
-              "target": "heading.casefold"
+              "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 671,
+              "line": 974,
               "step": "section_bounds",
+              "target": "iter"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 938,
+              "step": "_level_two_bounds",
+              "target": "heading.casefold"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 922,
+              "step": "_headings",
+              "target": "line.rstrip"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 787,
+              "step": "_block_lines",
+              "target": "heading[1].casefold"
+            },
+            {
+              "kind": "external_call",
+              "line": 788,
+              "step": "_block_lines",
               "target": "enumerate"
             },
             {
               "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "_LEGACY_HEADING_RE.match"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "line.strip"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 675,
-              "step": "section_bounds",
-              "target": "match.group"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 676,
-              "step": "section_bounds",
-              "target": "match.group(2).strip().casefold"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 676,
-              "step": "section_bounds",
-              "target": "match.group(2).strip"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 676,
-              "step": "section_bounds",
-              "target": "match.group"
-            },
-            {
-              "kind": "external_call",
-              "line": 680,
-              "step": "section_bounds",
-              "target": "range"
+              "line": 309,
+              "step": "_atx_heading",
+              "target": "_ATX_HEADING_RE.fullmatch"
             },
             {
               "kind": "step_limit",
@@ -29120,7 +29923,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 17,
+          "step_count": 63,
           "truncated": false
         }
       },
@@ -29141,43 +29944,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 309,
+              "line": 376,
               "step": "section_locator",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 310,
+              "line": 377,
               "step": "section_locator",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 312,
+              "line": 379,
               "step": "section_locator",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 316,
+              "line": 383,
               "step": "section_locator",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 317,
+              "line": 384,
               "step": "section_locator",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 317,
+              "line": 384,
               "step": "section_locator",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 318,
+              "line": 385,
               "step": "section_locator",
               "target": "ValueError"
             },
@@ -29218,7 +30021,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 627,
+              "line": 630,
               "step": "serialize_section_ownership",
               "step_index": 2,
               "target": "seen.add"
@@ -29227,31 +30030,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 622,
               "step": "serialize_section_ownership",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 621,
+              "line": 624,
               "step": "serialize_section_ownership",
               "target": "page.page_locator.casefold"
             },
             {
               "kind": "external_call",
-              "line": 626,
+              "line": 629,
               "step": "serialize_section_ownership",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 629,
+              "line": 632,
               "step": "serialize_section_ownership",
               "target": "sorted"
             },
             {
               "kind": "external_call",
-              "line": 630,
+              "line": 633,
               "step": "serialize_section_ownership",
               "target": "ValueError"
             },
@@ -29441,31 +30244,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 529,
+              "line": 596,
               "step": "semantic_table_key",
               "target": "re.sub"
             },
             {
               "kind": "unresolved_call",
-              "line": 530,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace('`', '').replace('*', '').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 530,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace('`', '').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 530,
+              "line": 597,
               "step": "semantic_table_key",
               "target": "key.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 531,
+              "line": 598,
               "step": "semantic_table_key",
               "target": "key.strip"
             }
@@ -29793,7 +30596,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 627,
+              "line": 630,
               "step": "serialize_section_ownership",
               "step_index": 1,
               "target": "seen.add"
@@ -29802,37 +30605,37 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 619,
+              "line": 622,
               "step": "serialize_section_ownership",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 621,
+              "line": 624,
               "step": "serialize_section_ownership",
               "target": "page.page_locator.casefold"
             },
             {
               "kind": "external_call",
-              "line": 626,
+              "line": 629,
               "step": "serialize_section_ownership",
               "target": "ValueError"
             },
             {
               "kind": "external_call",
-              "line": 629,
+              "line": 632,
               "step": "serialize_section_ownership",
               "target": "sorted"
             },
             {
               "kind": "external_call",
-              "line": 630,
+              "line": 633,
               "step": "serialize_section_ownership",
               "target": "ValueError"
             },
             {
               "kind": "unresolved_call",
-              "line": 635,
+              "line": 638,
               "step": "serialize_section_ownership",
               "target": "page.to_payload"
             }
@@ -30125,33 +30928,33 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 539,
+              "line": 606,
               "step": "is_placeholder_description",
               "target": "value.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 542,
+              "line": 609,
               "step": "is_placeholder_description",
               "target": "_AUTO_GENERATED_RE.match"
             },
             {
+              "kind": "external_call",
+              "line": 625,
+              "step": "should_preserve_semantic_value",
+              "target": "isinstance"
+            },
+            {
               "kind": "unresolved_call",
-              "line": 554,
+              "line": 626,
               "step": "should_preserve_semantic_value",
               "target": "(existing or '').strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 555,
+              "line": 627,
               "step": "should_preserve_semantic_value",
-              "target": "(generated or '').strip"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 558,
-              "step": "should_preserve_semantic_value",
-              "target": "old_generated.strip"
+              "target": "(text or '').strip"
             }
           ],
           "generated": true,
@@ -30224,6 +31027,109 @@
         }
       },
       "id": "api-source_identity",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "source_page_header",
+        "source_path": "src/llm_wiki_engine/section_ownership.py",
+        "symbol": "source_page_header"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1171,
+              "step": "_divide_header",
+              "step_index": 4,
+              "target": "written.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1174,
+              "step": "_divide_header",
+              "step_index": 4,
+              "target": "written.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 1177,
+              "step": "_divide_header",
+              "step_index": 4,
+              "target": "written.append"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "unresolved_call",
+              "line": 1190,
+              "step": "source_page_header",
+              "target": "'\\n'.join"
+            },
+            {
+              "kind": "external_call",
+              "line": 1191,
+              "step": "source_page_header",
+              "target": "re.sub"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1169,
+              "step": "_divide_header",
+              "target": "normalize_markdown(text).split"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1173,
+              "step": "_divide_header",
+              "target": "line.startswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 1175,
+              "step": "_divide_header",
+              "target": "line.rstrip"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "source_page_header",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/section_ownership.py",
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 17,
+          "truncated": false
+        }
+      },
+      "id": "api-source_page_header",
       "language": "python"
     },
     {
@@ -30586,7 +31492,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 487,
+              "line": 554,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.extend"
@@ -30594,7 +31500,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 495,
+              "line": 562,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.append"
@@ -30602,7 +31508,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 503,
+              "line": 570,
               "step": "split_table_row",
               "step_index": 1,
               "target": "cells.append"
@@ -30610,7 +31516,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 506,
+              "line": 573,
               "step": "split_table_row",
               "step_index": 1,
               "target": "current.append"
@@ -30618,7 +31524,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 508,
+              "line": 575,
               "step": "split_table_row",
               "step_index": 1,
               "target": "cells.append"
@@ -30627,19 +31533,19 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 476,
+              "line": 543,
               "step": "split_table_row",
               "target": "line.strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 477,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.startswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 477,
+              "line": 544,
               "step": "split_table_row",
               "target": "stripped.endswith"
             },
@@ -30942,7 +31848,7 @@
             {
               "confidence": "unknown",
               "kind": "filesystem_read",
-              "line": 380,
+              "line": 381,
               "step": "sync",
               "step_index": 1,
               "target": "path.read_text"
@@ -30950,7 +31856,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 384,
+              "line": 385,
               "step": "sync",
               "step_index": 1,
               "target": "written.append"
@@ -30958,7 +31864,7 @@
             {
               "confidence": "unknown",
               "kind": "filesystem_read",
-              "line": 390,
+              "line": 391,
               "step": "sync",
               "step_index": 1,
               "target": "index_path.read_text"
@@ -30981,7 +31887,7 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 128,
+              "line": 129,
               "step": "_roots",
               "target": "source.is_dir"
             },
@@ -31029,7 +31935,7 @@
             "src/llm_wiki_engine/host.py",
             "src/llm_wiki_engine/engine_events.py"
           ],
-          "step_count": 826,
+          "step_count": 836,
           "truncated": true
         }
       },
@@ -31323,49 +32229,54 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 947,
+              "step": "_level_two_bounds",
+              "step_index": 10,
+              "target": "found.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 950,
+              "step": "_level_two_bounds",
+              "step_index": 10,
+              "target": "found.append"
+            }
+          ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 219,
+              "line": 286,
               "step": "_markdown_lines",
               "target": "re.findall"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace('\\r\\n', '\\n').replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 150,
               "step": "normalize_markdown",
               "target": "text.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 213,
+              "line": 280,
               "step": "_line_content",
               "target": "line.endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 670,
-              "step": "section_bounds",
+              "line": 938,
+              "step": "_level_two_bounds",
               "target": "heading.casefold"
-            },
-            {
-              "kind": "external_call",
-              "line": 671,
-              "step": "section_bounds",
-              "target": "enumerate"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 672,
-              "step": "section_bounds",
-              "target": "_LEGACY_HEADING_RE.match"
             },
             {
               "kind": "step_limit",
@@ -31383,7 +32294,7 @@
           "modules_touched": [
             "src/llm_wiki_engine/markdown_sections.py"
           ],
-          "step_count": 61,
+          "step_count": 115,
           "truncated": false
         }
       },
@@ -31567,13 +32478,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 694,
+              "line": 1205,
               "step": "trim_blank_lines",
               "target": "lines[start].strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 696,
+              "line": 1207,
               "step": "trim_blank_lines",
               "target": "lines[end - 1].strip"
             }
@@ -31757,6 +32668,102 @@
         }
       },
       "id": "api-typed_graph_from_knowledge_extensions",
+      "language": "python"
+    },
+    {
+      "category": "api",
+      "detector": "builtin",
+      "entry_point": {
+        "label": "uncover_sections",
+        "source_path": "src/llm_wiki_engine/markdown_sections.py",
+        "symbol": "uncover_sections"
+      },
+      "evidence": {
+        "data_flow": {
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 801,
+              "step": "_block_lines",
+              "step_index": 11,
+              "target": "marks.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 804,
+              "step": "_block_lines",
+              "step_index": 11,
+              "target": "marks.append"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 846,
+              "step": "_block_lines",
+              "step_index": 11,
+              "target": "hidden.update"
+            }
+          ],
+          "gaps": [
+            {
+              "kind": "external_call",
+              "line": 286,
+              "step": "_markdown_lines",
+              "target": "re.findall"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace('\\r\\n', '\\n').replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 150,
+              "step": "normalize_markdown",
+              "target": "text.replace"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 280,
+              "step": "_line_content",
+              "target": "line.endswith"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 922,
+              "step": "_headings",
+              "target": "line.rstrip"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 787,
+              "step": "_block_lines",
+              "target": "heading[1].casefold"
+            },
+            {
+              "kind": "step_limit",
+              "line": 0,
+              "step": "uncover_sections",
+              "target": "first 12 steps"
+            }
+          ],
+          "generated": true,
+          "step_count": 12,
+          "transfer_count": 11,
+          "truncated": false
+        },
+        "flow": {
+          "modules_touched": [
+            "src/llm_wiki_engine/markdown_sections.py"
+          ],
+          "step_count": 71,
+          "truncated": false
+        }
+      },
+      "id": "api-uncover_sections",
       "language": "python"
     },
     {
@@ -42729,7 +43736,7 @@
             "src/llm_wiki_cli/services/drift_render.py",
             "src/llm_wiki_engine/redaction.py"
           ],
-          "step_count": 2467,
+          "step_count": 2468,
           "truncated": true
         }
       },
@@ -44001,6 +45008,8 @@
         "entities/DependencyNeighborhoodResult.md",
         "entities/DependencyResult.md",
         "entities/Dependents.md",
+        "entities/DescribedPage.md",
+        "entities/Description.md",
         "entities/DeselectedPageEvidence.md",
         "entities/Destinations.md",
         "entities/DiagnosticCoverage.md",
@@ -44009,6 +45018,7 @@
         "entities/DiscoveredInboundRoute.md",
         "entities/DiscoveryCapture.md",
         "entities/DiscoveryError.md",
+        "entities/Docstrings.md",
         "entities/DoctorAvailability.md",
         "entities/DoctorDrift.md",
         "entities/DoctorFreshness.md",
@@ -44233,6 +45243,7 @@
         "entities/InboundRouteKind.md",
         "entities/Incomplete.md",
         "entities/IncompleteOutput.md",
+        "entities/IndexSection.md",
         "entities/IndexValidationOperation.md",
         "entities/IndexValidationProof.md",
         "entities/InfrastructureResult.md",
@@ -44875,6 +45886,7 @@
         "flows/api-checker_registry.md",
         "flows/api-classify_section_ownership.md",
         "flows/api-classify_wiki_lifecycle.md",
+        "flows/api-close_open_block.md",
         "flows/api-coerce_nonnegative_int.md",
         "flows/api-coerce_positive_int.md",
         "flows/api-coerce_trimmed_text.md",
@@ -44916,6 +45928,9 @@
         "flows/api-derive_concept_uid-concept_identity.md",
         "flows/api-derive_concept_uid-knowledge_governance.md",
         "flows/api-describe_context_packet_error.md",
+        "flows/api-describe_new_page.md",
+        "flows/api-describe_page.md",
+        "flows/api-description_parts.md",
         "flows/api-description_table_cells.md",
         "flows/api-deserialize_verification_receipt.md",
         "flows/api-dispatch_calibration_agent-api.md",
@@ -44929,6 +45944,7 @@
         "flows/api-evaluate_review_event.md",
         "flows/api-evaluate_verification_receipt.md",
         "flows/api-evaluated_envelope_to_payload.md",
+        "flows/api-exact_section_body.md",
         "flows/api-expand_compact_task_context.md",
         "flows/api-expand_task_storage_receipt.md",
         "flows/api-explain_evidence.md",
@@ -44984,6 +46000,8 @@
         "flows/api-install_documentation_ci_workflow.md",
         "flows/api-install_drift_ci_workflow.md",
         "flows/api-is_canonical_uuid.md",
+        "flows/api-is_generated_index_section.md",
+        "flows/api-is_generated_section.md",
         "flows/api-is_placeholder_description.md",
         "flows/api-is_portable_path_component.md",
         "flows/api-is_portable_relative_path.md",
@@ -45104,6 +46122,8 @@
         "flows/api-render_flow_api_contract_section.md",
         "flows/api-render_managed_workflow.md",
         "flows/api-render_with_pack.md",
+        "flows/api-repair_source_page_header.md",
+        "flows/api-replace_generated_body.md",
         "flows/api-replace_generated_section.md",
         "flows/api-replace_section_body.md",
         "flows/api-replace_windows_file_write_through.md",
@@ -45179,6 +46199,7 @@
         "flows/api-set_lifecycle.md",
         "flows/api-should_preserve_semantic_value.md",
         "flows/api-source_identity.md",
+        "flows/api-source_page_header.md",
         "flows/api-source_plugin_tree_baseline.md",
         "flows/api-source_snapshot_tree_baseline.md",
         "flows/api-source_symbol_endpoint.md",
@@ -45197,6 +46218,7 @@
         "flows/api-trim_blank_lines.md",
         "flows/api-trimmed_text_or_none.md",
         "flows/api-typed_graph_from_knowledge_extensions.md",
+        "flows/api-uncover_sections.md",
         "flows/api-unlink_guarded_bytes.md",
         "flows/api-unresolved_endpoint.md",
         "flows/api-use_calibration_host_broker_authenticator-api.md",
@@ -45828,6 +46850,7 @@
         "workflows/discover_retired_entities.md",
         "workflows/discover_sections.md",
         "workflows/discover_views.md",
+        "workflows/divide.md",
         "workflows/doctor_cmd_flow.md",
         "workflows/DocumentationGraphQueryService__build_knowledge_indexes.md",
         "workflows/DocumentationGraphQueryService__build_typed_graph_indexes.md",
@@ -45915,6 +46938,7 @@
         "workflows/manifest_content.md",
         "workflows/map_affected_sections.md",
         "workflows/McpWikiService_build_task_context.md",
+        "workflows/merge_entity_page.md",
         "workflows/merge_explicit_consumed_input.md",
         "workflows/merge_inventory_results.md",
         "workflows/merge_revived_source_page.md",
@@ -46006,7 +47030,7 @@
         "workflows/rebuild_index.md",
         "workflows/rebuild_surface_only_index.md",
         "workflows/record_source_file.md",
-        "workflows/recorded_rows.md",
+        "workflows/recorded_texts.md",
         "workflows/recover.md",
         "workflows/recover_knowledge_storage.md",
         "workflows/recover_maintenance_authority.md",
@@ -47959,6 +48983,32 @@
       "title": "Dependents"
     },
     {
+      "canonical_path": "entities/DescribedPage.md",
+      "id": "DescribedPage",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/DescribedPage",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "DescribedPage"
+    },
+    {
+      "canonical_path": "entities/Description.md",
+      "id": "Description",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Description",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "_Description"
+    },
+    {
       "canonical_path": "entities/DeselectedPageEvidence.md",
       "id": "DeselectedPageEvidence",
       "kind": "entities",
@@ -48057,6 +49107,19 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/search_discovery.py",
       "title": "DiscoveryError"
+    },
+    {
+      "canonical_path": "entities/Docstrings.md",
+      "id": "Docstrings",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Docstrings",
+      "outgoing_internal_links": [
+        "modules/drift_comparison.md",
+        "modules/drift_content.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/drift_comparison.py",
+      "title": "Docstrings"
     },
     {
       "canonical_path": "entities/DoctorAvailability.md",
@@ -50955,6 +52018,18 @@
       "title": "_IncompleteOutput"
     },
     {
+      "canonical_path": "entities/IndexSection.md",
+      "id": "IndexSection",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/IndexSection",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "_IndexSection"
+    },
+    {
       "canonical_path": "entities/IndexValidationOperation.md",
       "id": "IndexValidationOperation",
       "kind": "entities",
@@ -52964,7 +54039,8 @@
       "outgoing_internal_links": [
         "modules/drift_comparison.md",
         "modules/markdown_sections.md",
-        "modules/section_ownership.md"
+        "modules/section_ownership.md",
+        "modules/sync_generated_sections.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_engine/markdown_sections.py",
@@ -59903,6 +60979,8 @@
         "entities/ComparedPage.md",
         "entities/ComparedSection.md",
         "entities/CustomBlock.md",
+        "entities/Description.md",
+        "entities/Docstrings.md",
         "entities/PageComparison.md",
         "entities/RetiredEntry.md",
         "entities/RowDelta.md",
@@ -62237,7 +63315,9 @@
       "kind": "modules",
       "mcp_uri": "llm-wiki://modules/markdown_sections",
       "outgoing_internal_links": [
+        "entities/DescribedPage.md",
         "entities/HeadingCandidate.md",
+        "entities/IndexSection.md",
         "entities/MarkdownSection.md",
         "entities/MarkdownSectionDocument.md",
         "entities/MixedTableProjection.md",
@@ -66989,6 +68069,21 @@
       "title": "discover_views"
     },
     {
+      "canonical_path": "workflows/divide.md",
+      "id": "divide",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/divide",
+      "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md",
+        "modules/sync_generated_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/sync_generated_sections.py",
+      "title": "divide"
+    },
+    {
       "canonical_path": "workflows/doctor_cmd_flow.md",
       "id": "doctor_cmd_flow",
       "kind": "workflows",
@@ -68407,6 +69502,21 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/mcp_server.py",
       "title": "McpWikiService_build_task_context"
+    },
+    {
+      "canonical_path": "workflows/merge_entity_page.md",
+      "id": "merge_entity_page",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/merge_entity_page",
+      "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md",
+        "modules/sync_runtime.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/sync_runtime.py",
+      "title": "merge_entity_page"
     },
     {
       "canonical_path": "workflows/merge_explicit_consumed_input.md",
@@ -69907,10 +71017,10 @@
       "title": "record_source_file"
     },
     {
-      "canonical_path": "workflows/recorded_rows.md",
-      "id": "recorded_rows",
+      "canonical_path": "workflows/recorded_texts.md",
+      "id": "recorded_texts",
       "kind": "workflows",
-      "mcp_uri": "llm-wiki://workflows/recorded_rows",
+      "mcp_uri": "llm-wiki://workflows/recorded_texts",
       "outgoing_internal_links": [
         "modules/bootstrap_runtime.md",
         "modules/drift_comparison.md",
@@ -69920,7 +71030,7 @@
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/drift_content.py",
-      "title": "recorded_rows"
+      "title": "recorded_texts"
     },
     {
       "canonical_path": "workflows/recover.md",
@@ -74218,6 +75328,18 @@
       "title": "classify_wiki_lifecycle"
     },
     {
+      "canonical_path": "flows/api-close_open_block.md",
+      "id": "api-close_open_block",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-close_open_block",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "close_open_block"
+    },
+    {
       "canonical_path": "flows/api-coerce_nonnegative_int.md",
       "id": "api-coerce_nonnegative_int",
       "kind": "flows",
@@ -74913,6 +76035,42 @@
       "title": "describe_context_packet_error"
     },
     {
+      "canonical_path": "flows/api-describe_new_page.md",
+      "id": "api-describe_new_page",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-describe_new_page",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "describe_new_page"
+    },
+    {
+      "canonical_path": "flows/api-describe_page.md",
+      "id": "api-describe_page",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-describe_page",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "describe_page"
+    },
+    {
+      "canonical_path": "flows/api-description_parts.md",
+      "id": "api-description_parts",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-description_parts",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "description_parts"
+    },
+    {
       "canonical_path": "flows/api-description_table_cells.md",
       "id": "api-description_table_cells",
       "kind": "flows",
@@ -75236,6 +76394,19 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_engine/knowledge_envelope.py",
       "title": "evaluated_envelope_to_payload"
+    },
+    {
+      "canonical_path": "flows/api-exact_section_body.md",
+      "id": "api-exact_section_body",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-exact_section_body",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md",
+        "modules/wiki_media.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "exact_section_body"
     },
     {
       "canonical_path": "flows/api-expand_compact_task_context.md",
@@ -76545,6 +77716,30 @@
       "title": "is_canonical_uuid"
     },
     {
+      "canonical_path": "flows/api-is_generated_index_section.md",
+      "id": "api-is_generated_index_section",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-is_generated_index_section",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "is_generated_index_section"
+    },
+    {
+      "canonical_path": "flows/api-is_generated_section.md",
+      "id": "api-is_generated_section",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-is_generated_section",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "is_generated_section"
+    },
+    {
       "canonical_path": "flows/api-is_placeholder_description.md",
       "id": "api-is_placeholder_description",
       "kind": "flows",
@@ -77235,6 +78430,8 @@
       "kind": "flows",
       "mcp_uri": "llm-wiki://flows/api-merge_semantic_markdown",
       "outgoing_internal_links": [
+        "modules/canonical_json.md",
+        "modules/knowledge_evidence.md",
         "modules/markdown_sections.md",
         "modules/section_ownership.md"
       ],
@@ -78880,6 +80077,31 @@
       "title": "render_with_pack"
     },
     {
+      "canonical_path": "flows/api-repair_source_page_header.md",
+      "id": "api-repair_source_page_header",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-repair_source_page_header",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/section_ownership.py",
+      "title": "repair_source_page_header"
+    },
+    {
+      "canonical_path": "flows/api-replace_generated_body.md",
+      "id": "api-replace_generated_body",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-replace_generated_body",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "replace_generated_body"
+    },
+    {
       "canonical_path": "flows/api-replace_generated_section.md",
       "id": "api-replace_generated_section",
       "kind": "flows",
@@ -79981,6 +81203,19 @@
       "title": "source_identity"
     },
     {
+      "canonical_path": "flows/api-source_page_header.md",
+      "id": "api-source_page_header",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-source_page_header",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md",
+        "modules/section_ownership.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/section_ownership.py",
+      "title": "source_page_header"
+    },
+    {
       "canonical_path": "flows/api-source_plugin_tree_baseline.md",
       "id": "api-source_plugin_tree_baseline",
       "kind": "flows",
@@ -80340,6 +81575,18 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_engine/knowledge_graph.py",
       "title": "typed_graph_from_knowledge_extensions"
+    },
+    {
+      "canonical_path": "flows/api-uncover_sections.md",
+      "id": "api-uncover_sections",
+      "kind": "flows",
+      "mcp_uri": "llm-wiki://flows/api-uncover_sections",
+      "outgoing_internal_links": [
+        "modules/markdown_sections.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_engine/markdown_sections.py",
+      "title": "uncover_sections"
     },
     {
       "canonical_path": "flows/api-unlink_guarded_bytes.md",
@@ -84403,5 +85650,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:712ba00a2e168664f727e49e14a457731ff26e90aecba76a20b460c5a2bc0b19"
+  "source_hash": "sha256:70f39b45d1ace2d23078192d09c88331e7f7e95e9bb933bdaecd5b2d2c3d6764"
 }

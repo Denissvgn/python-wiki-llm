@@ -338,6 +338,26 @@ def test_new_authored_section_registers_once_preserving_existing_history(project
     assert reconcile_pending_maintenance(result, guard, current) == result
 
 
+def test_section_can_get_another_heading_when_its_source_changes(project):
+    guard, state = adopted(project)
+    known = {owner_key(row["coordinate"], row["target"]) for row in state["observations"].values()}
+    for number in range(50):
+        changed = capture(
+            project, previous=state, text=SOURCE.replace("limit=3", "limit=4"),
+            markdown=MARKDOWN.replace("### First note", f"### Note {number}"),
+        )
+        # The order depends on a hash. The new section used to fail if it came first.
+        if min(changed.by_owner) not in known:
+            break
+    else:
+        pytest.fail("no new section comes first")
+    result = reconcile_pending_maintenance(state, guard, changed)
+    validate_maintenance_state(result)
+    assert result["records"].keys() > state["records"].keys()
+    assert len({canonical_hash(row["implementation"]) for row in result["observations"].values()}) == 1
+    assert reconcile_pending_maintenance(result, guard, changed) == result
+
+
 @pytest.mark.parametrize("missing", ["source_hash", "prose_hash"])
 def test_new_section_waits_for_its_own_complete_basis(project, missing):
     guard, state = adopted(project)

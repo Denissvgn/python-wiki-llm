@@ -1,6 +1,6 @@
 # SyncResult
 
-**Location:** `src/llm_wiki_engine/wiki_operations.py:77`
+**Location:** `src/llm_wiki_engine/wiki_operations.py:78`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_operations](../modules/wiki_operations.md)

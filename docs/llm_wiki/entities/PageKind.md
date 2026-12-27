@@ -48,7 +48,7 @@ flowchart LR
     n11["_comparison_section (src/llm_wiki_cli/services/drift_comparison.py)"]
     n12["_dropped_descriptions (src/llm_wiki_cli/services/drift_comparison.py)"]
     n13["_row_delta (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n14["compare_page (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n14["_set_own_sections_apart (src/llm_wiki_cli/services/drift_comparison.py)"]
     n0 --> n1
     n0 --> n2
     n3 --> n0
@@ -106,6 +106,6 @@ flowchart LR
 | `_comparison_section` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_dropped_descriptions` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_row_delta` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
-| `compare_page` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_set_own_sections_apart` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 
-> References: showing 12 of 64 logical references; 52 omitted by the 12-row generated summary limit.
+> References: showing 12 of 65 logical references; 53 omitted by the 12-row generated summary limit.

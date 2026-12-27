@@ -84,7 +84,7 @@ flowchart LR
 | `_preserve_cells` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 2 |
 | `_source_markdown` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 1 |
 | `plan_generated_source_repairs` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 1 |
-| `repair_source_sections` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 3 |
+| `repair_source_sections` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 2 |
 | `_current_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 3 |
 | `_existing_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
 | `_Ownership.resolve` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |

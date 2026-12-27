@@ -1,6 +1,6 @@
 # MixedTableProjection
 
-**Location:** `src/llm_wiki_engine/markdown_sections.py:190`
+**Location:** `src/llm_wiki_engine/markdown_sections.py:257`
 **Kind:** Class
 **Bases:** —
 **Module:** [markdown_sections](../modules/markdown_sections.md)

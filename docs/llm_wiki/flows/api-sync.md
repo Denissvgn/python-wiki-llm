@@ -52,14 +52,14 @@ sequenceDiagram
     participant p18 as section_body
     participant p19 as SyncManifest.build_from_inventory
     participant p20 as replace_section_body
-    participant p21 as _publish_message
-    participant p22 as StorageReadSession.read
-    participant p23 as SyncManifest.from_payload
-    participant p24 as StorageReadSession.recheck
-    participant p25 as _rendered_entity
-    participant p26 as _module_markdown
-    participant p27 as _require_relative_name
-    participant p28 as _mapping_value
+    participant p21 as close_open_block
+    participant p22 as _publish_message
+    participant p23 as StorageReadSession.read
+    participant p24 as SyncManifest.from_payload
+    participant p25 as StorageReadSession.recheck
+    participant p26 as _rendered_entity
+    participant p27 as _module_markdown
+    participant p28 as _require_relative_name
     participant p29 as sorted (src/llm_wiki_engine/wiki_operations.py:sync)
     participant p30 as pages.items
     p0->>p1: _pack
@@ -82,21 +82,21 @@ sequenceDiagram
     p7->>p18: section_body
     p8->>p19: SyncManifest.build_from_inventory
     p7->>p20: replace_section_body
-    p10->>p21: _publish_message
-    p3->>p22: StorageReadSession.read
-    p3->>p23: SyncManifest.from_payload
-    p3->>p24: StorageReadSession.recheck
-    p6->>p25: _rendered_entity
-    p6->>p26: _module_markdown
-    p22->>p27: _require_relative_name
-    p23->>p28: _mapping_value
+    p7->>p21: close_open_block
+    p10->>p22: _publish_message
+    p3->>p23: StorageReadSession.read
+    p3->>p24: SyncManifest.from_payload
+    p3->>p25: StorageReadSession.recheck
+    p6->>p26: _rendered_entity
+    p6->>p27: _module_markdown
+    p23->>p28: _require_relative_name
     p0-->>p29: sorted (src/llm_wiki_engine/wiki_operations.py:sync)(pages.items(...))
     p0-->>p30: pages.items
 ```
 
-> Call sequence diagram shows 30 of 825 interactions; 795 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 835 interactions; 805 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 222 (221 omitted); unresolved 1 of 263 (262 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 223 (222 omitted); unresolved 1 of 264 (263 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -110,7 +110,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/wiki_operations.py:_roots` | 6 | [src/llm_wiki_engine/wiki_operations.py](../modules/wiki_operations.md) | internal | 1 |
 | `src/llm_wiki_engine/sync_manifest.py:SyncManifest.load` | 11 | - | unresolved | 3 |
 | `src/llm_wiki_engine/sync_manifest.py:SyncManifest.load` | 11 | - | external | 3 |
-> Omission summary shows 8 of 243 groups; 235 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 254 groups; 246 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -123,9 +123,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 341; effect analysis evaluated: 219, partial: 11, unavailable: 111. Counts include steps omitted from the displayed trace.
+Source steps: 349; effect analysis evaluated: 227, partial: 11, unavailable: 111. Counts include steps omitted from the displayed trace.
 
-Collector observations for 230 source steps with known totals: observed: 1052, emitted: 995, omitted: 57. Unavailable totals are excluded.
+Collector observations for 238 source steps with known totals: observed: 1086, emitted: 1029, omitted: 57. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -214,25 +214,25 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| sync | _pack | 367 | `_pack(data not statically known)` |
-| _pack | active_pack | 119 | `active_pack(data not statically known)` |
+| sync | _pack | 368 | `_pack(data not statically known)` |
+| _pack | active_pack | 120 | `active_pack(data not statically known)` |
 | active_pack | _ACTIVE_PACK.get | 643 | `_ACTIVE_PACK.get(data not statically known)` |
-| _pack | WikiOperationError | 121 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
-| sync | _roots | 368 | `_roots(request)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 126 | `Path(request.source_root)` |
-| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.wiki_root)` |
-| _roots | source.is_dir | 128 | `source.is_dir(data not statically known)` |
-| _roots | WikiOperationError | 129 | `WikiOperationError(...)` |
-| sync | SyncManifest.load | 370 | `SyncManifest.load(wiki)` |
+| _pack | WikiOperationError | 122 | `WikiOperationError('no domain pack is active; run inside an engine operation')` |
+| sync | _roots | 369 | `_roots(request)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 127 | `Path(request.source_root)` |
+| _roots | Path (src/llm_wiki_engine/wiki_operations.py:_roots) | 128 | `Path(request.wiki_root)` |
+| _roots | source.is_dir | 129 | `source.is_dir(data not statically known)` |
+| _roots | WikiOperationError | 130 | `WikiOperationError(...)` |
+| sync | SyncManifest.load | 371 | `SyncManifest.load(wiki)` |
 | SyncManifest.load | manifest_path.exists | 1066 | `manifest_path.exists(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| filesystem_read | `path.read_text` | `sync` | 380 |
-| mutation | `written.append` | `sync` | 384 |
-| filesystem_read | `index_path.read_text` | `sync` | 390 |
+| filesystem_read | `path.read_text` | `sync` | 381 |
+| mutation | `written.append` | `sync` | 385 |
+| filesystem_read | `index_path.read_text` | `sync` | 391 |
 | filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1087 |
 
 ### Static analysis gaps
@@ -240,7 +240,7 @@ flowchart LR
 | Kind | Step | Target | Line |
 |---|---|---|---:|
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
-| unresolved_call | `_roots` | `source.is_dir` | 128 |
+| unresolved_call | `_roots` | `source.is_dir` | 129 |
 | unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1066 |
 | step_limit | `sync` | `first 12 steps` | 0 |
 | truncated_flow | `sync` | `depth limit` | 0 |

@@ -5,15 +5,16 @@ headings and the code/frontmatter constructs that can make heading-looking
 lines non-structural, but it is not intended to be a complete CommonMark
 parser.  All parsing and hashing is pure over the supplied strings.
 
-The legacy helpers at the end of the module preserve the historical sync
-command contract.  In particular, they intentionally keep first-match and
-duplicate-table-row behavior that predates the hierarchy parser.
+The helpers at the end of the module serve the sync command.  They keep its
+historical first-match and duplicate-table-row behavior.
 """
 
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable
 from urllib.parse import quote
@@ -51,7 +52,57 @@ GENERATED_OVERLOADS_HEADING = "Overloads <!-- llm-wiki-generated:overloads -->"
 
 _ATX_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}((?:`{3,})|(?:~{3,}))(.*)$")
-_LEGACY_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+_COMMENT_OPEN_RE = re.compile(r"^ {0,3}<!--(?!.*-->)")
+# How the sections of a module or entity page start, in all versions.
+_GENERATED_STARTS: dict[str, tuple[str, ...]] = {
+    "attributes": (
+        "*No annotated attributes found.*",
+        "*See the alias definition for its member types.*",
+        "| Name | Type | Default | Description |",
+        "| Name | Type | Presence | Description |",
+        "| Name | Type | Required | Default | Description |",
+        "| Name | Declared value | Description |",
+    ),
+    "methods": (
+        "*No declared methods.*",
+        "*No public methods. Inherits from base classes.*",
+        "*See the alias definition for callable and member types.*",
+        "| Method | Signature | Decorators | Description |",
+        "| Method | Line | Signature | Decorators | Description |",
+    ),
+    "classes": (
+        "| Class | Line | Bases | Description |",
+        "| Class | Kind | Line | Bases / Target | Description |",
+    ),
+    "functions": (
+        "| Function | Signature | Decorators | Description |",
+        "| Function | Line | Signature | Decorators | Description |",
+        "| Function | Kind | Signature | Line | Description |",
+    ),
+    "imports": (
+        "| Source | Symbols |",
+        "| Source | Symbols | Type-only | Runtime emission |",
+        "| Module | Qualified | Alias | Line |",
+    ),
+    "declarations": ("| Declaration | Kind | Line | Description |",),
+    "declaration": ("| Kind | Line | Module |",),
+    "model configuration": ("| Setting | Value | Source |",),
+    "validators": ("| Method | Scope | Fields | Mode | Options |",),
+    "module signals": ("| Signal | Values |",),
+    "relationships": (
+        "*No cross-module references detected.*",
+        "<!-- Auto-generated relationship summary. Do not edit by hand. -->",
+    ),
+    "local dependency map": (
+        "<!-- Auto-generated local dependency summary. Do not edit by hand. -->",
+    ),
+    GENERATED_OVERLOADS_HEADING.casefold(): (
+        "| Method | Line | Signature |",
+        "| Function | Line | Signature |",
+    ),
+}
+_NOTE_RE = re.compile(r"^_([^_].*[^_])_$")
+_RELATIONSHIP_RE = re.compile(r"- \*\*(?:used_by|imported_by)\*\*: ")
 _AUTO_GENERATED_RE = re.compile(r"^_Auto-generated from `.+`(?: in `.+`)?\._$")
 _INDEX_GENERATED_HEADINGS = frozenset(
     heading.casefold()
@@ -71,10 +122,26 @@ _INDEX_GENERATED_HEADINGS = frozenset(
         "Log",
     )
 )
-_INDEX_GENERATED_INTROS = {
-    ("Catalog of project modules and entities.",),
-    *((intro,) for intro in GENERATED_INDEX_INTROS),
+_INDEX_INTROS = GENERATED_INDEX_INTROS | {"Catalog of project modules and entities."}
+# The pages that generated index sections have listed, in all versions.
+_INDEX_LINKS = {
+    "entities": "entities/",
+    "modules": "modules/",
+    "workflows": "workflows/",
+    "guides": "guides/",
+    "user flows": "flows/",
+    GENERATED_INDEX_ENTRY_POINT_FLOWS_HEADING.casefold(): "flows/",
+    "infrastructure": "infrastructure/",
+    "architecture": ("dependencies.md", "load-order.md"),
+    "dependency architecture": ("dependencies.md", "load-order.md"),
+    "api contracts": "api-contracts.md",
+    GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING.casefold(): "api-contracts.md",
+    "log": "log.md",
 }
+_INDEX_LINK_RE = re.compile(r"- \[.*?\]\(([^)\s]+)")
+_INDEX_OTHER_LINE_RE = re.compile(
+    r"\*\*.*\*\*$|<a id=|### Retired source members$|Retained history; "
+)
 
 
 def normalize_markdown(text: str) -> str:
@@ -545,20 +612,20 @@ def is_placeholder_description(value: str | None) -> bool:
 def should_preserve_semantic_value(
     existing: str | None,
     generated: str | None,
-    old_generated: str | None,
+    old_generated: str | tuple[str, ...] | None,
 ) -> bool:
-    """Apply the historical three-way semantic preservation decision."""
+    """Decide whether a person has written ``existing``.
+
+    ``old_generated`` is what an earlier sync has written. A tuple lists several
+    forms of that text.
+    """
 
     if is_placeholder_description(existing):
         return False
-    existing_stripped = (existing or "").strip()
-    generated_stripped = (generated or "").strip()
-    if old_generated is None:
-        return existing_stripped != generated_stripped
-    old_stripped = old_generated.strip()
-    if existing_stripped == old_stripped:
-        return False
-    return existing_stripped != generated_stripped
+    known = (old_generated,) if isinstance(old_generated, str) else old_generated or ()
+    return (existing or "").strip() not in {
+        (text or "").strip() for text in (generated, *known)
+    }
 
 
 def description_table_cells(markdown: str) -> tuple[TableDescriptionCell, ...]:
@@ -655,35 +722,479 @@ def mixed_table_projection(section_markdown: str) -> MixedTableProjection:
     )
 
 
-# ── Byte-compatible sync/bootstrap helpers ──────────────────────────────────
+# ── Sync/bootstrap helpers ──────────────────────────────────────────────────
+
+
+def _plain_line(line: str) -> str:
+    """Return a line without the changes of a formatter.
+
+    It can align the columns of a table and write ``_note_`` for ``*note*``.
+    """
+
+    cells = split_table_row(line)
+    return format_table_row(cells) if cells else _NOTE_RE.sub(r"*\1*", line.strip())
+
+
+def _is_generated(title: str, lines: Iterable[str], start: str = "") -> bool:
+    """Return whether a sync has written a section of a module or entity page.
+
+    It then contains one of the lines with which a sync starts such a section.
+    Any line counts, because a person can have added some above it. ``start`` is
+    another line that starts it. A person can also use the title for a section
+    of their own.
+    """
+
+    title = title.casefold()
+    starts = {start, *_GENERATED_STARTS.get(title, ())} - {""}
+    return any(
+        line in starts
+        or title == "relationships"
+        and _RELATIONSHIP_RE.match(line) is not None
+        for line in map(_plain_line, lines)
+    )
+
+
+def is_generated_section(title: str, body: str) -> bool:
+    """Return whether a sync has written a section of a module or entity page."""
+
+    return _is_generated(title, _markdown_lines(body))
+
+
+def _first_line(lines: Iterable[str]) -> str:
+    return next(filter(str.strip, lines), "").strip()
+
+
+def _block_lines(
+    lines: list[str],
+    is_section: Callable[[str, list[str]], bool] | None = None,
+    lacking: Mapping[tuple[int, str], Collection[str]] | None = None,
+) -> set[int]:
+    """Return the lines of all code blocks and HTML comments with several lines.
+
+    If nobody has closed a code block, it seems to reach to the end of the text,
+    or to the fence that ends a later block of the same kind. So a block is open
+    if it contains one of the headings below, and if another block starts after
+    this heading or a block is still open at the end of the text. It then ends
+    before the heading. These headings count:
+
+    - level two, if ``is_section`` finds a section that a sync has written by
+      the title in lower case and the lines
+    - those in ``lacking`` by level and title in lower case, if one of the given
+      lines follows, or any line if none is given
+    """
+
+    titles = [
+        (index, heading[0], heading[1].casefold())
+        for index, line in enumerate(lines)
+        if (is_section or lacking)
+        and "#" in line[:4]
+        and (heading := _atx_heading(line)) is not None
+        and heading[0] <= 2
+    ]
+    ends = [index for index, _, _ in titles[1:]] + [len(lines)]
+    # Each with whether a sync has written a section there. An open comment
+    # seems to end in such a section, which can contain a comment itself. So do
+    # not take it for one.
+    marks: list[tuple[int, bool]] = []
+    for (index, level, title), end in zip(titles, ends):
+        if is_section and level == 2 and is_section(title, lines[index + 1 : end]):
+            marks.append((index, True))
+        elif (following := (lacking or {}).get((level, title))) is not None:
+            if not following or _first_line(lines[index + 1 :]) in following:
+                marks.append((index, False))
+    hidden = {
+        index
+        for start, end in _scan_blocks(lines)[1]
+        if not any(written and start < mark < end for mark, written in marks)
+        for index in range(start, end + 1)
+    }
+    fences = [
+        (index, match[1], match[2].strip())
+        for index, line in enumerate(lines)
+        if index not in hidden
+        and (match := _FENCE_OPEN_RE.fullmatch(line)) is not None
+        and not (match[1][0] == "`" and "`" in match[2])
+    ]
+    places = [index for index, _, _ in fences]
+    closing: dict[str, int] = {}
+    position = 0
+    while position < len(fences):
+        start, opening, _ = fences[position]
+        # Remember the next closing fence of this length for the blocks below.
+        if closing.get(opening, 0) <= position:
+            closing[opening] = next(
+                (
+                    later
+                    for later in range(position + 1, len(fences))
+                    if fences[later][1].startswith(opening) and not fences[later][2]
+                ),
+                len(fences),
+            )
+        last = closing[opening]
+        end = places[last] if last < len(fences) else len(lines) - 1
+        position = last + 1
+        for mark, _ in marks[bisect_right(marks, (start, True)) :]:
+            if mark > end:
+                break
+            below = bisect_right(places, mark)
+            if (
+                any(info and run.startswith(opening) for _, run, info in fences[below:last])
+                or _scan_blocks(lines[start:])[0]
+            ):
+                end, position = mark - 1, below
+                break
+        hidden.update(range(start, end + 1))
+    return hidden
+
+
+def _scan_blocks(lines: Iterable[str]) -> tuple[str, list[tuple[int, int]]]:
+    """Return what would close the last block, and the extent of each comment.
+
+    The first value is empty unless a code block or an HTML comment is still
+    open at the end. Only comments with several lines count.
+    """
+
+    opened = ""
+    start = 0
+    comments: list[tuple[int, int]] = []
+    for index, line in enumerate(lines):
+        if opened == "-->":
+            if "-->" in line:
+                comments.append((start, index))
+                opened = ""
+            continue
+        match = _FENCE_OPEN_RE.fullmatch(line)
+        if match is not None:
+            run, info = match.groups()
+            if not opened:
+                if run[0] != "`" or "`" not in info:
+                    opened = run
+            elif run[0] == opened[0] and len(run) >= len(opened) and not info.strip():
+                opened = ""
+        elif not opened and _COMMENT_OPEN_RE.match(line) is not None:
+            start, opened = index, "-->"
+    return opened, comments
+
+
+def close_open_block(text: str) -> str:
+    """Close a code block or an HTML comment that the text leaves open.
+
+    Otherwise it hides everything that follows the text on a page. The tildes
+    below a reStructuredText title can open a code block, too.
+    """
+
+    opened = _scan_blocks(_markdown_lines(text))[0]
+    return text.rstrip("\n") + "\n" + opened if opened else text
+
+
+def uncover_sections(markdown: str, starts: Mapping[str, str]) -> str:
+    """Close each open code block or comment above a generated section.
+
+    See :func:`describe_page` for ``starts``.
+    """
+
+    def is_section(title: str, body: list[str]) -> bool:
+        return _is_generated(title, body, starts.get(title, ""))
+
+    lines = _markdown_lines(markdown)
+    places = [index for index, level, _ in _headings(lines, is_section) if level == 2]
+    parts = [
+        "".join(f"{line}\n" for line in lines[start:end])
+        for start, end in zip([0, *places], [*places, len(lines)])
+    ]
+    closed = [
+        part if close_open_block(part) == part else close_open_block(part) + "\n\n"
+        for part in parts[:-1]
+    ]
+    return markdown if closed == parts[:-1] else "".join([*closed, parts[-1]])
+
+
+def _headings(
+    lines: list[str],
+    is_section: Callable[[str, list[str]], bool] | None = None,
+    lacking: Mapping[tuple[int, str], Collection[str]] | None = None,
+) -> list[tuple[int, int, str]]:
+    """Return ``(line, level, title)`` of each heading outside code and comments.
+
+    See :func:`_block_lines` for the other arguments.
+    """
+
+    plain = [line.rstrip("\r\n") for line in lines]
+    hidden = _block_lines(plain, is_section, lacking)
+    return [
+        (index, *heading)
+        for index, line in enumerate(plain)
+        if "#" in line[:4]
+        and index not in hidden
+        and (heading := _atx_heading(line)) is not None
+    ]
+
+
+def _level_two_bounds(
+    lines: list[str], heading: str, sections: Collection[str] = ()
+) -> list[tuple[int, int, int]]:
+    """Return ``(heading, body_start, body_end)`` of each section with a title."""
+
+    target = heading.casefold()
+    found: list[tuple[int, int, int]] = []
+    start: int | None = None
+    for index, level, title in _headings(
+        lines, lacking={(2, title): () for title in (target, *sections)}
+    ):
+        if level > 2:
+            continue
+        if start is not None:
+            found.append((start, start + 1, index))
+        start = index if level == 2 and title.casefold() == target else None
+    if start is not None:
+        found.append((start, start + 1, len(lines)))
+    return found
+
+
+def _generated_bounds(lines: list[str], heading: str) -> list[tuple[int, int, int]]:
+    """Return the bounds of sections that a sync has written with this title.
+
+    If none of them looks like that, return all sections with the title.
+    """
+
+    found = _level_two_bounds(lines, heading)
+    return [row for row in found if _is_generated(heading, lines[row[1] : row[2]])] or found
 
 
 def section_bounds(
-    lines: list[str], heading: str
+    lines: list[str], heading: str, sections: Collection[str] = ()
 ) -> tuple[int, int, int] | None:
-    """Return historical level-two ``(heading, body_start, body_end)`` bounds.
+    """Return ``(heading, body_start, body_end)`` of the first such section.
 
-    This helper intentionally does not use :func:`parse_markdown_sections`;
-    changing its permissive matching would change existing sync output.
+    It ends at the next heading of level one or two. A line in a code block is
+    no heading. An open block ends before a section with one of the titles in
+    ``sections``, in lower case.
     """
 
-    target = heading.casefold()
-    for index, line in enumerate(lines):
-        match = _LEGACY_HEADING_RE.match(line.strip())
-        if match is None:
-            continue
-        level = len(match.group(1))
-        title = match.group(2).strip().casefold()
-        if level != 2 or title != target:
-            continue
-        end = len(lines)
-        for following in range(index + 1, len(lines)):
-            next_match = _LEGACY_HEADING_RE.match(lines[following].strip())
-            if next_match is not None and len(next_match.group(1)) <= level:
-                end = following
-                break
-        return index, index + 1, end
-    return None
+    return next(iter(_level_two_bounds(lines, heading, sections)), None)
+
+
+@dataclass(frozen=True)
+class DescribedPage:
+    """A module or entity page, divided at its Description."""
+
+    text: str
+    start: int
+    """Where the line after the heading starts."""
+    end: int
+    """Where the first generated section starts."""
+    description: str
+    parts: Mapping[tuple[int, str, int], str]
+    """The description, divided as in :func:`description_parts`."""
+    headings: Mapping[int, tuple[int, str, int]]
+    """The names of these parts by the position of their heading."""
+
+    @property
+    def after(self) -> str:
+        """The page from the first generated section on."""
+
+        return self.text[self.end :]
+
+    def front(self, description: str) -> str:
+        """Return the page up to that section with another description."""
+
+        gap = "\n" if self.end < len(self.text) else ""
+        return f"{self.text[: self.start]}\n{description}\n{gap}"
+
+    def following_sections(self) -> dict[str, str]:
+        """Return the first line of each section after it by its title in lower case."""
+
+        lines = _markdown_lines(self.after)
+        return {
+            title.casefold(): _plain_line(_first_line(lines[index + 1 :]))
+            for index, level, title in _headings(lines)
+            if level == 2
+        }
+
+
+def _part_names(
+    headings: Iterable[tuple[int, int, str]],
+) -> dict[int, tuple[int, str, int]]:
+    """Name the headings of level one and two by level, title and occurrence.
+
+    The titles are in lower case.
+    """
+
+    names: dict[int, tuple[int, str, int]] = {}
+    seen: Counter[tuple[int, str]] = Counter()
+    for index, level, title in headings:
+        if level <= 2:
+            key = level, title.casefold()
+            seen[key] += 1
+            names[index] = (*key, seen[key])
+    return names
+
+
+def _part_texts(
+    lines: list[str], names: Mapping[int, tuple[int, str, int]]
+) -> dict[tuple[int, str, int], str]:
+    starts = [(0, (0, "", 1)), *names.items()]
+    return {
+        name: close_open_block("\n".join(trim_blank_lines(lines[start:end])))
+        for (start, name), end in zip(starts, [*names, len(lines)])
+    }
+
+
+def description_parts(text: str) -> dict[tuple[int, str, int], str]:
+    """Divide a docstring at its headings of level one and two.
+
+    The keys are the level, title in lower case and occurrence of a heading. The
+    text above the first one comes first and has the level zero. It can be
+    empty. An open code block gets its end.
+    """
+
+    lines = _markdown_lines(text)
+    return _part_texts(lines, _part_names(_headings(lines)))
+
+
+def _describe(
+    text: str, lines: list[str], first: int, end: int, headings: Iterable[tuple[int, int, str]]
+) -> DescribedPage:
+    """Divide a page whose description has these lines and headings."""
+
+    if end == len(lines) and not text.endswith("\n"):
+        text += "\n"
+    offsets = [0]
+    for line in lines[:end]:
+        offsets.append(offsets[-1] + len(line) + 1)
+    names = _part_names(headings)
+    return DescribedPage(
+        text=text,
+        start=offsets[first],
+        end=offsets[end],
+        # The first line can be indented code, so keep its spaces.
+        description="\n".join(trim_blank_lines(lines[first:end])),
+        parts=_part_texts(
+            lines[first:end], {index - first: name for index, name in names.items()}
+        ),
+        headings={offsets[index]: name for index, name in names.items()},
+    )
+
+
+def _description_line(headings: Iterable[tuple[int, int, str]]) -> int | None:
+    return next(
+        (
+            index
+            for index, level, title in headings
+            if level == 2 and title.casefold() == "description"
+        ),
+        None,
+    )
+
+
+def _shown_docstring(
+    lines: list[str], heading: int, docstring: str | None
+) -> tuple[int, list[tuple[int, int, str]]]:
+    """Return the line below the docstring and its headings, or the line below
+    the heading if the description does not start with it.
+    """
+
+    written = [line.rstrip() for line in trim_blank_lines(_markdown_lines(docstring or ""))]
+    top = heading + 1
+    while top < len(lines) and not lines[top].strip():
+        top += 1
+    shown = [line.rstrip() for line in lines[top : top + len(written)]]
+    if not written or shown != written:
+        return heading + 1, []
+    own = [(top + index, level, title) for index, level, title in _headings(written)]
+    return top + len(written), own
+
+
+def describe_new_page(markdown: str, docstring: str | None = None) -> DescribedPage | None:
+    """Divide a newly generated page, or return ``None`` without a Description.
+
+    The Description contains the docstring, whatever headings it has. The next
+    heading of level two ends it.
+    """
+
+    text = normalize_markdown(markdown)
+    lines = _markdown_lines(text)
+    heading = _description_line(_headings(lines))
+    if heading is None:
+        return None
+    below, own = _shown_docstring(lines, heading, docstring)
+    rest = [(below + index, level, title) for index, level, title in _headings(lines[below:])]
+    end = next((index for index, level, _ in rest if level == 2), len(lines))
+    return _describe(text, lines, heading + 1, end, [*own, *(row for row in rest if row[0] < end)])
+
+
+def describe_page(
+    markdown: str, docstring: str | None = None, starts: Mapping[str, str] | None = None
+) -> DescribedPage | None:
+    """Divide an existing page, or return ``None`` if it has no Description.
+
+    A person can have changed everything, and can have added headings. The first
+    section that a sync has written ends the Description. ``starts`` has the
+    first line of each section on the new page by its title in lower case.
+
+    ``docstring`` is what an earlier sync has put there. If the page still shows
+    it, the sections can only start below it. Otherwise its headings show where
+    a person has left a code block open.
+    """
+
+    text = normalize_markdown(markdown)
+    lines = _markdown_lines(text)
+
+    def is_section(title: str, body: list[str]) -> bool:
+        return _is_generated(title, body, (starts or {}).get(title, ""))
+
+    heading = _description_line(_headings(lines, is_section, {(2, "description"): ()}))
+    if heading is None:
+        return None
+    below, own = _shown_docstring(lines, heading, docstring)
+    if own and own[-1][0] == below - 1:
+        # This heading can also be the one of a generated section.
+        below, own = heading + 1, []
+    written = _markdown_lines(docstring or "")
+    names: defaultdict[tuple[int, str], list[str]] = defaultdict(list)
+    for index, level, title in _headings(written):
+        if level <= 2:
+            names[level, title.casefold()].append(_first_line(written[index + 1 :]))
+    found = _headings(lines[below:], is_section)
+    if not own:
+        shown = Counter((level, title.casefold()) for _, level, title in found)
+        lacking = {
+            # Below a heading without a text, anything can follow.
+            name: () if "" in following else following
+            for name, following in names.items()
+            if len(following) > shown[name]
+        }
+        if lacking:
+            found = _headings(lines[below:], is_section, lacking)
+    rows = [(below + index, level, title) for index, level, title in found if level <= 2]
+    ends = [index for index, _, _ in rows[1:]] + [len(lines)]
+    titles = [title.casefold() for _, level, title in rows if level == 2]
+    parts = set(description_parts(docstring or "").values())
+
+    def is_generated(index: int, title: str, following: int) -> bool:
+        body = lines[index + 1 : following]
+        if is_section(title, body):
+            # The docstring can contain such a section, too.
+            return "\n".join(trim_blank_lines([lines[index], *body])) not in parts
+        if (2, title) in names:
+            return False
+        # Guidance about overloads is hand-written. A merge keeps it separately.
+        # Otherwise, the only section with a title can have a changed table.
+        first = _plain_line(_first_line(body))
+        start = (starts or {}).get(title, "")
+        return title == "overloads" or (
+            titles.count(title) == 1 and first[:1] == start[:1] in {"|", "*"}
+        )
+
+    end = next(
+        (
+            index
+            for (index, level, title), following in zip(rows, ends)
+            if level == 2 and is_generated(index, title.casefold(), following)
+        ),
+        len(lines),
+    )
+    return _describe(text, lines, heading + 1, end, [*own, *(row for row in rows if row[0] < end)])
 
 
 def trim_blank_lines(lines: list[str]) -> list[str]:
@@ -698,33 +1209,60 @@ def trim_blank_lines(lines: list[str]) -> list[str]:
     return lines[start:end]
 
 
-def section_body(markdown: str, heading: str) -> str | None:
-    """Return the trimmed body of the first historical level-two section."""
+def section_body(
+    markdown: str, heading: str, sections: Collection[str] = ()
+) -> str | None:
+    """Return the trimmed body of the first level-two section with a title.
+
+    See :func:`section_bounds` for ``sections``.
+    """
 
     lines = _markdown_lines(markdown)
-    bounds = section_bounds(lines, heading)
+    bounds = section_bounds(lines, heading, sections)
     if bounds is None:
         return None
     _, start, end = bounds
     return "\n".join(trim_blank_lines(lines[start:end])).strip()
 
 
+def _replace_lines(
+    lines: list[str], bounds: tuple[int, int, int], body: str
+) -> str:
+    heading, _, end = bounds
+    return "\n".join(
+        [*lines[: heading + 1], "", *_markdown_lines(body), "", *lines[end:]]
+    )
+
+
 def replace_section_body(markdown: str, heading: str, body: str) -> str:
-    """Replace the first historical level-two body byte-compatibly."""
+    """Replace the body of the first level-two section with a title."""
 
     lines = _markdown_lines(markdown)
     bounds = section_bounds(lines, heading)
-    if bounds is None:
-        return markdown
-    heading_index, _, end = bounds
-    replacement = [""] + _markdown_lines(body) + [""]
-    return "\n".join(lines[: heading_index + 1] + replacement + lines[end:])
+    return markdown if bounds is None else _replace_lines(lines, bounds, body)
 
 
-def preserve_level_two_section_exact(
-    existing: str, generated: str, heading: str
-) -> str:
-    """Splice the first matching human-owned level-two section verbatim.
+def replace_generated_body(existing: str, generated: str, heading: str) -> str:
+    """Copy one generated section to another page.
+
+    A docstring can contain the same heading. The generated section comes after
+    it, so it is the last one on the new page.
+    """
+
+    old, new = _markdown_lines(existing), _markdown_lines(generated)
+    targets, sources = _generated_bounds(old, heading), _generated_bounds(new, heading)
+    if not targets or not sources:
+        return existing
+    _, start, end = sources[-1]
+    return _replace_lines(
+        old,
+        targets[min(len(targets), len(sources)) - 1],
+        "\n".join(trim_blank_lines(new[start:end])).strip(),
+    )
+
+
+def _exact_section(text: str, heading: str) -> tuple[int, int] | None:
+    """Locate the first level-two section with a title, up to the next one.
 
     A line in a code block can look like a heading. It does not end the section.
     """
@@ -733,126 +1271,142 @@ def preserve_level_two_section_exact(
         rf"(?ms)^##[ \t]+{re.escape(heading)}[ \t]*\r?\n.*?"
         rf"(?=^##[ \t]+|\Z)"
     )
-    old_match, new_match = (
-        pattern.search(mask_fenced_code_blocks(text)) or pattern.search(text)
-        for text in (existing, generated)
-    )
-    if old_match is None or new_match is None:
+    match = pattern.search(mask_fenced_code_blocks(text)) or pattern.search(text)
+    return None if match is None else match.span()
+
+
+def exact_section_body(text: str, heading: str) -> str | None:
+    """Return the text that :func:`preserve_level_two_section_exact` keeps."""
+
+    span = _exact_section(text, heading)
+    return None if span is None else text[slice(*span)].partition("\n")[2].strip()
+
+
+def preserve_level_two_section_exact(
+    existing: str, generated: str, heading: str
+) -> str:
+    """Splice the first matching human-owned level-two section verbatim."""
+
+    old, new = _exact_section(existing, heading), _exact_section(generated, heading)
+    if old is None or new is None:
         return generated
-    old_section = existing[slice(*old_match.span())]
-    if old_section == generated[slice(*new_match.span())]:
+    old_section = existing[slice(*old)]
+    if old_section == generated[slice(*new)]:
         return generated
-    return (
-        generated[: new_match.start()]
-        + old_section
-        + generated[new_match.end() :]
-    )
+    return generated[: new[0]] + old_section + generated[new[1] :]
 
 
-def _legacy_heading_title(line: str) -> str | None:
-    match = _LEGACY_HEADING_RE.match(line.strip())
-    if match is None:
-        return None
-    return match.group(2).strip()
+@dataclass(frozen=True)
+class _IndexSection:
+    title: str
+    """In lower case, or empty for a section with a heading of level one."""
+    heading: str
+    body: list[str]
 
 
-def _legacy_level_two_sections(
-    lines: list[str],
-) -> list[tuple[str, list[str]]]:
-    sections: list[tuple[str, list[str]]] = []
-    for index, line in enumerate(lines):
-        match = _LEGACY_HEADING_RE.match(line.strip())
-        if match is None or len(match.group(1)) != 2:
-            continue
-        end = len(lines)
-        for following in range(index + 1, len(lines)):
-            next_match = _LEGACY_HEADING_RE.match(lines[following].strip())
-            if next_match is not None and len(next_match.group(1)) <= 2:
-                end = following
-                break
-        sections.append(
-            (line.strip(), trim_blank_lines(lines[index + 1 : end]))
+def _index_sections(
+    lines: list[str], generated: Collection[str] = ()
+) -> tuple[list[str], list[_IndexSection]]:
+    """Return the text above the first section of an index, and its sections.
+
+    ``generated`` has the titles that generated sections can have. An open code
+    block gets its end, because another section can follow.
+    """
+
+    def closed(start: int, end: int) -> list[str]:
+        body = "\n".join(trim_blank_lines(lines[start:end]))
+        return _markdown_lines(close_open_block(body))
+
+    def is_section(title: str, body: list[str]) -> bool:
+        # A heading without anything below it can belong to the code block.
+        return (
+            title in generated
+            and any(line.strip() for line in body)
+            and is_generated_index_section(title, body)
         )
-    return sections
+
+    start = int(bool(lines) and lines[0].startswith("# "))
+    headings = [
+        heading
+        for heading in _headings(lines, is_section)
+        if heading[1] <= 2 and heading[0] >= start
+    ]
+    ends = [index for index, _, _ in headings[1:]] + [len(lines)]
+    first = headings[0][0] if headings else len(lines)
+    return closed(start, first), [
+        _IndexSection(
+            title.casefold() if level == 2 else "",
+            lines[index].strip(),
+            closed(index + 1, end),
+        )
+        for (index, level, title), end in zip(headings, ends)
+    ]
 
 
-def _index_intro_lines(lines: list[str]) -> list[str]:
-    start = 1 if lines and lines[0].startswith("# ") else 0
-    first_section = len(lines)
-    for index, line in enumerate(lines[start:], start=start):
-        match = _LEGACY_HEADING_RE.match(line.strip())
-        if match is not None and len(match.group(1)) == 2:
-            first_section = index
-            break
-    return trim_blank_lines(lines[start:first_section])
+def is_generated_index_section(title: str, body: Iterable[str]) -> bool:
+    """Return whether a section only lists pages that a sync lists below a title.
 
+    This matters for a title that the index does not have now, but could have
+    or had in an earlier version. A person can use it for a section of their own.
+    """
 
-def _merge_index_intro_into_notes(
-    sections: list[tuple[str, list[str]]],
-    intro: list[str],
-) -> list[tuple[str, list[str]]]:
-    if not intro:
-        return sections
-    merged: list[tuple[str, list[str]]] = []
-    inserted = False
-    for heading, body in sections:
-        title = _legacy_heading_title(heading)
-        if title and title.casefold() == "notes" and not inserted:
-            merged.append((heading, intro + ([""] if body else []) + body))
-            inserted = True
-        else:
-            merged.append((heading, body))
-    if not inserted:
-        merged.insert(0, ("## Notes", intro))
-    return merged
+    rows = [line for line in body if line.strip()]
+    if title.casefold() == "surface overview":
+        return all(line.startswith("|") for line in rows)
+    targets = _INDEX_LINKS.get(title.casefold(), ())
+    links = 0
+    for line in rows:
+        link = _INDEX_LINK_RE.match(line)
+        if link is not None and link[1].startswith(targets):
+            links += 1
+        elif _INDEX_OTHER_LINE_RE.match(line) is None:
+            return False
+    # The first version has also written headings without any page.
+    return links > 0 or not rows
 
 
 def preserve_index_custom_sections(old_markdown: str, new_markdown: str) -> str:
-    """Preserve historical custom index prose and level-two sections.
+    """Preserve the introduction and sections that people add to the index."""
 
-    This is the service-layer form of the sync compatibility splice. Its
-    deliberately permissive legacy parsing keeps existing output bytes stable.
-    """
-
-    old_lines = _markdown_lines(old_markdown)
     # A heading the new index writes itself (built in or added by a page
     # renderer) is generated, not custom.
-    generated_titles = _INDEX_GENERATED_HEADINGS | {
-        (_legacy_heading_title(heading) or "").casefold()
-        for heading, _ in _legacy_level_two_sections(_markdown_lines(new_markdown))
-    }
-    custom_sections = [
-        (heading, body)
-        for heading, body in _legacy_level_two_sections(old_lines)
-        if (_legacy_heading_title(heading) or "").casefold() not in generated_titles
+    lines = _markdown_lines(new_markdown)
+    current = {section.title for section in _index_sections(lines)[1]}
+    generated = _INDEX_GENERATED_HEADINGS | current
+    intro, sections = _index_sections(_markdown_lines(old_markdown), generated)
+    if sections and sections[0].heading == lines[0]:
+        # Somebody has written something above the title of the page.
+        intro = [*intro, "", *sections.pop(0).body]
+    intro = trim_blank_lines([line for line in intro if line not in _INDEX_INTROS])
+    preserved = [
+        section
+        for section in sections
+        if section.title not in generated
+        or section.title not in current
+        and not is_generated_index_section(section.title, section.body)
     ]
-    intro = _index_intro_lines(old_lines)
-    if tuple(intro) in _INDEX_GENERATED_INTROS:
-        intro = []
-    preserved = _merge_index_intro_into_notes(custom_sections, intro)
+    if intro:
+        notes = next((s for s in preserved if s.title == "notes"), None)
+        if notes is None:
+            preserved.insert(0, _IndexSection("notes", "## Notes", intro))
+        else:
+            body = intro + ([""] if notes.body else []) + notes.body
+            preserved[preserved.index(notes)] = replace(notes, body=body)
     if not preserved:
         return new_markdown
 
-    lines = _markdown_lines(new_markdown)
     while lines and lines[-1].strip() == "":
         lines.pop()
     lines.append("")
-    for heading, body in preserved:
-        lines.append(heading)
-        lines.append("")
-        lines.extend(body)
-        lines.append("")
+    for section in preserved:
+        lines.extend([section.heading, "", *section.body, ""])
     return "\n".join(lines)
 
 
-def table_description_cells(markdown: str, heading: str) -> dict[str, str]:
-    """Return the historical duplicate-collapsing Description mapping."""
-
-    lines = _markdown_lines(markdown)
-    bounds = section_bounds(lines, heading)
-    if bounds is None:
-        return {}
-    _, start, end = bounds
+def _description_table(
+    lines: list[str], start: int, end: int
+) -> tuple[list[str], dict[str, str]] | None:
+    """Return the columns and descriptions of the first table that has any."""
 
     for index in range(start, end):
         headers = split_table_row(lines[index])
@@ -875,17 +1429,48 @@ def table_description_cells(markdown: str, heading: str) -> dict[str, str]:
             if key and not is_placeholder_description(description):
                 # Historical behavior is intentionally last-duplicate-wins.
                 descriptions[key] = description
-        return descriptions
-    return {}
+        return headers, descriptions
+    return None
+
+
+def table_description_cells(
+    markdown: str,
+    heading: str,
+    old_descriptions: Mapping[str, str | tuple[str, ...]] | None = None,
+) -> dict[str, str]:
+    """Return the descriptions in the first table below a heading.
+
+    An earlier sync could repeat the whole section on a damaged page, and then
+    somebody may have edited any of the copies. An edited text wins over the
+    ones that a sync has written, which ``old_descriptions`` contains.
+    """
+
+    lines = _markdown_lines(markdown)
+    tables = [
+        table
+        for _, start, end in _generated_bounds(lines, heading)
+        if (table := _description_table(lines, start, end)) is not None
+    ]
+    if not tables:
+        return {}
+    columns, descriptions = tables[0]
+    for headers, copy in tables[1:]:
+        for key, text in copy.items() if headers == columns else ():
+            known = (old_descriptions or {}).get(key, ())
+            if text not in ((known,) if isinstance(known, str) else known):
+                descriptions[key] = text
+    return descriptions
 
 
 def preserve_table_description_cells(
     markdown: str,
     heading: str,
     descriptions: dict[str, str],
-    old_descriptions: dict[str, str] | None = None,
+    old_descriptions: Mapping[str, str | tuple[str, ...]] | None = None,
     *,
-    should_preserve: Callable[[str | None, str | None, str | None], bool]
+    should_preserve: Callable[
+        [str | None, str | None, str | tuple[str, ...] | None], bool
+    ]
     | None = None,
 ) -> tuple[str, int]:
     """Restore historical semantic cells without changing duplicate handling."""
@@ -909,16 +1494,23 @@ def preserve_table_description_cells(
         if row_start < end and is_table_separator(split_table_row(lines[row_start])):
             row_start += 1
 
+        rows: list[tuple[int, list[str]]] = []
         for row_index in range(row_start, end):
             row = split_table_row(lines[row_index])
             if not row:
                 break
-            if len(row) <= description_index:
-                continue
+            if len(row) > description_index:
+                rows.append((row_index, row))
+        # Several rows can have one name. A text that a sync writes into one of
+        # them is not an edit, even if its record does not contain the text.
+        generated = {
+            (semantic_table_key(row[0]), row[description_index]) for _, row in rows
+        }
+        for row_index, row in rows:
             key = semantic_table_key(row[0])
             existing_description = descriptions.get(key)
             old_description = (old_descriptions or {}).get(key)
-            if existing_description is None:
+            if existing_description is None or (key, existing_description) in generated:
                 continue
             if not predicate(
                 existing_description,
@@ -940,12 +1532,20 @@ def preserve_table_description_cells(
 
 
 __all__ = [
+    "DescribedPage",
     "MarkdownSection",
     "MarkdownSectionDocument",
     "MixedTableProjection",
     "TableDescriptionCell",
+    "close_open_block",
     "collect_markdown_sections",
+    "describe_page",
+    "description_parts",
+    "describe_new_page",
     "description_table_cells",
+    "exact_section_body",
+    "is_generated_index_section",
+    "is_generated_section",
     "format_table_row",
     "is_placeholder_description",
     "is_table_separator",
@@ -955,6 +1555,7 @@ __all__ = [
     "parse_markdown_sections",
     "preserve_level_two_section_exact",
     "preserve_table_description_cells",
+    "replace_generated_body",
     "replace_section_body",
     "section_body",
     "section_bounds",
@@ -964,4 +1565,5 @@ __all__ = [
     "split_table_row",
     "table_description_cells",
     "trim_blank_lines",
+    "uncover_sections",
 ]

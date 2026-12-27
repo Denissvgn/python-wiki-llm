@@ -1,6 +1,6 @@
 # LintRequest
 
-**Location:** `src/llm_wiki_engine/wiki_operations.py:60`
+**Location:** `src/llm_wiki_engine/wiki_operations.py:61`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_operations](../modules/wiki_operations.md)

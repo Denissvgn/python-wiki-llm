@@ -25,16 +25,19 @@ from .markdown_sections import (
     GENERATED_INDEX_HTTP_API_CONTRACTS_HEADING,
     GENERATED_OVERLOADS_HEADING,
     SECTION_ORDER_DOMAIN,
+    DescribedPage,
     MarkdownSection,
     MarkdownSectionDocument,
+    describe_new_page,
+    describe_page,
+    description_parts,
+    is_placeholder_description,
     mixed_table_projection,
     normalize_markdown,
     parse_markdown_document,
     preserve_table_description_cells,
-    replace_section_body,
+    replace_generated_body,
     section_locator,
-    section_body,
-    should_preserve_semantic_value,
     table_description_cells,
 )
 from .validation import (
@@ -1145,46 +1148,176 @@ def section_ownership_extension(
     }
 
 
+_HEADER_LINE_RE = re.compile(
+    r"\*\*(?:Path|Declared module|Location|Kind|Bases|Module|Target|Definition truncated|Type parameters"
+    r"|Decorators):\*\*|> (?:⚠️ )?\*\*(?:Stale|Retired source member):\*\*"
+)
+
+
+def _divide_header(text: str) -> tuple[list[str], list[str], list[str]]:
+    """Divide the lines above a Description by who has written them.
+
+    A sync writes the title and the lines with a label. The definition of a type
+    can follow its label as a code block. These lines come first in the result,
+    then those of a person above the first of them, and then all others.
+    """
+    written: list[str] = []
+    above: list[str] = []
+    others: list[str] = []
+    titled = False
+    fence = ""
+    for line in normalize_markdown(text).split("\n"):
+        if fence:
+            written.append(line)
+            fence = "" if line == fence else fence
+        elif line.startswith("```") and written and written[-1] == "**Target:**":
+            written.append(line)
+            fence = line.rstrip("abcdefghijklmnopqrstuvwxyz")
+        elif _HEADER_LINE_RE.match(line) or not titled and line.startswith("# "):
+            written.append(line)
+            titled = titled or line.startswith("# ")
+        else:
+            (others if written else above).append(line)
+    return written, above, others
+
+
+def source_page_header(text: str) -> str:
+    """Return what a sync writes above the Description of a module or entity page.
+
+    A person can add other lines. They stay until a sync writes the page again.
+    The line number of the source does not count.
+    """
+    return "\n".join(
+        re.sub(r"^(\*\*Location:\*\* `[^`]+:)[0-9]+`$", r"\g<1>0`", line)
+        for line in _divide_header(text)[0]
+    )
+
+
+def repair_source_page_header(existing: str, generated: str) -> str:
+    """Restore changed lines above the Description, and keep those of a person.
+
+    Both texts end with the heading of the Description.
+    """
+    if source_page_header(existing) == source_page_header(generated):
+        return existing
+    heading = "## Description\n"
+    _, *own = _divide_header(existing.rstrip().rpartition("\n")[0])
+    above, others = ("\n".join(lines).strip() for lines in own)
+    text = generated.replace(heading, f"{others}\n\n{heading}") if others else generated
+    return f"{above}\n\n{text}" if above else text
+
+
+def _text_lines(text: str) -> list[str]:
+    """Return the lines without blank ones and spaces at their end."""
+    return [line.rstrip() for line in normalize_markdown(text).split("\n") if line.strip()]
+
+
+def _same_text(left: str, right: str) -> bool:
+    return _text_lines(left) == _text_lines(right)
+
+
+def _merge_description(
+    old: DescribedPage, new: DescribedPage, written: Iterable[str], *, headings: bool
+) -> str:
+    """Return the Description of a regenerated module or entity page.
+
+    The docstring decides which headings of level one and two the text has. What
+    a person has written above the first or below any of them stays as long as
+    the docstring has that heading. Other headings go with the text below them.
+
+    ``written`` lists the forms in which an earlier sync may have written the
+    text. Without it, or without ``headings``, only the text above the first
+    heading can stay.
+    """
+    known = [description_parts(text) for text in written]
+    following = dict(zip(old.parts, [*list(old.parts)[1:], None]))
+    parts = []
+    for name, text in new.parts.items():
+        kept = old.parts.get(name, "")
+        lines = _text_lines(kept)
+        # A person can have put a heading into the text. What stands above it
+        # is then only the beginning of the part, but no edit.
+        split = following.get(name) is not None and not any(following[name] in part for part in known)
+        if not (
+            is_placeholder_description(kept)
+            or name[0] and not (headings and known)
+            or any(
+                lines == (_text_lines(part[name])[: len(lines)] if split else _text_lines(part[name]))
+                for part in known if name in part
+            )
+        ):
+            text = kept
+        parts.append(text)
+    return "\n\n".join(text for text in parts if text)
+
+
+def _texts(value: object) -> tuple[str, ...]:
+    """Return the recorded forms of one text."""
+    values = (value,) if isinstance(value, str) else value if isinstance(value, tuple) else ()
+    return tuple(text for text in values if isinstance(text, str))
+
+
 def merge_semantic_markdown(
     existing: str,
     generated: str,
     table_headings: tuple[str, ...],
     *,
-    old_description: str | None = None,
-    old_table_descriptions: dict[str, dict[str, str]] | None = None,
+    old_description: str | tuple[str, ...] | None = None,
+    old_table_descriptions: Mapping[str, Mapping[str, str | tuple[str, ...]]] | None = None,
+    description: str | None = None,
 ) -> SemanticMergeResult:
-    """Preserve historical semantic fields in regenerated wiki Markdown."""
+    """Preserve what a person has written in regenerated wiki Markdown.
 
-    merged = normalize_markdown(generated)
+    The old texts are those that an earlier sync has written, in one or more
+    forms with the one from the page first. ``description`` is the text that the
+    generated page shows below its Description heading.
+    """
+    return _merge_page(
+        existing, generated, table_headings, old_description, old_table_descriptions or {}, description,
+        overloads=False,
+    )
+
+
+def _merge_page(
+    existing: str,
+    generated: str,
+    table_headings: tuple[str, ...],
+    old_description: object,
+    old_tables: Mapping[str, Mapping[str, str | tuple[str, ...]]],
+    docstring: str | None,
+    *,
+    overloads: bool = True,
+) -> SemanticMergeResult:
+    """Merge the Description first, and the generated sections behind it separately."""
+    written = _texts(old_description)
+    new = describe_new_page(generated, docstring)
+    old = describe_page(
+        existing, next(iter(written), None), new.following_sections() if new is not None else None,
+    )
     preserved = 0
-    existing_description = section_body(existing, "Description")
-    generated_description = section_body(generated, "Description")
-    if existing_description is not None and should_preserve_semantic_value(
-        existing_description,
-        generated_description,
-        old_description,
-    ):
-        merged = replace_section_body(
-            merged,
-            "Description",
-            existing_description,
-        )
-        preserved += 1
-
+    front, after = "", normalize_markdown(generated)
+    if new is not None:
+        front, after = new.text[:new.end], new.after
+        if old is not None:
+            kept = _merge_description(old, new, written, headings=docstring is not None)
+            if not _same_text(kept, new.description):
+                front = new.front(kept)
+                preserved += 1
+    # The description can contain the headings of the tables, so leave it out.
+    source = old.text[:old.start] + old.after if old is not None else existing
     for heading in table_headings:
-        descriptions = table_description_cells(existing, heading)
-        merged, table_preserved = preserve_table_description_cells(
-            merged,
-            heading,
-            descriptions,
-            (old_table_descriptions or {}).get(heading),
+        recorded = old_tables.get(heading)
+        after, count = preserve_table_description_cells(
+            after, heading, table_description_cells(source, heading, recorded), recorded,
         )
-        preserved += table_preserved
-    if generated.endswith("\n") and not merged.endswith("\n"):
-        # Section splices drop the final newline when the page's last
-        # section is not one of them.
-        merged += "\n"
-    return SemanticMergeResult(merged, preserved)
+        preserved += count
+    result = SemanticMergeResult(after, preserved)
+    if overloads:
+        result = _retain_unmarked_overload_guidance(source, result)
+    text = front + result.text
+    if generated.endswith("\n") and not text.endswith("\n"):
+        text += "\n"
+    return SemanticMergeResult(text, result.preserved)
 
 
 def _retain_unmarked_overload_guidance(existing: str, result: SemanticMergeResult) -> SemanticMergeResult:
@@ -1206,52 +1339,42 @@ def _retain_unmarked_overload_guidance(existing: str, result: SemanticMergeResul
     return SemanticMergeResult(text, result.preserved + len(retained))
 
 
+def _tables(semantics: Mapping[str, object], *headings: str) -> dict[str, Mapping]:
+    """Return the recorded descriptions by the heading of their table."""
+    groups = {heading: semantics.get(heading.casefold()) for heading in headings}
+    return {heading: group for heading, group in groups.items() if isinstance(group, Mapping)}
+
+
 def merge_entity_semantics(
     existing: str,
     generated: str,
     old_semantics: Mapping[str, object] | None = None,
+    *,
+    description: str | None = None,
 ) -> SemanticMergeResult:
     """Apply the current entity Description/Attributes/Methods policy."""
 
     semantics = old_semantics or {}
-    attributes = semantics.get("attributes", {})
-    methods = semantics.get("methods", {})
-    description = semantics.get("description")
-    merged = merge_semantic_markdown(
-        existing,
-        generated,
-        ("Attributes", "Methods"),
-        old_description=description if isinstance(description, str) else None,
-        old_table_descriptions={
-            "Attributes": dict(attributes) if isinstance(attributes, Mapping) else {},
-            "Methods": dict(methods) if isinstance(methods, Mapping) else {},
-        },
+    return _merge_page(
+        existing, generated, ("Attributes", "Methods"), semantics.get("description"),
+        _tables(semantics, "Attributes", "Methods"), description,
     )
-    return _retain_unmarked_overload_guidance(existing, merged)
 
 
 def merge_module_semantics(
     existing: str,
     generated: str,
     old_semantics: Mapping[str, object] | None = None,
+    *,
+    description: str | None = None,
 ) -> SemanticMergeResult:
     """Apply the current module Description/Classes/Functions policy."""
 
     semantics = old_semantics or {}
-    classes = semantics.get("classes", {})
-    functions = semantics.get("functions", {})
-    description = semantics.get("description")
-    merged = merge_semantic_markdown(
-        existing,
-        generated,
-        ("Classes", "Functions"),
-        old_description=description if isinstance(description, str) else None,
-        old_table_descriptions={
-            "Classes": dict(classes) if isinstance(classes, Mapping) else {},
-            "Functions": dict(functions) if isinstance(functions, Mapping) else {},
-        },
+    return _merge_page(
+        existing, generated, ("Classes", "Functions"), semantics.get("description"),
+        _tables(semantics, "Classes", "Functions"), description,
     )
-    return _retain_unmarked_overload_guidance(existing, merged)
 
 
 def replace_generated_section(
@@ -1261,12 +1384,7 @@ def replace_generated_section(
 ) -> str:
     """Replace one current generated section without touching other bytes."""
 
-    if section_body(existing, heading) is None:
-        return existing
-    generated_body = section_body(generated, heading)
-    if generated_body is None:
-        return existing
-    updated = replace_section_body(existing, heading, generated_body)
+    updated = replace_generated_body(existing, generated, heading)
     if existing.endswith("\n") and not updated.endswith("\n"):
         updated += "\n"
     return updated
@@ -1283,8 +1401,10 @@ __all__ = [
     "merge_module_semantics",
     "merge_semantic_markdown",
     "observe_page_sections",
+    "repair_source_page_header",
     "replace_generated_section",
     "section_observations",
+    "source_page_header",
     "section_ownership_extension",
     "serialize_section_ownership",
 ]

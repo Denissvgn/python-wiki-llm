@@ -37,6 +37,8 @@ from .sync_transitions import PageTransition, plan_page_transitions
 class SourceProjection:
     pages: Mapping[str, str]
     evidence: RuleFacts
+    # The docstring of each page as its Description shows it.
+    docstrings: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -151,7 +153,9 @@ def _shallow_python_inventory(inventory: dict) -> dict | None:
     return slim
 
 
-def _source_projection(scope: str, pages: dict[str, str], gaps: set[str], count: int | None) -> SourceProjection:
+def _source_projection(
+    scope: str, pages: dict[str, str], gaps: set[str], count: int | None, docstrings: dict[str, str] | None = None,
+) -> SourceProjection:
     rule = "source-projection-" + scope
     request = Collector("source-pages", scope)
     row = request.row(
@@ -159,13 +163,13 @@ def _source_projection(scope: str, pages: dict[str, str], gaps: set[str], count:
         recovery="Verify source coverage and unique generated page owners" if gaps else None,
     )
     facts = RuleFacts(rule, "1", (request,), (row,), limitations=tuple(gaps))
-    return SourceProjection(MappingProxyType(pages), facts)
+    return SourceProjection(MappingProxyType(pages), facts, MappingProxyType(docstrings or {}))
 
 
 def _render_sources(
     inventory: dict, snapshot: SourceSnapshot, selected: set[str],
     expected: Mapping[str, OwnedPage] | None, pages: dict[str, str], gaps: set[str],
-    *, dependencies_enabled: bool, deep: bool,
+    *, dependencies_enabled: bool, deep: bool, docstrings: dict[str, str],
 ) -> None:
     maps = generator._prepare_bootstrap_page_maps(inventory)
     modules = maps.module_page_map
@@ -189,7 +193,7 @@ def _render_sources(
     summaries = (generator._build_entity_relationship_summary_map(inventory, generator.resolve_call_edges(inventory))
                  if deep else None)
 
-    def add(source: str, kind: PageKind, stem: str, text: str, symbol=None, occurrence=None) -> None:
+    def add(source: str, kind: PageKind, stem: str, text: str, doc: object, symbol=None, occurrence=None) -> None:
         path = canonical_path(kind, stem)
         locator = mcp_uri(kind, stem)
         markdown = normalize_markdown(text)
@@ -201,6 +205,8 @@ def _render_sources(
             gaps.add("Generated sections disagree with source ownership")
             return
         pages[path] = markdown
+        if shown := generator.shown_docstring(doc):
+            docstrings[path] = shown
 
     # Explicit empty styles suppress the generators' ambient plugin fallback.
     for source in sorted(selected):
@@ -210,7 +216,7 @@ def _render_sources(
             source, record, names, module_page_map=modules,
             entity_occurrence_page_map=entities, diagram_style={},
             module_dependency_map=dependencies[source] if dependencies is not None else None,
-        ))
+        ), record.get("module_docstring"))
         seen: Counter[str] = Counter()
         for cls in record.get("classes", ()):
             name = cls["name"]
@@ -219,7 +225,7 @@ def _render_sources(
             add(source, PageKind.ENTITIES, stem, generator._generate_entity_md(
                 cls, source, relationships, modules[source], module_page_map=modules,
                 relationship_summary=summaries[name, source] if summaries is not None else None, diagram_style={},
-            ), name, seen[name])
+            ), cls.get("docstring"), name, seen[name])
 
 
 def project_inventory(
@@ -228,6 +234,7 @@ def project_inventory(
 ) -> SourceProjection:
     """Render a prepared full inventory, optionally restricted to mapped pages."""
     pages: dict[str, str] = {}
+    docstrings: dict[str, str] = {}
     gaps: set[str] = set()
     if depth == "shallow":
         slim = _shallow_python_inventory(inventory)
@@ -267,12 +274,12 @@ def project_inventory(
         try:
             with using_pack(CODE_DOCS_PACK):
                 _render_sources(inventory, snapshot, selected, expected, pages, gaps,
-                                dependencies_enabled=dependencies_enabled, deep=depth == "full")
+                                dependencies_enabled=dependencies_enabled, deep=depth == "full", docstrings=docstrings)
         except (KeyError, TypeError, ValueError, IndexError, AttributeError, OSError, RecursionError, OverflowError):
             gaps.add("Incomplete source generation inputs")
     if depth == "shallow" and gaps:
         pages.clear()
-    return _source_projection(scope, pages, gaps, count)
+    return _source_projection(scope, pages, gaps, count, docstrings)
 
 
 def project_sources(

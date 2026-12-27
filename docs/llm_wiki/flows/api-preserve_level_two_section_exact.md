@@ -12,69 +12,66 @@
 ```mermaid
 sequenceDiagram
     participant p0 as preserve_level_two_section_exact
-    participant p1 as mask_fenced_code_blocks
-    participant p2 as _fence_marker
-    participant p3 as _mask_line
-    participant p4 as re.compile
-    participant p5 as pattern.search
-    participant p6 as re.escape
-    participant p7 as slice
-    participant p8 as old_match.span
-    participant p9 as new_match.span
-    participant p10 as new_match.start
-    participant p11 as new_match.end
-    participant p12 as content.splitlines
-    participant p13 as masked.append
-    participant p14 as ''.join
-    participant p15 as line.lstrip
-    participant p16 as line.endswith
-    participant p17 as stripped.startswith
-    participant p18 as len (src/llm_wiki_engine/wiki_media.py:_mask_line)
-    participant p19 as len (src/llm_wiki_engine/wiki_media.py:_fence_marker)
-    participant p20 as stripped.lstrip
-    p0->>p1: mask_fenced_code_blocks
-    p1->>p2: _fence_marker
-    p1->>p3: _mask_line
-    p0-->>p4: re.compile(...)
-    p0-->>p5: pattern.search(mask_fenced_code_blocks(...))
-    p0-->>p6: re.escape(heading)
-    p0-->>p5: pattern.search(text)
-    p0-->>p7: slice(...)
-    p0-->>p8: old_match.span
-    p0-->>p7: slice(...)
-    p0-->>p9: new_match.span
-    p0-->>p10: new_match.start
-    p0-->>p11: new_match.end
-    p1-->>p12: content.splitlines(keepends=True)
-    p1-->>p13: masked.append(_mask_line(...))
-    p1-->>p13: masked.append(_mask_line(...))
-    p1-->>p13: masked.append(line)
-    p1-->>p14: ''.join(masked)
-    p2-->>p15: line.lstrip
-    p3-->>p16: line.endswith('\r\n')
-    p2-->>p17: stripped.startswith('```')
-    p3-->>p18: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
-    p2-->>p19: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)
-    p3-->>p16: line.endswith((...))
-    p2-->>p19: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped.lstrip(...))
-    p3-->>p18: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
-    p2-->>p20: stripped.lstrip('`')
-    p3-->>p18: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
-    p2-->>p17: stripped.startswith('~~~')
-    p2-->>p19: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)
+    participant p1 as _exact_section
+    participant p2 as mask_fenced_code_blocks
+    participant p3 as _fence_marker
+    participant p4 as _mask_line
+    participant p5 as slice
+    participant p6 as pattern.search
+    participant p7 as re.compile
+    participant p8 as re.escape
+    participant p9 as match.span
+    participant p10 as content.splitlines
+    participant p11 as masked.append
+    participant p12 as ''.join
+    participant p13 as line.lstrip
+    participant p14 as line.endswith
+    participant p15 as stripped.startswith
+    participant p16 as len (src/llm_wiki_engine/wiki_media.py:_mask_line)
+    participant p17 as len (src/llm_wiki_engine/wiki_media.py:_fence_marker)
+    participant p18 as stripped.lstrip
+    p0->>p1: _exact_section
+    p1->>p2: mask_fenced_code_blocks
+    p2->>p3: _fence_marker
+    p2->>p4: _mask_line
+    p0-->>p5: slice(...)
+    p1-->>p6: pattern.search(mask_fenced_code_blocks(...))
+    p0-->>p5: slice(...)
+    p1-->>p7: re.compile(...)
+    p1-->>p8: re.escape(heading)
+    p1-->>p6: pattern.search(text)
+    p1-->>p9: match.span
+    p2-->>p10: content.splitlines(keepends=True)
+    p2-->>p11: masked.append(_mask_line(...))
+    p2-->>p11: masked.append(_mask_line(...))
+    p2-->>p11: masked.append(line)
+    p2-->>p12: ''.join(masked)
+    p3-->>p13: line.lstrip
+    p4-->>p14: line.endswith('\r\n')
+    p3-->>p15: stripped.startswith('```')
+    p4-->>p16: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
+    p3-->>p17: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)
+    p4-->>p14: line.endswith((...))
+    p3-->>p17: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped.lstrip(...))
+    p4-->>p16: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
+    p3-->>p18: stripped.lstrip('`')
+    p4-->>p16: len (src/llm_wiki_engine/wiki_media.py:_mask_line)(line)
+    p3-->>p15: stripped.startswith('~~~')
+    p3-->>p17: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)
+    p3-->>p17: len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped.lstrip(...))
+    p3-->>p18: stripped.lstrip('~')
 ```
 
-> Call sequence diagram shows 30 of 33 interactions; 3 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 32 interactions; 2 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 10 of 11 (1 omitted); unresolved 17 of 18 (1 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 11 of 11 (0 omitted); unresolved 15 of 15 (0 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
 | Caller | Parent step | Target module | Kind | Omitted interactions |
 | --- | --- | --- | --- | --- |
-| `src/llm_wiki_engine/wiki_media.py:_fence_marker` | 7 | - | external | 1 |
-| `src/llm_wiki_engine/wiki_media.py:_fence_marker` | 7 | - | unresolved | 1 |
-| `src/llm_wiki_engine/wiki_media.py:mask_fenced_code_blocks` | 5 | [src/llm_wiki_engine/wiki_media.py](../modules/wiki_media.md) | internal | 1 |
+| `src/llm_wiki_engine/wiki_media.py:mask_fenced_code_blocks` | 6 | [src/llm_wiki_engine/wiki_media.py](../modules/wiki_media.md) | internal | 1 |
+| `src/llm_wiki_engine/markdown_sections.py:preserve_level_two_section_exact` | 1 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 1 |
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -85,44 +82,45 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis evaluated.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 5; effect analysis evaluated: 5, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
+Source steps: 7; effect analysis evaluated: 7, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 5 source steps with known totals: observed: 23, emitted: 23, omitted: 0. Unavailable totals are excluded.
+Collector observations for 7 source steps with known totals: observed: 29, emitted: 29, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
     s1["1. preserve_level_two_section_exact"]
-    s2["2. re.compile"]
-    s3["3. re.escape"]
-    s4["4. pattern.search"]
-    s5["5. mask_fenced_code_blocks"]
-    s6["6. content.splitlines"]
-    s7["7. _fence_marker"]
-    s8["8. line.lstrip"]
-    s9["9. stripped.startswith"]
-    s10["10. len (src/llm_wiki_engine/wiki_media.py:_fence_marker)"]
+    s2["2. _exact_section"]
+    s3["3. re.compile"]
+    s4["4. re.escape"]
+    s5["5. pattern.search"]
+    s6["6. mask_fenced_code_blocks"]
+    s7["7. content.splitlines"]
+    s8["8. _fence_marker"]
+    s9["9. line.lstrip"]
+    s10["10. stripped.startswith"]
     s11["11. len (src/llm_wiki_engine/wiki_media.py:_fence_marker)"]
-    s12["12. stripped.lstrip"]
-    s1 -. "re.compile(...)" .-> s2
-    s1 -. "re.escape(heading)" .-> s3
-    s1 -. "pattern.search(mask_fenced_code_blocks(...))" .-> s4
-    s1 -->|"mask_fenced_code_blocks(text)"| s5
-    s5 -. "content.splitlines(keepends=True)" .-> s6
-    s5 -->|"_fence_marker(line)"| s7
-    s7 -. "line.lstrip(data not statically known)" .-> s8
-    s7 -. "stripped.startswith('#96;#96;#96;')" .-> s9
-    s7 -. "len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)" .-> s10
-    s7 -. "len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped.lstrip(...))" .-> s11
-    s7 -. "stripped.lstrip('#96;')" .-> s12
+    s12["12. len (src/llm_wiki_engine/wiki_media.py:_fence_marker)"]
+    s1 -->|"_exact_section(existing, heading)"| s2
+    s2 -. "re.compile(...)" .-> s3
+    s2 -. "re.escape(heading)" .-> s4
+    s2 -. "pattern.search(mask_fenced_code_blocks(...))" .-> s5
+    s2 -->|"mask_fenced_code_blocks(text)"| s6
+    s6 -. "content.splitlines(keepends=True)" .-> s7
+    s6 -->|"_fence_marker(line)"| s8
+    s8 -. "line.lstrip(data not statically known)" .-> s9
+    s8 -. "stripped.startswith('#96;#96;#96;')" .-> s10
+    s8 -. "len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped)" .-> s11
+    s8 -. "len (src/llm_wiki_engine/wiki_media.py:_fence_marker)(stripped.lstrip(...))" .-> s12
     b0["mutation masked.append"]
-    s5 -. "mutation masked.append" .-> b0
+    s6 -. "mutation masked.append" .-> b0
     b1["mutation masked.append"]
-    s5 -. "mutation masked.append" .-> b1
+    s6 -. "mutation masked.append" .-> b1
     b2["mutation masked.append"]
-    s5 -. "mutation masked.append" .-> b2
+    s6 -. "mutation masked.append" .-> b2
     click s1 "../modules/markdown_sections.md"
-    click s5 "../modules/wiki_media.md"
-    click s7 "../modules/wiki_media.md"
+    click s2 "../modules/markdown_sections.md"
+    click s6 "../modules/wiki_media.md"
+    click s8 "../modules/wiki_media.md"
     classDef boundary stroke:#b45309,stroke-dasharray: 4 2
     class b0 boundary
     class b1 boundary
@@ -134,6 +132,7 @@ flowchart LR
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
 | `preserve_level_two_section_exact` | `existing: str`, `generated: str`, `heading: str` | - | - | `generated`, `generated`, `...` |
+| `_exact_section` | `text: str`, `heading: str` | - | - | `...` |
 | `re.compile` | - | - | - | - |
 | `re.escape` | - | - | - | - |
 | `pattern.search` | - | - | - | - |
@@ -144,23 +143,22 @@ flowchart LR
 | `stripped.startswith` | - | - | - | - |
 | `len (src/llm_wiki_engine/wiki_media.py:_fence_marker)` | - | - | - | - |
 | `len (src/llm_wiki_engine/wiki_media.py:_fence_marker)` | - | - | - | - |
-| `stripped.lstrip` | - | - | - | - |
 
 ### Call data
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| preserve_level_two_section_exact | re.compile | 732 | `re.compile(...)` |
-| preserve_level_two_section_exact | re.escape | 733 | `re.escape(heading)` |
-| preserve_level_two_section_exact | pattern.search | 737 | `pattern.search(mask_fenced_code_blocks(...))` |
-| preserve_level_two_section_exact | mask_fenced_code_blocks | 737 | `mask_fenced_code_blocks(text)` |
+| preserve_level_two_section_exact | _exact_section | 1290 | `_exact_section(existing, heading)` |
+| _exact_section | re.compile | 1270 | `re.compile(...)` |
+| _exact_section | re.escape | 1271 | `re.escape(heading)` |
+| _exact_section | pattern.search | 1274 | `pattern.search(mask_fenced_code_blocks(...))` |
+| _exact_section | mask_fenced_code_blocks | 1274 | `mask_fenced_code_blocks(text)` |
 | mask_fenced_code_blocks | content.splitlines | 138 | `content.splitlines(keepends=True)` |
 | mask_fenced_code_blocks | _fence_marker | 139 | `_fence_marker(line)` |
 | _fence_marker | line.lstrip | 255 | `line.lstrip(data not statically known)` |
 | _fence_marker | stripped.startswith | 256 | `stripped.startswith('```')` |
 | _fence_marker | len (src/llm_wiki_engine/wiki_media.py:_fence_marker) | 257 | `len(stripped)` |
 | _fence_marker | len (src/llm_wiki_engine/wiki_media.py:_fence_marker) | 257 | `len(stripped.lstrip(...))` |
-| _fence_marker | stripped.lstrip | 257 | `stripped.lstrip('`')` |
 
 ### Boundary effects
 
@@ -174,13 +172,12 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `preserve_level_two_section_exact` | `re.compile` | 732 |
-| external_call | `preserve_level_two_section_exact` | `re.escape` | 733 |
-| unresolved_call | `preserve_level_two_section_exact` | `pattern.search` | 737 |
+| external_call | `_exact_section` | `re.compile` | 1270 |
+| external_call | `_exact_section` | `re.escape` | 1271 |
+| unresolved_call | `_exact_section` | `pattern.search` | 1274 |
 | unresolved_call | `mask_fenced_code_blocks` | `content.splitlines` | 138 |
 | unresolved_call | `_fence_marker` | `line.lstrip` | 255 |
 | unresolved_call | `_fence_marker` | `stripped.startswith` | 256 |
-| unresolved_call | `_fence_marker` | `stripped.lstrip` | 257 |
 | step_limit | `preserve_level_two_section_exact` | `first 12 steps` | 0 |
 
 ## Behavior

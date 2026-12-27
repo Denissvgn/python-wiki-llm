@@ -153,7 +153,8 @@ it from generated artifacts.
    not invent a separate graph. Complete the top 30 by default unless the user
    gave another budget, and record the exact budget selected for this run.
 
-7. **Edit semantic surfaces only**: entity/module `## Description` prose, flow
+7. **Edit semantic surfaces only**: entity/module `## Description` prose (use
+   `### ` headings in it, because sync drops your own `# ` and `## ` ones), flow
    `## Behavior`, the supported `## Notes` sections in `api-contracts.md`,
    `dependencies.md`, `load-order.md`, and infrastructure pages, plus custom
    index and backlog/log prose. Infrastructure `## Notes` is the only

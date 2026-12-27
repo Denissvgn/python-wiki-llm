@@ -57,8 +57,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_placeholder_description | value.strip | 539 | `value.strip(data not statically known)` |
-| is_placeholder_description | _AUTO_GENERATED_RE.match | 542 | `_AUTO_GENERATED_RE.match(stripped)` |
+| is_placeholder_description | value.strip | 606 | `value.strip(data not statically known)` |
+| is_placeholder_description | _AUTO_GENERATED_RE.match | 609 | `_AUTO_GENERATED_RE.match(stripped)` |
 
 ### Boundary effects
 
@@ -68,8 +68,8 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `is_placeholder_description` | `value.strip` | 539 |
-| unresolved_call | `is_placeholder_description` | `_AUTO_GENERATED_RE.match` | 542 |
+| unresolved_call | `is_placeholder_description` | `value.strip` | 606 |
+| unresolved_call | `is_placeholder_description` | `_AUTO_GENERATED_RE.match` | 609 |
 
 ## Behavior
 

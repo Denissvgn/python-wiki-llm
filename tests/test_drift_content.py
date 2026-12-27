@@ -8,6 +8,7 @@ import pytest
 from llm_wiki_cli import api
 from llm_wiki_cli.services import bootstrap_runtime, drift_content, drift_view_projection, plugins
 from llm_wiki_cli.services.change_selection import select_diff_range
+from llm_wiki_cli.services.drift_comparison import compare_page
 from llm_wiki_cli.services.drift_content import verify_generated_content
 from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_python import PythonExport
@@ -437,16 +438,20 @@ def test_unrefreshed_change_is_drift_until_a_sync_clears_it(repo, changes):
     assert _decide(fresh) == ("clean", 0), (_errors(fresh), fresh.introduced)
 
 
-def test_ambiguous_duplicate_heading_cannot_mask_an_independent_change(repo):
+@pytest.mark.parametrize("copy", [True, False], ids=["copy", "heading"])
+def test_duplicate_heading_cannot_mask_an_independent_change(repo, copy):
     api.bootstrap_wiki(_SRC, _WIKI)
     _commit(repo, "valid initial module")
     _write(repo, f"{_SRC}/app.py", _NEW)
-    _edit(repo, _PATH, "## Functions", "## Functions\n\n## Functions")
-    _commit(repo, "ambiguous")
+    page = repo / _WIKI / _PATH
+    text = page.read_text(encoding="utf-8")
+    table = text[text.index("## Functions"):]
+    page.write_text(text + "\n" + table if copy else text.replace(table, "## Functions\n\n" + table), encoding="utf-8")
+    _commit(repo, "a second heading")
     result = _check(repo)
+    # Only a copy of the table makes it doubtful which one a sync replaces.
     assert not result.complete and _functions(result.introduced)
-    assert any("ambiguous" in reason.lower() or "duplicate" in reason.lower()
-               for _, reason in _errors(result))
+    assert copy is any("ambiguous" in reason.lower() or "duplicate" in reason.lower() for _, reason in _errors(result))
 
 
 def test_disabled_surfaces_are_not_inferred_from_candidate_claims(repo):
@@ -568,7 +573,7 @@ def test_excluded_index_sections_neither_resolve_nor_prove_new_drift(repo, monke
     assert f"## {title}\n" not in original
     stale = original.replace("| Modules | 1 |", "| Modules | 7 |")
     assert stale != original
-    stale += f"\n## {title}\n\n- [Missing](missing.md)\n"
+    stale += f"\n## {title}\n\n- [Missing]({title.lower()}/missing.md)\n"
     index.write_text(stale.replace("modules/app.md", "modules/other.md"), encoding="utf-8")
     _commit(repo, "stale index sections")
     index.write_text(stale, encoding="utf-8")
@@ -1104,8 +1109,6 @@ _TWIN = (
     'class Cart:\n    @property\n    def size(self):\n        """Get."""\n    @size.setter\n'
     '    def size(self, value):\n        """Set."""\n    def other(self):\n        """Other."""\n'
 )
-
-
 def _write_by_hand(repo, page, before):
     target = repo / _WIKI / page
     text = target.read_text(encoding="utf-8")
@@ -1118,9 +1121,9 @@ def _named_rows(check):
 
 
 @pytest.mark.parametrize("source, page, before, change, lost", [
-    # The first Functions heading comes from the docstring, and a sync reads only that one.
+    # The first Functions heading comes from the docstring.
     ('"""Shop.\n\n## Functions\n\nUse run first.\n"""\n\ndef run():\n    """Run."""\n\ndef other():\n    """Other."""\n',
-     "modules/app.md", "| Run. |", ("def other", "def another"), True),
+     "modules/app.md", "| Run. |", ("def other", "def another"), False),
     # A sync keeps one description for each name, the last one.
     (_TWIN, "entities/Cart.md", "| Get. |", ("def other", "def another"), True),
     (_TWIN, "entities/Cart.md", "| Set. |", ("def other", "def another"), False),
@@ -1128,7 +1131,7 @@ def _named_rows(check):
      "modules/app.md", "| Run. |", ("def other", "def another"), False),
     # A sync writes the page again even if only a comment changed.
     ('"""Shop.\n\n## Functions\n\nUse run first.\n"""\n\ndef run():\n    """Run."""\n',
-     "modules/app.md", "| Run. |", ("def run", "# A comment.\ndef run"), True),
+     "modules/app.md", "| Run. |", ("def run", "# A comment.\ndef run"), False),
 ], ids=["docstring-heading", "getter", "setter", "single", "comment"])
 def test_edited_description_is_named_exactly_if_a_sync_loses_it(repo, source, page, before, change, lost):
     _write(repo, f"{_SRC}/app.py", source)
@@ -1147,6 +1150,63 @@ def test_edited_description_is_named_exactly_if_a_sync_loses_it(repo, source, pa
     _commit(repo, "refresh")
     fresh = _check(repo, base="HEAD~2")
     assert fresh.complete and not fresh.introduced
+
+
+def test_page_of_a_repeated_class_is_compared_with_its_own_record(repo, monkeypatch):
+    source = 'if FLAG:\n    class Cart:\n        """First."""\nelse:\n    class Cart:\n        """Second."""\n'
+    _write(repo, f"{_SRC}/app.py", source)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/app.py", source.replace("First", "New first"))
+    _commit(repo, "change")
+    seen = {}
+
+    def compare(**options):
+        seen[options["locator"]] = options["docstrings"]  # The change comes after its base.
+        return compare_page(**options)
+
+    monkeypatch.setattr(drift_content, "compare_page", compare)
+    assert _check(repo).complete
+    first = seen["llm-wiki://entities/Cart"]
+    assert (first.expected, first.previous, first.recorded[0]) == ("New first.", "First.", "First.")
+    assert first.semantics["description"] == ("First.", "First.")
+
+
+def test_page_that_is_two_changes_behind_is_read_with_its_own_docstring(repo):
+    source = '"""{}"""\n\ndef run():\n    """Run."""\n'
+    _write(repo, f"{_SRC}/app.py", source.format("Shop.\n\n## Functions\n\nUse run first.\n"))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/app.py", source.format("Shop."))
+    _commit(repo, "the heading goes, and nobody runs a sync")
+    _write(repo, f"{_SRC}/app.py", source.format("Shop.") + "\ndef other():\n    pass\n")
+    _commit(repo, "another function")
+    # Neither docstring that the two commits contain explains the first Functions heading of the page.
+    check = _check(repo)
+    assert check.complete and [item.difference.reason for item in check.introduced] == ["stale-section"], _errors(check)
+
+
+def test_edited_page_of_a_repeated_class_is_read_with_its_own_docstring(repo):
+    # Only the first docstring has the heading of a generated section.
+    source = (
+        'if FLAG:\n    class Cart:\n        """A cart.\n\n        ## Methods\n\n        Call run first.\n        """\n'
+        '        def run(self):\n            """Run."""\n'
+        'else:\n    class Cart:\n        """Another cart."""\n        def run(self):\n            """Start."""\n'
+    )
+    _write(repo, f"{_SRC}/app.py", source)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _commit(repo, "accepted")
+    page = repo / _WIKI / "entities/Cart.md"
+    page.write_text(page.read_text(encoding="utf-8").replace("A cart.", "My cart."), encoding="utf-8")
+    _write_by_hand(repo, "entities/Cart.md", "| Run. |")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "recorded edit")
+    _write(repo, f"{_SRC}/app.py", source.replace("Another", "The other"))
+    _commit(repo, "change")
+    assert _check(repo).complete
+    api.sync_wiki(_SRC, _WIKI)
+    assert "My cart.\n\n## Methods\n\nCall run first.\n" in page.read_text(encoding="utf-8")
+    assert "| By hand. |" in page.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("whole_file", [False, True], ids=["class", "file"])

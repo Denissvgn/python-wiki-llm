@@ -106,7 +106,7 @@ A gap makes the job end `incomplete` only if the change itself causes it.
 |---|---|
 | It adds or edits a source file that cannot be parsed. | Correct the file. To keep it as it is, first exclude it with a [source selection](wiki-guide.md#source-selection) in a separate pull request. |
 | It changes code, and a `sync` would then drop a description that differs from the docstring, usually because somebody edited it. An example is a renamed function. The report names the row. | Move the text to the page's Description section or to a page in `guides/`. Then run `sync` and commit the result. To keep the text in the table, run `sync`, put it in the new row and run `sync` again. |
-| It edits a module, entity, flow or workflow page by hand. | Run `sync` to record the edit and commit the result. The list below shows which text `sync` keeps. |
+| It edits a module, entity, flow or workflow page by hand. | Run `sync` to record the edit and commit the result. Not all text stays, see [What `sync` keeps](#what-sync-keeps). |
 | It adds a second script with the name of an existing one, such as another `main.py`. The page of the first one then gets a new name, and a page that you wrote still links to the old one. | Correct the link that the report names. |
 | It gives the flow page of a script a new name in this way or by renaming the script, and somebody has written its Behavior section. | The check cannot tell whether the text has moved, so the job stays `incomplete` for this pull request. Compare the two pages yourself. |
 | It edits a `.gitignore` file or the source selection, so that other files are selected. | Review which sources it adds or removes. |
@@ -120,6 +120,8 @@ The report marks them as `base-debt` if the pull request did not affect them.
 Run `sync --check` without `--diff` to see everything that is out of date,
 including descriptions that the next `sync` would drop.
 
+### What `sync` keeps
+
 `sync` keeps hand-written text only in these places:
 
 - the Description section and the descriptions in the tables of a module or
@@ -127,25 +129,53 @@ including descriptions that the next `sync` would drop.
 - the Behavior section of a flow or workflow page
 - the Notes section of an infrastructure, dependency, load-order or API
   contract page
-- sections that you add to the index
+- sections that you add to the index, with a heading that starts with `# ` or
+  `## ` and a title that the index does not use itself
 - pages in `guides/`
 
-Other text disappears. On a module or entity page, that happens when the source
-or the page name changes, and the check does not report it. On all other pages,
-it happens with the next `sync`.
+Everything else disappears:
+
+- **Text that you add to a module or entity page**, such as another section,
+  stays until `sync` writes the page again. That happens when its source
+  changes, when it gets a new name, and with the first `sync` after an upgrade.
+  Neither `sync` nor the check warns you.
+- **Changes to what `sync` has written**, such as the lines below `## Methods`,
+  and text that you add to other pages disappear with the next `sync`. Until
+  then, the check reports them. In the sections `## Relationships` and
+  `## Local dependency map`, `sync` only does this when a source file changes, so
+  undo such a change yourself.
+
+A Description follows the docstring until you edit it. If the docstring has
+headings with one or two `#`, each part between them counts separately:
+
+- A part that you edit stays as it is, until its heading leaves the docstring.
+- A part that you delete comes back when `sync` writes the page again.
+- Headings with one or two `#` that you add disappear when `sync` writes the
+  page again, together with the text below them. Use `### ` for your own
+  headings, and leave those of the docstring as they are.
+
+In a table, edit only the Description column. `sync` restores all other cells.
+If it can no longer tell to which row a description belongs, for example because
+you have added a row or changed a name, it stops and names the table. Undo the
+change, then run `sync` again.
+
+To make an edited page follow the docstring again, delete it and run `sync`.
+Its edited table descriptions go as well.
+
+A Behavior or Notes section ends at the next line that starts with `## `. Lines
+in a fenced code block are no headings. Close every block, because `sync` can
+only guess where an open one ends.
 
 If a flow or workflow page with your Behavior text has to go, because its entry
 point has a new name or is gone, `sync` stops and names the page. Move the text
 first, then run `sync --force`.
 
-A Behavior or Notes section ends at the next line that starts with `## `,
-unless that line is in a fenced code block. A Description section ends at the
-next line that starts with `# ` or `## `, even in a code block.
-
 If somebody removes the generated sections of a flow or workflow page, or puts
 a page of their own in its place, `sync` leaves the page alone from then on.
-The check reports `drift` for that change only. To generate the page again,
-delete it and run `sync`.
+Run `sync` before you commit such a change. The check then reports `drift` for
+this change only. To generate the page again, delete it and run `sync`.
+
+### Prepare and install the workflow
 
 These instructions apply to the installer in the source checkout. The
 published 6.5.0 installer pins an earlier preview that always reports
@@ -172,7 +202,7 @@ After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
-  --action-ref 7f1c7d25e7d8680d950b16e47c1ca51bb94dd75f --dry-run
+  --action-ref 8f5fe65323dc9f3d447c0f007dd24bec4468a12b --dry-run
 ```
 
 Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit

@@ -1,6 +1,6 @@
 # SectionOwnership
 
-**Location:** `src/llm_wiki_engine/section_ownership.py:51`
+**Location:** `src/llm_wiki_engine/section_ownership.py:54`
 **Kind:** Enum
 **Bases:** `str`, `Enum`
 **Module:** [section_ownership](../modules/section_ownership.md)

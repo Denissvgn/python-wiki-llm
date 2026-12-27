@@ -19,6 +19,7 @@ _Auto-generated from `_Expected` in `src/llm_wiki_cli/services/drift_content.py`
 | `owners` | `Mapping[str, OwnedPage \| ViewPage]` | *required* | — |
 | `views` | `ViewProjection` | *required* | — |
 | `rules` | `tuple[RuleFacts, ...]` | *required* | — |
+| `docstrings` | `Mapping[str, str]` | *required* | — |
 
 ## Methods
 
@@ -46,7 +47,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_content](../modules/drift_content.md) | 0 | `owners`, `pages`, `rules`, `views` |
+| [drift_content](../modules/drift_content.md) | 0 | `docstrings`, `owners`, `pages`, `rules`, `views` |
 
 ### References
 

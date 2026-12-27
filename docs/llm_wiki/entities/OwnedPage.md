@@ -38,7 +38,7 @@ flowchart LR
     n1["_difference (src/llm_wiki_cli/services/drift_content.py)"]
     n2["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
     n3["_recorded_page (src/llm_wiki_cli/services/drift_content.py)"]
-    n4["_recorded_rows (src/llm_wiki_cli/services/drift_content.py)"]
+    n4["_recorded_texts (src/llm_wiki_cli/services/drift_content.py)"]
     n5["_retired_content (src/llm_wiki_cli/services/drift_content.py)"]
     n6["src/llm_wiki_cli/services/drift_mapping.py"]
     n7["_destinations (src/llm_wiki_cli/services/drift_owners.py)"]
@@ -82,7 +82,7 @@ flowchart LR
 | `_inspect_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_recorded_page` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_recorded_page` | type_reference | [drift_content](../modules/drift_content.md) | — |
-| `_recorded_rows` | type_reference | [drift_content](../modules/drift_content.md) | — |
+| `_recorded_texts` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_retired_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `drift_mapping` | import | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_destinations` | type_reference | [drift_owners](../modules/drift_owners.md) | — |

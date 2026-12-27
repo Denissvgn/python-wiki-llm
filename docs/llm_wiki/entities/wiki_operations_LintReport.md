@@ -1,6 +1,6 @@
 # LintReport
 
-**Location:** `src/llm_wiki_engine/wiki_operations.py:94`
+**Location:** `src/llm_wiki_engine/wiki_operations.py:95`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_operations](../modules/wiki_operations.md)

@@ -105,17 +105,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| section_locator | isinstance | 309 | `isinstance(page_locator, str)` |
-| section_locator | ValueError | 310 | `ValueError('page_locator must be a non-empty string')` |
-| section_locator | ValueError | 312 | `ValueError('page_locator must not already contain a fragment')` |
-| section_locator | tuple | 313 | `tuple(heading_path)` |
-| section_locator | tuple | 314 | `tuple(occurrence_path)` |
-| section_locator | len | 315 | `len(headings)` |
-| section_locator | len | 315 | `len(occurrences)` |
-| section_locator | ValueError | 316 | `ValueError('heading_path and occurrence_path must be non-empty peers')` |
-| section_locator | any | 317 | `any(...)` |
-| section_locator | isinstance | 317 | `isinstance(value, str)` |
-| section_locator | ValueError | 318 | `ValueError('heading_path entries must be strings')` |
+| section_locator | isinstance | 376 | `isinstance(page_locator, str)` |
+| section_locator | ValueError | 377 | `ValueError('page_locator must be a non-empty string')` |
+| section_locator | ValueError | 379 | `ValueError('page_locator must not already contain a fragment')` |
+| section_locator | tuple | 380 | `tuple(heading_path)` |
+| section_locator | tuple | 381 | `tuple(occurrence_path)` |
+| section_locator | len | 382 | `len(headings)` |
+| section_locator | len | 382 | `len(occurrences)` |
+| section_locator | ValueError | 383 | `ValueError('heading_path and occurrence_path must be non-empty peers')` |
+| section_locator | any | 384 | `any(...)` |
+| section_locator | isinstance | 384 | `isinstance(value, str)` |
+| section_locator | ValueError | 385 | `ValueError('heading_path entries must be strings')` |
 
 ### Boundary effects
 
@@ -125,13 +125,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `section_locator` | `isinstance` | 309 |
-| external_call | `section_locator` | `ValueError` | 310 |
-| external_call | `section_locator` | `ValueError` | 312 |
-| external_call | `section_locator` | `ValueError` | 316 |
-| external_call | `section_locator` | `any` | 317 |
-| external_call | `section_locator` | `isinstance` | 317 |
-| external_call | `section_locator` | `ValueError` | 318 |
+| external_call | `section_locator` | `isinstance` | 376 |
+| external_call | `section_locator` | `ValueError` | 377 |
+| external_call | `section_locator` | `ValueError` | 379 |
+| external_call | `section_locator` | `ValueError` | 383 |
+| external_call | `section_locator` | `any` | 384 |
+| external_call | `section_locator` | `isinstance` | 384 |
+| external_call | `section_locator` | `ValueError` | 385 |
 | step_limit | `section_locator` | `first 12 steps` | 0 |
 
 ## Behavior

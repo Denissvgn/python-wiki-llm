@@ -188,39 +188,39 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 334 | `isinstance(markdown, str)` |
-| parse_markdown_document | TypeError | 335 | `TypeError('markdown must be a string')` |
-| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 336 | `isinstance(page_locator, str)` |
-| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…py:parse_markdown_document) | 337 | `ValueError('page_locator must be a non-empty string')` |
-| parse_markdown_document | normalize_markdown | 339 | `normalize_markdown(markdown)` |
-| normalize_markdown | text.replace(…).replace | 83 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
-| normalize_markdown | text.replace | 83 | `text.replace('\r\n', '\n')` |
-| parse_markdown_document | list | 340 | `list(_iter_structural_headings(...))` |
-| parse_markdown_document | _iter_structural_headings | 340 | `_iter_structural_headings(normalized)` |
-| _iter_structural_headings | _markdown_lines | 260 | `_markdown_lines(markdown, keepends=True)` |
-| _markdown_lines | re.findall | 219 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 401 | `isinstance(markdown, str)` |
+| parse_markdown_document | TypeError | 402 | `TypeError('markdown must be a string')` |
+| parse_markdown_document | isinstance (src/llm_wiki_engine/markd…py:parse_markdown_document) | 403 | `isinstance(page_locator, str)` |
+| parse_markdown_document | ValueError (src/llm_wiki_engine/markd…py:parse_markdown_document) | 404 | `ValueError('page_locator must be a non-empty string')` |
+| parse_markdown_document | normalize_markdown | 406 | `normalize_markdown(markdown)` |
+| normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
+| normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
+| parse_markdown_document | list | 407 | `list(_iter_structural_headings(...))` |
+| parse_markdown_document | _iter_structural_headings | 407 | `_iter_structural_headings(normalized)` |
+| _iter_structural_headings | _markdown_lines | 327 | `_markdown_lines(markdown, keepends=True)` |
+| _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `stack.pop` | `parse_markdown_document` | 347 |
-| mutation | `candidates.append` | `parse_markdown_document` | 359 |
-| mutation | `stack.append` | `parse_markdown_document` | 371 |
-| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 375 |
-| mutation | `sections.append` | `parse_markdown_document` | 402 |
+| mutation | `stack.pop` | `parse_markdown_document` | 414 |
+| mutation | `candidates.append` | `parse_markdown_document` | 426 |
+| mutation | `stack.append` | `parse_markdown_document` | 438 |
+| mutation | `utf8_prefix_lengths.append` | `parse_markdown_document` | 442 |
+| mutation | `sections.append` | `parse_markdown_document` | 469 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `parse_markdown_document` | `isinstance` | 334 |
-| external_call | `parse_markdown_document` | `TypeError` | 335 |
-| external_call | `parse_markdown_document` | `isinstance` | 336 |
-| external_call | `parse_markdown_document` | `ValueError` | 337 |
-| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 83 |
-| unresolved_call | `normalize_markdown` | `text.replace` | 83 |
-| external_call | `_markdown_lines` | `re.findall` | 219 |
+| external_call | `parse_markdown_document` | `isinstance` | 401 |
+| external_call | `parse_markdown_document` | `TypeError` | 402 |
+| external_call | `parse_markdown_document` | `isinstance` | 403 |
+| external_call | `parse_markdown_document` | `ValueError` | 404 |
+| unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
+| unresolved_call | `normalize_markdown` | `text.replace` | 150 |
+| external_call | `_markdown_lines` | `re.findall` | 286 |
 | step_limit | `parse_markdown_document` | `first 12 steps` | 0 |
 
 ## Behavior

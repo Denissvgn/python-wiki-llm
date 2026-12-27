@@ -129,14 +129,15 @@ def test_bootstrap_writes_note_and_section_pages(notes, notes_engine):
     assert (notes / "wiki/.llm-wiki-manifest.json").exists()
 
 
-def test_sync_follows_note_edits_and_keeps_reviewed_text(notes, notes_engine):
+@pytest.mark.parametrize("code, end", [("", ""), ("\n\n```sh\n# order one\nmake", "\n```")], ids=["text", "open-code-block"])
+def test_sync_follows_note_edits_and_keeps_reviewed_text(notes, notes_engine, code, end):
     from llm_wiki_engine.markdown_sections import replace_section_body, section_body
     from llm_wiki_engine.wiki_operations import BootstrapRequest, SyncRequest
 
     notes_engine.bootstrap(BootstrapRequest(source_root="notes", wiki_root="wiki"))
     page = notes / "wiki/modules/onboarding.md"
     page.write_text(
-        replace_section_body(page.read_text(encoding="utf-8"), "Description", "What a new teammate does first."),
+        replace_section_body(page.read_text(encoding="utf-8"), "Description", "What a new teammate does first." + code),
         encoding="utf-8", newline="",
     )
     (notes / "notes/onboarding.md").write_text(ONBOARDING + "\n## Laptops\n\nOrder one.\n", encoding="utf-8", newline="")
@@ -149,8 +150,8 @@ def test_sync_follows_note_edits_and_keeps_reviewed_text(notes, notes_engine):
     assert "entities/Laptops.md" in pages
     assert "modules/runbook.md" not in pages and "entities/Deploy.md" not in pages
     synced = page.read_text(encoding="utf-8")
-    assert section_body(synced, "Description") == "What a new teammate does first."
-    assert "Laptops" in synced and synced.startswith("# Team Onboarding\n")
+    assert section_body(synced, "Description") == "What a new teammate does first." + code + end
+    assert "\n## Classes\n" in synced and "Laptops" in synced and synced.startswith("# Team Onboarding\n")
     again = notes_engine.sync(SyncRequest(source_root="notes", wiki_root="wiki"))
     assert again.status == "up-to-date"
 

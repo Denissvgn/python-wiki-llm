@@ -84,6 +84,53 @@ def test_description_of_a_property_follows_its_getter(tmp_path, monkeypatch):
     assert "By hand." in page.read_text(encoding="utf-8")
 
 
+def test_description_follows_a_docstring_with_headings(tmp_path, monkeypatch):
+    docstring = (
+        "A draft.\n\n    See [the plan](plan.md).\n\n    ```sh\n    # build\n    make\n    ```\n\n"
+        "    ## Usage\n\n    Read it.\n\n    ## Attributes\n\n    Only one.\n    "
+    )
+    project, wiki_dir = _bootstrap_project(tmp_path, monkeypatch, {"model.py": _draft_source(docstring)})
+    page = wiki_dir / "entities/Draft.md"
+
+    def change(*texts):
+        nonlocal docstring
+        docstring = docstring.replace(*texts)
+        (project / "pkg/model.py").write_text(_draft_source(docstring), encoding="utf-8")
+        _sync(wiki_dir)
+        _assert_consistent(wiki_dir)
+        return page.read_text(encoding="utf-8")
+
+    text = change("make", "make all")
+    assert "```sh\n# build\nmake all\n```\n\n## Usage\n\nRead it.\n\n## Attributes\n\nOnly one.\n\n## Attributes\n" in text
+    # A person edits one part, adds a section above it and describes the attribute.
+    row = next(line for line in text.splitlines() if line.startswith("| `subject` |"))
+    edited = text.replace("## Usage\n\nRead it.", "## Mine\n\nText.\n\n## Usage\n\nBy hand.").replace(
+        row, row.rsplit("|", 2)[0] + "| By hand. |"
+    )
+    page.write_text(edited, encoding="utf-8")
+    _sync(wiki_dir)
+    assert page.read_text(encoding="utf-8") == edited
+    assert change("A draft.", "A better draft.") == edited.replace("A draft.", "A better draft.").replace(
+        "## Mine\n\nText.\n\n", ""
+    )
+
+
+def test_returning_class_keeps_only_the_sections_of_a_person(tmp_path, monkeypatch):
+    keep = "class Keep:\n    size: int = 1\n"
+    before, after = (
+        _draft_source(f"A draft.\n\n    ## {title}\n\n    Read it.\n    ") for title in ("Usage", "Use")
+    )
+    project, wiki_dir = _bootstrap_project(tmp_path, monkeypatch, {"model.py": f"{before}\n\n{keep}"})
+    page = wiki_dir / "entities/Draft.md"
+    page.write_text(page.read_text(encoding="utf-8") + "\n## Mine\n\nText.\n", encoding="utf-8")
+    for source in (f"{before}\n\n{keep}", keep, f"{after}\n\n{keep}"):
+        (project / "pkg/model.py").write_text(source, encoding="utf-8")
+        _sync(wiki_dir)
+    text = page.read_text(encoding="utf-8")
+    assert "A draft.\n\n## Use\n\nRead it.\n\n## Attributes\n" in text and text.endswith("## Mine\n\nText.\n")
+    assert "## Usage" not in text
+
+
 def _description(content: str) -> str:
     assert "\n## Description\n" in content, "Page has no Description section"
     return content.split("\n## Description\n", 1)[1].split("\n## ", 1)[0].strip()

@@ -30,7 +30,7 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_
 from . import bootstrap_runtime as generator
 from .change_selection import _safe_diff_path
 from .drift_admission import named_paths
-from .drift_comparison import SectionDifference, compare_page, described_row, described_rows
+from .drift_comparison import Docstrings, SectionDifference, compare_page, described_row, described_rows
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
@@ -202,6 +202,7 @@ class _Expected:
     owners: Mapping[str, OwnedPage | ViewPage]
     views: ViewProjection
     rules: tuple[RuleFacts, ...]
+    docstrings: Mapping[str, str]
 
 
 def _expected_content(
@@ -228,7 +229,8 @@ def _expected_content(
     }
     owners.update((p.path, p) for p in mapping.views.pages if p.path in views.pages)
     owners.update((p.path, p) for p in views.infrastructure)
-    return _Expected({**modules.pages, **views.pages}, owners, views, (modules.evidence, views.evidence))
+    return _Expected({**modules.pages, **views.pages}, owners, views, (modules.evidence, views.evidence),
+                     modules.docstrings)
 
 
 def _retired_content(
@@ -260,23 +262,29 @@ def _recorded_page(path: str, recorded: ManifestPageSource) -> OwnedPage:
                      recorded.entity_name, recorded.occurrence)
 
 
-def _recorded_rows(manifests: Iterable[SyncManifest | None], owner: OwnedPage | ViewPage) -> set[tuple[str, str]]:
-    """Return the descriptions that earlier syncs generated for one source page.
+def _recorded_texts(
+    manifests: Iterable[SyncManifest | None], owner: OwnedPage | ViewPage,
+) -> tuple[set[tuple[str, str]], tuple[str, ...], Mapping | None]:
+    """Return what earlier syncs wrote on one source page: its table rows and docstrings.
 
     The record can only show that nobody wrote a text by hand. A stale row
-    remains a difference in either case. It holds the text as it stands in the
-    source, and a page can show it without its links.
+    remains a difference in either case. The last value is the record that the
+    next sync of the page uses.
     """
     rows: set[tuple[str, str]] = set()
+    docstrings: list[str] = []
+    latest: Mapping | None = None
     if not isinstance(owner, OwnedPage):
-        return rows
+        return rows, (), None
     for manifest in manifests:
         semantics = manifest.sources.get(owner.source, {}).get("generated_semantics") if manifest else None
         if not manifest or not isinstance(semantics, Mapping):
             continue
+        repeated = semantics.get("entity_occurrences", {}).get(owner.symbol, ())
         records = [semantics.get("module")] if owner.kind is PageKind.MODULES else [
-            semantics.get("entities", {}).get(owner.symbol),
-            *semantics.get("entity_occurrences", {}).get(owner.symbol, ()),
+            # A sync of this page uses the record of its own definition.
+            *repeated[(owner.occurrence or 1) - 1:owner.occurrence], semantics.get("entities", {}).get(owner.symbol),
+            *repeated,
         ]
         if owner.kind is PageKind.ENTITIES and owner.path in manifest.tombstones:
             # A class that went away can come back. Its record has moved since.
@@ -284,11 +292,14 @@ def _recorded_rows(manifests: Iterable[SyncManifest | None], owner: OwnedPage | 
                 manifest, ManifestPageSource("entity", owner.source, owner.symbol, owner.occurrence),
             ))
         for record in records:
-            for group in record.values() if isinstance(record, Mapping) else ():
+            shown = generator.shown_semantics(record) if isinstance(record, Mapping) else None
+            latest = latest or shown
+            for group in (shown or {}).values():
                 if isinstance(group, Mapping):
-                    rows.update(described_row(name, shown) for name, text in group.items() if isinstance(text, str)
-                                for shown in (text, generator._source_doc_first_line(text)))
-    return rows
+                    rows.update(described_row(name, text) for name, texts in group.items() for text in texts)
+                else:
+                    docstrings.extend(text for text in group if text)
+    return rows, tuple(docstrings), latest
 
 
 def _difference(
@@ -374,7 +385,7 @@ def _inspect_content(
     scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
     prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
     basis: SyncBasis, unbound: Set[str] = frozenset(),
-    previous: Mapping[str, str] | None = None,
+    previous: _Expected | None = None,
     previous_actual: Mapping[str, str] | None = None,
     split: frozenset[str] = frozenset(),
 ) -> _Inspection:
@@ -450,21 +461,34 @@ def _inspect_content(
                         gaps.add(f"Unverified index sections: {', '.join(sorted(excluded))}")
                     for name, keys in partial.items():
                         gaps.add(f"Unverified index rows in {name}: {', '.join(sorted(keys))}")
-                    manifests = (prior.manifest, wiki.manifest)
-                    recorded = _recorded_rows(manifests, owner)
+                    # A sync of this side uses its own record.
+                    manifests = (wiki.manifest, prior.manifest)
+                    recorded, written, semantics = _recorded_texts(manifests, owner)
                     if origin and origin.previous_owner and former:
-                        recorded |= _recorded_rows(manifests, _recorded_page(former, origin.previous_owner))
-                        recorded |= described_rows(owner.kind, (previous or {}).get(former, ""))
+                        rows, texts_there, record = _recorded_texts(
+                            manifests, _recorded_page(former, origin.previous_owner),
+                        )
+                        recorded |= rows
+                        written = (*texts_there, *written)
+                        semantics = record or semantics
+                        if previous is not None and former in previous.pages:
+                            recorded |= described_rows(
+                                owner.kind, previous.pages[former], previous.docstrings.get(former),
+                            )
                     result = compare_page(
                         kind=owner.kind, locator=owner.locator,
                         expected=expected.pages[path], actual=text,
-                        previous=previous.get(path) if previous is not None else None,
+                        previous=previous.pages.get(path) if previous is not None else None,
                         previous_actual=previous_actual.get(path) if previous_actual is not None else None,
                         excluded_headings=excluded,
                         index_rows={title: partial.get(title, frozenset())
                                     for title in split} if owner.kind is PageKind.INDEX else None,
                         recorded=recorded, rewritten=owner.source in basis.rewritten,
                         carried="" if path in basis.refused else moved,
+                        docstrings=Docstrings(
+                            expected.docstrings.get(path),
+                            previous.docstrings.get(path) if previous is not None else None, written, semantics,
+                        ),
                     )
                     differences.extend(_difference(owner, delta) for delta in result.differences)
                     if path in unbound and not result.differences:
@@ -709,7 +733,7 @@ def verify_generated_content(
     edited = {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
     candidate = _inspect_content(
         "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, split=split,
-        previous=None if current_only else before.pages, previous_actual=None if current_only else baseline.observed,
+        previous=None if current_only else before, previous_actual=None if current_only else baseline.observed,
         unowned=(changed - after.owners.keys() - retired.keys() - migrated
                  - before.views.standing - after.views.standing),
         unbound=unbound if mapping.head.lookup.evidence.complete else frozenset(),

@@ -102,34 +102,34 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| serialize_section_ownership | sorted | 619 | `sorted(pages, key=...)` |
-| serialize_section_ownership | page.page_locator.casefold | 621 | `page.page_locator.casefold(data not statically known)` |
-| serialize_section_ownership | set | 623 | `set(data not statically known)` |
-| serialize_section_ownership | ValueError | 626 | `ValueError(...)` |
-| serialize_section_ownership | seen.add | 627 | `seen.add(page.page_locator)` |
-| serialize_section_ownership | sorted | 629 | `sorted(ordinals)` |
-| serialize_section_ownership | len | 629 | `len(ordinals)` |
-| serialize_section_ownership | len | 629 | `len(set(...))` |
-| serialize_section_ownership | set | 629 | `set(ordinals)` |
-| serialize_section_ownership | ValueError | 630 | `ValueError(...)` |
-| serialize_section_ownership | page.to_payload | 635 | `page.to_payload(data not statically known)` |
+| serialize_section_ownership | sorted | 622 | `sorted(pages, key=...)` |
+| serialize_section_ownership | page.page_locator.casefold | 624 | `page.page_locator.casefold(data not statically known)` |
+| serialize_section_ownership | set | 626 | `set(data not statically known)` |
+| serialize_section_ownership | ValueError | 629 | `ValueError(...)` |
+| serialize_section_ownership | seen.add | 630 | `seen.add(page.page_locator)` |
+| serialize_section_ownership | sorted | 632 | `sorted(ordinals)` |
+| serialize_section_ownership | len | 632 | `len(ordinals)` |
+| serialize_section_ownership | len | 632 | `len(set(...))` |
+| serialize_section_ownership | set | 632 | `set(ordinals)` |
+| serialize_section_ownership | ValueError | 633 | `ValueError(...)` |
+| serialize_section_ownership | page.to_payload | 638 | `page.to_payload(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `seen.add` | `serialize_section_ownership` | 627 |
+| mutation | `seen.add` | `serialize_section_ownership` | 630 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `serialize_section_ownership` | `sorted` | 619 |
-| unresolved_call | `serialize_section_ownership` | `page.page_locator.casefold` | 621 |
-| external_call | `serialize_section_ownership` | `ValueError` | 626 |
-| external_call | `serialize_section_ownership` | `sorted` | 629 |
-| external_call | `serialize_section_ownership` | `ValueError` | 630 |
-| unresolved_call | `serialize_section_ownership` | `page.to_payload` | 635 |
+| external_call | `serialize_section_ownership` | `sorted` | 622 |
+| unresolved_call | `serialize_section_ownership` | `page.page_locator.casefold` | 624 |
+| external_call | `serialize_section_ownership` | `ValueError` | 629 |
+| external_call | `serialize_section_ownership` | `sorted` | 632 |
+| external_call | `serialize_section_ownership` | `ValueError` | 633 |
+| unresolved_call | `serialize_section_ownership` | `page.to_payload` | 638 |
 
 ## Behavior
 

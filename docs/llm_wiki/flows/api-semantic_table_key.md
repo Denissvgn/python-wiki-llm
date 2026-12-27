@@ -72,11 +72,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| semantic_table_key | re.sub | 529 | `re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cell)` |
-| semantic_table_key | key.replace(…).replace(…).replace | 530 | `key.replace('`', '').replace('*', '').replace('\\\|', '\|')` |
-| semantic_table_key | key.replace(…).replace | 530 | `key.replace('`', '').replace('*', '')` |
-| semantic_table_key | key.replace | 530 | `key.replace('`', '')` |
-| semantic_table_key | key.strip | 531 | `key.strip(data not statically known)` |
+| semantic_table_key | re.sub | 596 | `re.sub('\\[([^\\]]+)\\]\\([^)]+\\)', '\\1', cell)` |
+| semantic_table_key | key.replace(…).replace(…).replace | 597 | `key.replace('`', '').replace('*', '').replace('\\\|', '\|')` |
+| semantic_table_key | key.replace(…).replace | 597 | `key.replace('`', '').replace('*', '')` |
+| semantic_table_key | key.replace | 597 | `key.replace('`', '')` |
+| semantic_table_key | key.strip | 598 | `key.strip(data not statically known)` |
 
 ### Boundary effects
 
@@ -86,11 +86,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `semantic_table_key` | `re.sub` | 529 |
-| unresolved_call | `semantic_table_key` | `key.replace('`', '').replace('*', '').replace` | 530 |
-| unresolved_call | `semantic_table_key` | `key.replace('`', '').replace` | 530 |
-| unresolved_call | `semantic_table_key` | `key.replace` | 530 |
-| unresolved_call | `semantic_table_key` | `key.strip` | 531 |
+| external_call | `semantic_table_key` | `re.sub` | 596 |
+| unresolved_call | `semantic_table_key` | `key.replace('`', '').replace('*', '').replace` | 597 |
+| unresolved_call | `semantic_table_key` | `key.replace('`', '').replace` | 597 |
+| unresolved_call | `semantic_table_key` | `key.replace` | 597 |
+| unresolved_call | `semantic_table_key` | `key.strip` | 598 |
 
 ## Behavior
 

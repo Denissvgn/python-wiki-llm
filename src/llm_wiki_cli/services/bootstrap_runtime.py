@@ -119,6 +119,7 @@ from llm_wiki_engine.markdown_sections import (
     GENERATED_INDEX_INTRO_WITH_GUIDES,
     GENERATED_INDEX_INTRO_WITHOUT_GUIDES,
     GENERATED_OVERLOADS_HEADING,
+    close_open_block,
     normalize_markdown,
     preserve_level_two_section_exact as _service_preserve_level_two_section_exact,
 )
@@ -195,6 +196,7 @@ _SURFACE_LABELS = {entry.kind: entry.label for entry in iter_page_kinds()}
 _INDEX_FLOW_LABEL = "Entry-point flows"
 _INDEX_API_CONTRACTS_LABEL = "HTTP API contracts"
 _SOURCE_DOC_LINK_RE = re.compile(r"(!)?\[([^\]]+)\]\(([^)]+)\)")
+_OPEN_LINK_RE = re.compile(r"\[[^\]]*(?:\]\([^)]*)?$")
 _FLOW_MODULE_HEADER_CHAR_LIMIT = 240
 _FLOW_MODULE_PREVIEW_LIMIT = 4
 _HASKELL_DECLARATION_LABELS = {
@@ -238,28 +240,46 @@ def _sanitize_source_doc_markdown(value: object) -> str:
             return label
         return f"{label} (`{target_text}`)"
 
-    text = _SOURCE_DOC_LINK_RE.sub(repl, str(value))
-    # An unterminated source-doc fence must not consume the generated sections
-    # which follow the Description. RST tilde underlines can also open a fence
-    # when interpreted as Markdown. Preserve balanced source code blocks.
-    opened: tuple[str, int] | None = None
-    for line in text.splitlines():
-        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if match is None:
-            continue
-        marker, tail = match.groups()
-        if opened is None:
-            if marker[0] != "`" or "`" not in tail:
-                opened = (marker[0], len(marker))
-        elif marker[0] == opened[0] and len(marker) >= opened[1] and not tail.strip():
-            opened = None
-    if opened is not None:
-        text = text.rstrip("\n") + "\n" + opened[0] * opened[1]
-    return text
+    return close_open_block(_SOURCE_DOC_LINK_RE.sub(repl, str(value)))
 
 
 def _source_doc_first_line(value: object) -> str:
     return _sanitize_source_doc_markdown(value).split("\n")[0] if value else ""
+
+
+def shown_docstring(value: object) -> str | None:
+    """Return a docstring as the Description section of a page shows it."""
+    return normalize_markdown(_sanitize_source_doc_markdown(value)) or None
+
+
+def _shown_cells(line: str) -> tuple[str, ...]:
+    """Return the forms in which a table can show the first line of a docstring.
+
+    The manifest records only this line. A link can continue on the next one,
+    so complete it with a mark that ends up behind the line break.
+    """
+    completed = f"{line}\n\0](\0)" if _OPEN_LINK_RE.search(line) else line
+    return *(_table_text(_source_doc_first_line(text)) for text in (line, completed)), line
+
+
+def shown_semantics(recorded: Mapping | None) -> dict[str, Any] | None:
+    """Return each recorded text as a page shows it, and the text itself.
+
+    The manifest records the texts as they stand in the source. A page resolves
+    their links and escapes pipes in a table, for example.
+    """
+    if recorded is None:
+        return None
+    shown: dict[str, Any] = {}
+    for group, texts in recorded.items():
+        if isinstance(texts, str):
+            shown[group] = (shown_docstring(texts) or "", texts)
+        elif isinstance(texts, Mapping):
+            shown[group] = {
+                name: (_table_text(text), text) if group == "attributes" else _shown_cells(text)
+                for name, text in texts.items()
+            }
+    return shown
 
 
 def _source_doc_first_paragraph(value: object) -> str:

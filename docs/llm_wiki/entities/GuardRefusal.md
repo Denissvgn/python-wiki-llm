@@ -1,6 +1,6 @@
 # _GuardRefusal
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:300`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:302`
 **Kind:** Class
 **Bases:** `SyncAborted`
 **Module:** [sync_runtime](../modules/sync_runtime.md)
