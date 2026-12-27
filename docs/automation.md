@@ -249,7 +249,7 @@ After exit code 0, preview the workflow using the supported provider commit.
 
 ```bash
 llm-wiki install-ci --profile drift \
-  --action-ref 8f5fe65323dc9f3d447c0f007dd24bec4468a12b --dry-run
+  --action-ref 8db8a90f22aa650ca9de72d899d0e7edec822697 --dry-run
 ```
 
 Use `--src-dir` and `--wiki-dir` for custom project-relative roots. Omit
