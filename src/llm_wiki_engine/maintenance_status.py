@@ -684,6 +684,7 @@ def attach_maintenance_view_from_inputs(
         content_by_page=content_by_page,
         raw_content_by_page=raw_content_by_page,
         page_source_mappings=view.manifest_basis.page_source_mappings,
+        former_pages=view.manifest_basis.tombstones,
         captures=inventory_result.implementation_observations,
         source_content_hashes=snapshot.captured_content_hashes,
         captured_paths=set(snapshot.captured_content_hashes) | set(missing),

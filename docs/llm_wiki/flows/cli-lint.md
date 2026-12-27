@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [lint_service](../modules/lint_service.md)
-**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 60 more
+**Modules touched:** [analysis_compatibility](../modules/analysis_compatibility.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [common](../modules/common.md), and 61 more
 
 **Complete modules touched:**
 
@@ -48,6 +48,7 @@
 - [maintenance_protocol](../modules/maintenance_protocol.md)
 - [metrics](../modules/metrics.md)
 - [module_coverage](../modules/module_coverage.md)
+- [page_custody](../modules/page_custody.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
 - [progress](../modules/progress.md)
@@ -141,9 +142,9 @@ sequenceDiagram
     p0-->>p30: report.count (src/llm_wiki_cli/services/lint_service.py:run)('extractor_failure')
 ```
 
-> Call sequence diagram shows 30 of 1844 interactions; 1814 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1821 interactions; 1791 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 575 (574 omitted); unresolved 1 of 598 (597 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 563 (562 omitted); unresolved 1 of 587 (586 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -157,7 +158,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/path_policy.py:validate_path` | 34 | - | unresolved | 5 |
 | `src/llm_wiki_engine/path_policy.py:validate_path` | 34 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 2 |
 | `src/llm_wiki_engine/host.py:current_host` | 38 | - | unresolved | 1 |
-> Omission summary shows 8 of 520 groups; 512 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 521 groups; 513 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.

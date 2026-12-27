@@ -122,8 +122,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [WorkflowDestination](../entities/WorkflowDestination.md) | 74 | — | An allocated name is never enough to prove the previous file owner. |
-| [RenderedReference](../entities/RenderedReference.md) | 106 | — | — |
-| [_Anchors](../entities/Anchors.md) | 115 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
+| [RenderedReference](../entities/RenderedReference.md) | 122 | — | — |
+| [_Anchors](../entities/Anchors.md) | 131 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
 
 ## Functions
 
@@ -131,6 +131,7 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `has_neutral_generated_behavior` | `(kind: PageKind, markdown: str) -> bool` | — | Whether nobody has written about the behavior on a flow or workflow page. |
 | `has_generated_surface_shape` | `(kind: PageKind, markdown: str) -> bool` | — | — |
+| `continues_workflow` | `(text: str, workflow: Mapping) -> bool` | — | Whether a page describes this function, whose name it has but not its file. |
 | `_inline_anchors` | `(children)` | — | — |
 | `_inline_context` | `(children, html)` | — | — |
 | `rendered_workflow_references` | `(text: str, *, locate: bool = True) -> Iterator[RenderedReference]` | — | Preserve each use, including repeated labels and reference definitions. |

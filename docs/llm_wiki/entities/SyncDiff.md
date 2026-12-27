@@ -1,6 +1,6 @@
 # SyncDiff
 
-**Location:** `src/llm_wiki_cli/services/sync_analysis.py:135`
+**Location:** `src/llm_wiki_cli/services/sync_analysis.py:136`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_analysis](../modules/sync_analysis.md)
@@ -102,4 +102,4 @@ flowchart LR
 | `_compute_sync_diff` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_deprecate_removed_files` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 30 logical references; 18 omitted by the 12-row generated summary limit.
+> References: showing 12 of 29 logical references; 17 omitted by the 12-row generated summary limit.

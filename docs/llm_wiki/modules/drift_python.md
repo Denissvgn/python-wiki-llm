@@ -74,6 +74,7 @@ flowchart LR
 | `_field_type` | `(annotation: ast.expr, aliases: Mapping[str, str]) -> str` | — | — |
 | `_field_value` | `(record: dict, node: ast.AnnAssign \| ast.Assign, aliases: Mapping[str, str]) -> tuple[dict \| None, str \| None]` | — | — |
 | `_module_fact` | `(path: str) -> SourceFact` | — | — |
+| `_moved_modules` | `(removed: list[str], added: list[str]) -> dict[str, str]` | — | Pair files with equal content, such as the empty initializers of packages. |
 | `_module_changes` | `(sides: Mapping[str, DriftSource], departed: Mapping[str, set[str]]) -> tuple[list[FactChange], dict[str, dict[str, str]]]` | — | — |
 | `_extract_symbol` | `(entry: PythonExport, paths: set[str], source: DriftSource, parsed: dict[str, _Module \| None]) -> tuple[SourceFact \| None, str \| None]` | — | — |
 | `_exists_exact` | `(root: Path, relative: str, children: dict[Path, set[str]]) -> bool` | — | — |

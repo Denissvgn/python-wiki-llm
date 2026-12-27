@@ -1,6 +1,6 @@
 # RetainedPageRepair
 
-**Location:** `src/llm_wiki_cli/services/sync_transitions.py:58`
+**Location:** `src/llm_wiki_cli/services/sync_transitions.py:63`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_transitions](../modules/sync_transitions.md)
@@ -20,10 +20,13 @@ _Auto-generated from `RetainedPageRepair` in `src/llm_wiki_cli/services/sync_tra
 | `text` | `str` | *required* | — |
 | `staging_slot` | `str` | *required* | — |
 | `reason` | `str` | `'links'` | — |
+| `final_path` | `str \| None` | `None` | — |
 
 ## Methods
 
-*No declared methods.*
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `target` | `() -> str` | `@property` | — |
 
 ## Relationships
 
@@ -47,7 +50,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_transitions](../modules/sync_transitions.md) | 0 | `expected_bytes`, `path`, `reason`, `staging_slot`, `text` |
+| [sync_transitions](../modules/sync_transitions.md) | 1 | `expected_bytes`, `final_path`, `path`, `reason`, `staging_slot`, `text` |
 
 ### References
 

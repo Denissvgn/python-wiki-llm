@@ -8,10 +8,9 @@
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `source_selection.path_is_selected`
 2. `sync_transitions.plan_page_transitions`
-3. `source_retirement.discover_retired_entities`
-4. `knowledge_storage_io.StorageReadSession`
-5. `source_retirement.SourceRetirementError`
-6. `sync_transitions.RetainedPageRepair`
+3. `knowledge_storage_io.StorageReadSession`
+4. `source_retirement.SourceRetirementError`
+5. `sync_transitions.RetainedPageRepair`
 
 ## Touches
 

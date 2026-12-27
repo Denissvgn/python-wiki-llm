@@ -64,10 +64,10 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `integrations` (1) |
-| Inbound | `src` (18) |
+| Inbound | `src` (19) |
 | Outbound | `src` (6) |
 
-> All 24 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -87,6 +87,7 @@ flowchart LR
 | `source_retirement_projection` | `(owner: ManifestPageSource) -> dict[str, object]` | — | Project the exact source coordinate without an authored lifecycle claim. |
 | `qualified_retired_entity_locators` | `(knowledge: KnowledgeIndex, manifest: SyncManifest) -> frozenset[str]` | — | Qualify historical concepts from manifest ownership and projection parity. |
 | `with_entity_retirement_state` | `(generation_inputs: Mapping[str, object], mappings: Mapping[str, ManifestPageSource], *, generated_semantics: Mapping[str, dict] \| None = None) -> dict[str, object]` | — | Retain the planned coordinates without minting evidence or lifecycle. |
-| `historical_entity_semantics` | `(manifest: SyncManifest, owner: ManifestPageSource) -> dict \| None` | — | Return recorded generated defaults for attribution when the owner revives. |
+| `retired_entity_semantics` | `(manifest: SyncManifest) -> dict[ManifestPageSource, Mapping]` | — | Return the recorded generated defaults of every retired declaration. |
+| `historical_entity_semantics` | `(manifest: SyncManifest, owner: ManifestPageSource, *, retired: Mapping[ManifestPageSource, Mapping] \| None = None) -> dict \| None` | — | Return recorded generated defaults for attribution when the owner revives. |
 | `discover_retired_entities` | `(manifest: SyncManifest, inventory: Mapping[str, Mapping]) -> dict[str, ManifestPageSource]` | — | Plan fresh removals and recover exact persisted, previously unmarked owners. |
 | `_check_duplicate_removal_custody` | `(manifest, inventory, recorded) -> None` | — | Require an unchanged, distinguishable surviving prefix before retiring suffixes. |

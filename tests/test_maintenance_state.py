@@ -300,7 +300,7 @@ def _confirm_move(core, state, first, incoming):
             "actor_id": "move-resolver",
             "authority": "ordinary-maintenance",
         },
-        "from_basis_hash": hash_json(current["basis"]),
+        "from_basis_hash": hash_json(state["records"][first]["last_present_basis"]),
         "to_basis_hash": hash_json(incoming["basis"]),
         "from_coordinate": current["coordinate"],
         "to_coordinate": incoming["coordinate"],
@@ -353,6 +353,103 @@ def test_unavailable_implementation_requires_exact_page_only_move(core, evidence
     incoming = core.observation(implementation, hash_json(prose), target=target(section, page="entities/Moved.md"))
     with pytest.raises(MaintenanceError, match="move-unconfirmed"):
         _confirm_move(core, state, first, incoming)
+
+
+def test_move_cannot_hide_that_the_text_of_a_section_is_unknown(core):
+    state, first, _ = adopt(core)
+    unknown = core.observation(evidence(), None, target=target())
+    state = core.transition(state, event(state, first, "observe", observation=unknown), unknown["basis"])
+    gone = core.observation(evidence(reason="ambiguous-owner"), None, target=target(page="entities/Moved.md"), target_presence="deleted")
+    with pytest.raises(MaintenanceError, match="move-unconfirmed"):
+        _confirm_move(core, state, first, gone)
+
+
+@pytest.mark.parametrize("change", ["none", "section left", "other place"])
+def test_unclear_section_returns_only_to_its_own_place(core, change):
+    state, first, second = adopt(core, True)
+    state = acknowledge(core, state, second)
+    lost = core.observation(evidence(reason="ambiguous-owner"), None, presence="ambiguous", target=target())
+    state = core.transition(state, event(state, first, "ambiguous-move", observation=lost, candidates=[
+        {"coordinate": evidence(path=f"{name}.py")["coordinate"], "target": target(page=f"entities/{name}.md")}
+        for name in ("first", "second")]), lost["basis"])
+    source = evidence()
+    source.update(status="unavailable", unavailable_reason="unsupported-producer", executable_hash=None, documentation_hash=None,
+                  aggregation=evidence(reason="missing-source")["aggregation"])
+    incoming = core.observation(
+        source if change != "none" else evidence(), None if change == "section left" else hash_json("prose"),
+        target=target(page="entities/Moved.md") if change == "other place" else target(),
+        target_presence="deleted" if change == "section left" else "present")
+    if change != "none":
+        with pytest.raises(MaintenanceError, match="move-unconfirmed"):
+            _confirm_move(core, state, first, incoming)
+        return
+    result = _confirm_move(core, state, first, incoming)
+    # The other section of the class was never unclear, so it stays confirmed.
+    assert result["observations"][first] == incoming and result["records"][second] == state["records"][second]
+
+
+def _delete(core, state, record):
+    gone = core.observation(evidence(reason="missing-source"), hash_json("prose"), presence="deleted", target=target())
+    return core.transition(state, event(state, record, "delete", observation=gone), gone["basis"])
+
+
+@pytest.mark.parametrize("change, allowed", [
+    ("page", True), ("number", True), ("nothing", False), ("prose", False), ("path", False), ("class", False),
+    ("section", False), ("kind", False), ("present", False),
+])
+def test_former_section_can_only_change_its_page_and_number(core, change, allowed):
+    state, first, _ = adopt(core)
+    state = _delete(core, state, first)
+    source = evidence(
+        reason="missing-source", path="other.py" if change == "path" else "policy.py",
+        owner="Other" if change == "class" else "Batch",
+    )
+    if change == "number":
+        source["coordinate"]["occurrence"] = 2
+    place = {
+        "page": target(page="entities/Moved.md"), "section": target("Details", page="entities/Moved.md"),
+        "prose": target(page="entities/Moved.md"),
+        "kind": target(page="modules/Moved.md"),
+    }.get(change, target())
+    incoming = core.observation(
+        source, hash_json("edited" if change == "prose" else "prose"), target=place,
+        presence="present" if change == "present" else "deleted",
+    )
+    if not allowed:
+        with pytest.raises(MaintenanceError, match="move-unconfirmed"):
+            _confirm_move(core, state, first, incoming)
+        return
+    result = _confirm_move(core, state, first, incoming)
+    assert result["records"][first]["mapping"]["state"] == "deleted"
+    assert result["records"][first]["last_present_basis"] == state["records"][first]["last_present_basis"]
+    assert result["observations"][first] == incoming
+
+
+@pytest.mark.parametrize("known", ["evidence", "source", "nothing"])
+def test_all_sections_know_that_their_class_is_back(core, known):
+    state, first, second = adopt(core, True)
+    state = _delete(core, acknowledge(core, state, second), first)
+    assert {row["presence"] for row in state["observations"].values()} == {"deleted"}
+    source = evidence("restored")
+    if known != "evidence":
+        # Not every language has evidence for a single class.
+        source = evidence(reason="missing-source")
+        source.update(unavailable_reason="unsupported-producer",
+                      source_hash=evidence("restored")["source_hash"] if known == "source" else None)
+    incoming = core.observation(source, hash_json("prose"), target=target())
+    if known == "nothing":
+        with pytest.raises(MaintenanceError, match="move-unconfirmed"):
+            _confirm_move(core, state, first, incoming)
+        return
+    result = _confirm_move(core, state, first, incoming)
+    for record, row in result["observations"].items():
+        assert row["presence"] == "present" and row["implementation"] == source
+        assert result["records"][record]["mapping"]["state"] == "resolved"
+        assert result["records"][record]["status"] == "pending"
+        assert "confirmed-move-basis-changed" in result["records"][record]["reasons"]
+    assert result["observations"][second]["basis"]["prose_hash"] == hash_json("other prose")
+    assert len(result["records"][second]["acknowledgment_history"]) == 1
+    core.validate_state(result)
 
 
 @pytest.mark.parametrize(

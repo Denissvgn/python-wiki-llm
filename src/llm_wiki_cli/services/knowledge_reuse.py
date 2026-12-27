@@ -269,7 +269,7 @@ def maintenance_reuse_check(wiki_dir, manifest, knowledge, inventory_result, sou
     hashes = source_snapshot.captured_content_hashes
     capture = captured_observations_from_knowledge(
         knowledge, content_by_page=content, raw_content_by_page=raw,
-        page_source_mappings=manifest.page_source_mappings, captures=captures,
+        page_source_mappings=manifest.page_source_mappings, former_pages=manifest.tombstones, captures=captures,
         source_content_hashes=hashes, captured_paths=set(hashes) | set(missing),
         missing_source_paths=missing, analysis_compatibility_hash=analysis_hash,
         previous_state=owner, known_absent_pages=absent,

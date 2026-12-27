@@ -19,6 +19,7 @@ Pure, ownership-scoped link repairs for retained source pages.
 | `collections` | `defaultdict` |
 | `collections.abc` | `Iterator`, `Mapping` |
 | `posixpath` | `posixpath` |
+| `re` | `re` |
 | `urllib.parse` | `quote`, `unquote`, `urlsplit` |
 
 ## Local dependency map

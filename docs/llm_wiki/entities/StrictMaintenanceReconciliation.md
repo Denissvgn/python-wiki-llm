@@ -1,6 +1,6 @@
 # _StrictMaintenanceReconciliation
 
-**Location:** `src/llm_wiki_engine/maintenance_evidence.py:581`
+**Location:** `src/llm_wiki_engine/maintenance_evidence.py:595`
 **Kind:** Class
 **Bases:** —
 **Module:** [maintenance_evidence](../modules/maintenance_evidence.md)
@@ -28,7 +28,7 @@ _Auto-generated from `_StrictMaintenanceReconciliation` in `src/llm_wiki_engine/
 ```mermaid
 flowchart LR
     n0["_StrictMaintenanceReconciliation (src/llm_wiki_engine/maintenance_evidence.py)"]
-    n1["reconcile_pending_maintenance (src/llm_wiki_engine/maintenance_evidence.py)"]
+    n1["_reconciling (src/llm_wiki_engine/maintenance_evidence.py)"]
     n1 --> n0
     click n0 "../modules/maintenance_evidence.md"
     click n1 "../modules/maintenance_evidence.md"
@@ -44,4 +44,4 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `reconcile_pending_maintenance` | call | [maintenance_evidence](../modules/maintenance_evidence.md) | 1 |
+| `_reconciling` | call | [maintenance_evidence](../modules/maintenance_evidence.md) | 1 |

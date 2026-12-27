@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 941 | [Open section](#entities) |
-| Modules | 363 | [Open section](#modules) |
+| Entities | 948 | [Open section](#entities) |
+| Modules | 365 | [Open section](#modules) |
 | Workflows | 428 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 533 | [Open section](#entry-point-flows) |
+| Entry-point flows | 539 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -146,6 +146,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [DataFlowForEntrypointResult](entities/DataFlowForEntrypointResult.md)
 - [DecodeCache](entities/DecodeCache.md)
 - [Deferred](entities/Deferred.md)
+- [Definition](entities/Definition.md)
 - [DeliveryError](entities/DeliveryError.md)
 - [DependencyNeighborhoodResult](entities/DependencyNeighborhoodResult.md)
 - [DependencyResult](entities/DependencyResult.md)
@@ -291,6 +292,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [FlowSegmentResult](entities/FlowSegmentResult.md)
 - [FlowVerification](entities/FlowVerification.md)
 - [FlowVerifier](entities/FlowVerifier.md)
+- [FreeNumbers](entities/FreeNumbers.md)
 - [FrontMatterParseResult](entities/FrontMatterParseResult.md)
 - [FrozenDict](entities/FrozenDict.md)
 - [FrozenList](entities/FrozenList.md)
@@ -603,8 +605,10 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PackageSearch](entities/PackageSearch.md)
 - [PackedKnowledgeStoreReader](entities/PackedKnowledgeStoreReader.md)
 - [PacketWireContract](entities/PacketWireContract.md)
+- [Page](entities/Page.md)
 - [PageChange](entities/PageChange.md)
 - [PageComparison](entities/PageComparison.md)
+- [PageCustody](entities/PageCustody.md)
 - [PageKind](entities/PageKind.md)
 - [PageNamer](entities/PageNamer.md)
 - [PageOwnership](entities/PageOwnership.md)
@@ -662,6 +666,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [ReadObservation](entities/ReadObservation.md)
 - [ReadPhase](entities/ReadPhase.md)
 - [Receipt](entities/Receipt.md)
+- [Recorded](entities/Recorded.md)
 - [RecordedEntityPages](entities/RecordedEntityPages.md)
 - [RecordedOwnership](entities/RecordedOwnership.md)
 - [ReferenceCleanupOutcome](entities/ReferenceCleanupOutcome.md)
@@ -700,6 +705,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [Resolution](entities/Resolution.md)
 - [ResultArtifactError](entities/ResultArtifactError.md)
 - [ResultBounds](entities/ResultBounds.md)
+- [RetainedPage](entities/RetainedPage.md)
 - [RetainedPageRepair](entities/RetainedPageRepair.md)
 - [RetiredEntry](entities/RetiredEntry.md)
 - [ReusedSync](entities/ReusedSync.md)
@@ -842,6 +848,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [TextSink](entities/TextSink.md)
 - [TokenCounter](entities/TokenCounter.md)
 - [Totals](entities/Totals.md)
+- [Traits](entities/Traits.md)
 - [TraversalBudgetError](entities/TraversalBudgetError.md)
 - [TraversalCoverage](entities/TraversalCoverage.md)
 - [TraversalLimits](entities/TraversalLimits.md)
@@ -1084,6 +1091,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [gitignore](modules/gitignore.md) - Gitignore matching for source discovery.
 - [go_calls](modules/go_calls.md) - Resolve captured Go call bindings only within evidenced package scopes.
 - [go_extractor](modules/go_extractor.md) - Go AST extractor for agent-wiki-cli.
+- [governed_names](modules/governed_names.md) - Which page each stable identity of a governance ledger has after a sync.
 - [haskell_extractor](modules/haskell_extractor.md) - Haskell source extractor backed by a prepared helper binary.
 - [health_contract](modules/health_contract.md) - Closed detailed-health contract shared by doctor and CI report readers.
 - [health_details](modules/health_details.md) - Capture detailed health once from an operation's already evaluated inputs.
@@ -1191,6 +1199,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [packages](modules/packages.md) - Discover Python packages within a source tree.
 - [packet](modules/packet.md) - Documentation-run packet services.
 - [packet_field_policy](modules/packet_field_policy.md) - Explicit field/key spaces for the frozen qualified-packet path policy.
+- [page_custody](modules/page_custody.md) - Which earlier page each class and module continues.
 - [path_policy](modules/path_policy.md) - Workspace path policy: the default wiki directory, excluded directories, agent worktrees and validation of wiki and source roots.
 - [paths](modules/paths.md) - Shared path normalization helpers.
 - [planner](modules/planner.md) - Deterministic, inspection-only planning for qualified-context packets.
@@ -1347,6 +1356,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [NewPageJournal__persist](workflows/NewPageJournal__persist.md) - entry: `sync_recovery.NewPageJournal._persist`
 - [NewPageJournal_before_write](workflows/NewPageJournal_before_write.md) - entry: `sync_recovery.NewPageJournal.before_write`
 - [NewPageJournal_discard_committed](workflows/NewPageJournal_discard_committed.md) - entry: `sync_recovery.NewPageJournal.discard_committed`
+- [PageTransitionExecution__note_spelling](workflows/PageTransitionExecution__note_spelling.md) - entry: `sync_transition_execution.PageTransitionExecution._note_spelling`
 - [PageTransitionExecution_apply](workflows/PageTransitionExecution_apply.md) - entry: `sync_transition_execution.PageTransitionExecution.apply`
 - [PageTransitionExecution_write](workflows/PageTransitionExecution_write.md) - entry: `sync_transition_execution.PageTransitionExecution.write`
 - [ScopedRepairBoundary_validate_plan](workflows/ScopedRepairBoundary_validate_plan.md) - entry: `scoped_sync_repair.ScopedRepairBoundary.validate_plan`
@@ -1462,6 +1472,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [comparison_entries](workflows/comparison_entries.md) - entry: `drift_comparison._comparison_entries`
 - [comparison_page](workflows/comparison_page.md) - entry: `drift_comparison._comparison_page`
 - [completed_inventory_result](workflows/completed_inventory_result.md) - entry: `extraction_service._completed_inventory_result`
+- [compute_sync_diff](workflows/compute_sync_diff.md) - entry: `sync_analysis.compute_sync_diff`
 - [confirmed_missing_source_paths](workflows/confirmed_missing_source_paths.md) - entry: `source_snapshot.confirmed_missing_source_paths`
 - [context_budget_flow](workflows/context_budget_flow.md) - entry: `context_budget.run`
 - [context_service_flow](workflows/context_service_flow.md) - entry: `context_service.run`
@@ -1517,7 +1528,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [historical_pages_for_lint](workflows/historical_pages_for_lint.md) - entry: `lint_service._historical_pages_for_lint`
 - [impact_query](workflows/impact_query.md) - entry: `api._impact_query`
 - [index_needs_context](workflows/index_needs_context.md) - entry: `documentation_worklist._index_needs_context`
-- [index_retirements](workflows/index_retirements.md) - entry: `drift_view_projection._index_retirements`
 - [init_cmd_flow](workflows/init_cmd_flow.md) - entry: `init_cmd.run`
 - [input_key](workflows/input_key.md) - entry: `sync_analysis_cache.input_key`
 - [inspect_branch_wiki_changes](workflows/inspect_branch_wiki_changes.md) - entry: `wiki_git_delivery.inspect_branch_wiki_changes`
@@ -1553,13 +1563,13 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [manifest_changed](workflows/manifest_changed.md) - entry: `drift_ownership._manifest_changed`
 - [manifest_content](workflows/manifest_content.md) - entry: `team._manifest_content`
 - [map_affected_sections](workflows/map_affected_sections.md) - entry: `drift_mapping.map_affected_sections`
-- [merge_entity_page](workflows/merge_entity_page.md) - entry: `sync_runtime._merge_entity_page`
 - [merge_explicit_consumed_input](workflows/merge_explicit_consumed_input.md) - entry: `knowledge_orchestration._merge_explicit_consumed_input`
 - [merge_inventory_results](workflows/merge_inventory_results.md) - entry: `extraction_service._merge_inventory_results`
 - [merge_revived_source_page](workflows/merge_revived_source_page.md) - entry: `sync_runtime._merge_revived_source_page`
 - [migrate_knowledge_storage](workflows/migrate_knowledge_storage.md) - entry: `knowledge_storage_lifecycle._migrate_knowledge_storage`
 - [migrate_reference_skill](workflows/migrate_reference_skill.md) - entry: `upgrade_runtime._migrate_reference_skill`
 - [migrate_wiki](workflows/migrate_wiki.md) - entry: `api.migrate_wiki`
+- [moves](workflows/moves.md) - entry: `drift_mapping._moves`
 - [narratives](workflows/narratives.md) - entry: `drift_ownership._narratives`
 - [native_bindings](workflows/native_bindings.md) - entry: `task_implementation.native_bindings`
 - [native_observation](workflows/native_observation.md) - entry: `task_context_v2._native_observation`
@@ -1573,7 +1583,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [plan](workflows/plan.md) - entry: `module_retirement.plan`
 - [plan_captured_range](workflows/plan_captured_range.md) - entry: `sync_range._plan_captured_range`
 - [plan_generated_source_repairs](workflows/plan_generated_source_repairs.md) - entry: `sync_generated_sections.plan_generated_source_repairs`
-- [plan_page_transitions](workflows/plan_page_transitions.md) - entry: `sync_transitions.plan_page_transitions`
 - [plan_retirement](workflows/plan_retirement.md) - entry: `historical_retirement.plan_retirement`
 - [plan_rollback](workflows/plan_rollback.md) - entry: `publication_delivery.plan_rollback`
 - [plan_source_page_transitions](workflows/plan_source_page_transitions.md) - entry: `sync_runtime._plan_source_page_transitions`
@@ -1653,7 +1662,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [regenerate_workflow_pages](workflows/regenerate_workflow_pages.md) - entry: `sync_runtime._regenerate_workflow_pages`
 - [released_inputs](workflows/released_inputs.md) - entry: `historical_retirement.released_inputs`
 - [released_revivals](workflows/released_revivals.md) - entry: `sync_transitions._released_revivals`
-- [remove_deselected_file_pages](workflows/remove_deselected_file_pages.md) - entry: `sync_runtime._remove_deselected_file_pages`
 - [render_sources](workflows/render_sources.md) - entry: `drift_projection._render_sources`
 - [report_storage](workflows/report_storage.md) - entry: `doctor_cmd._report_storage`
 - [resolve_call](workflows/resolve_call.md) - entry: `extraction_service._resolve_call`
@@ -1665,6 +1673,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [retain_recovery_catalogs](workflows/retain_recovery_catalogs.md) - entry: `maintenance_recovery._retain_recovery_catalogs`
 - [retained_origins](workflows/retained_origins.md) - entry: `drift_history._retained_origins`
 - [retained_page_repairs](workflows/retained_page_repairs.md) - entry: `sync_transitions._retained_page_repairs`
+- [retained_pages](workflows/retained_pages.md) - entry: `page_custody._retained_pages`
 - [retire](workflows/retire.md) - entry: `module_retirement.retire`
 - [review_cmd_flow](workflows/review_cmd_flow.md) - entry: `review_cmd.run`
 - [review_records](workflows/review_records.md) - entry: `knowledge_storage_diagnostics._review_records`
@@ -1942,6 +1951,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-governance_bundle_id_from_knowledge](flows/api-governance_bundle_id_from_knowledge.md) - entry: `governance_bundle_id_from_knowledge`
 - [api-governance_hash_from_knowledge](flows/api-governance_hash_from_knowledge.md) - entry: `governance_hash_from_knowledge`
 - [api-governance_lock](flows/api-governance_lock.md) - entry: `governance_lock`
+- [api-governed_names](flows/api-governed_names.md) - entry: `governed_names`
 - [api-guard_windows_directory_chain](flows/api-guard_windows_directory_chain.md) - entry: `guard_windows_directory_chain`
 - [api-guarded_tree_manifest](flows/api-guarded_tree_manifest.md) - entry: `guarded_tree_manifest`
 - [api-hash_aggregate_inputs](flows/api-hash_aggregate_inputs.md) - entry: `hash_aggregate_inputs`
@@ -1957,6 +1967,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-hash_source_snapshot](flows/api-hash_source_snapshot.md) - entry: `hash_source_snapshot`
 - [api-helper_preparation](flows/api-helper_preparation.md) - entry: `helper_preparation`
 - [api-identity_coordinate_key](flows/api-identity_coordinate_key.md) - entry: `identity_coordinate_key`
+- [api-identity_moves](flows/api-identity_moves.md) - entry: `identity_moves`
 - [api-infrastructure_page_names](flows/api-infrastructure_page_names.md) - entry: `infrastructure_page_names`
 - [api-infrastructure_tombstone_markdown](flows/api-infrastructure_tombstone_markdown.md) - entry: `infrastructure_tombstone_markdown`
 - [api-input_wiki_tree_baseline](flows/api-input_wiki_tree_baseline.md) - entry: `input_wiki_tree_baseline`
@@ -2009,6 +2020,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-move_allocation](flows/api-move_allocation.md) - entry: `move_allocation`
 - [api-move_concept](flows/api-move_concept.md) - entry: `move_concept`
 - [api-move_windows_path_write_through](flows/api-move_windows_path_write_through.md) - entry: `move_windows_path_write_through`
+- [api-moved_classes](flows/api-moved_classes.md) - entry: `moved_classes`
+- [api-names_by_identity](flows/api-names_by_identity.md) - entry: `names_by_identity`
 - [api-natural_key_for](flows/api-natural_key_for.md) - entry: `natural_key_for`
 - [api-nonnegative_int_or_none](flows/api-nonnegative_int_or_none.md) - entry: `nonnegative_int_or_none`
 - [api-normalize_action_ref](flows/api-normalize_action_ref.md) - entry: `normalize_action_ref`
@@ -2032,6 +2045,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-operation_identity](flows/api-operation_identity.md) - entry: `operation_identity`
 - [api-pack_extractor](flows/api-pack_extractor.md) - entry: `pack_extractor`
 - [api-packet_from_captured_response](flows/api-packet_from_captured_response.md) - entry: `packet_from_captured_response`
+- [api-page_uri](flows/api-page_uri.md) - entry: `page_uri`
 - [api-pages_for_symbol](flows/api-pages_for_symbol.md) - entry: `pages_for_symbol`
 - [api-parse_governance_ledger](flows/api-parse_governance_ledger.md) - entry: `parse_governance_ledger`
 - [api-parse_knowledge_index](flows/api-parse_knowledge_index.md) - entry: `parse_knowledge_index`
@@ -2178,6 +2192,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-sync_guidance](flows/api-sync_guidance.md) - entry: `sync_guidance`
 - [api-sync_wiki](flows/api-sync_wiki.md) - entry: `sync_wiki`
 - [api-table_description_cells](flows/api-table_description_cells.md) - entry: `table_description_cells`
+- [api-trace_page_custody](flows/api-trace_page_custody.md) - entry: `trace_page_custody`
 - [api-transition_documentation_run](flows/api-transition_documentation_run.md) - entry: `transition_documentation_run`
 - [api-traverse_typed_graph](flows/api-traverse_typed_graph.md) - entry: `traverse_typed_graph`
 - [api-trim_blank_lines](flows/api-trim_blank_lines.md) - entry: `trim_blank_lines`

@@ -10,16 +10,17 @@
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
 1. `validation.portable_path_key`
 2. `validation.portable_path_key`
-3. `historical_sources.read_records`
-4. `historical_sources.latest_released_pages`
-5. `validation.portable_path_key`
+3. `validation.portable_path_key`
+4. `historical_sources.read_records`
+5. `historical_sources.latest_released_pages`
 6. `validation.portable_path_key`
 7. `validation.portable_path_key`
-8. `source_snapshot.confirmed_missing_source_paths`
-9. `knowledge_storage_io.StorageReadSession`
-10. `host.emit`
+8. `validation.portable_path_key`
+9. `source_snapshot.confirmed_missing_source_paths`
+10. `knowledge_storage_io.StorageReadSession`
 11. `host.emit`
-12. `canonical_json.sha256_digest`
+12. `host.emit`
+13. `canonical_json.sha256_digest`
 
 ## Touches
 

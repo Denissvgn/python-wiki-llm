@@ -6,10 +6,12 @@
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `source_retirement.SourceRetirementError`
-2. `canonical_json.sha256_digest`
-3. `section_ownership.SemanticMergeResult`
-4. `sync_generated_sections.repair_source_sections`
+1. `section_ownership.SemanticMergeResult`
+2. `sync_generated_sections.repair_source_sections`
+3. `source_retirement.SourceRetirementError`
+4. `canonical_json.sha256_digest`
+5. `section_ownership.SemanticMergeResult`
+6. `sync_generated_sections.repair_source_sections`
 
 ## Touches
 

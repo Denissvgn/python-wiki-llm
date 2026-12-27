@@ -1,6 +1,6 @@
 # PageTransition
 
-**Location:** `src/llm_wiki_cli/services/sync_transitions.py:26`
+**Location:** `src/llm_wiki_cli/services/sync_transitions.py:30`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_transitions](../modules/sync_transitions.md)

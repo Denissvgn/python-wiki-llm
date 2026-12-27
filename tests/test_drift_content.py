@@ -1,7 +1,10 @@
 """Structural verification against committed ranges, including existing debt."""
 
 import json
+import re
 from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -17,7 +20,7 @@ from llm_wiki_cli.services.drift_report import build_drift_report, validate_drif
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
-from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
+from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest
 from tests.test_change_selection import git
 from tests.test_drift_report import _example, _inputs
 from tests.test_drift_snapshots import _protect, _state
@@ -375,6 +378,361 @@ def test_current_page_without_committed_metadata_is_not_clean(repo):
     assert rule == "generated-head"
     for path in ("modules/added.md", "entities/Added.md"):
         assert f"{path}: Current page without a recorded owner" in reason
+
+
+@pytest.mark.parametrize("damage", [None, "marker", "copy"])
+def test_former_page_with_another_name_needs_its_recorded_retirement(repo, damage):
+    _write(repo, f"{_SRC}/old.py", "class Shop:\n    def sell(self): pass\n\ndef keep(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "one shop")
+    _write(repo, f"{_SRC}/old.py", "def keep(): pass\n")
+    _write(repo, f"{_SRC}/games.py", "class _Shop:\n    def play(self): pass\n")
+    _commit(repo, "another class needs the page name")
+    stale = _check(repo)
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    page = repo / _WIKI / "entities/old_Shop.md"
+    text = page.read_text(encoding="utf-8")
+    if damage == "marker":
+        page.write_text(text.partition("\n\n")[2], encoding="utf-8")
+    elif damage == "copy":
+        # No record tells where this page comes from.
+        page.with_name("Copied.md").write_text(text, encoding="utf-8")
+    _commit(repo, "refresh")
+    check = _check(repo, base=start)
+    if damage is None:
+        assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+    else:
+        assert _decide(check)[0] != "clean"
+
+
+def test_former_page_can_get_another_number_without_another_name(repo):
+    box = "class Box:\n    def {}(self): pass\n\n"
+    _write(repo, f"{_SRC}/run.py", box.format("first") + box.format("second"))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "one file defines a class twice")
+    # The class in another file gives all current pages longer names.
+    _write(repo, f"{_SRC}/run.py", box.format("second"))
+    _write(repo, f"{_SRC}/tool.py", "class Box:\n    def other(self): pass\n")
+    _commit(repo, "one definition goes")
+    assert _decide(_check(repo)) == ("drift", 1)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "refresh")
+    assert sorted(page.name for page in (repo / _WIKI / "entities").glob("*Box*")) == ["Box.md", "run_Box.md", "tool_Box.md"]
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+@pytest.mark.parametrize("change", ["member", "file", "room"])
+def test_class_can_go_in_the_first_sync_of_another_version(repo, monkeypatch, change):
+    from llm_wiki_cli.services import knowledge_orchestration
+
+    _write(repo, f"{_SRC}/old.py", "class Shop:\n    def sell(self): pass\n\ndef keep(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "one shop")
+    if change == "file":
+        (repo / _SRC / "old.py").unlink()
+    else:
+        _write(repo, f"{_SRC}/old.py", "def keep(): pass\n")
+    if change == "room":
+        _write(repo, f"{_SRC}/games.py", "class _Shop:\n    def play(self): pass\n")
+    # Another version does not take over the evidence of a page without a source.
+    monkeypatch.setattr(knowledge_orchestration, "__version__", "99.0.0")
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    page = "entities/old_Shop.md" if change == "room" else "entities/Shop.md"
+    assert SyncManifest.load(repo / _WIKI).tombstones[page].last_valid_basis is None
+    _commit(repo, "refresh")
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+def test_file_with_a_former_class_can_change_after_an_upgrade(repo, monkeypatch):
+    from llm_wiki_cli.services import knowledge_orchestration
+
+    _write(repo, f"{_SRC}/old.py", "class Shop: pass\n\ndef keep(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/old.py", "def keep(): pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    monkeypatch.setattr(knowledge_orchestration, "__version__", "99.0.0")
+    api.sync_wiki(_SRC, _WIKI)
+    start = _commit(repo, "a former class, and another version")
+    _write(repo, f"{_SRC}/old.py", "def keep(value): pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "an ordinary change")
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+def test_index_does_not_expect_a_former_page_that_somebody_has_deleted(repo):
+    _write(repo, f"{_SRC}/old.py", "class Shop: pass\n\ndef keep(): pass\n")
+    api.bootstrap_wiki(_SRC, _WIKI)
+    _write(repo, f"{_SRC}/old.py", "def keep(): pass\n")
+    api.sync_wiki(_SRC, _WIKI)
+    start = _commit(repo, "a former class")
+    (repo / _WIKI / "entities/Shop.md").unlink()
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "tidy up")
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+def _shop(name, member):
+    return f'class {name}:\n    """To {member}."""\n\n    def {member}(self): pass\n\n\n'
+
+
+_TOOLS = "def keep(): pass\n"
+
+
+@pytest.mark.parametrize("steps", [
+    # The class leaves its file in one commit. The next one puts it, or another one, into another file.
+    [{"b.py": _TOOLS}, {"a.py": _TOOLS}, {"b.py": _shop("Shop", "sell") + _TOOLS}],
+    [{"b.py": _TOOLS}, {"a.py": _TOOLS}, {"b.py": _shop("Shop", "repair") + _TOOLS}],
+    # It is copied, and later the original goes.
+    [{"b.py": _TOOLS}, {"b.py": _shop("Shop", "sell")}, {"a.py": _TOOLS}],
+    # The base knows nothing about a class or a file that comes and goes within the change.
+    [{}, {"a.py": _shop("Shop", "sell") + _shop("Till", "open") + _TOOLS}, {"a.py": _shop("Shop", "sell") + _TOOLS}],
+    [{}, {"b.py": _shop("Till", "open")}, {"b.py": None}],
+    # The class changes before it goes.
+    [{}, {"a.py": _shop("Shop", "lend") + _TOOLS}, {"a.py": _TOOLS}],
+    # Another file takes the path of the first one, and gets a page of its own.
+    [{}, {"a.py": None}, {"a.py": _shop("Till", "open") + _TOOLS}],
+])
+def test_change_with_several_syncs_is_clean(repo, steps):
+    first, *later = steps
+    for name, text in {"a.py": _shop("Shop", "sell") + _TOOLS, **first}.items():
+        _write(repo, f"{_SRC}/{name}", text)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = previous = _commit(repo, "accepted")
+    for number, files in enumerate(later):
+        for name, text in files.items():
+            if text is None:
+                (repo / _SRC / name).unlink()
+            else:
+                _write(repo, f"{_SRC}/{name}", text)
+        api.sync_wiki(_SRC, _WIKI, force=True)
+        commit = _commit(repo, f"change {number}")
+        for base in {start, previous}:
+            check = _check(repo, base=base)
+            assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+        previous = commit
+
+
+def test_change_with_one_sync_and_a_later_commit_is_drift(repo):
+    """The page got a name in this change that neither the base nor the next sync knows."""
+    _write(repo, f"{_SRC}/one.py", _shop("Shop", "sell"))
+    _write(repo, f"{_SRC}/two.py", _shop("Shop", "repair") + _TOOLS)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "accepted")
+    _write(repo, f"{_SRC}/two.py", _TOOLS)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    middle = _commit(repo, "one shop is left and has a shorter page name")
+    _write(repo, f"{_SRC}/one.py", _shop("Store", "sell"))
+    _commit(repo, "it is called a store now, without a refresh")
+    for base in (start, middle):
+        assert _decide(_check(repo, base=base)) == ("drift", 1), _errors(_check(repo, base=base))
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base=start)) == ("clean", 0)
+
+
+@pytest.mark.parametrize("file_goes", [False, True])
+def test_former_page_that_has_to_make_room_is_drift_and_not_a_gap(repo, file_goes):
+    """Nobody has written these texts. They belong to the class that is gone."""
+    _write(repo, f"{_SRC}/shop.py", '"""Shops."""\n\n\n' + _shop("Shop", "sell").replace("pass", '"""Sell it."""') + _TOOLS)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    if file_goes:
+        (repo / _SRC / "shop.py").unlink()
+    else:
+        _write(repo, f"{_SRC}/shop.py", '"""Shops."""\n\n\n' + _TOOLS)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    start = _commit(repo, "a former class")
+    other = "web/shop.py" if file_goes else "store.py"
+    _write(repo, f"{_SRC}/{other}", '"""Other shops."""\n\n\n' + _shop("Shop", "repair").replace("pass", '"""Repair it."""'))
+    _commit(repo, "another one, without a refresh")
+    stale = _check(repo)
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base=start)) == ("clean", 0)
+
+
+@pytest.mark.parametrize("before, after, tidy", [
+    # The definitions of a class trade places, one comes or one goes. Their names stay where they are.
+    ({"a.py": ("sell", "lend")}, {"a.py": ("lend", "sell")}, False),
+    ({"a.py": ("sell",)}, {"a.py": ("lend", "sell")}, False),
+    ({"a.py": ("sell", "lend")}, {"a.py": ("lend",)}, False),
+    # A class moves, alone or together with another one of the same name.
+    ({"a.py": ("sell",)}, {"b.py": ("sell",)}, False),
+    ({"a.py": ("sell", "lend")}, {"b.py": ("lend", "sell")}, False),
+    # The ledger keeps the name of a class that went earlier. A person has taken its page out of the wiki.
+    ({"a.py": ("sell",)}, {"b.py": ("repair",)}, True),
+])
+def test_change_in_a_wiki_with_stable_identities_is_clean(repo, before, after, tidy):
+    from llm_wiki_cli import cli
+    from llm_wiki_cli.commands import knowledge_cmd
+
+    def write(files):
+        for name in ("a.py", "b.py"):
+            _write(repo, f"{_SRC}/{name}", "".join(_shop("Shop", member) for member in files.get(name, ())) + _TOOLS)
+
+    write(before)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    knowledge_cmd.run(cli._build_parser().parse_args(["knowledge", "init", "--wiki-dir", _WIKI, "--bundle-id", "kb_names"]))
+    api.sync_wiki(_SRC, _WIKI)
+    if tidy:
+        write({})
+        api.sync_wiki(_SRC, _WIKI)
+    start = _commit(repo, "accepted")
+    write(after)
+    if tidy:
+        (repo / _WIKI / "entities/Shop.md").rename(repo / "Shop.md")
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "change")
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+@pytest.mark.parametrize("start, steps", [
+    # The class moves and changes later, or another one gets its name after a person has moved its page away.
+    (("a.py",), [{"b.py": ("sell",)}, {"b.py": ("repair",)}]),
+    (("a.py",), [{}, {"b.py": ("repair",)}]),
+    (("a.py",), [{"a.py": ("sell",), "b.py": ("repair",)}, {"b.py": ("repair",)}]),
+    # Another file has a class with this name, so the page gets a new name. Later, another class comes to the old place.
+    (("a.py", "b.py"), [{"b.py": ("sell",), "c.py": ("sell",)}, {"b.py": ("sell",), "c.py": ("repair",)},
+                        {"a.py": ("open",), "b.py": ("sell",), "c.py": ("repair",)}]),
+])
+def test_several_syncs_in_a_wiki_with_stable_identities_are_clean(repo, start, steps):
+    """Whoever has a name from the ledger has its identity. The base knows all names that matter here."""
+    from llm_wiki_cli import cli
+    from llm_wiki_cli.commands import knowledge_cmd
+
+    def write(files):
+        for name in ("a.py", "b.py", "c.py"):
+            _write(repo, f"{_SRC}/{name}", f'"""{name}"""\n' * (name == "b.py") + "".join(
+                _shop("Shop", member) for member in files.get(name, ())) + _TOOLS)
+
+    write({name: ("sell",) for name in start})
+    api.bootstrap_wiki(_SRC, _WIKI)
+    knowledge_cmd.run(cli._build_parser().parse_args(["knowledge", "init", "--wiki-dir", _WIKI, "--bundle-id", "kb_steps"]))
+    api.sync_wiki(_SRC, _WIKI)
+    base = _commit(repo, "accepted")
+    for step in steps:
+        write(step)
+        try:
+            api.sync_wiki(_SRC, _WIKI, force=True)
+        except api.WorkspaceStateError as error:
+            advice = re.search(r"'(entities/\w+\.md)' (?:for|to a tracked)(?!.*'entities/\w+\.md' to a tracked)", str(error))
+            assert advice is not None, str(error)
+            (repo / _WIKI / advice[1]).unlink()
+            api.sync_wiki(_SRC, _WIKI, force=True)
+        _commit(repo, "a synced step")
+        check = _check(repo, base=base)
+        assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+def test_former_page_can_get_the_name_that_a_current_one_had_at_the_base(repo):
+    """Two files have one name. The first one has gone, and now another file has its path."""
+    for name in ("shop.py", "lib/shop.py"):
+        _write(repo, f"{_SRC}/{name}", f'"""File {name}."""\n\n\n' + _TOOLS)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    (repo / _SRC / "shop.py").unlink()
+    api.sync_wiki(_SRC, _WIKI)
+    start = _commit(repo, "accepted")
+    assert SyncManifest.load(repo / _WIKI).page_source_mappings["modules/shop.md"].source_path == "lib/shop.py"
+    _write(repo, f"{_SRC}/shop.py", '"""Another file."""\n\n\ndef other(): pass\n')
+    api.sync_wiki(_SRC, _WIKI)
+    _commit(repo, "another file")
+    manifest = SyncManifest.load(repo / _WIKI)
+    assert manifest.page_source_mappings["modules/shop.md"].source_path == "shop.py" and "modules/shop.md" in manifest.tombstones
+    check = _check(repo, base=start)
+    assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+
+
+@pytest.mark.parametrize("emptied", ["", '"""The shop."""\n'])
+@pytest.mark.parametrize("start", ["new", "former"])
+def test_page_of_a_file_without_symbols_depends_on_the_last_sync(repo, start, emptied):
+    """It stays if the file had symbols before. A file that comes back without any gets none."""
+    package = f"{_SRC}/shop/__init__.py"
+    if start == "former":
+        _write(repo, package, _shop("Shop", "sell"))
+    api.bootstrap_wiki(_SRC, _WIKI)
+    if start == "former":
+        (repo / package).unlink()
+        api.sync_wiki(_SRC, _WIKI)
+    base = _commit(repo, "accepted")
+    steps = [{package: emptied}] if start == "former" else [
+        {package: _shop("Shop", "sell")}, {package: emptied, f"{_SRC}/shop/core.py": _shop("Shop", "sell")}]
+    for step in steps:
+        for name, text in step.items():
+            _write(repo, name, text)
+        api.sync_wiki(_SRC, _WIKI)
+        _commit(repo, "a synced step")
+        check = _check(repo, base=base)
+        assert _decide(check) == ("clean", 0), (_errors(check), check.introduced)
+    described = "modules/__init__.md" in SyncManifest.load(repo / _WIKI).evidence_baselines
+    assert described == (start == "new")
+
+
+_UPGRADE = "producer-basis-incompatible"
+
+
+@pytest.mark.parametrize("scope, reason, header, living, expected", [
+    ("entity", "source-missing", SOURCE_MEMBER_REMOVED_HEADER, False, True),
+    ("entity", "source-missing", STALE_HEADER, False, True),
+    ("entity", _UPGRADE, STALE_HEADER, False, True),
+    ("module", _UPGRADE, STALE_HEADER, False, True),
+    # Another file can have the path of one that is gone, but no class has the number of another one.
+    ("module", "source-missing", STALE_HEADER, True, True),
+    ("module", "source-mapping-changed", STALE_HEADER, True, False),
+    ("entity", "source-missing", STALE_HEADER, True, False),
+    ("entity", "source-missing", "", False, False),
+    ("entity", "manifest-state-unavailable", STALE_HEADER, False, False),
+    ("entity", None, STALE_HEADER, False, False),
+])
+def test_former_page_needs_a_notice_and_a_record(scope, reason, header, living, expected):
+    from llm_wiki_engine.knowledge_evidence import ConceptObservationBasis, hash_json
+    from llm_wiki_engine.sync_manifest import ManifestPageSource, ManifestTombstone
+
+    owner = ManifestPageSource(scope, "app.py", "Box", 1) if scope == "entity" else ManifestPageSource(scope, "app.py")
+    basis = ConceptObservationBasis(scope, "app.py", "python", hash_json("a"), hash_json("b"))
+    tombstones = {}
+    if reason is not None:
+        tombstones["page.md"] = (
+            ManifestTombstone(reason=reason, last_valid_basis=basis) if reason == "source-missing" else
+            ManifestTombstone(reason="unknown-provenance", unknown_reason=reason))
+    wiki: Any = SimpleNamespace(manifest=SimpleNamespace(
+        page_source_mappings={"page.md": owner}, tombstones=tombstones))
+    assert drift_content._retired_content("page.md", header + "# Box\n", wiki, {owner} if living else set()) == expected
+    assert not drift_content._retired_content("other.md", header + "# Box\n", wiki, set())
+
+
+def test_moved_script_is_drift_although_its_flow_page_is_current(repo):
+    script = "def main():\n    return 1\n\nif __name__ == '__main__':\n    main()\n"
+    _write(repo, f"{_SRC}/jobs/run.py", script)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "a script")
+    (repo / _SRC / "jobs/run.py").unlink()
+    _write(repo, f"{_SRC}/tasks/run.py", script)
+    _commit(repo, "move it")
+    stale = _check(repo)
+    assert _decide(stale) == ("drift", 1), _errors(stale)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "refresh")
+    assert _decide(_check(repo, base=start)) == ("clean", 0)
+
+
+def test_two_functions_with_one_generated_behavior_are_clean_after_a_sync(repo):
+    for name in "abc":
+        _write(repo, f"{_SRC}/{name}.py", f"def {name}(): return 1\n")
+    program = "from a import a\nfrom b import b\nfrom c import c\n\ndef launch():\n    a()\n    b()\n    c()\n"
+    _write(repo, f"{_SRC}/one/run.py", program)
+    api.bootstrap_wiki(_SRC, _WIKI)
+    start = _commit(repo, "one workflow")
+    _write(repo, f"{_SRC}/two/run.py", program)
+    api.sync_wiki(_SRC, _WIKI, force=True)
+    _commit(repo, "a second one with the same name")
+    assert len(list((repo / _WIKI / "workflows").glob("launch__*.md"))) == 2
+    assert _decide(_check(repo, base=start)) == ("clean", 0), _errors(_check(repo, base=start))
 
 
 def test_removed_class_in_a_surviving_module_needs_its_recorded_retirement(repo):
@@ -1229,12 +1587,11 @@ def test_code_that_comes_back_does_not_turn_docstrings_into_edits(repo, whole_fi
     _commit(repo, "it comes back without a method")
     stale = _check(repo)
     assert stale.complete and stale.introduced, _errors(stale)
-    if whole_file:
-        # A sync takes the retained page of the file for somebody else's.
-        with pytest.raises(Exception, match="no verified outgoing owner"):
-            api.sync_wiki(_SRC, _WIKI, force=True)
-        return
     api.sync_wiki(_SRC, _WIKI)
+    # A sync forgets the generated texts of a file that is gone. So the page
+    # stays as it is, and the changed file gets another one.
+    assert (repo / _WIKI / "entities/Item_2.md").is_file() == whole_file
+    assert "| Stop. |" not in page.read_text(encoding="utf-8")
     _commit(repo, "refresh")
     fresh = _check(repo, base=gone)
     assert fresh.complete and not fresh.introduced

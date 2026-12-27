@@ -36,13 +36,17 @@ def _basis(manifest, path):
     return None
 
 
-def body_records(manifest, rendered, prior):
-    """Carry commitments only across an identical source coordinate and source hash."""
+def body_records(manifest, rendered, prior, moved=()):
+    """Carry commitments only across an identical source coordinate and source hash.
+
+    ``moved`` names the pages of former modules that made room for others.
+    """
     previous = prior.knowledge.extensions.get(EXTENSION, {}) if prior is not None else {}
     if not previous and not rendered:
         return {}
     if not isinstance(previous, Mapping):
         previous = {}
+    former = {new: old for old, new in dict(moved).items()}
     records = {}
     for path, owner in manifest.page_source_mappings.items():
         if owner.scope != "module":
@@ -50,7 +54,7 @@ def body_records(manifest, rendered, prior):
         basis = _basis(manifest, path)
         if basis is None:
             continue
-        row = previous.get(path, {})
+        row = previous.get(former.get(path, path), {})
         if path in rendered and path in manifest.evidence_baselines:
             records[path] = {"source": owner.source_path, "source_hash": basis.source_content_hash,
                              "body_hash": rendered[path]}
@@ -110,6 +114,8 @@ def plan(options, manifest, committed, snapshot, inventory, transitions, generat
         return ModuleRetirementPlan()
     claimed = {portable_path_key(path) for item in transitions.transitions
                for path in (item.old_path, item.source_path, item.final_path) if path is not None}
+    claimed.update(portable_path_key(path) for item in transitions.retained if item.moved
+                   for path in (item.old_path, item.final_path))
     claimed.update(portable_path_key(item.path) for item in transitions.retained_page_repairs)
     archived = read_records(generation_inputs).keys() | latest_released_pages(generation_inputs).keys()
     owners = Counter(manifest.page_source_mappings.values())

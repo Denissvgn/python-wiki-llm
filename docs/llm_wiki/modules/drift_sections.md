@@ -18,10 +18,11 @@ Discover committed wiki sections for source-relative selectors on one endpoint.
 | `.drift_lookups` | `DriftLookups`, `LookupBudgetError`, `LookupLimits`, `LookupPartition`, `LookupSnapshot`, `Row` |
 | `.drift_section_budget` | `SectionBudget` |
 | `.drift_snapshots` | `DriftEndpoint` |
+| `.governed_names` | `names_by_identity` |
 | `.sync_analysis` | `SyncOwnershipError`, `_RecordedEntityPages`, `_recorded_entity_pages` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
-| `collections.abc` | `Callable`, `Iterable`, `Mapping` |
+| `collections.abc` | `Callable`, `Iterable`, `Mapping`, `Set` |
 | `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine` | `knowledge_storage_access` |
 | `llm_wiki_engine.canonical_json` | `compact_bytes` |
@@ -39,7 +40,7 @@ Discover committed wiki sections for source-relative selectors on one endpoint.
 | `llm_wiki_engine.manifest_storage` | `ManifestStoreReader` |
 | `llm_wiki_engine.section_ownership` | `observe_page_sections` |
 | `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
-| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `SyncManifest`, `SyncManifestError` |
+| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `PRODUCER_BASIS_INCOMPATIBLE`, `SyncManifest`, `SyncManifestError` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface_index` | `SURFACE_INDEX_FILENAME` |
 | `pathlib` | `Path` |
@@ -64,21 +65,21 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (5) |
-| Outbound | `src` (27) |
+| Outbound | `src` (28) |
 
-> All 32 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ObservedSection](../entities/ObservedSection.md) | 59 | — | One exact page/section coordinate. A governance UID belongs to the page. |
-| [SectionDiscovery](../entities/SectionDiscovery.md) | 76 | — | Only verified negative lookups appear in missing. Failed reads stay unknown. |
-| [_Owners](../entities/Owners.md) | 284 | — | — |
-| [RecordedOwnership](../entities/RecordedOwnership.md) | 322 | — | — |
-| [OwnerFailure](../entities/OwnerFailure.md) | 355 | — | Keep the original failed charge instead of retrying an unavailable basis. |
-| [SectionContinuation](../entities/SectionContinuation.md) | 516 | — | Single-use, in-process cursor. Never accept serialized state as evidence. |
-| [_SectionRun](../entities/SectionRun.md) | 554 | — | Advance the source selector cursor only after its whole join succeeds. |
+| [ObservedSection](../entities/ObservedSection.md) | 62 | — | One exact page/section coordinate. A governance UID belongs to the page. |
+| [SectionDiscovery](../entities/SectionDiscovery.md) | 79 | — | Only verified negative lookups appear in missing. Failed reads stay unknown. |
+| [_Owners](../entities/Owners.md) | 289 | — | — |
+| [RecordedOwnership](../entities/RecordedOwnership.md) | 328 | — | — |
+| [OwnerFailure](../entities/OwnerFailure.md) | 361 | — | Keep the original failed charge instead of retrying an unavailable basis. |
+| [SectionContinuation](../entities/SectionContinuation.md) | 527 | — | Single-use, in-process cursor. Never accept serialized state as evidence. |
+| [_SectionRun](../entities/SectionRun.md) | 565 | — | Advance the source selector cursor only after its whole join succeeds. |
 
 ## Functions
 
@@ -89,7 +90,7 @@ flowchart LR
 | `_check_budget` | `(work: dict[str, int], field: str, count: int, maximum: int) -> None` | — | — |
 | `_owner_count` | `(raw: bytes, fields: set[str] \| None = None) -> int` | — | Preflight canonical owner maps and arrays without constructing their values. |
 | `_verify_owner_root` | `(session: StorageReadSession, manifest: SyncManifest, root: bytes, payload: Row, limits: LookupLimits, work: dict[str, int], decoded: int) -> None` | — | Validate evaluated ownership even when no source selection follows. |
-| `_owners` | `(session: StorageReadSession, limits: LookupLimits, work: dict[str, int], decoded: int) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row], str]` | — | Bind the independent owner roster to the generation paged by the lookup. |
+| `_owners` | `(session: StorageReadSession, limits: LookupLimits, work: dict[str, int], decoded: int) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], dict[str, set[str]], LookupSnapshot, Mapping[str, Row], str]` | — | Bind the independent owner roster to the generation paged by the lookup. |
 | `_identity` | `(endpoint: DriftEndpoint) -> str` | — | — |
 | `_load_owners` | `(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners` | — | — |
 | `read_recorded_ownership` | `(endpoint: DriftEndpoint, wiki_dir: str, *, limits: LookupLimits = LookupLimits(), on_failure: Callable[[OwnerFailure], None] \| None = None) -> RecordedOwnership \| None` | — | Use only the accepted base to seed empty-module retention. |

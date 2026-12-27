@@ -99,4 +99,4 @@ flowchart LR
 | `_observe` | type_reference | [drift_openapi](../modules/drift_openapi.md) | — |
 | `_unread_sources` | type_reference | [drift_owners](../modules/drift_owners.md) | — |
 
-> References: showing 12 of 37 logical references; 25 omitted by the 12-row generated summary limit.
+> References: showing 12 of 36 logical references; 24 omitted by the 12-row generated summary limit.

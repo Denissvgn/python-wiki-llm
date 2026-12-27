@@ -330,8 +330,12 @@ its integration can be treated as qualified.
 ### Moves and aliases
 
 Supported sync and migration renames carry the existing UID and retain prior
-coordinates as aliases. For an ambiguous manual rename, stage the identity
-move between the content rename and sync:
+coordinates as aliases. There is one exception. If a class moves to another file
+or a file to another folder, and the page gets another name, sync carries the
+text along, but the UID stays with the old name. Otherwise, nothing else could
+ever have this name. To carry the UID as well, or for an ambiguous manual
+rename, stage the identity move between the content rename and sync. The old
+name then belongs to this concept for good:
 
 ```bash
 # Rename the page or source first.

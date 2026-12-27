@@ -72,4 +72,4 @@ flowchart LR
 | `_unread_sources` | `(endpoint: DriftEndpoint, paths: frozenset[str]) -> frozenset[str]` | — | Find recorded sources that this capture leaves out, or that lie below a submodule. |
 | `_capture_page_owners` | `(source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], broken: frozenset[str], rule: str, collectors: list[Collector], rows: list[dict]) -> EndpointOwnership` | — | — |
 | `_destinations` | `(pages: tuple[OwnedPage, ...]) -> set[tuple]` | — | — |
-| `build_page_ownership` | `(snapshots: DriftSnapshots, *, rule: str = 'section-owners', retained_paths: frozenset[str] = frozenset()) -> PageOwnership` | — | Project accepted captures, using only trusted base paths for prior retention. |
+| `build_page_ownership` | `(snapshots: DriftSnapshots, *, rule: str = 'section-owners', retained_paths: frozenset[str] = frozenset(), recorded_paths: frozenset[str] \| None = None) -> PageOwnership` | — | Project accepted captures. A file without symbols has a page only if the last sync knew it before. |

@@ -82,6 +82,18 @@ def test_mixed_entity_tables_preserve_description_links():
     )
 
 
+def test_header_of_a_class_page_follows_the_page_of_its_module():
+    text = (
+        "> **Retired source member:** Gone.\n\n# Retired\n\n**Location:** `jobs/run.py:3`\n**Kind:** Class\n"
+        "**Module:** [run](../modules/run.md)\n\nOwn words about [run](../modules/run.md).\n\n"
+        "## Description\n\n**Module:** [run](../modules/run.md)\n"
+    )
+    moves = {"modules/run.md": "modules/jobs_run.md"}
+    assert repair_retained_page_links(text, "entities/Retired.md", PageKind.ENTITIES, moves) == text.replace(
+        "**Module:** [run](../modules/run.md)\n\nOwn", "**Module:** [run](../modules/jobs_run.md)\n\nOwn"
+    )
+
+
 def _repair_case(tmp_path, scope="entity", cycle=False):
     old = _inventory(alpha=["A"], beta=["B"], retired=["Retired"])
     manifest = _manifest(old)

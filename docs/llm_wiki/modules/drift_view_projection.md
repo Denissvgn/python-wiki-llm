@@ -29,7 +29,7 @@ bodies need comparison, never the live roster used for links and retirements.
 | `.entrypoints` | `build_flow_context` |
 | `.extraction_service` | `AmbiguousWorkflowOwner`, `_allocated_workflows` |
 | `.infrastructure_sync` | `InfrastructureSyncPlan`, `infrastructure_page_names`, `infrastructure_tombstone_markdown` |
-| `.sync_analysis` | `compute_sync_diff` |
+| `.sync_transitions` | `source_page_custody` |
 | `.workflow_migration` | `has_generated_surface_shape` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
@@ -77,13 +77,13 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [ViewProjection](../entities/ViewProjection.md) | 60 | — | — |
-| [_InfrastructureView](../entities/InfrastructureView.md) | 397 | — | — |
+| [_InfrastructureView](../entities/InfrastructureView.md) | 389 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `_index_retirements` | `(manifest: SyncManifest \| None, wiki: Path \| None, endpoint: DriftEndpoint, inventory: dict, maps: generator._BootstrapPageMaps) -> list[str]` | — | — |
+| `_index_retirements` | `(manifest: SyncManifest \| None, wiki: Path \| None, inventory: dict, maps: generator._BootstrapPageMaps, source_content_hashes: Mapping[str, str]) -> list[str]` | — | Return the retired pages that the index lists after a sync of this recorded state. |
 | `_view_contracts` | `(endpoint: DriftEndpoint, inventory: dict, manifest: SyncManifest \| None) -> dict` | — | — |
 | `_view_entries` | `(endpoint: DriftEndpoint, inventory: dict, contracts: dict, policy: dict, wiki: Path \| None, *, uncertain: set[str]) -> tuple[list[dict], dict[str, dict]]` | — | — |
 | `_view_workflows` | `(inventory: dict, *, uncertain: set[str] \| None = None) -> tuple[dict[str, dict], set[str]]` | — | — |

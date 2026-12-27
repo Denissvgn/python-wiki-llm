@@ -13,8 +13,9 @@ Where a sync of one commit takes the text of its source pages from.
 
 It writes the pages of a source anew if the committed manifest records
 another content or another page name for it. An origin names the earlier
-page or the earlier source of a rendering whose text it carries over. It
-refuses to write in place of the retained page of a file that is gone.
+page or the earlier source of a rendering whose text it carries over. A
+fresh page takes over nothing. The text that has its name now belongs to
+another declaration, whose page makes room.
 
 ## Attributes
 
@@ -22,7 +23,7 @@ refuses to write in place of the retained page of a file that is gone.
 |------|------|---------|-------------|
 | `rewritten` | `frozenset[str]` | `frozenset()` | — |
 | `origins` | `Mapping[str, PageTransition]` | `field(default_factory=dict)` | — |
-| `refused` | `frozenset[str]` | `frozenset()` | — |
+| `fresh` | `frozenset[str]` | `frozenset()` | — |
 | `pages` | `frozenset[str] \| None` | `None` | — |
 
 ## Methods
@@ -48,7 +49,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_projection](../modules/drift_projection.md) | 0 | `origins`, `pages`, `refused`, `rewritten` |
+| [drift_projection](../modules/drift_projection.md) | 0 | `fresh`, `origins`, `pages`, `rewritten` |
 
 ### References
 

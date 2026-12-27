@@ -1,6 +1,6 @@
 # MaintenanceCore
 
-**Location:** `src/llm_wiki_engine/maintenance_state.py:139`
+**Location:** `src/llm_wiki_engine/maintenance_state.py:177`
 **Kind:** Class
 **Bases:** —
 **Module:** [maintenance_state](../modules/maintenance_state.md)
@@ -30,6 +30,7 @@ Pure transitions with the installed implementation contract as authority.
 | `_ack` | `(record_id: str, actor: dict[str, Any], basis: dict[str, Any]) -> dict[str, Any]` | — | — |
 | `transition` | `(state: dict[str, Any], event: dict[str, Any], current_basis: dict[str, Any]) -> dict[str, Any]` | — | Pure maintenance transition. The caller supplies independently captured current basis. |
 | `_transition_owned` | `(state: dict[str, Any], event: dict[str, Any], current_basis: dict[str, Any]) -> dict[str, Any]` | — | Apply checked event semantics to a private already validated owner. |
+| `_share_presence` | `(state, record_id, incoming, reason) -> None` | — | Let all sections of a declaration know that it is gone, or back. |
 
 ## Relationships
 
@@ -47,7 +48,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [maintenance_state](../modules/maintenance_state.md) | 13 | — |
+| [maintenance_state](../modules/maintenance_state.md) | 14 | — |
 
 ### References
 

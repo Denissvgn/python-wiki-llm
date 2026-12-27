@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
 import posixpath
+import re
 from urllib.parse import quote, unquote, urlsplit
 
 from .markdown_sections import description_table_cells, parse_markdown_document
@@ -16,6 +17,9 @@ from .wiki_media import (
     mask_markdown_code,
 )
 from .wiki_surface import PageKind
+
+# A line above the Description that names the module of a class.
+_MODULE_LINE_RE = re.compile(r"^\*\*Module:\*\* \[.*$", re.MULTILINE)
 
 
 def _structural_cells(text: str) -> Iterator[tuple[int, int]]:
@@ -117,6 +121,8 @@ def repair_retained_page_links(
             regions = [(0, len(body))]
         elif policy is SectionOwnership.MIXED:
             regions = list(_structural_cells(body))
+        elif index == 0 and kind is PageKind.ENTITIES:
+            regions = [line.span() for line in _MODULE_LINE_RE.finditer(body)]
         else:
             continue
         for start, stop in regions:

@@ -57,13 +57,14 @@ class SyncBasis:
 
     It writes the pages of a source anew if the committed manifest records
     another content or another page name for it. An origin names the earlier
-    page or the earlier source of a rendering whose text it carries over. It
-    refuses to write in place of the retained page of a file that is gone.
+    page or the earlier source of a rendering whose text it carries over. A
+    fresh page takes over nothing. The text that has its name now belongs to
+    another declaration, whose page makes room.
     """
 
     rewritten: frozenset[str] = frozenset()
     origins: Mapping[str, PageTransition] = field(default_factory=dict)
-    refused: frozenset[str] = frozenset()
+    fresh: frozenset[str] = frozenset()
     pages: frozenset[str] | None = None  # The current page of every source and class, if known.
 
 
@@ -86,23 +87,23 @@ def sync_basis(
                 (PageKind.MODULES, maps.module_page_map), (PageKind.ENTITIES, maps.entity_occurrence_page_name_cache),
             ) for stem in stems.values()
         )
-        moves = compute_sync_diff(
+        compute_sync_diff(  # A sync refuses contradictory records here.
             manifest, inventory, str(source.snapshot.root), module_page_map=maps.module_page_map,
             entity_page_cache=maps.entity_page_name_cache, source_content_hashes=current,
-        ).moved_entities
+        )
         plan = plan_page_transitions(
             wiki, manifest, inventory, module_page_map=maps.module_page_map,
-            entity_occurrence_page_map=maps.entity_occurrence_page_name_cache, moved_entities=moves,
+            entity_occurrence_page_map=maps.entity_occurrence_page_name_cache, source_content_hashes=current,
         ).transitions
     except (KeyError, TypeError, ValueError, OSError):
         # A sync refuses this commit. The content still shows what it would write.
-        return SyncBasis(frozenset(rewritten), refused=frozenset(manifest.tombstones), pages=pages)
+        return SyncBasis(frozenset(rewritten), fresh=frozenset(manifest.tombstones), pages=pages)
     rewritten.update(item.owner.source_path for item in plan
                      if item.action == "rename" or item.old_path not in (None, item.final_path))
     return SyncBasis(frozenset(rewritten), MappingProxyType({
         item.final_path: item for item in plan if item.source_path is not None
         and (item.source_path, item.previous_owner) != (item.final_path, item.owner)
-    }), pages=pages)
+    }), frozenset(item.final_path for item in plan if item.source_path is None), pages=pages)
 
 
 def staged_source_pages(wiki: Path) -> Mapping[str, str]:

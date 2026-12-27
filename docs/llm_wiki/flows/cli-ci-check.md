@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [ci_check_cmd](../modules/ci_check_cmd.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), and 87 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), and 88 more
 
 **Complete modules touched:**
 
@@ -68,6 +68,7 @@
 - [metrics](../modules/metrics.md)
 - [module_coverage](../modules/module_coverage.md)
 - [packages](../modules/packages.md)
+- [page_custody](../modules/page_custody.md)
 - [path_policy](../modules/path_policy.md)
 - [plugins](../modules/plugins.md)
 - [progress](../modules/progress.md)
@@ -167,9 +168,9 @@ sequenceDiagram
     p0-->>p30: storage.get('failures', [...])
 ```
 
-> Call sequence diagram shows 30 of 4379 interactions; 4349 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 4359 interactions; 4329 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1327 (1326 omitted); unresolved 1 of 1358 (1357 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1317 (1316 omitted); unresolved 1 of 1348 (1347 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -183,7 +184,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/path_policy.py:validate_path` | 16 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 2 |
 | `src/llm_wiki_engine/host.py:current_host` | 20 | - | unresolved | 1 |
 | `src/llm_wiki_engine/path_policy.py:validate_source_root` | 15 | - | unresolved | 6 |
-> Omission summary shows 8 of 1140 groups; 1132 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 1143 groups; 1135 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -196,9 +197,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1695; effect analysis evaluated: 1272, partial: 62, unavailable: 361. Counts include steps omitted from the displayed trace.
+Source steps: 1695; effect analysis evaluated: 1273, partial: 62, unavailable: 360. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1334 source steps with known totals: observed: 7783, emitted: 7422, omitted: 361. Unavailable totals are excluded.
+Collector observations for 1335 source steps with known totals: observed: 7788, emitted: 7427, omitted: 361. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

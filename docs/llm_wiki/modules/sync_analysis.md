@@ -11,6 +11,7 @@ Read-only source/manifest diff analysis shared by sync and lint.
 | Source | Symbols |
 |--------|---------|
 | `.bootstrap_runtime` | `_module_name_from_path`, `_page_name_for_entity`, `_page_name_for_module`, `build_entity_occurrence_page_map`, `build_entity_page_map`, `build_module_page_map` |
+| `.page_custody` | `moved_classes` |
 | `__future__` | `annotations` |
 | `collections` | `Counter`, `defaultdict` |
 | `dataclasses` | `dataclass`, `field` |
@@ -39,8 +40,8 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (7) |
-| Outbound | `src` (5) |
+| Inbound | `src` (6) |
+| Outbound | `src` (6) |
 
 > All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
@@ -48,8 +49,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_RecordedEntityPages](../entities/RecordedEntityPages.md) | 43 | — | — |
-| [SyncDiff](../entities/SyncDiff.md) | 135 | — | Categorised difference between a persisted manifest and live inventory. |
+| [_RecordedEntityPages](../entities/RecordedEntityPages.md) | 44 | — | — |
+| [SyncDiff](../entities/SyncDiff.md) | 136 | — | Categorised difference between a persisted manifest and live inventory. |
 
 ## Functions
 

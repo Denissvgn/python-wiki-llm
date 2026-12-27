@@ -1338,6 +1338,26 @@ class SyncManifest:
             storage_version=8 if self.storage_version in {6, 8} else 7,
         )
 
+    def with_retained_pages(self, pages: Mapping[str, tuple[str, ManifestPageSource]]) -> SyncManifest:
+        """Return this state with pages of former declarations at another place.
+
+        ``pages`` maps a recorded path to its new path and owner. All pages
+        change at once, so two of them can trade their names.
+        """
+        if not pages:
+            return self
+        mappings, baselines, tombstones = (
+            {path: value for path, value in group.items() if path not in pages}
+            for group in (self.page_source_mappings, self.evidence_baselines, self.tombstones)
+        )
+        for old, (new, owner) in pages.items():
+            mappings[new] = owner
+            for group, recorded in ((baselines, self.evidence_baselines), (tombstones, self.tombstones)):
+                group.pop(new, None)
+                if old in recorded:
+                    group[new] = recorded[old]
+        return replace(self, page_source_mappings=mappings, evidence_baselines=baselines, tombstones=tombstones)
+
     def with_generation_state(
         self,
         *,
@@ -1574,7 +1594,13 @@ class SyncManifest:
                 if prior_mapping is not None:
                     page_source_mappings[page_path] = prior_mapping
                 prior_tombstone = previous_manifest.tombstones.get(page_path)
-                if coordinate_is_current:
+                # Another file can have the path of one that is gone. The page of
+                # the first one still has the evidence for its own content.
+                replaced = (
+                    prior_mapping is not None and prior_mapping.scope == MODULE_OBSERVATION_SCOPE
+                    and prior_tombstone is not None and prior_tombstone.reason == TOMBSTONE_SOURCE_MISSING
+                )
+                if coordinate_is_current and not replaced:
                     remap_reason = (
                         prior_tombstone.unknown_reason
                         if prior_tombstone is not None

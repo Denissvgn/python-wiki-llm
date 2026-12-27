@@ -44,9 +44,12 @@ unknown provenance stays unknown. This source observation does not author a
 concept lifecycle change or a human review.
 
 Retained manifest ownership lets ordinary sync recover a previously unqualified
-removed-member page. Reappearance at the exact same source coordinate can revive
-its page and authored context; an unrelated owner cannot claim the occupied path.
-Ambiguous duplicate removal requires resolved ownership before page writes.
+removed-member page. A declaration that reappears in its source gets its page
+and authored context back. After its whole file was gone, this needs the same
+file content. An unrelated declaration with the same page name gets a page of
+its own, and the retained page makes room under a longer name. See
+[When code moves](automation.md#when-code-moves).
+
 Previously documented sources with no documentable inventory receive a narrow
 parser qualification: a valid empty module retains its module page and source
 commitment while its removed members become history. A source the built-in

@@ -1,6 +1,6 @@
 # SectionDiscovery
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:76`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:79`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)
@@ -24,6 +24,7 @@ Only verified negative lookups appear in missing. Failed reads stay unknown.
 | `exhausted` | `str \| None` | `None` | — |
 | `completion` | `str \| None` | `None` | — |
 | `continuation` | `SectionContinuation \| None` | `None` | — |
+| `names` | `Mapping[str, Set[str]]` | `field(default_factory=dict)` | — |
 
 ## Methods
 
@@ -51,7 +52,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_sections](../modules/drift_sections.md) | 0 | `completion`, `continuation`, `evidence`, `exhausted`, `fallback`, `missing`, `sections`, `snapshot`, `work` |
+| [drift_sections](../modules/drift_sections.md) | 0 | `completion`, `continuation`, `evidence`, `exhausted`, `fallback`, `missing`, `names`, `sections`, `snapshot`, `work` |
 
 ### References
 

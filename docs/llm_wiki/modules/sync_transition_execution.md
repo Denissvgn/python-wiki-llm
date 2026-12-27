@@ -22,9 +22,11 @@ Guarded execution of source-page moves, with retained failure recovery data.
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `read_guarded` |
 | `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
+| `llm_wiki_engine.paths` | `display_project_path`, `render_shell_command` |
 | `llm_wiki_engine.protected_artifacts` | `ProtectedArtifactStore` |
 | `llm_wiki_engine.sync_ownership` | `PageTransitionError` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
+| `os` | `os` |
 | `pathlib` | `Path` |
 | `stat` | `stat` |
 | `typing` | `Any` |
@@ -49,15 +51,15 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (2) |
-| Outbound | `src` (10) |
+| Outbound | `src` (11) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PageTransitionExecution](../entities/PageTransitionExecution.md) | 152 | — | Keep rename originals until the surrounding generation/commit succeeds. |
+| [PageTransitionExecution](../entities/PageTransitionExecution.md) | 154 | — | Keep rename originals until the surrounding generation/commit succeeds. |
 
 ## Functions
 

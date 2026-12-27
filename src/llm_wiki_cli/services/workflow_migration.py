@@ -90,16 +90,32 @@ class WorkflowDestination:
     def path(self) -> str:
         return canonical_path(PageKind.WORKFLOWS, self.name)
 
+    def allocates(self, name: str) -> bool:
+        """Whether this function can have had a page with this name."""
+        qualified = _qualified_workflow_name(self.legacy, self.source, self.symbol)
+        return name == self.legacy or re.fullmatch(re.escape(qualified) + r"(?:_[1-9]\d*)?", name) is not None
+
     def accepts(self, name: str, source: str, text: str) -> bool:
         """Check committed source, generated identity and original allocation family."""
-        qualified = _qualified_workflow_name(self.legacy, self.source, self.symbol)
         return (
             self.source == source
             and text.startswith(f"# {name}\n\n{self.header}\n")
             and has_generated_surface_shape(PageKind.WORKFLOWS, text)
             and len(re.findall(r"^## Behavior\s*$", text, re.MULTILINE)) == 1
-            and (name == self.legacy or re.fullmatch(re.escape(qualified) + r"(?:_[1-9]\d*)?", name) is not None)
+            and self.allocates(name)
         )
+
+
+def continues_workflow(text: str, workflow: Mapping) -> bool:
+    """Whether a page describes this function, whose name it has but not its file.
+
+    Many functions share a name such as ``main``, and often begin with the same
+    calls. One that has only moved still makes most of its calls.
+    """
+    steps = re.findall(r"^[0-9]+\. `([^`]+)`$", section_body(text, "Sequence") or "", re.MULTILINE)
+    calls = [str(site["symbol"]) for site in workflow.get("call_sites") or ()] or workflow.get("chain") or ()
+    before, after = ({str(step).rsplit(".", 1)[-1] for step in group} for group in (steps, calls))
+    return len(before & after) >= 2 and 3 * len(before & after) >= 2 * len(before | after)
 
 
 @dataclass(frozen=True)

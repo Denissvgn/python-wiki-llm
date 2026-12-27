@@ -20,14 +20,15 @@
 12. `source_retirement.source_retirement_projection`
 13. `knowledge_index.KnowledgeIndexInputs`
 14. `knowledge_governance.apply_governance_projection`
-15. `maintenance_evidence.captured_observations_from_knowledge`
-16. `implementation_evidence.analysis_hash_from_producer`
-17. `maintenance_evidence.maintenance_transfers_from_page_plan`
-18. `maintenance_evidence.unresolved_transfer_message`
-19. `maintenance_evidence.reconcile_pending_maintenance`
-20. `maintenance_projection.project_maintenance_knowledge`
-21. `knowledge_reuse.bind_reuse_commitment`
-22. `knowledge_artifacts.build_knowledge_commit_plan`
+15. `maintenance_evidence.follow_retained_pages`
+16. `maintenance_evidence.captured_observations_from_knowledge`
+17. `implementation_evidence.analysis_hash_from_producer`
+18. `maintenance_evidence.maintenance_transfers_from_page_plan`
+19. `maintenance_evidence.unresolved_transfer_message`
+20. `maintenance_evidence.reconcile_pending_maintenance`
+21. `maintenance_projection.project_maintenance_knowledge`
+22. `knowledge_reuse.bind_reuse_commitment`
+23. `knowledge_artifacts.build_knowledge_commit_plan`
 
 ## Touches
 

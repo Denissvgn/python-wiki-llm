@@ -36,14 +36,14 @@ flowchart LR
     n1["_difference (src/llm_wiki_cli/services/drift_content.py)"]
     n2["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
     n3["_recorded_texts (src/llm_wiki_cli/services/drift_content.py)"]
-    n4["_retired_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n5["verify_generated_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n6["src/llm_wiki_cli/services/drift_mapping.py"]
-    n7["_infrastructure_page (src/llm_wiki_cli/services/drift_view_projection.py)"]
-    n8["_view_flow_pages (src/llm_wiki_cli/services/drift_view_projection.py)"]
-    n9["_candidates (src/llm_wiki_cli/services/drift_views.py)"]
-    n10["_existing (src/llm_wiki_cli/services/drift_views.py)"]
-    n11["_matches_entry (src/llm_wiki_cli/services/drift_views.py)"]
+    n4["verify_generated_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n5["src/llm_wiki_cli/services/drift_mapping.py"]
+    n6["_infrastructure_page (src/llm_wiki_cli/services/drift_view_projection.py)"]
+    n7["_view_flow_pages (src/llm_wiki_cli/services/drift_view_projection.py)"]
+    n8["_candidates (src/llm_wiki_cli/services/drift_views.py)"]
+    n9["_existing (src/llm_wiki_cli/services/drift_views.py)"]
+    n10["_matches_entry (src/llm_wiki_cli/services/drift_views.py)"]
+    n11["_observe (src/llm_wiki_cli/services/drift_views.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -60,10 +60,10 @@ flowchart LR
     click n2 "../modules/drift_content.md"
     click n3 "../modules/drift_content.md"
     click n4 "../modules/drift_content.md"
-    click n5 "../modules/drift_content.md"
-    click n6 "../modules/drift_mapping.md"
+    click n5 "../modules/drift_mapping.md"
+    click n6 "../modules/drift_view_projection.md"
     click n7 "../modules/drift_view_projection.md"
-    click n8 "../modules/drift_view_projection.md"
+    click n8 "../modules/drift_views.md"
     click n9 "../modules/drift_views.md"
     click n10 "../modules/drift_views.md"
     click n11 "../modules/drift_views.md"
@@ -82,7 +82,6 @@ flowchart LR
 | `_difference` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_inspect_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_recorded_texts` | type_reference | [drift_content](../modules/drift_content.md) | — |
-| `_retired_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `verify_generated_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `drift_mapping` | import | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_infrastructure_page` | call | [drift_view_projection](../modules/drift_view_projection.md) | 1 |
@@ -91,5 +90,4 @@ flowchart LR
 | `_candidates` | type_reference | [drift_views](../modules/drift_views.md) | — |
 | `_existing` | type_reference | [drift_views](../modules/drift_views.md) | — |
 | `_matches_entry` | type_reference | [drift_views](../modules/drift_views.md) | — |
-
-> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.
+| `_observe` | type_reference | [drift_views](../modules/drift_views.md) | — |

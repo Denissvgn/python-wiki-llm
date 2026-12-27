@@ -26,6 +26,7 @@ An allocated name is never enough to prove the previous file owner.
 | `legacy` | `() -> str` | `@property` | — |
 | `header` | `() -> str` | `@property` | — |
 | `path` | `() -> str` | `@property` | — |
+| `allocates` | `(name: str) -> bool` | — | Whether this function can have had a page with this name. |
 | `accepts` | `(name: str, source: str, text: str) -> bool` | — | Check committed source, generated identity and original allocation family. |
 
 ## Relationships
@@ -47,7 +48,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [workflow_migration](../modules/workflow_migration.md) | 4 | `name`, `source`, `symbol` |
+| [workflow_migration](../modules/workflow_migration.md) | 5 | `name`, `source`, `symbol` |
 
 ### References
 

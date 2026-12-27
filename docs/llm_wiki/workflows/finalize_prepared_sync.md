@@ -1,7 +1,7 @@
 # finalize_prepared_sync
 
 **Entry point:** `sync_runtime._finalize_prepared_sync`
-**Modules involved:** [host](../modules/host.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [module_retirement](../modules/module_retirement.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_runtime](../modules/sync_runtime.md)
+**Modules involved:** [host](../modules/host.md), [knowledge_governance](../modules/knowledge_governance.md), [knowledge_orchestration](../modules/knowledge_orchestration.md), [module_retirement](../modules/module_retirement.md), [sync_analysis_cache](../modules/sync_analysis_cache.md), [sync_runtime](../modules/sync_runtime.md)
 
 ## Sequence
 
@@ -13,10 +13,10 @@
 5. `knowledge_orchestration.RuntimeKnowledgeInputs`
 6. `sync_analysis_cache.commitment`
 7. `knowledge_orchestration.runtime_generation_options`
-8. `host.emit`
-9. `sync_analysis_cache.report_capture`
-10. `sync_analysis_cache.save`
-11. `host.emit`
+8. `knowledge_governance.load_governance`
+9. `host.emit`
+10. `sync_analysis_cache.report_capture`
+11. `sync_analysis_cache.save`
 12. `host.emit`
 13. `host.emit`
 14. `host.emit`
@@ -27,10 +27,12 @@
 19. `host.emit`
 20. `host.emit`
 21. `host.emit`
+22. `host.emit`
 
 ## Touches
 
 - [host](../modules/host.md)
+- [knowledge_governance](../modules/knowledge_governance.md)
 - [knowledge_orchestration](../modules/knowledge_orchestration.md)
 - [module_retirement](../modules/module_retirement.md)
 - [sync_analysis_cache](../modules/sync_analysis_cache.md)

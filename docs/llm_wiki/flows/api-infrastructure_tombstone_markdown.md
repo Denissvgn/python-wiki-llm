@@ -57,8 +57,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| infrastructure_tombstone_markdown | str | 231 | `str(...)` |
-| infrastructure_tombstone_markdown | record.get | 231 | `record.get('adapter')` |
+| infrastructure_tombstone_markdown | str | 239 | `str(...)` |
+| infrastructure_tombstone_markdown | record.get | 239 | `record.get('adapter')` |
 
 ### Boundary effects
 
@@ -68,7 +68,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `infrastructure_tombstone_markdown` | `record.get` | 231 |
+| unresolved_call | `infrastructure_tombstone_markdown` | `record.get` | 239 |
 
 ## Behavior
 

@@ -1,6 +1,6 @@
 # _Owners
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:284`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:289`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)
@@ -20,6 +20,7 @@ _Auto-generated from `_Owners` in `src/llm_wiki_cli/services/drift_sections.py`.
 | `manifest` | `SyncManifest` | *required* | — |
 | `pages` | `Mapping[str, Row]` | *required* | — |
 | `uids` | `Mapping[str, str]` | *required* | — |
+| `names` | `Mapping[str, Set[str]]` | *required* | — |
 | `flows` | `Mapping[str, Row]` | *required* | — |
 | `entities` | `_RecordedEntityPages` | *required* | — |
 | `budget` | `SectionBudget` | *required* | — |
@@ -57,7 +58,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_sections](../modules/drift_sections.md) | 0 | `budget`, `entities`, `flows`, `identity`, `manifest`, `pages`, `schema`, `snapshot`, `uids` |
+| [drift_sections](../modules/drift_sections.md) | 0 | `budget`, `entities`, `flows`, `identity`, `manifest`, `names`, `pages`, `schema`, `snapshot`, `uids` |
 
 ### References
 

@@ -1,6 +1,6 @@
 # _Anchors
 
-**Location:** `src/llm_wiki_cli/services/workflow_migration.py:115`
+**Location:** `src/llm_wiki_cli/services/workflow_migration.py:131`
 **Kind:** Class
 **Bases:** `HTMLParser`
 **Module:** [workflow_migration](../modules/workflow_migration.md)

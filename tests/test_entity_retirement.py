@@ -24,6 +24,7 @@ from llm_wiki_engine.sync_manifest import (
     ManifestTombstone,
     SyncManifest,
 )
+from llm_wiki_engine.source_retirement import retired_entity_semantics, with_entity_retirement_state
 from tests.test_sync_page_transitions import (
     _assert_consistent,
     _assert_entity_page,
@@ -86,6 +87,15 @@ def _assert_retired(
     )
     assert relative in (wiki / "index.md").read_text(encoding="utf-8")
     return manifest
+
+
+def _without_retirement(monkeypatch) -> None:
+    """Act like an earlier version, which left the pages of removed members as they were."""
+    from llm_wiki_cli.services import sync_transitions
+
+    trace = sync_transitions.trace_page_custody
+    monkeypatch.setattr(sync_transitions, "trace_page_custody",
+                        lambda *args, **options: replace(trace(*args, **options), retained=()))
 
 
 def _assert_converged(wiki: Path, **options) -> None:
@@ -172,9 +182,7 @@ def test_unchanged_sync_recovers_prior_unqualified_member_removal(
     # The fixture constructs any unknown historical provenance in typed state;
     # native projections are still written and committed by ordinary finalization.
     with monkeypatch.context() as old_provider:
-        old_provider.setattr(
-            sync_cmd, "discover_retired_entities", lambda *_args, **_kwargs: {}
-        )
+        _without_retirement(old_provider)
         if unknown:
             real_from_inventory = SyncManifest.build_from_inventory.__func__
 
@@ -513,9 +521,7 @@ def test_unmapped_historical_page_is_not_given_guessed_source_identity(
         )
 
     with monkeypatch.context() as old_provider:
-        old_provider.setattr(
-            sync_cmd, "discover_retired_entities", lambda *_args, **_kwargs: {}
-        )
+        _without_retirement(old_provider)
         old_provider.setattr(
             SyncManifest, "build_from_inventory", classmethod(lost_binding)
         )
@@ -541,9 +547,7 @@ def test_unmapped_historical_page_is_not_given_guessed_source_identity(
     assert "knowledge_evidence" in report.by_category()
 
 
-def test_first_duplicate_removal_cannot_transfer_authored_identity_to_second(
-    tmp_path, monkeypatch
-):
+def test_first_duplicate_removal_leaves_the_second_its_authored_text(tmp_path, monkeypatch):
     first = _draft_source("First declaration.")
     second = _draft_source("Second declaration.")
     project, wiki = _bootstrap_project(
@@ -559,41 +563,37 @@ def test_first_duplicate_removal_cannot_transfer_authored_identity_to_second(
         "AUTHORED second declaration.",
     )
     _sync(wiki)
-    before = _snapshot(wiki)
     (project / "pkg/model.py").write_text(second, encoding="utf-8")
 
-    with pytest.raises(SystemExit) as caught:
-        _sync(wiki)
+    _sync(wiki)
 
-    assert caught.value.code != 0
-    assert _snapshot(wiki) == before
+    # The remaining declaration is now the first one, and so the pages trade their names.
+    _assert_entity_page(wiki, "Draft", "pkg/model.py", "AUTHORED second declaration.")
+    _assert_retired(wiki, "entities/Draft_2.md", ManifestPageSource("entity", "pkg/model.py", "Draft", 2))
+    assert "AUTHORED first declaration." in (wiki / "entities/Draft_2.md").read_text(encoding="utf-8")
+    _assert_converged(wiki)
 
 
-def test_foreign_source_cannot_claim_retired_same_named_page(
-    tmp_path, monkeypatch, capsys
-):
+def test_foreign_source_takes_the_name_but_not_the_text_of_a_retired_page(tmp_path, monkeypatch):
     project, wiki = _bootstrap_project(
         tmp_path, monkeypatch, {"alpha.py": _draft_source("Original draft.")}
     )
+    text = _authored_page(wiki, "entities/Draft.md", "Original draft.", "AUTHORED original draft.")
     (project / "pkg/alpha.py").write_text(
         "def surviving_function():\n    return None\n", encoding="utf-8"
     )
     _sync(wiki)
-    before = _snapshot(wiki)
+    owner = SyncManifest.load(wiki).page_source_mappings["entities/Draft.md"]
     (project / "pkg/beta.py").write_text(
         _draft_source("Foreign draft."), encoding="utf-8"
     )
 
-    capsys.readouterr()
-    with pytest.raises(SystemExit) as caught:
-        _sync(wiki)
+    _sync(wiki)
 
-    assert caught.value.code != 0
-    assert _snapshot(wiki) == before
-    error = capsys.readouterr().err
-    assert "retired source member ('Draft' from 'pkg/alpha.py')" in error
-    assert "'pkg/beta.py' now declares" in error
-    assert "tracked history path outside the generated wiki" in error
+    _assert_entity_page(wiki, "Draft", "pkg/beta.py", "Foreign draft.")
+    _assert_retired(wiki, "entities/alpha_Draft.md", owner)
+    assert (wiki / "entities/alpha_Draft.md").read_text(encoding="utf-8").endswith(text)
+    _assert_converged(wiki)
 
 
 def test_moving_retained_page_out_of_wiki_frees_its_name_for_a_new_declaration(
@@ -698,6 +698,36 @@ def test_pages_of_every_repeated_class_leave_with_their_file(tmp_path, monkeypat
         settled = _snapshot(wiki)
         _sync(wiki)
         assert _snapshot(wiki) == settled
+
+
+@pytest.mark.parametrize("deselected", [False, True], ids=["removed", "deselected"])
+def test_file_that_leaves_does_not_take_the_former_page_of_another_one(tmp_path, monkeypatch, deselected):
+    from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
+
+    keep = "def keep():\n    return None\n"
+    project, wiki = _bootstrap_project(tmp_path, monkeypatch, {
+        "alpha.py": _draft_source("First draft.") + "\n\n" + keep, "model.py": _draft_source("Second draft."),
+    })
+    page = _authored_page(wiki, "entities/alpha_Draft.md", "First draft.", "AUTHORED first draft.")
+    (project / "pkg/alpha.py").write_text(keep, encoding="utf-8")
+    _sync(wiki)
+    former = wiki / "entities/alpha_Draft.md"
+    assert former.read_text(encoding="utf-8") == SOURCE_MEMBER_REMOVED_HEADER + page
+    # The second class has its page under the short name, which somebody has deleted.
+    (wiki / "entities/Draft.md").unlink()
+    options = {}
+    if deselected:
+        profile = project / ".llm-wiki/source-selection.json"
+        profile.parent.mkdir(exist_ok=True)
+        selection = {"schema_version": SOURCE_SELECTION_SCHEMA_VERSION, "include": ["pkg/alpha.py"], "exclude": []}
+        profile.write_text(json.dumps(selection), encoding="utf-8")
+        options = {"source_selection": profile.relative_to(project)}
+    else:
+        (project / "pkg/model.py").unlink()
+
+    _sync(wiki, **options)
+
+    assert former.read_text(encoding="utf-8") == SOURCE_MEMBER_REMOVED_HEADER + page
 
 
 def test_recorded_page_name_cannot_leave_the_entity_directory(tmp_path):
@@ -965,3 +995,18 @@ def test_cp1252_authored_markdown_survives_retirement_as_text(tmp_path, monkeypa
     assert page.read_text(encoding="utf-8") == SOURCE_MEMBER_REMOVED_HEADER + preimage
     assert "AUTHORED café, déjà vu." in page.read_text(encoding="utf-8")
     _assert_converged(wiki)
+
+
+def test_page_with_the_name_of_an_earlier_one_does_not_get_its_recorded_texts():
+    first, second = (ManifestPageSource("entity", "app.py", "Shop", number) for number in (1, 2))
+    texts = {"description": "First.", "attributes": {}, "methods": {}}
+
+    def recorded(state):
+        return retired_entity_semantics(SyncManifest(generation_inputs=state))
+
+    before = with_entity_retirement_state({}, {"entities/Shop.md": first}, generated_semantics={"entities/Shop.md": texts})
+    assert recorded(before) == {first: texts}
+    # Another page has this name now, and nobody knows its texts.
+    assert recorded(with_entity_retirement_state(before, {"entities/Shop.md": second}, generated_semantics={})) == {}
+    # A caller that says nothing about texts leaves those of the pages that stay.
+    assert recorded(with_entity_retirement_state(before, {"entities/Shop.md": first})) == {first: texts}

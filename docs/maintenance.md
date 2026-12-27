@@ -79,7 +79,8 @@ section sharing its source.
 An ordinary `agent` or `human` actor records operational review. It grants no
 human governance approval and cannot reactivate an expired human review.
 Deleted targets and ambiguous moves remain pending with their retained identity
-and candidate targets; acknowledgment does not guess a replacement owner.
+and candidate targets; acknowledgment does not guess a replacement owner. When a
+deleted class or file comes back, its records are open for review again.
 
 `maintenance status --snapshot` reports historical recorded review only. It does
 not claim that an acknowledgment still matches current source or prose. Output

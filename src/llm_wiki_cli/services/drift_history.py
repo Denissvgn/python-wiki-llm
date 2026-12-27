@@ -560,6 +560,10 @@ def _process_move(old: str, base: _History, head: _History) -> tuple[str, _Bindi
 
 
 def _check_behavior(old, new, base, head, moves):
+    if old.startswith("workflows/") and all(
+        has_neutral_generated_behavior(PageKind.WORKFLOWS, text) for text in (base.docs[old], head.docs[new])
+    ):
+        return  # Nobody has written about it. Two functions can have the same generated text.
     expected = _behavior(base.docs[old])
     if old.startswith("flows/"):
         neutral = ("This flow starts at `main` and is classified as `process`. The generated call and data-flow "

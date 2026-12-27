@@ -1,6 +1,6 @@
 # ReleasedPageInputs
 
-**Location:** `src/llm_wiki_cli/services/sync_transitions.py:67`
+**Location:** `src/llm_wiki_cli/services/sync_transitions.py:77`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_transitions](../modules/sync_transitions.md)

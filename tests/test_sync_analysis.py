@@ -189,10 +189,16 @@ def test_unique_source_move_keeps_existing_diff_contract():
     assert diff.renamed_entity_pages == {}
 
 
-def test_repeated_declarations_do_not_prove_a_unique_source_move():
+def test_repeated_declarations_leave_their_file_together():
     manifest = _manifest(_inventory(alpha=["Draft", "Draft"]))
-    with pytest.raises(SyncOwnershipError, match="source move ambiguous"):
-        _diff(manifest, _inventory(beta=["Draft"]))
+    diff = _diff(manifest, _inventory(beta=["Draft"]))
+    assert diff.moved_entities == {"Draft": ("pkg/alpha.py", "pkg/beta.py")}
+
+
+def test_declaration_in_another_language_is_no_source_move():
+    manifest = _manifest(_inventory(alpha=["Draft"]))
+    current = {"native/alpha.rs": {**_inventory(alpha=["Draft"])["pkg/alpha.py"], "language": "rust"}}
+    assert _diff(manifest, current).moved_entities == {}
 
 
 def test_retained_alias_does_not_compete_with_the_current_page_for_the_same_owner():

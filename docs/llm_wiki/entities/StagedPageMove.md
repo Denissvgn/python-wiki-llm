@@ -1,6 +1,6 @@
 # StagedPageMove
 
-**Location:** `src/llm_wiki_cli/services/sync_transitions.py:51`
+**Location:** `src/llm_wiki_cli/services/sync_transitions.py:55`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_transitions](../modules/sync_transitions.md)
@@ -18,6 +18,7 @@ _Auto-generated from `StagedPageMove` in `src/llm_wiki_cli/services/sync_transit
 | `source_path` | `str` | *required* | — |
 | `staging_slot` | `str` | *required* | — |
 | `final_path` | `str` | *required* | — |
+| `retained` | `bool` | `False` | — |
 
 ## Methods
 
@@ -39,10 +40,10 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_transitions](../modules/sync_transitions.md) | 0 | `final_path`, `source_path`, `staging_slot` |
+| [sync_transitions](../modules/sync_transitions.md) | 0 | `final_path`, `retained`, `source_path`, `staging_slot` |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `plan_page_transitions` | call | [sync_transitions](../modules/sync_transitions.md) | 1 |
+| `plan_page_transitions` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |

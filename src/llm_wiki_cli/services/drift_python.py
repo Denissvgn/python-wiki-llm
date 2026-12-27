@@ -261,6 +261,34 @@ def _module_fact(path: str) -> SourceFact:
     return SourceFact(path, compact_text({"kind": "module", "path": PurePosixPath(path).with_suffix("").as_posix()}))
 
 
+def _moved_modules(removed: list[str], added: list[str]) -> dict[str, str]:
+    """Pair files with equal content, such as the empty initializers of packages.
+
+    A single file on each side has moved. Of several, those belong together
+    whose paths end alike, if no other pair competes. The rest went and came.
+    """
+    if len(removed) == len(added) == 1:
+        return {removed[0]: added[0]}
+
+    def by_end(paths: set[str], length: int) -> dict[tuple[str, ...], list[str]]:
+        groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+        for path in sorted(paths):
+            if path.count("/") >= length - 1:
+                groups[tuple(path.rsplit("/", length)[-length:])].append(path)
+        return groups
+
+    moves: dict[str, str] = {}
+    left, right = set(removed), set(added)
+    for length in range(max(path.count("/") for path in (*removed, *added)) + 1, 0, -1):
+        olds, news = by_end(left, length), by_end(right, length)
+        for end in olds.keys() & news.keys():
+            if len(olds[end]) == len(news[end]) == 1:
+                moves[olds[end][0]] = news[end][0]
+            left.difference_update(olds[end])
+            right.difference_update(news[end])
+    return moves
+
+
 def _module_changes(
     sides: Mapping[str, DriftSource], departed: Mapping[str, set[str]],
 ) -> tuple[list[FactChange], dict[str, dict[str, str]]]:
@@ -281,21 +309,17 @@ def _module_changes(
     base, head = by_digest["base"], by_digest["head"]
     for digest in sorted(base.keys() | head.keys()):
         removed, added = base.get(digest, []), head.get(digest, [])
-        if removed and added:
-            if len(removed) != 1 or len(added) != 1:
-                reason = "ambiguous identical-content module move candidates: " + ", ".join(removed + added)
-            elif removed[0] in gaps["base"] or added[0] in gaps["head"]:
-                reason = f"module move counterpart is unavailable: {removed[0]}, {added[0]}"
+        moves = _moved_modules(removed, added) if removed and added else {}
+        for old, new in moves.items():
+            if old in gaps["base"] or new in gaps["head"]:
+                reason = f"module move counterpart is unavailable: {old}, {new}"
+                gaps["base"][old] = gaps["head"][new] = reason
             else:
-                changes.append(FactChange("python-module", removed[0], _module_fact(removed[0]), _module_fact(added[0])))
-                continue
-            gaps["base"].update(dict.fromkeys(removed, reason))
-            gaps["head"].update(dict.fromkeys(added, reason))
-        else:
-            changes.extend(FactChange("python-module", path, _module_fact(path), None)
-                           for path in removed if path not in gaps["base"])
-            changes.extend(FactChange("python-module", path, None, _module_fact(path))
-                           for path in added if path not in gaps["head"])
+                changes.append(FactChange("python-module", old, _module_fact(old), _module_fact(new)))
+        changes.extend(FactChange("python-module", path, _module_fact(path), None)
+                       for path in removed if path not in moves and path not in gaps["base"])
+        changes.extend(FactChange("python-module", path, None, _module_fact(path))
+                       for path in added if path not in moves.values() and path not in gaps["head"])
     return changes, gaps
 
 

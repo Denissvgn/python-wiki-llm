@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
+from .page_custody import moved_classes
 from .bootstrap_runtime import (
     _module_name_from_path,
     _page_name_for_entity,
@@ -199,34 +200,9 @@ def compute_sync_diff(
     diff = SyncDiff()
     recorded_pages = _recorded_entity_pages(manifest)
 
-    old_cls_to_files: dict[str, set[str]] = {}
-    old_cls_counts: Counter[str] = Counter()
-    for filepath, info in manifest.sources.items():
-        old_cls_counts.update(info.get("entities", []))
-        for class_name in info.get("entities", []):
-            old_cls_to_files.setdefault(class_name, set()).add(filepath)
-
-    new_cls_to_files: dict[str, set[str]] = {}
-    new_cls_counts: Counter[str] = Counter()
-    for filepath, file_data in inventory.items():
-        for class_record in file_data.get("classes", []):
-            new_cls_counts[class_record["name"]] += 1
-            new_cls_to_files.setdefault(class_record["name"], set()).add(filepath)
-
-    for class_name, old_files in sorted(old_cls_to_files.items()):
-        new_files = new_cls_to_files.get(class_name, set())
-        if len(old_files) != 1 or len(new_files) != 1:
-            continue
-        old_filepath = next(iter(old_files))
-        new_filepath = next(iter(new_files))
-        if old_filepath != new_filepath:
-            owner = (old_filepath, class_name, 1)
-            recorded_pages.resolve(owner)
-            if old_cls_counts[class_name] != 1 or new_cls_counts[class_name] != 1:
-                raise _ownership_error(
-                    owner, "multiple occurrences make the source move ambiguous"
-                )
-            diff.moved_entities[class_name] = (old_filepath, new_filepath)
+    diff.moved_entities = moved_classes(manifest, inventory, source_content_hashes)
+    for class_name, (old_filepath, _) in diff.moved_entities.items():
+        recorded_pages.resolve((old_filepath, class_name, 1))
 
     for filepath, file_data in sorted(inventory.items()):
         if filepath not in manifest.sources:
