@@ -95,6 +95,9 @@ class DriftSnapshots:
     # File permissions on a private materialization do not represent Git modes.
     base_blob_ids: Mapping[str, str] = field(default_factory=dict, repr=False)
     base_executables: frozenset[str] | None = None
+    # A merge group names its own base. Only the objects can show that the base
+    # was built on the accepted target and the head on that base.
+    queued_on_target: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
 
 
 # Cold materialization admission, per commit. Never truncate the inventory.
@@ -187,6 +190,11 @@ class _Objects:
         except (OSError, ValueError, subprocess.SubprocessError):
             return None
         return bases[0] if len(bases) == 1 and _OID.fullmatch(bases[0]) else None
+
+    def queued(self, target: str, base: str, head: str) -> bool:
+        """Whether a merge queue could build base on the target and head on base."""
+        return (base != head and self.unique_merge_base(target, base) == target
+                and self.unique_merge_base(base, head) == base)
 
     def read(self, kind: str, ids: list[str]) -> Iterator[bytes]:
         if not ids:
@@ -655,7 +663,7 @@ def _capture(
         def require_complete(outcomes):
             if not allow_partial:
                 for path, item in outcomes.items():
-                    if not item.complete:
+                    if item.supported and not item.complete:
                         raise DriftSnapshotError(
                             f"{endpoint.sha} {path!r}: {item.reason}. {item.recovery}"
                         )
@@ -709,6 +717,7 @@ def _capture(
         frozen_helpers, changed, frozenset(executable["head"] - executable["base"]),
         frozenset(after), lambda: objects.unique_merge_base(policy_sha, head.sha), changed_modes,
         MappingProxyType(before), frozenset(executable["base"]),
+        queued_on_target=lambda: objects.queued(policy_sha, base.sha, head.sha),
     )
     return snapshots, node_runtime
 

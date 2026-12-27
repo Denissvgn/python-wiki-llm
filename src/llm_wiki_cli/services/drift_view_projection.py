@@ -518,7 +518,7 @@ def project_views(
 
     source = endpoint.accepted
     expected = {p for p, outcome in source.admission.paths.items() if outcome.state == "extracted"}
-    if (mapping.sha != endpoint.sha or not source.admission.complete
+    if (mapping.sha != endpoint.sha or mapping.unread or not source.admission.complete
             or expected != source.inventory.inventory.keys()
             or not set(source.snapshot.all_source_paths) <= source.admission.paths.keys()):
         gaps.add("Unbound or incomplete source inventory for views")

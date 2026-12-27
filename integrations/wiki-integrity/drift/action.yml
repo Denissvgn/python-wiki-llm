@@ -74,7 +74,7 @@ outputs:
     description: PR, fork or merge group, including draft status.
     value: ${{ steps.bind.outputs.event-kind }}
   base-sha:
-    description: Unique PR merge base or integration base.
+    description: Unique PR merge base, or the parent of a merge group.
     value: ${{ steps.bind.outputs.base-sha }}
   head-sha:
     description: Exact PR head or merge group commit.
@@ -83,7 +83,7 @@ outputs:
     description: Tree of the verified candidate.
     value: ${{ steps.bind.outputs.head-tree }}
   policy-sha:
-    description: Verified tip of the protected target.
+    description: Tip of the protected target when the job ran.
     value: ${{ steps.bind.outputs.policy-sha }}
   policy-tree:
     description: Only this target tree may supply accepted controls.

@@ -19,6 +19,7 @@ Candidate destinations only. Missing rows cannot prove absence with gaps.
 | `head` | `EndpointOwnership` | *required* | — |
 | `changed_paths` | `frozenset[str]` | *required* | — |
 | `evidence` | `RuleFacts` | *required* | — |
+| `unread` | `frozenset[str]` | `frozenset()` | — |
 
 ## Methods
 
@@ -40,7 +41,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_owners](../modules/drift_owners.md) | 0 | `base`, `changed_paths`, `evidence`, `head` |
+| [drift_owners](../modules/drift_owners.md) | 0 | `base`, `changed_paths`, `evidence`, `head`, `unread` |
 
 ### References
 

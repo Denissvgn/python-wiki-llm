@@ -65,6 +65,7 @@ def test_installed_runner_keeps_incomplete_bound_events_and_artifact(history, pr
     assert document["runtime"]["delivery_id"] == delivery_id(
         base_sha=base, head_sha=head, policy_sha=tip, src_dir=".", wiki_dir="docs/llm_wiki",
         repository=REPO, base_ref="refs/heads/main", head_repository=head_repository, head_ref=head_ref,
+        event_kind=event_kind,
     )
     assert document["decision"] == "incomplete" and result["exit-code"] == "2"
     assert document["decision_digest"] == result["decision-digest"]

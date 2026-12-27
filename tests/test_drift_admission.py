@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from contextlib import nullcontext
+from dataclasses import replace
 from itertools import repeat
 from pathlib import Path
 from types import SimpleNamespace
@@ -167,7 +168,8 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
         assert "prepared rust helper" in (admission.paths["mod.rs"].reason or "")
         assert "comma" in (admission.paths["x,y.ts"].reason or "")
         assert admission.paths["A.java"].state == "unsupported"
-        assert set(source.inventory.path_outcomes) == set(admission.paths)
+        assert admission.unsupported == {"A.java"}
+        assert set(source.inventory.path_outcomes) == set(admission.paths) - {"A.java"}
         assert not pair.helpers
         missing, = admission.evidence("flow", scope="head", languages=["rust"])
         assert missing["status"] == "partial" and missing["omitted"] == 1
@@ -183,6 +185,34 @@ def test_missing_helper_unsupported_and_parse_gaps_stay_scoped(repo, monkeypatch
             result = build_drift_report(**values)
             assert result["exit_code"] == expected
             assert result["findings"] == _example("drift-and-review")["findings"]
+
+
+def test_unsupported_languages_have_an_outcome_but_no_gap(repo, monkeypatch):
+    _write(repo, "ok.py", "class Ok: pass")
+    _write(repo, "tools/run.sh", "echo ok")
+    _write(repo, "static/js/app.min.js", "function a(){}")
+    _commit(repo, "base")
+    _write(repo, "A.java", "class A {}")
+    _commit(repo, "head")
+    _protect(monkeypatch)
+    # Neither consumer needs partial evidence, although no extractor reads these files.
+    with _capture(repo) as pair:
+        source = pair.head.accepted
+        admission = source.admission
+        assert admission.complete and pair.base.accepted.admission.complete
+        assert admission.unsupported == {"A.java", "static/js/app.min.js", "tools/run.sh"}
+        assert not any(admission.paths[path].complete for path in admission.unsupported)
+        assert "shell" not in source.inventory.statuses and not source.inventory.failed
+        assert [row["source"] for row in admission.evidence("flow", scope="head")] == ['["head","python","ok.py"]']
+        java, = admission.evidence("flow", scope="head", languages=["java"])
+        assert java["status"] == "partial" and java["reason"] == "Unsupported source language: java"
+        request, row = admission.language_evidence("languages", scope="head")
+        assert (row["origin"], row["source"]) == (request.origin, request.source) == ("languages", "head")
+        assert (row["status"], row["observed"], row["emitted"]) == ("partial", 4, 1)
+        assert "generated JavaScript bundle=1 (static/js/app.min.js), java=1 (A.java), shell=1 (tools/run.sh)" in row["reason"]
+        supported = {path: item for path, item in admission.paths.items() if item.supported}
+        _, row = replace(admission, paths=supported).language_evidence("languages", scope="head")
+        assert (row["status"], row["observed"], row["reason"]) == ("complete", 1, None)
 
 
 def test_deadline_includes_preparation_and_non_helper_work(repo, monkeypatch):

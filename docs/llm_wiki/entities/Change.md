@@ -21,6 +21,7 @@ _Auto-generated from `Change` in `src/llm_wiki_cli/services/drift_ownership.py`.
 | `branch` | `str` | *required* | — |
 | `head_sha` | `str` | *required* | — |
 | `writer` | `AuthenticatedWriter \| None` | `None` | — |
+| `queued` | `bool` | `False` | — |
 
 ## Methods
 
@@ -51,7 +52,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_ownership](../modules/drift_ownership.md) | 0 | `branch`, `head_repository_id`, `head_sha`, `target_branch`, `target_repository_id`, `writer` |
+| [drift_ownership](../modules/drift_ownership.md) | 0 | `branch`, `head_repository_id`, `head_sha`, `queued`, `target_branch`, `target_repository_id`, `writer` |
 
 ### References
 

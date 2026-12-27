@@ -65,6 +65,7 @@ flowchart LR
 | `_event_document` | `(raw: bytes) -> dict` | — | — |
 | `_request` | `() -> Request` | — | — |
 | `_git` | `(directory: Path, *args: str, token: str = '') -> str` | — | — |
+| `_contains` | `(directory: Path, commit: str, ancestor: str) -> bool` | — | A commit outside the fetched history is no ancestor either. |
 | `_resolve` | `(directory: Path, request: Request, token: str) -> dict[str, str]` | — | — |
 | `child_environment` | `(directory: Path) -> dict[str, str]` | — | Use a private HOME and never forward caller credentials, config or Python paths. |
 | `_install` | `(directory: Path, env: dict[str, str], deadline: float) -> Path` | — | — |

@@ -24,7 +24,9 @@ from .drift_evidence import Collector
 from .extraction_service import ExtractorStatus, InventoryResult
 from .extractor_registry import EXTRACTOR_REGISTRY
 from .helper_runtime import required_helper_languages
-from .source_snapshot import KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS, SourceSnapshot
+from .source_snapshot import (
+    KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS, SourceSnapshot, format_unsupported_source_summary,
+)
 
 _LANGUAGES = {
     *EXTRACTOR_REGISTRY, *KNOWN_UNSUPPORTED_LANGUAGE_EXTENSIONS,
@@ -44,16 +46,28 @@ class PathOutcome:
     def complete(self) -> bool:
         return self.state in {"extracted", "no-documentable-content", "admitted"}
 
+    @property
+    def supported(self) -> bool:
+        return self.state != "unsupported"
+
 
 @dataclass(frozen=True)
 class Admission:
-    """One outcome for every requested path, including every absent response."""
+    """One outcome for every requested path, including every absent response.
+
+    No extractor reads an unsupported language and no generated page describes
+    it. Such a file keeps its outcome, but the comparison lacks nothing.
+    """
 
     paths: Mapping[str, PathOutcome]
 
     @property
     def complete(self) -> bool:
-        return all(item.complete for item in self.paths.values())
+        return all(item.complete for item in self.paths.values() if item.supported)
+
+    @property
+    def unsupported(self) -> frozenset[str]:
+        return frozenset(path for path, item in self.paths.items() if not item.supported)
 
     def _requests(self, scope, languages):
         if not isinstance(scope, str) or not scope.strip() or isinstance(languages, (str, bytes)):
@@ -63,7 +77,7 @@ class Admission:
             raise ValueError("Expected known source languages")
         found = False
         for path, outcome in self.paths.items():
-            if selected is None or outcome.language in selected:
+            if outcome.supported if selected is None else outcome.language in selected:
                 found = True
                 source = compact_bytes([scope, outcome.language, path]).decode()
                 yield Collector("extraction", source), outcome
@@ -88,6 +102,21 @@ class Admission:
                         reason=item.reason, recovery=item.recovery)
             for request, item in self._requests(scope, languages)
         ]
+
+    def language_evidence(self, rule: str, *, scope: str) -> tuple[Collector, dict]:
+        """Name the files that no extractor reads in a single row."""
+        languages: dict[str, list[str]] = {}
+        for path in sorted(self.unsupported):
+            languages.setdefault(self.paths[path].language, []).append(path)
+        summary: dict[str, dict[str, object]] = {
+            language: {"count": len(paths), "paths": paths} for language, paths in languages.items()
+        }
+        request = Collector("languages", scope)
+        return request, request.row(
+            rule, observed=len(self.paths), emitted=len(self.paths) - len(self.unsupported),
+            reason=format_unsupported_source_summary(summary) or None,
+            recovery="Review these files separately. Generated pages do not describe them" if summary else None,
+        )
 
 
 def spec_outcomes(
@@ -327,21 +356,18 @@ class ExtractionPlan:
             outcomes.update(records)
         if outcomes.keys() != set(self.snapshot.all_source_paths):
             raise ValueError("Selected source paths differ from the extraction plan")
-        for language, files in self.snapshot.unsupported_files_by_language.items():
-            if not files:
-                continue
-            reason = f"Unsupported source language: {language}"
-            statuses[language] = ExtractorStatus(language, "failed", len(files), reason)
-            for source in files:
-                outcomes[source.rel_path] = PathOutcome(
-                    language, "unsupported", reason=reason,
-                    recovery="Review coverage or use a qualified language extractor",
-                )
-
         diagnostics = dict(result.path_outcomes)
         for path, item in outcomes.items():
             if not item.complete:
                 diagnostics[path] = {"extraction_state": item.state, "reason": item.reason}
         admitted = {path: entry for path, entry in result.inventory.items() if outcomes[path].complete}
+        # Keep the result as the generator sees it. A status for a language
+        # without an extractor would hide its copied files from Docker pages.
+        for language, files in self.snapshot.unsupported_files_by_language.items():
+            for source in files:
+                outcomes[source.rel_path] = PathOutcome(
+                    language, "unsupported", reason=f"Unsupported source language: {language}",
+                    recovery="Review coverage or use a qualified language extractor",
+                )
         return (replace(result, statuses=statuses, inventory=admitted, path_outcomes=diagnostics),
                 Admission(MappingProxyType(outcomes)))
