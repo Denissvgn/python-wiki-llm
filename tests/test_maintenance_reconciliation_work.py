@@ -27,7 +27,7 @@ def test_large_change_uses_one_detached_state_and_local_group_validation(monkeyp
     for index in range(groups):
         implementation = evidence(path=f"unit_{index}.py", owner=f"Owner{index}")
         refreshed = evidence(path=f"unit_{index}.py", owner=f"Owner{index}", reason=reason,
-                             parser="3.14.6" if change == "producer" else "3.14.5")
+                             parser="3.14.99" if change == "producer" else None)  # Nothing stands for the running Python.
         for heading in ("Description", "Details"):
             selected = target(heading, page=f"entities/Owner{index}.md")
             record = new_identity()
