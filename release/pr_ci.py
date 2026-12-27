@@ -40,6 +40,8 @@ POLICY_FILES = (
     "pr-ci-impact-requirements.txt",
 )
 MAX_JSON = 4 * 1024 * 1024
+# This list names every collected test twice.
+MAX_COLLECTION = 16 * 1024 * 1024
 MAX_SOURCE = 64 * 1024 * 1024
 MAX_PATHS = 20_000
 MAX_NODES = 50_000
@@ -113,8 +115,8 @@ def canonical(value: Any) -> bytes:
     ).encode()
 
 
-def strict_json(raw: bytes) -> Any:
-    require(len(raw) <= MAX_JSON, "JSON byte limit exceeded")
+def strict_json(raw: bytes, maximum: int | None = None) -> Any:
+    require(len(raw) <= (maximum or MAX_JSON), "JSON byte limit exceeded")
 
     def unique(pairs):
         result = {}
@@ -153,8 +155,8 @@ def bounded_file(path: Path, maximum: int) -> bytes:
     return raw
 
 
-def read_json(path: Path) -> Any:
-    return strict_json(bounded_file(path, MAX_JSON))
+def read_json(path: Path, maximum: int | None = None) -> Any:
+    return strict_json(bounded_file(path, maximum or MAX_JSON), maximum)
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -1490,7 +1492,7 @@ def run_lane(args: argparse.Namespace) -> None:
     evidence = verify_lane(
         plan,
         args.lane,
-        read_json(args.output / "collection.json"),
+        read_json(args.output / "collection.json", MAX_COLLECTION),
         bounded_file(args.output / "junit.xml", MAX_SOURCE),
         result.returncode,
     )
@@ -1531,7 +1533,7 @@ def lane_reports(plan: dict, root: Path) -> dict:
         replay = verify_lane(
             plan,
             lane,
-            read_json(path.parent / "collection.json"),
+            read_json(path.parent / "collection.json", MAX_COLLECTION),
             bounded_file(path.parent / "junit.xml", MAX_SOURCE),
             0,
         )
