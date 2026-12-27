@@ -1,6 +1,6 @@
 # SectionDifference
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:51`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:55`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -69,7 +69,7 @@ flowchart LR
 | `_comparison_retired` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_index_row_differences` | call | [drift_comparison](../modules/drift_comparison.md) | 2 |
 | `_index_row_differences` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
-| `compare_page` | call | [drift_comparison](../modules/drift_comparison.md) | 4 |
+| `compare_page` | call | [drift_comparison](../modules/drift_comparison.md) | 5 |
 | `_difference` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_row_mismatches` | call | [drift_content](../modules/drift_content.md) | 1 |

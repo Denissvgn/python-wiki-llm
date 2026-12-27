@@ -25,18 +25,19 @@ sequenceDiagram
     participant p4 as by_stem.setdefault
     participant p5 as by_stem.items
     participant p6 as len
-    participant p7 as hash_json(…).removeprefix
-    participant p8 as hash_json
-    participant p9 as source_path.replace(…).replace(…).replace
-    participant p10 as sha256_digest
-    participant p11 as source_path.replace(…).replace
-    participant p12 as compact_bytes
-    participant p13 as source_path.replace
-    participant p14 as hashlib.sha256(…).hexdigest
-    participant p15 as compact_text(…).encode
-    participant p16 as hashlib.sha256
-    participant p17 as compact_text
-    participant p18 as json.dumps
+    participant p7 as infrastructure_page_names
+    participant p8 as source_path.replace(…).replace(…).replace
+    participant p9 as source_path.replace(…).replace
+    participant p10 as hash_json(…).removeprefix
+    participant p11 as source_path.replace
+    participant p12 as hash_json
+    participant p13 as sha256_digest
+    participant p14 as compact_bytes
+    participant p15 as hashlib.sha256(…).hexdigest
+    participant p16 as compact_text(…).encode
+    participant p17 as hashlib.sha256
+    participant p18 as compact_text
+    participant p19 as json.dumps
     p0-->>p1: sorted(source_paths)
     p0->>p2: infrastructure_page_name
     p0-->>p3: by_stem.setdefault(…).append(source_path)
@@ -44,21 +45,23 @@ sequenceDiagram
     p0-->>p1: sorted(by_stem.items(...))
     p0-->>p5: by_stem.items
     p0-->>p6: len(grouped_paths)
-    p0-->>p7: hash_json(…).removeprefix('sha256:')
-    p0->>p8: hash_json
-    p2-->>p9: source_path.replace(…).replace(…).replace('.', '_')
-    p8->>p10: sha256_digest
-    p2-->>p11: source_path.replace(…).replace('/', '_')
-    p8->>p12: compact_bytes
-    p2-->>p13: source_path.replace('\\', '/')
-    p10-->>p14: hashlib.sha256(…).hexdigest
-    p12-->>p15: compact_text(…).encode('utf-8')
-    p10-->>p16: hashlib.sha256(data)
-    p12->>p17: compact_text
-    p17-->>p18: json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(...), allow_nan=allow_nan)
+    p0->>p7: infrastructure_page_names
+    p2-->>p8: source_path.replace(…).replace(…).replace('.', '_')
+    p7->>p2: infrastructure_page_name
+    p2-->>p9: source_path.replace(…).replace('/', '_')
+    p7-->>p10: hash_json(…).removeprefix('sha256:')
+    p2-->>p11: source_path.replace('\\', '/')
+    p7->>p12: hash_json
+    p12->>p13: sha256_digest
+    p12->>p14: compact_bytes
+    p13-->>p15: hashlib.sha256(…).hexdigest
+    p14-->>p16: compact_text(…).encode('utf-8')
+    p13-->>p17: hashlib.sha256(data)
+    p14->>p18: compact_text
+    p18-->>p19: json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(...), allow_nan=allow_nan)
 ```
 
-> Call sequence diagram shows 19 of 19 interactions; 0 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 21 of 21 interactions; 0 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 5 of 5 (0 omitted); unresolved 9 of 9 (0 omitted). These counts cover the captured static trace.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
@@ -71,9 +74,9 @@ sequenceDiagram
 
 **Effect analysis evaluated.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 6; effect analysis evaluated: 6, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
+Source steps: 8; effect analysis evaluated: 8, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 6 source steps with known totals: observed: 15, emitted: 15, omitted: 0. Unavailable totals are excluded.
+Collector observations for 8 source steps with known totals: observed: 19, emitted: 19, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -88,7 +91,7 @@ flowchart LR
     s9["9. sorted"]
     s10["10. by_stem.items"]
     s11["11. len"]
-    s12["12. hash_json(…).removeprefix"]
+    s12["12. infrastructure_page_names"]
     s1 -. "sorted(source_paths)" .-> s2
     s1 -->|"infrastructure_page_name(source_path)"| s3
     s3 -. "source_path.replace(…).replace(…).replace('.', '_')" .-> s4
@@ -99,9 +102,10 @@ flowchart LR
     s1 -. "sorted(by_stem.items(...))" .-> s9
     s1 -. "by_stem.items(data not statically known)" .-> s10
     s1 -. "len(grouped_paths)" .-> s11
-    s1 -. "hash_json(…).removeprefix('sha256:')" .-> s12
+    s1 -->|"infrastructure_page_names(source_path)"| s12
     click s1 "../modules/infrastructure_sync.md"
     click s3 "../modules/infrastructure_inventory.md"
+    click s12 "../modules/infrastructure_sync.md"
 ```
 
 ### Step data
@@ -119,7 +123,7 @@ flowchart LR
 | `sorted` | - | - | - | - |
 | `by_stem.items` | - | - | - | - |
 | `len` | - | - | - | - |
-| `hash_json(…).removeprefix` | - | - | - | - |
+| `infrastructure_page_names` | `source_path: str` | - | - | `(...)` |
 
 ### Call data
 
@@ -135,7 +139,7 @@ flowchart LR
 | build_infrastructure_page_map | sorted | 50 | `sorted(by_stem.items(...))` |
 | build_infrastructure_page_map | by_stem.items | 50 | `by_stem.items(data not statically known)` |
 | build_infrastructure_page_map | len | 51 | `len(grouped_paths)` |
-| build_infrastructure_page_map | hash_json(…).removeprefix | 55 | `hash_json(source_path).removeprefix('sha256:')` |
+| build_infrastructure_page_map | infrastructure_page_names | 55 | `infrastructure_page_names(source_path)` |
 
 ### Boundary effects
 
@@ -153,7 +157,6 @@ flowchart LR
 | unresolved_call | `build_infrastructure_page_map` | `by_stem.setdefault` | 48 |
 | external_call | `build_infrastructure_page_map` | `sorted` | 50 |
 | unresolved_call | `build_infrastructure_page_map` | `by_stem.items` | 50 |
-| unresolved_call | `build_infrastructure_page_map` | `hash_json(source_path).removeprefix` | 55 |
 | step_limit | `build_infrastructure_page_map` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -49,14 +49,14 @@ flowchart LR
     n2["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
     n3["verify_generated_content (src/llm_wiki_cli/services/drift_content.py)"]
     n4["_History.__init__ (src/llm_wiki_cli/services/drift_history.py)"]
-    n5["prove_history (src/llm_wiki_cli/services/drift_history.py)"]
-    n6["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n7["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n8["collect_drift_lookups (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n9["exhaust_lookup_pages (src/llm_wiki_cli/services/drift_lookups.py)"]
-    n10["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n11["_narratives (src/llm_wiki_cli/services/drift_ownership.py)"]
-    n12["evaluate_ownership (src/llm_wiki_cli/services/drift_ownership.py)"]
+    n5["_open_removal (src/llm_wiki_cli/services/drift_history.py)"]
+    n6["prove_history (src/llm_wiki_cli/services/drift_history.py)"]
+    n7["_Capture.__init__ (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n8["capture_impact_lookup (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n9["collect_drift_lookups (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n10["exhaust_lookup_pages (src/llm_wiki_cli/services/drift_lookups.py)"]
+    n11["map_affected_sections (src/llm_wiki_cli/services/drift_mapping.py)"]
+    n12["_narratives (src/llm_wiki_cli/services/drift_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -75,12 +75,12 @@ flowchart LR
     click n3 "../modules/drift_content.md"
     click n4 "../modules/drift_history.md"
     click n5 "../modules/drift_history.md"
-    click n6 "../modules/drift_lookups.md"
+    click n6 "../modules/drift_history.md"
     click n7 "../modules/drift_lookups.md"
     click n8 "../modules/drift_lookups.md"
     click n9 "../modules/drift_lookups.md"
-    click n10 "../modules/drift_mapping.md"
-    click n11 "../modules/drift_ownership.md"
+    click n10 "../modules/drift_lookups.md"
+    click n11 "../modules/drift_mapping.md"
     click n12 "../modules/drift_ownership.md"
 ```
 
@@ -98,6 +98,7 @@ flowchart LR
 | `_inspect_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `verify_generated_content` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_History.__init__` | type_reference | [drift_history](../modules/drift_history.md) | — |
+| `_open_removal` | type_reference | [drift_history](../modules/drift_history.md) | — |
 | `prove_history` | type_reference | [drift_history](../modules/drift_history.md) | — |
 | `_Capture.__init__` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `capture_impact_lookup` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
@@ -105,6 +106,5 @@ flowchart LR
 | `exhaust_lookup_pages` | type_reference | [drift_lookups](../modules/drift_lookups.md) | — |
 | `map_affected_sections` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_narratives` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
-| `evaluate_ownership` | type_reference | [drift_ownership](../modules/drift_ownership.md) | — |
 
-> References: showing 12 of 27 logical references; 15 omitted by the 12-row generated summary limit.
+> References: showing 12 of 29 logical references; 17 omitted by the 12-row generated summary limit.

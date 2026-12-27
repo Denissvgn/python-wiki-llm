@@ -1,6 +1,6 @@
 # InfrastructureSyncPlan
 
-**Location:** `src/llm_wiki_cli/services/infrastructure_sync.py:367`
+**Location:** `src/llm_wiki_cli/services/infrastructure_sync.py:394`
 **Kind:** Class
 **Bases:** —
 **Module:** [infrastructure_sync](../modules/infrastructure_sync.md)
@@ -48,7 +48,7 @@ One immutable infrastructure regeneration plan.
 ```mermaid
 flowchart LR
     n0["InfrastructureSyncPlan (src/llm_wiki_cli/services/infrastructure_sync.py)"]
-    n1["_verify_changed_actions (src/llm_wiki_cli/services/drift_view_projection.py)"]
+    n1["_infrastructure_history (src/llm_wiki_cli/services/drift_view_projection.py)"]
     n2["build_infrastructure_sync_plan (src/llm_wiki_cli/services/infrastructure_sync.py)"]
     n3["with_infrastructure_deselection_generation_input (src/llm_wiki_cli/services/infrastructure_sync.py)"]
     n4["with_infrastructure_generation_input (src/llm_wiki_cli/services/infrastructure_sync.py)"]
@@ -94,7 +94,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_verify_changed_actions` | type_reference | [drift_view_projection](../modules/drift_view_projection.md) | — |
+| `_infrastructure_history` | type_reference | [drift_view_projection](../modules/drift_view_projection.md) | — |
 | `build_infrastructure_sync_plan` | call | [infrastructure_sync](../modules/infrastructure_sync.md) | 1 |
 | `build_infrastructure_sync_plan` | type_reference | [infrastructure_sync](../modules/infrastructure_sync.md) | — |
 | `with_infrastructure_deselection_generation_input` | type_reference | [infrastructure_sync](../modules/infrastructure_sync.md) | — |

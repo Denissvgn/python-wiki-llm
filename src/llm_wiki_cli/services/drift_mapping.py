@@ -31,7 +31,7 @@ from .drift_reachability import GraphLimits, Owner
 from .drift_sections import (
     ObservedSection, OwnerFailure, RecordedOwnership, SectionDiscovery, discover_sections, read_recorded_ownership,
 )
-from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .drift_views import ViewDiscovery, ViewPage, discover_views, paired_workflow_rosters
 
 _EDGES = {"boundary-edge", "conditional-edge", "optional-edge"}
@@ -74,6 +74,7 @@ class EndpointMapping:
     manifest: SyncManifest | None
     uncertain_providers: frozenset[Owner]
     unread: frozenset[str] = frozenset()
+    managed: Mapping[str, str] | None = None  # Flow and workflow pages with a source in the accepted record.
 
     @property
     def bindings(self) -> dict[str, bool]:
@@ -236,6 +237,18 @@ def _destinations(endpoint: EndpointMapping):
     return select
 
 
+def _selects_alike(endpoint: DriftEndpoint) -> bool:
+    """Whether the accepted and the endpoint's own controls admit the same inputs."""
+    def inputs(source: DriftSource) -> tuple:
+        snapshot = source.snapshot
+        return source.admission.paths.keys(), {
+            path: value for path, value in snapshot.captured_content_hashes.items()
+            if snapshot.captured_input_kinds.get(path) != ("selection",)
+        }
+
+    return endpoint.accepted is endpoint.proposed or inputs(endpoint.accepted) == inputs(endpoint.proposed)
+
+
 def map_affected_sections(
     snapshots: DriftSnapshots, *, wiki_dir: str = DEFAULT_LAYOUT.wiki_dir,
     public_api: Iterable[PythonExport] = (), boundaries: Mapping[str, str] | None = None,
@@ -286,10 +299,16 @@ def map_affected_sections(
                      for pages in side.pages.values() for page in pages if page.path in changed_pages)
         if prior:
             seeds.update(prior.occupants(changed_pages))
+    # Keep each side's gaps apart. A gap at the base is older than the change.
     gaps: set[str] = set()
+    sides: dict[str, set[str]] = {"base": set(), "head": set()}
     global_change = bool(snapshots.base.changed_controls or snapshots.head.changed_controls)
-    if global_change:
-        gaps.add("Selection controls changed, review proposed ownership separately")
+    if not (_selects_alike(snapshots.base) and _selects_alike(snapshots.head)):
+        # The target can change its selection after this change branched off.
+        proposed = snapshots.changed_paths.intersection(
+            (*snapshots.base.changed_controls, *snapshots.head.changed_controls))
+        (gaps if proposed else sides["base"]).add(
+            "Selection controls changed, review proposed ownership separately")
     for rule in facts:
         for change in rule.changes:
             if change.category not in _SOURCE:
@@ -310,8 +329,11 @@ def map_affected_sections(
         global_change |= (snapshots.base.accepted.snapshot.captured_content_hashes
                           != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
-    inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
     current = read_owners("head", snapshots.head)
+    if prior and prior.manifest and current and current.manifest:
+        # A manifest can remember a file whose page and index entry are gone.
+        global_change |= prior.manifest.generation_inputs != current.manifest.generation_inputs
+    inspect_wiki = bool(selected or global_change or dependents.base.flows or dependents.head.flows)
     rosters, moved_workflows = paired_workflow_rosters(snapshots) if inspect_wiki else ({}, set())
 
     history = prove_history(snapshots, wiki_dir=wiki_dir, limits=lookup_limits, prior=prior, current=current)
@@ -360,31 +382,37 @@ def map_affected_sections(
             recorded=recorded or failures.get(scope),
         )
         manifest = recorded.manifest if recorded else None
+        accepted = prior or current
         return EndpointMapping(endpoint.sha, affected.paths, _join(projected, selected, lookup),
-                               lookup, views, manifest, affected.uncertain_providers, owners.unread)
+                               lookup, views, manifest, affected.uncertain_providers, projected.unread,
+                               accepted.managed if accepted else None)
 
     base = capture("base", snapshots.base, dependents.base, owners.base, old_views)
     head = capture("head", snapshots.head, dependents.head, owners.head, new_views)
-    for scope, recorded, side in (("Base", prior, base), ("Head", current, head)):
+    for scope, recorded, side in (("base", prior, base), ("head", current, head)):
         if inspect_wiki and not recorded:
-            gaps.add(f"{scope} committed ownership unavailable")
+            sides[scope].add("Committed ownership unavailable")
         elif selectors and recorded and (not side.lookup.snapshot
                                          or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
-            gaps.add(f"{scope} retention could not be bound to the committed section lookup")
+            sides[scope].add("Page retention could not be bound to the committed section lookup")
     identities = _identities(base, head, python, gaps)
     before, after = _destinations(base), _destinations(head)
     changes = tuple(
         FactImpact(rule.rule, change, before(change, change.before), after(change, change.after))
         for rule in facts for change in rule.changes
     )
-    request = Collector("section-join", "base/head")
-    count = len(base.targets) + len(head.targets)
-    row = request.row(
-        "section-mapping", observed=None if gaps else count, emitted=count,
-        reason=", ".join(sorted(gaps)) or None,
-        recovery="Verify source selection and committed wiki ownership" if gaps else None,
+    requests = (Collector("section-join", "base"), Collector("section-join", "head"),
+                Collector("section-join", "base/head"))
+    rows = tuple(
+        request.row(
+            "section-mapping", observed=None if reasons else count, emitted=count,
+            reason=", ".join(sorted(reasons)) or None,
+            recovery="Verify source selection and committed wiki ownership" if reasons else None,
+        ) for request, reasons, count in zip(
+            requests, (sides["base"], sides["head"], gaps), (len(base.targets), len(head.targets), len(identities)),
+        )
     )
-    joined = RuleFacts("section-mapping", "1", (request,), (row,), limitations=tuple(gaps))
+    joined = RuleFacts("section-mapping", "2", requests, rows, limitations=(*gaps, *sides["base"], *sides["head"]))
     return SectionImpact(base, head, changes, identities, (
         *facts, owners.evidence, dependents.scope, base.lookup.evidence, head.lookup.evidence,
         base.views.evidence, head.views.evidence, joined,

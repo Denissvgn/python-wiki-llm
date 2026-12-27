@@ -15,6 +15,9 @@ admission. The optional policy observer receives only the accepted team
 blob or its verified absence. Neither may read the caller's checkout.
 With allow_partial, consult each source's admission and the endpoint's specs
 before interpreting missing records. The timeout covers both captures.
+With allow_links, the trees contain links as a checkout does, except that
+a link out of the repository leads nowhere. Submodules are empty. Consult
+each endpoint's links and submodules before relying on a path below them.
 Use the result only after a successful context exit verifies the trees.
 
 ## Sequence

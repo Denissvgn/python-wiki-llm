@@ -74,11 +74,11 @@ flowchart LR
 |-------|------|-------|-------------|
 | [ObservedSection](../entities/ObservedSection.md) | 59 | — | One exact page/section coordinate. A governance UID belongs to the page. |
 | [SectionDiscovery](../entities/SectionDiscovery.md) | 76 | — | Only verified negative lookups appear in missing. Failed reads stay unknown. |
-| [_Owners](../entities/Owners.md) | 281 | — | — |
-| [RecordedOwnership](../entities/RecordedOwnership.md) | 319 | — | — |
-| [OwnerFailure](../entities/OwnerFailure.md) | 345 | — | Keep the original failed charge instead of retrying an unavailable basis. |
-| [SectionContinuation](../entities/SectionContinuation.md) | 506 | — | Single-use, in-process cursor. Never accept serialized state as evidence. |
-| [_SectionRun](../entities/SectionRun.md) | 544 | — | Advance the source selector cursor only after its whole join succeeds. |
+| [_Owners](../entities/Owners.md) | 284 | — | — |
+| [RecordedOwnership](../entities/RecordedOwnership.md) | 322 | — | — |
+| [OwnerFailure](../entities/OwnerFailure.md) | 355 | — | Keep the original failed charge instead of retrying an unavailable basis. |
+| [SectionContinuation](../entities/SectionContinuation.md) | 516 | — | Single-use, in-process cursor. Never accept serialized state as evidence. |
+| [_SectionRun](../entities/SectionRun.md) | 554 | — | Advance the source selector cursor only after its whole join succeeds. |
 
 ## Functions
 

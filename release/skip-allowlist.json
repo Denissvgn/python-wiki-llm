@@ -3452,6 +3452,78 @@
     },
     {
       "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_action_provider.py::test_links_and_submodules_leave_the_verdict_to_the_change",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_action_provider.py::test_refused_snapshot_names_its_reason",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_another_spelling_cannot_lead_a_link_out_of_the_tree",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_changed_link_in_the_private_copy_is_detected",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_dead_link_leads_nowhere_whatever_names_the_tree_contains",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_ignore_file_goes_with_its_directory",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_link_in_place_of_a_control_is_refused[.LLM-WIKI]",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_link_in_place_of_a_control_is_refused[.gitignore]",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_link_in_place_of_a_control_is_refused[.llm-wiki/source-selection.json]",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_link_in_place_of_a_control_is_refused[.llm-wiki/team.json]",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_link_in_place_of_a_control_is_refused[.llm-wiki]",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
+      "node_id": "tests/test_drift_snapshots.py::test_links_within_the_tree_are_reproduced_and_all_others_lead_nowhere",
+      "owner_lane": "core-ubuntu-3.11",
+      "reason": "Links need a POSIX file system"
+    },
+    {
+      "lane": "core-windows-3.13",
       "node_id": "tests/test_examples.py::test_go_http_tutorial",
       "owner_lane": "toolchains",
       "reason": "Prepared Go helper not available \u2014 Go example requires the toolchain owner"

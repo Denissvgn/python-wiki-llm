@@ -15,14 +15,15 @@ owner, and a reused destination does not establish continuity of ownership.
 |--------|---------|
 | `.` | `bootstrap_runtime` |
 | `.domain_pack` | `CODE_DOCS_PACK`, `using_pack` |
+| `.drift_admission` | `named_paths` |
 | `.drift_evidence` | `Collector` |
 | `.drift_facts` | `RuleFacts` |
-| `.drift_snapshots` | `DriftSnapshots`, `DriftSource` |
+| `.drift_snapshots` | `DriftEndpoint`, `DriftSnapshots`, `DriftSource` |
 | `.extraction_service` | `_unreferenced_python_modules` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
 | `collections.abc` | `Mapping` |
-| `dataclasses` | `dataclass` |
+| `dataclasses` | `dataclass`, `replace` |
 | `llm_wiki_engine.canonical_json` | `compact_text` |
 | `llm_wiki_engine.section_ownership` | `SectionOwnership`, `observe_page_sections` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
@@ -48,18 +49,18 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (8) |
-| Outbound | `src` (10) |
+| Outbound | `src` (11) |
 
-> All 18 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [OwnedSection](../entities/OwnedSection.md) | 28 | — | — |
-| [OwnedPage](../entities/OwnedPage.md) | 39 | — | — |
-| [EndpointOwnership](../entities/EndpointOwnership.md) | 50 | — | — |
-| [PageOwnership](../entities/PageOwnership.md) | 55 | — | Candidate destinations only. Missing rows cannot prove absence with gaps. |
+| [OwnedSection](../entities/OwnedSection.md) | 29 | — | — |
+| [OwnedPage](../entities/OwnedPage.md) | 40 | — | — |
+| [EndpointOwnership](../entities/EndpointOwnership.md) | 61 | — | — |
+| [PageOwnership](../entities/PageOwnership.md) | 68 | — | Candidate destinations only. Missing rows cannot prove absence with gaps. |
 
 ## Functions
 
@@ -68,6 +69,7 @@ flowchart LR
 | `_generator_inventory` | `(source: DriftSource, retained: frozenset[str]) -> dict` | — | — |
 | `_sections` | `(markdown: str, locator: str, kind: PageKind, gaps: set[str]) -> tuple[OwnedSection, ...]` | — | — |
 | `_pages` | `(path: str, data: dict, modules: dict, entities: dict, gaps: set[str]) -> tuple[OwnedPage, ...]` | — | — |
-| `_capture_page_owners` | `(source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], rule: str, collectors: list[Collector], rows: list[dict]) -> EndpointOwnership` | — | — |
+| `_unread_sources` | `(endpoint: DriftEndpoint, paths: frozenset[str]) -> frozenset[str]` | — | Find recorded sources that this capture leaves out, or that lie below a submodule. |
+| `_capture_page_owners` | `(source: DriftSource, scope: str, retained: frozenset[str], unread: frozenset[str], broken: frozenset[str], rule: str, collectors: list[Collector], rows: list[dict]) -> EndpointOwnership` | — | — |
 | `_destinations` | `(pages: tuple[OwnedPage, ...]) -> set[tuple]` | — | — |
 | `build_page_ownership` | `(snapshots: DriftSnapshots, *, rule: str = 'section-owners', retained_paths: frozenset[str] = frozenset()) -> PageOwnership` | — | Project accepted captures, using only trusted base paths for prior retention. |

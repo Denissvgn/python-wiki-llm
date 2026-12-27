@@ -1,6 +1,6 @@
 # OwnerFailure
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:345`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:355`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)

@@ -968,5 +968,6 @@ def lookup_gap(
     return request.unavailable(
         rule,
         error.code or "lookup-integrity-invalid",
-        "Repeat the lookup on a verified wiki generation",
+        "Run sync to record edited pages" if error.code == "storage-markdown-mismatch"
+        else "Repeat the lookup on a verified wiki generation",
     )

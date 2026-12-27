@@ -1,6 +1,6 @@
 # MarkdownSection
 
-**Location:** `src/llm_wiki_engine/markdown_sections.py:86`
+**Location:** `src/llm_wiki_engine/markdown_sections.py:87`
 **Kind:** Class
 **Bases:** —
 **Module:** [markdown_sections](../modules/markdown_sections.md)
@@ -59,11 +59,12 @@ flowchart LR
     n1["_comparison_header (src/llm_wiki_cli/services/drift_comparison.py)"]
     n2["_comparison_links (src/llm_wiki_cli/services/drift_comparison.py)"]
     n3["_comparison_section (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n4["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
-    n5["parse_markdown_sections (src/llm_wiki_engine/markdown_sections.py)"]
-    n6["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
-    n7["_scoped_hashes (src/llm_wiki_engine/section_ownership.py)"]
-    n8["classify_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
+    n4["_title_body (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n5["parse_markdown_document (src/llm_wiki_engine/markdown_sections.py)"]
+    n6["parse_markdown_sections (src/llm_wiki_engine/markdown_sections.py)"]
+    n7["_preamble_observation (src/llm_wiki_engine/section_ownership.py)"]
+    n8["_scoped_hashes (src/llm_wiki_engine/section_ownership.py)"]
+    n9["classify_section_ownership (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -72,15 +73,17 @@ flowchart LR
     n6 --> n0
     n7 --> n0
     n8 --> n0
+    n9 --> n0
     click n0 "../modules/markdown_sections.md"
     click n1 "../modules/drift_comparison.md"
     click n2 "../modules/drift_comparison.md"
     click n3 "../modules/drift_comparison.md"
-    click n4 "../modules/markdown_sections.md"
+    click n4 "../modules/drift_comparison.md"
     click n5 "../modules/markdown_sections.md"
-    click n6 "../modules/section_ownership.md"
+    click n6 "../modules/markdown_sections.md"
     click n7 "../modules/section_ownership.md"
     click n8 "../modules/section_ownership.md"
+    click n9 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -96,6 +99,7 @@ flowchart LR
 | `_comparison_header` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_comparison_links` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_comparison_section` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_title_body` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `parse_markdown_document` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
 | `parse_markdown_document` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
 | `parse_markdown_sections` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |

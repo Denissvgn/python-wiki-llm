@@ -1,6 +1,6 @@
 # RecordedOwnership
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:319`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:322`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)
@@ -27,6 +27,7 @@ _Auto-generated from `RecordedOwnership` in `src/llm_wiki_cli/services/drift_sec
 |--------|-----------|------------|-------------|
 | `flows` | `() -> Mapping[str, Row]` | `@property` | Committed surface rows by entry ID, including unbound observations. |
 | `manifest` | `() -> SyncManifest \| None` | `@property` | Rendering must consume the same verified metadata as section discovery. |
+| `managed` | `() -> Mapping[str, str]` | `@property` | Flow and workflow pages with their source. A sync never writes one without a source. |
 | `source_at` | `(path: str) -> str \| None` | — | — |
 | `occupants` | `(paths: Iterable[str]) -> set[str]` | — | Find the prior owners of proposed destinations, including tombstones. |
 
@@ -67,7 +68,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_sections](../modules/drift_sections.md) | 4 | `_verified`, `flow_entries`, `manifest_hash`, `modules`, `sources` |
+| [drift_sections](../modules/drift_sections.md) | 5 | `_verified`, `flow_entries`, `manifest_hash`, `modules`, `sources` |
 
 ### References
 

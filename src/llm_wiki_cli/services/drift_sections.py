@@ -89,6 +89,9 @@ class SectionDiscovery:
 
 def _wiki_root(endpoint: DriftEndpoint, wiki_dir: str) -> Path:
     root = endpoint.root
+    prefix = "" if wiki_dir == "." else portable_path_key(wiki_dir) + "/"
+    if any(portable_path_key(path).startswith(prefix) for path in (*endpoint.links, *endpoint.submodules)):
+        raise KnowledgeStorageError("wiki", "link or submodule inside endpoint wiki", code="storage-unsafe-path")
     wiki = root if wiki_dir == "." else locate_exact_repository_path(root, _safe_diff_path(wiki_dir))
     if wiki is None or not wiki.is_dir():
         raise KnowledgeStorageError("wiki", "missing endpoint wiki", code="storage-missing")
@@ -332,6 +335,13 @@ class RecordedOwnership:
     def manifest(self) -> SyncManifest | None:
         """Rendering must consume the same verified metadata as section discovery."""
         return self._verified.manifest if self._verified else None
+
+    @property
+    def managed(self) -> Mapping[str, str]:
+        """Flow and workflow pages with their source. A sync never writes one without a source."""
+        pages = self._verified.pages if self._verified else {}
+        return freeze({path: page["source_path"] for path, page in pages.items()
+                       if page["kind"] in ("flows", "workflows") and page["source_path"]})
 
     def source_at(self, path: str) -> str | None:
         return self.sources.get(portable_path_key(path))

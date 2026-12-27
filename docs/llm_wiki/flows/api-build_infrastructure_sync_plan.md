@@ -40,16 +40,16 @@ sequenceDiagram
     participant p16 as load_yaml_documents
     participant p17 as _valid_repository_path
     participant p18 as _pruned_prior_discovery
-    participant p19 as hash_json
-    participant p20 as compact_bytes
-    participant p21 as is_portable_relative_path
+    participant p19 as infrastructure_page_names
+    participant p20 as is_portable_relative_path
+    participant p21 as hash_json
     participant p22 as _check_events
     participant p23 as _convert_node
     participant p24 as require_portable_relative_path
-    participant p25 as _convert_mapping
-    participant p26 as _default_path_error
-    participant p27 as _check_path_collision
-    participant p28 as require_portable_path_component
+    participant p25 as compact_bytes
+    participant p26 as _convert_mapping
+    participant p27 as _default_path_error
+    participant p28 as _check_path_collision
     participant p29 as deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan)
     participant p30 as inventory.items
     p0->>p1: build_infrastructure_page_map
@@ -70,21 +70,21 @@ sequenceDiagram
     p7->>p16: load_yaml_documents
     p3->>p17: _valid_repository_path
     p4->>p18: _pruned_prior_discovery
-    p1->>p19: hash_json
-    p19->>p20: compact_bytes
-    p17->>p21: is_portable_relative_path
+    p1->>p19: infrastructure_page_names
+    p17->>p20: is_portable_relative_path
+    p19->>p21: hash_json
     p16->>p22: _check_events
     p16->>p23: _convert_node
-    p21->>p24: require_portable_relative_path
-    p23->>p25: _convert_mapping
-    p24->>p26: _default_path_error
-    p24->>p27: _check_path_collision
-    p24->>p28: require_portable_path_component
+    p20->>p24: require_portable_relative_path
+    p21->>p25: compact_bytes
+    p23->>p26: _convert_mapping
+    p24->>p27: _default_path_error
+    p24->>p28: _check_path_collision
     p0-->>p29: deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan)(dict(...))
     p0-->>p30: inventory.items
 ```
 
-> Call sequence diagram shows 30 of 334 interactions; 304 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 336 interactions; 306 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 1 of 140 (139 omitted); unresolved 1 of 96 (95 omitted). These counts cover the captured static trace.
 
@@ -96,11 +96,11 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 6 | - | external | 3 |
 | `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 6 | [src/llm_wiki_cli/services/infrastructure_inventory.py](../modules/infrastructure_inventory.md) | internal | 1 |
 | `src/llm_wiki_cli/services/infrastructure_inventory.py:infrastructure_page_name` | 8 | - | unresolved | 3 |
-| `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 6 | - | unresolved | 4 |
-| `src/llm_wiki_engine/knowledge_evidence.py:hash_json` | 18 | [src/llm_wiki_engine/canonical_json.py](../modules/canonical_json.md) | internal | 1 |
-| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 19 | - | unresolved | 1 |
-| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 19 | - | external | 1 |
-> Omission summary shows 8 of 77 groups; 69 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 6 | - | unresolved | 3 |
+| `src/llm_wiki_cli/services/infrastructure_sync.py:infrastructure_page_names` | 17 | [src/llm_wiki_cli/services/infrastructure_inventory.py](../modules/infrastructure_inventory.md) | internal | 1 |
+| `src/llm_wiki_cli/services/infrastructure_sync.py:infrastructure_page_names` | 17 | - | unresolved | 1 |
+| `src/llm_wiki_engine/knowledge_evidence.py:hash_json` | 20 | [src/llm_wiki_engine/canonical_json.py](../modules/canonical_json.md) | internal | 1 |
+> Omission summary shows 8 of 79 groups; 71 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -113,9 +113,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 99; effect analysis evaluated: 53, partial: 8, unavailable: 38. Counts include steps omitted from the displayed trace.
+Source steps: 101; effect analysis evaluated: 55, partial: 8, unavailable: 38. Counts include steps omitted from the displayed trace.
 
-Collector observations for 61 source steps with known totals: observed: 387, emitted: 364, omitted: 23. Unavailable totals are excluded.
+Collector observations for 63 source steps with known totals: observed: 391, emitted: 368, omitted: 23. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -194,11 +194,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_infrastructure_sync_plan | deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 452 | `deepcopy(dict(...))` |
-| build_infrastructure_sync_plan | dict (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 452 | `dict(info)` |
-| build_infrastructure_sync_plan | sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 453 | `sorted(inventory.items(...))` |
-| build_infrastructure_sync_plan | inventory.items | 453 | `inventory.items(data not statically known)` |
-| build_infrastructure_sync_plan | build_infrastructure_page_map | 455 | `build_infrastructure_page_map(normalized_inventory)` |
+| build_infrastructure_sync_plan | deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 479 | `deepcopy(dict(...))` |
+| build_infrastructure_sync_plan | dict (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 479 | `dict(info)` |
+| build_infrastructure_sync_plan | sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 480 | `sorted(inventory.items(...))` |
+| build_infrastructure_sync_plan | inventory.items | 480 | `inventory.items(data not statically known)` |
+| build_infrastructure_sync_plan | build_infrastructure_page_map | 482 | `build_infrastructure_page_map(normalized_inventory)` |
 | build_infrastructure_page_map | sorted (src/llm_wiki_cli/services…d_infrastructure_page_map) | 44 | `sorted(source_paths)` |
 | build_infrastructure_page_map | infrastructure_page_name | 47 | `infrastructure_page_name(source_path)` |
 | infrastructure_page_name | source_path.replace(…).replace(…).replace | 31 | `source_path.replace('\\', '/').replace('/', '_').replace('.', '_')` |
@@ -210,16 +210,16 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `deselected_records.update` | `build_infrastructure_sync_plan` | 479 |
-| mutation | `tombstones.pop` | `build_infrastructure_sync_plan` | 521 |
+| mutation | `deselected_records.update` | `build_infrastructure_sync_plan` | 506 |
+| mutation | `tombstones.pop` | `build_infrastructure_sync_plan` | 548 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `build_infrastructure_sync_plan` | `deepcopy` | 452 |
-| external_call | `build_infrastructure_sync_plan` | `sorted` | 453 |
-| unresolved_call | `build_infrastructure_sync_plan` | `inventory.items` | 453 |
+| external_call | `build_infrastructure_sync_plan` | `deepcopy` | 479 |
+| external_call | `build_infrastructure_sync_plan` | `sorted` | 480 |
+| unresolved_call | `build_infrastructure_sync_plan` | `inventory.items` | 480 |
 | external_call | `build_infrastructure_page_map` | `sorted` | 44 |
 | unresolved_call | `infrastructure_page_name` | `source_path.replace('\\', '/').replace('/', '_').replace` | 31 |
 | unresolved_call | `infrastructure_page_name` | `source_path.replace('\\', '/').replace` | 31 |

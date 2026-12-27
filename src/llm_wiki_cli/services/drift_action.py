@@ -15,7 +15,9 @@ from .drift_check import _gap, _trusted_helpers
 from .drift_ownership import AcceptedPolicy, Change, evaluate_ownership
 from .drift_render import render_drift_reports
 from .drift_report import build_drift_report
-from .drift_snapshots import open_drift_snapshots
+from .drift_snapshots import DriftInputError, open_drift_snapshots
+
+_MAX_REASON = 500
 
 
 @dataclass(frozen=True)
@@ -54,16 +56,19 @@ def _compare(repo: Path, event: _Event, cache: Path | None) -> dict:
     # No user's cache, checkout, plugin configuration or helper setup is needed.
     helpers = _trusted_helpers(repo, cache) if cache is not None else ()
     with open_drift_snapshots(
-        repo, selection, policy_sha=event.policy_sha, trusted_helpers=helpers, allow_partial=True,
+        repo, selection, policy_sha=event.policy_sha, trusted_helpers=helpers, allow_partial=True, allow_links=True,
     ) as snapshots:
         result = evaluate_ownership(snapshots, policy=policy, change=change)
     return result.report
 
 
-def _unavailable(event: _Event) -> dict:
+def _unavailable(event: _Event, error: BaseException) -> dict:
     # Never copy a Git diagnostic, target contents or a failed helper's stderr
-    # to the report. An interrupted capture cannot establish a trusted result.
+    # to the report. Only an input that a person can correct has a public text.
+    # An interrupted capture cannot establish a trusted result.
     reason = "The committed comparison could not be verified"
+    if isinstance(error, DriftInputError):
+        reason += f". {str(error)[:_MAX_REASON]}"
     gap = _gap("snapshot-inputs", "capture", reason,
                "Verify complete history, accepted controls and prepared helpers, then retry")
     return build_drift_report(
@@ -98,8 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         try:
             report = _compare(repo.resolve(strict=True), event, cache)
-        except (ValueError, OSError, RuntimeError, TypeError, KeyError, MemoryError, OverflowError):
-            report = _unavailable(event)
+        except (ValueError, OSError, RuntimeError, TypeError, KeyError, MemoryError, OverflowError) as error:
+            report = _unavailable(event, error)
         report["runtime"] = {"delivery_id": delivery_id(**args)}
         rendered = render_drift_reports(report)
     except ValueError:

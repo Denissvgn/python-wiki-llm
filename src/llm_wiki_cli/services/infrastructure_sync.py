@@ -52,9 +52,16 @@ def build_infrastructure_page_map(
             result[grouped_paths[0]] = f"infrastructure/{stem}.md"
             continue
         for source_path in grouped_paths:
-            suffix = hash_json(source_path).removeprefix("sha256:")[:12]
-            result[source_path] = f"infrastructure/{stem}__{suffix}.md"
+            result[source_path] = infrastructure_page_names(source_path)[1]
     return result
+
+
+def infrastructure_page_names(source_path: str) -> tuple[str, str]:
+    """Return the usual page path of one source and the path used in a collision."""
+
+    stem = infrastructure_page_name(source_path)
+    suffix = hash_json(source_path).removeprefix("sha256:")[:12]
+    return f"infrastructure/{stem}.md", f"infrastructure/{stem}__{suffix}.md"
 
 
 def _source_hash(snapshot: SourceSnapshot, source_path: str) -> str:
@@ -213,6 +220,26 @@ def _tombstone(
     else:
         result.pop("moved_to", None)
     return result
+
+
+def infrastructure_tombstone_markdown(
+    source_path: str,
+    record: Mapping[str, object],
+) -> str:
+    """Render the page that a sync keeps for a removed source."""
+
+    adapter = str(record.get("adapter") or "unknown")
+    return (
+        f"# Removed infrastructure: {source_path}\n\n"
+        "> ⚠️ **Stale observation:** The mapped infrastructure source is no longer "
+        "present in the current discovery snapshot.\n\n"
+        f"**Path:** `{source_path}`\n"
+        f"**Type:** `{adapter}`\n"
+        "**Observation State:** `source-removed`\n\n"
+        "## Notes\n\n"
+        "_Add retained operational context here; this page is not current source "
+        "evidence._\n"
+    )
 
 
 def _discovery_status(
@@ -611,6 +638,8 @@ __all__ = [
     "build_infrastructure_sync_plan",
     "current_infrastructure_bases",
     "infrastructure_evidence_by_page",
+    "infrastructure_page_names",
+    "infrastructure_tombstone_markdown",
     "validate_infrastructure_generation_input",
     "with_infrastructure_deselection_generation_input",
     "with_infrastructure_generation_input",

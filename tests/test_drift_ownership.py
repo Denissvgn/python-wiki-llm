@@ -12,6 +12,7 @@ from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.drift_lookups import LookupLimits
 from llm_wiki_cli.services.drift_report import validate_drift_report
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
+from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME
 from tests.test_change_selection import git
 from tests.test_drift_snapshots import _state
 from tests.test_exact_change_ranges import _commit, _write
@@ -199,6 +200,47 @@ def test_writer_freshness_checks_untouched_debt_but_ordinary_pr_does_not_inherit
     limited = _decide(repo, writer=True, lookup_limits=LookupLimits(pages=1))
     _exit(limited, 2)
     assert limited.report["writer"]["disposition"] == "blocked"
+
+
+def test_writer_answers_for_mismatches_that_no_accepted_manifest_explains(repo):
+    _trunk(repo)
+    manifest = repo / _WIKI / MANIFEST_FILENAME
+    accepted = manifest.read_bytes()
+    manifest.unlink()
+    _commit(repo, "accepted without a manifest")
+    manifest.write_bytes(accepted)
+    _write(repo, "src/app.py", _NEW)
+    _commit(repo, "manifest is back, page is stale")
+    writer = _decide(repo, writer=True)
+    assert writer.content.unclassified and not writer.content.mapping.base.manifest
+    assert ("structural", _PAGE) in _kinds(writer)
+    assert ("structural", _PAGE) not in _kinds(_decide(repo))
+
+
+def test_only_a_writer_has_to_explain_each_mismatch_between_two_manifests(repo, monkeypatch):
+    from llm_wiki_cli.services import drift_ownership as service
+
+    verify = service.verify_generated_content
+
+    def without_a_baseline(*args, **options):
+        content = verify(*args, **options)
+        return replace(content, introduced=(), unclassified=content.introduced)
+
+    base = _commit(repo, "accepted")
+    _write(repo, "src/app.py", _NEW)
+    _commit(repo, "stale page")
+    monkeypatch.setattr(service, "verify_generated_content", without_a_baseline)
+    ordinary = _decide(repo)
+    _exit(ordinary, 1)
+    assert ("structural", _PAGE) in _kinds(ordinary)
+    git(repo, "reset", "-q", "--hard", base)
+    _trunk(repo)
+    _commit(repo, "trunk")
+    _write(repo, "src/app.py", _NEW)
+    _commit(repo, "stale page")
+    writer = _decide(repo, writer=True)
+    _exit(writer, 2)
+    assert writer.verified_writer and ("structural", _PAGE) in _kinds(writer)
 
 
 def test_writer_requires_a_fresh_manifest_even_when_rendered_sections_match(repo):

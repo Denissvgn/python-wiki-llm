@@ -39,10 +39,10 @@ flowchart LR
     n1["_gap (src/llm_wiki_cli/services/drift_check.py)"]
     n2["_local_policy (src/llm_wiki_cli/services/drift_check.py)"]
     n3["_preview_inputs (src/llm_wiki_cli/services/drift_check.py)"]
-    n4["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n5["language_coverage (src/llm_wiki_cli/services/drift_content.py)"]
-    n6["compare_dependencies (src/llm_wiki_cli/services/drift_dependencies.py)"]
-    n7["_scope_evidence (src/llm_wiki_cli/services/drift_dependents.py)"]
+    n4["_attribute_gaps (src/llm_wiki_cli/services/drift_content.py)"]
+    n5["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n6["_Inspection.without (src/llm_wiki_cli/services/drift_content.py)"]
+    n7["file_coverage (src/llm_wiki_cli/services/drift_content.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -56,8 +56,8 @@ flowchart LR
     click n3 "../modules/drift_check.md"
     click n4 "../modules/drift_content.md"
     click n5 "../modules/drift_content.md"
-    click n6 "../modules/drift_dependencies.md"
-    click n7 "../modules/drift_dependents.md"
+    click n6 "../modules/drift_content.md"
+    click n7 "../modules/drift_content.md"
 ```
 
 ### Summary
@@ -75,12 +75,12 @@ flowchart LR
 | `_local_policy` | call | [drift_check](../modules/drift_check.md) | 2 |
 | `_local_policy` | type_reference | [drift_check](../modules/drift_check.md) | — |
 | `_preview_inputs` | call | [drift_check](../modules/drift_check.md) | 1 |
+| `_attribute_gaps` | call | [drift_content](../modules/drift_content.md) | 1 |
+| `_attribute_gaps` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
-| `language_coverage` | call | [drift_content](../modules/drift_content.md) | 1 |
-| `language_coverage` | type_reference | [drift_content](../modules/drift_content.md) | — |
-| `compare_dependencies` | call | [drift_dependencies](../modules/drift_dependencies.md) | 1 |
-| `compare_dependencies` | type_reference | [drift_dependencies](../modules/drift_dependencies.md) | — |
-| `_scope_evidence` | call | [drift_dependents](../modules/drift_dependents.md) | 1 |
-| `_scope_evidence` | type_reference | [drift_dependents](../modules/drift_dependents.md) | — |
+| `_Inspection.without` | call | [drift_content](../modules/drift_content.md) | 1 |
+| `_Inspection.without` | type_reference | [drift_content](../modules/drift_content.md) | — |
+| `file_coverage` | call | [drift_content](../modules/drift_content.md) | 1 |
+| `file_coverage` | type_reference | [drift_content](../modules/drift_content.md) | — |
 
-> References: showing 12 of 32 logical references; 20 omitted by the 12-row generated summary limit.
+> References: showing 12 of 38 logical references; 26 omitted by the 12-row generated summary limit.

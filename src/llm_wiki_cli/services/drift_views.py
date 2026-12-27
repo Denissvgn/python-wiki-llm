@@ -84,8 +84,8 @@ def _candidates(
                 gaps.add(f"Invalid generated {kind.value} destination")
             return
         key = portable_path_key(path)
-        if include and kind is PageKind.FLOWS and (not source or not symbol):
-            gaps.add(f"Missing flow source owner at {path}")
+        # An entry point can name a target outside the selected sources. The
+        # generator gives it a page as well, which then has no source owner.
         groups[key].append(ViewPage(path, kind, locator, (), source, symbol, category))
         if include:
             selected.add(key)

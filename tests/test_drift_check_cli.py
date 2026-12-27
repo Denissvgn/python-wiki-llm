@@ -108,6 +108,23 @@ def test_whole_snapshot_detects_stale_page_and_is_cwd_independent(repository, mo
     assert _state(repository) == state
 
 
+def test_check_of_a_range_leaves_older_gaps_to_the_whole_snapshot(repository, monkeypatch, capsys):
+    api.bootstrap_wiki("src", "wiki")
+    page = repository / "wiki/modules/app.md"
+    page.write_text(page.read_text(encoding="utf-8") + "\nEdited without a sync.\n", encoding="utf-8")
+    _commit(repository, "initialized wiki")
+    _write(repository, "src/app.py", "def ready():\n    return True\n# No page mentions this.\n")
+    _commit(repository, "comment")
+    options = ("--check", "--src-dir", "src", "--wiki-dir", "wiki", "--format", "json")
+    code, result = _call(monkeypatch, capsys, *options)
+    assert code == 2 and json.loads(result.out)["decision"] == "incomplete"
+    code, result = _call(monkeypatch, capsys, *options, "--diff", "HEAD~..HEAD")
+    document = json.loads(result.out)
+    validate_drift_report(document)
+    assert code == 0 and document["decision"] == "clean"
+    assert "storage-markdown-mismatch" in str([row for row in document["coverage"] if row["rule"] == "older-gaps"])
+
+
 def test_check_and_preview_name_sources_without_an_extractor(repository, monkeypatch, capsys):
     _write(repository, "src/run.sh", "echo ready\n")
     api.bootstrap_wiki("src", "wiki")

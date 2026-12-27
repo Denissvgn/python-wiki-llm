@@ -213,6 +213,12 @@ def test_projection_observes_duplicates_without_changing_legacy_collapse():
     assert table_description_cells(markdown, "Methods") == {"same": "Second"}
 
 
+def test_exact_level_two_preservation_does_not_end_in_a_code_block():
+    notes = "## Notes\n\n```sh\n## a comment\nmake\n```\n\nBy hand.\n"
+    generated = "# Page\n\n## Notes\n\nGenerated.\n"
+    assert preserve_level_two_section_exact("# Old\n\n" + notes, generated, "Notes") == "# Page\n\n" + notes
+
+
 def test_exact_level_two_preservation_keeps_first_duplicate_verbatim():
     existing = "## Notes\r\n\r\nFirst.\r\n## Notes\r\n\r\nSecond.\r\n"
     generated = "## Notes\n\nGenerated.\n## Notes\n\nGenerated two.\n"

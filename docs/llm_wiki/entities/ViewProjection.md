@@ -1,6 +1,6 @@
 # ViewProjection
 
-**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:56`
+**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:60`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_view_projection](../modules/drift_view_projection.md)
@@ -20,11 +20,13 @@ _Auto-generated from `ViewProjection` in `src/llm_wiki_cli/services/drift_view_p
 | `excluded_headings` | `frozenset[str]` | *required* | — |
 | `active` | `frozenset[str] \| None` | *required* | — |
 | `infrastructure` | `tuple[ViewPage, ...]` | `()` | — |
+| `departed` | `tuple[ViewPage, ...]` | `()` | — |
 | `enumerated` | `frozenset[PageKind]` | `frozenset()` | — |
 | `occupied` | `frozenset[str]` | `frozenset()` | — |
 | `index_omissions` | `Mapping[str, frozenset[str]]` | `field(default_factory=dict)` | — |
 | `flow_verification` | `Mapping[str, FlowVerification]` | `field(default_factory=dict)` | — |
 | `analysis` | `tuple[RuleFacts, ...]` | `()` | — |
+| `standing` | `frozenset[str]` | `frozenset()` | — |
 
 ## Methods
 
@@ -51,7 +53,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_view_projection](../modules/drift_view_projection.md) | 1 | `active`, `analysis`, `enumerated`, `evidence`, `excluded_headings`, `flow_verification`, `index_omissions`, `infrastructure`, `occupied`, `pages` |
+| [drift_view_projection](../modules/drift_view_projection.md) | 1 | `active`, `analysis`, `departed`, `enumerated`, `evidence`, `excluded_headings`, `flow_verification`, `index_omissions`, `infrastructure`, `occupied`, `pages`, `standing` |
 
 ### References
 

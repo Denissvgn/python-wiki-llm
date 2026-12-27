@@ -1,6 +1,7 @@
 """Source ownership from two cold captures, checked against actual bootstrap pages."""
 
 from contextlib import contextmanager
+from dataclasses import replace
 
 import pytest
 
@@ -8,6 +9,7 @@ from llm_wiki_cli import api
 from llm_wiki_cli.services import bootstrap_runtime
 from llm_wiki_cli.services.change_selection import select_diff_range
 from llm_wiki_cli.services.domain_pack import CODE_DOCS_PACK, using_pack
+from llm_wiki_cli.services.drift_admission import ExtractionPlan
 from llm_wiki_cli.services.drift_owners import build_page_ownership
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_engine.section_ownership import SectionOwnership, observe_page_sections
@@ -120,7 +122,7 @@ def test_deletion_unqualifies_survivor_and_preserves_old_coordinates(repo):
     assert _paths(owners.head, "right/base.py") == ["modules/base.md", "entities/Item.md"]
 
 
-def test_repeated_names_keep_all_occurrences_with_scoped_ambiguity(repo):
+def test_repeated_names_keep_all_occurrences_with_their_own_pages(repo):
     _write(repo, "src/module.py", "class Repeated: pass\nclass Repeated: pass\n")
     _commit(repo, "ambiguous symbol")
     _write(repo, "src/module.py", "class Repeated: pass\n")
@@ -132,10 +134,9 @@ def test_repeated_names_keep_all_occurrences_with_scoped_ambiguity(repo):
     assert (first.occurrence, second.occurrence) == (1, 2)
     assert (first.path, second.path) == ("entities/Repeated.md", "entities/Repeated_2.md")
     assert owners.changed_paths == {"module.py"}
-    assert not owners.evidence.complete
-    gap, = (row for row in owners.evidence.coverage if row["status"] == "partial")
-    assert gap["source"] == '["base","module.py"]'
-    assert gap["emitted"] == gap["observed"] == 3 and "Ambiguous" in gap["reason"]
+    assert owners.evidence.complete
+    row, = (row for row in owners.evidence.coverage if row["source"] == '["base","module.py"]')
+    assert row["emitted"] == row["observed"] == 3
 
 
 def test_qualified_empty_survivors_and_unchanged_destinations(repo):
@@ -182,9 +183,28 @@ def test_missing_source_and_generator_responses_cannot_certify_absence(repo, mon
     assert _paths(owners.base, "lost.py") == ["modules/lost.md", "entities/Original.md"]
     assert _paths(owners.head, "present.py") == ["modules/present.md", "entities/Present.md"]
     gaps = {row["source"]: row for row in owners.evidence.coverage if row["status"] == "partial"}
-    assert gaps["head"]["unknown"] and "provisional" in gaps["head"]["reason"]
-    assert '["head","python","lost.py"]' in gaps
+    assert gaps["head"]["reason"] == "The change adds or edits files that cannot be parsed: lost.py"
     assert gaps['["head","new.py"]']["omitted"] > 0
+
+
+def test_unanswered_source_leaves_collision_names_provisional(repo, monkeypatch):
+    _write(repo, "src/lost.py", "class Original: pass\n")
+    _commit(repo, "complete")
+    _write(repo, "src/new.py", "class Extra: pass\n")
+    _commit(repo, "addition")
+    outcome = ExtractionPlan._outcome
+
+    def unanswered(plan, result, language, path, batch, count):
+        if path == "new.py":
+            result = replace(result, path_outcomes={k: v for k, v in result.path_outcomes.items() if k != path})
+        return outcome(plan, result, language, path, batch, count)
+
+    monkeypatch.setattr(ExtractionPlan, "_outcome", unanswered)
+    with _capture(repo, allow_partial=True) as snapshots:
+        owners = build_page_ownership(snapshots)
+    gaps = {row["source"]: row for row in owners.evidence.coverage if row["status"] == "partial"}
+    assert gaps["head"]["unknown"] and "provisional" in gaps["head"]["reason"]
+    assert '["head","python","new.py"]' in gaps
 
 
 def test_source_prose_cannot_supply_a_generated_heading_or_activate_an_untrusted_pack(repo):
@@ -202,11 +222,9 @@ def test_source_prose_cannot_supply_a_generated_heading_or_activate_an_untrusted
 
     with _capture(repo) as snapshots, using_pack(CODE_DOCS_PACK.with_page_namer(OtherNamer())):
         owners = build_page_ownership(snapshots)
-    assert not owners.changed_paths
-    assert not owners.evidence.complete
+    assert not owners.changed_paths and owners.evidence.complete
     module, = owners.head.pages["pkg.py"]
     assert {s.title for s in module.sections} == {"Functions", "Local dependency map"}
-    assert any("prose" in (row["reason"] or "") for row in owners.evidence.coverage)
 
 
 def test_last_owner_after_global_qualification_and_portable_collision(repo):

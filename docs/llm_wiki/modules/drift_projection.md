@@ -20,13 +20,15 @@ The range checker supplies the same inputs from independent cold captures.
 | `.drift_facts` | `RuleFacts` |
 | `.drift_mapping` | `EndpointMapping` |
 | `.drift_owners` | `OwnedPage`, `_generator_inventory`, `_sections` |
-| `.drift_snapshots` | `DriftEndpoint` |
+| `.drift_snapshots` | `DriftEndpoint`, `DriftSource` |
 | `.knowledge_orchestration` | `runtime_generation_options` |
 | `.source_snapshot` | `SourceSnapshot` |
+| `.sync_analysis` | `compute_sync_diff` |
+| `.sync_transitions` | `PageTransition`, `plan_page_transitions` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
 | `collections.abc` | `Mapping` |
-| `dataclasses` | `dataclass`, `replace` |
+| `dataclasses` | `dataclass`, `field`, `replace` |
 | `llm_wiki_engine.io` | `read_md` |
 | `llm_wiki_engine.knowledge_evidence` | `UNKNOWN_INSUFFICIENT_INVENTORY` |
 | `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
@@ -55,21 +57,23 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (2) |
-| Outbound | `src` (15) |
+| Outbound | `src` (17) |
 
-> All 17 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SourceProjection](../entities/SourceProjection.md) | 35 | — | — |
-| [SyncProjection](../entities/SyncProjection.md) | 41 | — | Keep actual preview decisions separate from independent expectations. |
+| [SourceProjection](../entities/SourceProjection.md) | 37 | — | — |
+| [SyncProjection](../entities/SyncProjection.md) | 43 | — | Keep actual preview decisions separate from independent expectations. |
+| [SyncBasis](../entities/SyncBasis.md) | 53 | — | Where a sync of one commit takes the text of its source pages from. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `sync_basis` | `(source: DriftSource, manifest: SyncManifest \| None, wiki: Path \| None, retained: frozenset[str]) -> SyncBasis` | — | Ask the plan of a sync, which reads the committed manifest and page names only. |
 | `staged_source_pages` | `(wiki: Path) -> Mapping[str, str]` | — | Include skipped and retained source pages before the private copy disappears. |
 | `accepted_source_depth` | `(manifest: SyncManifest \| None) -> str` | — | Only the committed base can establish a shallow generation profile. |
 | `_shallow_python_inventory` | `(inventory: dict) -> dict \| None` | — | Recover the Python extractor's slim records without re-reading source. |

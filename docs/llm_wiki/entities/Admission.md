@@ -1,6 +1,6 @@
 # Admission
 
-**Location:** `src/llm_wiki_cli/services/drift_admission.py:55`
+**Location:** `src/llm_wiki_cli/services/drift_admission.py:67`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_admission](../modules/drift_admission.md)
@@ -11,8 +11,9 @@
 
 One outcome for every requested path, including every absent response.
 
-No extractor reads an unsupported language and no generated page describes
-it. Such a file keeps its outcome, but the comparison lacks nothing.
+The generator leaves out a file in an unsupported language, one that cannot
+be parsed and one that its extractor skips. Such a file keeps its outcome,
+but the comparison lacks nothing.
 
 ## Attributes
 
@@ -25,11 +26,14 @@ it. Such a file keeps its outcome, but the comparison lacks nothing.
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `complete` | `() -> bool` | `@property` | — |
+| `readable` | `() -> bool` | `@property` | Every file in a supported language was read, without exceptions. |
 | `unsupported` | `() -> frozenset[str]` | `@property` | — |
-| `_requests` | `(scope, languages)` | — | — |
-| `collectors` | `(*, scope: str, languages: Iterable[str] \| None = None) -> list[Collector]` | — | The roster depends only on source selection, independent of responses. |
-| `evidence` | `(rule: str, *, scope: str, languages: Iterable[str] \| None = None) -> list[dict]` | — | — |
+| `left_out` | `() -> frozenset[str]` | `@property` | — |
+| `_requests` | `(scope, languages, unread = False)` | — | — |
+| `collectors` | `(*, scope: str, languages: Iterable[str] \| None = None, unread: bool = False) -> list[Collector]` | — | The roster depends only on source selection, independent of responses. |
+| `evidence` | `(rule: str, *, scope: str, languages: Iterable[str] \| None = None, unread: bool = False) -> list[dict]` | — | — |
 | `language_evidence` | `(rule: str, *, scope: str) -> tuple[Collector, dict]` | — | Name the files that no extractor reads in a single row. |
+| `file_evidence` | `(rule: str, *, scope: str) -> tuple[Collector, dict]` | — | Name the files that their own extractor could not read or skips. |
 
 ## Relationships
 
@@ -53,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_admission](../modules/drift_admission.md) | 6 | `paths` |
+| [drift_admission](../modules/drift_admission.md) | 9 | `paths` |
 
 ### References
 

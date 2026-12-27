@@ -20,6 +20,7 @@ duplicate-table-row behavior that predates the hierarchy parser.
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_evidence` | `hash_json`, `sha256_bytes` |
+| `.wiki_media` | `mask_fenced_code_blocks` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
 | `dataclasses` | `dataclass`, `replace` |
@@ -46,19 +47,19 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (26) |
-| Outbound | `src` (1) |
+| Outbound | `src` (2) |
 
-> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [MarkdownSection](../entities/MarkdownSection.md) | 86 | — | One ATX heading and its exact normalized section extent. |
-| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 156 | — | Normalized Markdown plus its ordered hierarchy commitment. |
-| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 177 | — | One table Description cell without lossy duplicate-key collapse. |
-| [MixedTableProjection](../entities/MixedTableProjection.md) | 189 | — | Separate structural and semantic commitments for one mixed section. |
-| [_HeadingCandidate](../entities/HeadingCandidate.md) | 200 | — | — |
+| [MarkdownSection](../entities/MarkdownSection.md) | 87 | — | One ATX heading and its exact normalized section extent. |
+| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 157 | — | Normalized Markdown plus its ordered hierarchy commitment. |
+| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 178 | — | One table Description cell without lossy duplicate-key collapse. |
+| [MixedTableProjection](../entities/MixedTableProjection.md) | 190 | — | Separate structural and semantic commitments for one mixed section. |
+| [_HeadingCandidate](../entities/HeadingCandidate.md) | 201 | — | — |
 
 ## Functions
 

@@ -46,9 +46,9 @@ flowchart LR
     n9["_comparison_retired (src/llm_wiki_cli/services/drift_comparison.py)"]
     n10["_comparison_row (src/llm_wiki_cli/services/drift_comparison.py)"]
     n11["_comparison_section (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n12["_row_delta (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n13["compare_page (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n14["_enabled_views (src/llm_wiki_cli/services/drift_content.py)"]
+    n12["_dropped_descriptions (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n13["_row_delta (src/llm_wiki_cli/services/drift_comparison.py)"]
+    n14["compare_page (src/llm_wiki_cli/services/drift_comparison.py)"]
     n0 --> n1
     n0 --> n2
     n3 --> n0
@@ -75,7 +75,7 @@ flowchart LR
     click n11 "../modules/drift_comparison.md"
     click n12 "../modules/drift_comparison.md"
     click n13 "../modules/drift_comparison.md"
-    click n14 "../modules/drift_content.md"
+    click n14 "../modules/drift_comparison.md"
 ```
 
 ### Summary
@@ -104,8 +104,8 @@ flowchart LR
 | `_comparison_retired` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_comparison_row` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_comparison_section` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `_dropped_descriptions` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `_row_delta` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
 | `compare_page` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
-| `_enabled_views` | type_reference | [drift_content](../modules/drift_content.md) | — |
 
-> References: showing 12 of 61 logical references; 49 omitted by the 12-row generated summary limit.
+> References: showing 12 of 64 logical references; 52 omitted by the 12-row generated summary limit.

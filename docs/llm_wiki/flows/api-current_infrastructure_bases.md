@@ -28,23 +28,23 @@ sequenceDiagram
     participant p5 as _validate_source_path
     participant p6 as _validate_hash
     participant p7 as _validate_extractor_ref
-    participant p8 as hash_json
+    participant p8 as infrastructure_page_names
     participant p9 as require_repository_relative_path
     participant p10 as require_sha256
     participant p11 as require_string
-    participant p12 as compact_bytes
-    participant p13 as require_trimmed_text
-    participant p14 as require_portable_relative_path
-    participant p15 as require_nonempty_text
-    participant p16 as _default_path_error
-    participant p17 as _check_path_collision
-    participant p18 as require_portable_path_component
-    participant p19 as infrastructure_page_name
-    participant p20 as is_valid_sha256
-    participant p21 as InfrastructureSyncError
-    participant p22 as ConceptObservationBasis
-    participant p23 as sha256_digest
-    participant p24 as compact_text
+    participant p12 as hash_json
+    participant p13 as compact_bytes
+    participant p14 as require_trimmed_text
+    participant p15 as require_portable_relative_path
+    participant p16 as require_nonempty_text
+    participant p17 as _default_path_error
+    participant p18 as _check_path_collision
+    participant p19 as require_portable_path_component
+    participant p20 as infrastructure_page_name
+    participant p21 as is_valid_sha256
+    participant p22 as InfrastructureSyncError
+    participant p23 as ConceptObservationBasis
+    participant p24 as sha256_digest
     participant p25 as _syntax_key
     participant p26 as _validation_error
     participant p27 as _known_syntax
@@ -58,23 +58,23 @@ sequenceDiagram
     p2->>p5: _validate_source_path
     p2->>p6: _validate_hash
     p2->>p7: _validate_extractor_ref
-    p1->>p8: hash_json
+    p1->>p8: infrastructure_page_names
     p5->>p9: require_repository_relative_path
     p6->>p10: require_sha256
     p7->>p11: require_string
-    p8->>p12: compact_bytes
-    p10->>p13: require_trimmed_text
-    p9->>p14: require_portable_relative_path
-    p13->>p15: require_nonempty_text
-    p14->>p16: _default_path_error
-    p14->>p17: _check_path_collision
-    p14->>p18: require_portable_path_component
-    p1->>p19: infrastructure_page_name
-    p3->>p20: is_valid_sha256
-    p3->>p21: InfrastructureSyncError
-    p2->>p22: ConceptObservationBasis
-    p8->>p23: sha256_digest
-    p12->>p24: compact_text
+    p8->>p12: hash_json
+    p12->>p13: compact_bytes
+    p10->>p14: require_trimmed_text
+    p9->>p15: require_portable_relative_path
+    p14->>p16: require_nonempty_text
+    p15->>p17: _default_path_error
+    p15->>p18: _check_path_collision
+    p15->>p19: require_portable_path_component
+    p1->>p20: infrastructure_page_name
+    p3->>p21: is_valid_sha256
+    p3->>p22: InfrastructureSyncError
+    p2->>p23: ConceptObservationBasis
+    p12->>p24: sha256_digest
     p9->>p25: _syntax_key
     p10->>p26: _validation_error
     p9->>p27: _known_syntax
@@ -83,7 +83,7 @@ sequenceDiagram
     p0-->>p30: inventory.items
 ```
 
-> Call sequence diagram shows 30 of 140 interactions; 110 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 142 interactions; 112 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 1 of 42 (41 omitted); unresolved 1 of 42 (41 omitted). These counts cover the captured static trace.
 
@@ -93,13 +93,13 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 2 | - | external | 3 |
 | `src/llm_wiki_cli/services/infrastructure_inventory.py:infrastructure_page_name` | 4 | - | unresolved | 3 |
-| `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 2 | - | unresolved | 4 |
-| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 15 | - | unresolved | 1 |
-| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 15 | - | external | 1 |
-| `src/llm_wiki_engine/canonical_json.py:compact_bytes` | 18 | - | unresolved | 1 |
-| `src/llm_wiki_engine/canonical_json.py:compact_text` | 20 | - | external | 1 |
-| `src/llm_wiki_engine/validation.py:require_repository_relative_path` | 24 | - | external | 7 |
-> Omission summary shows 8 of 44 groups; 36 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/infrastructure_sync.py:build_infrastructure_page_map` | 2 | - | unresolved | 3 |
+| `src/llm_wiki_cli/services/infrastructure_sync.py:infrastructure_page_names` | 13 | [src/llm_wiki_cli/services/infrastructure_inventory.py](../modules/infrastructure_inventory.md) | internal | 1 |
+| `src/llm_wiki_cli/services/infrastructure_sync.py:infrastructure_page_names` | 13 | - | unresolved | 1 |
+| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 17 | - | unresolved | 1 |
+| `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 17 | - | external | 1 |
+| `src/llm_wiki_engine/canonical_json.py:compact_bytes` | 20 | - | unresolved | 1 |
+> Omission summary shows 8 of 47 groups; 39 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -112,9 +112,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 57; effect analysis evaluated: 45, partial: 3, unavailable: 9. Counts include steps omitted from the displayed trace.
+Source steps: 59; effect analysis evaluated: 47, partial: 3, unavailable: 9. Counts include steps omitted from the displayed trace.
 
-Collector observations for 48 source steps with known totals: observed: 198, emitted: 183, omitted: 15. Unavailable totals are excluded.
+Collector observations for 50 source steps with known totals: observed: 202, emitted: 187, omitted: 15. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -186,7 +186,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| current_infrastructure_bases | build_infrastructure_page_map | 112 | `build_infrastructure_page_map(inventory)` |
+| current_infrastructure_bases | build_infrastructure_page_map | 119 | `build_infrastructure_page_map(inventory)` |
 | build_infrastructure_page_map | sorted (src/llm_wiki_cli/services…d_infrastructure_page_map) | 44 | `sorted(source_paths)` |
 | build_infrastructure_page_map | infrastructure_page_name | 47 | `infrastructure_page_name(source_path)` |
 | infrastructure_page_name | source_path.replace(…).replace(…).replace | 31 | `source_path.replace('\\', '/').replace('/', '_').replace('.', '_')` |

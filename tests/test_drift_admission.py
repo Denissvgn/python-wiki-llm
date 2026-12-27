@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from contextlib import nullcontext
 from dataclasses import replace
@@ -21,6 +22,7 @@ from llm_wiki_cli.services.drift_reachability import discover_flow_impact
 from llm_wiki_cli.services.drift_report import build_drift_report
 from llm_wiki_engine import source_selection as selection
 from llm_wiki_engine.host import Host, using_host
+from llm_wiki_engine.path_policy import EXCLUDED_DIRS
 from tests.test_change_selection import git
 from tests.test_drift_evidence import _inputs_with_plan
 from tests.test_drift_report import _example
@@ -306,6 +308,19 @@ def test_missing_middle_batch_cannot_prove_deletion(repo, tmp_path, monkeypatch,
         assert set(view.inventory.inventory) == {p for p, item in paths.items() if item.complete}
         row, = view.admission.evidence("module", scope="head", languages=("python",))
         assert row["status"] == "complete"
+
+
+def test_directories_that_a_helper_skips_match_its_source():
+    """The check names these files instead of waiting for a response."""
+    scripts = Path(common.__file__).parent
+    source = (scripts / "go_scripts/main.go").read_text(encoding="utf-8")
+    skipped = {"go": set(re.findall(r'^\t"([^"]+)":\s+true,$', source, re.M))}
+    source = (scripts / "rust_scripts/src/main.rs").read_text(encoding="utf-8")
+    body = source.split("fn is_excluded_dir(name: &str) -> bool {")[1].split("\n}\n")[0]
+    skipped["rust"] = set(re.findall(r'"([^"]+)"', body))
+    assert skipped.keys() == drift_admission._SKIPPING_HELPERS
+    for names in skipped.values():
+        assert names - EXCLUDED_DIRS == drift_admission._SKIPPED_DIRECTORIES
 
 
 class _TypeScriptHost(_PreparedHost):

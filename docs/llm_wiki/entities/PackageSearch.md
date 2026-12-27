@@ -1,6 +1,6 @@
 # _PackageSearch
 
-**Location:** `src/llm_wiki_cli/services/drift_history.py:263`
+**Location:** `src/llm_wiki_cli/services/drift_history.py:265`
 **Kind:** Class
 **Bases:** `ast.NodeVisitor`
 **Module:** [drift_history](../modules/drift_history.md)

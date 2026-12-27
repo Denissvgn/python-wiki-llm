@@ -16,6 +16,7 @@
 6. `io.read_md`
 7. `wiki_surface.PageKind`
 8. `workflow_migration.has_generated_surface_shape`
+9. `workflow_migration.has_neutral_generated_behavior`
 
 ## Touches
 

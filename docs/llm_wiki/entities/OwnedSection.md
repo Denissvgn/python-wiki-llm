@@ -1,6 +1,6 @@
 # OwnedSection
 
-**Location:** `src/llm_wiki_cli/services/drift_owners.py:28`
+**Location:** `src/llm_wiki_cli/services/drift_owners.py:29`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_owners](../modules/drift_owners.md)

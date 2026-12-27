@@ -159,9 +159,9 @@ sequenceDiagram
     p0-->>p30: ac.report_schema(report_schema, ...)
 ```
 
-> Call sequence diagram shows 30 of 3360 interactions; 3330 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3359 interactions; 3329 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1030 (1029 omitted); unresolved 1 of 1073 (1072 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1030 (1029 omitted); unresolved 1 of 1072 (1071 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 

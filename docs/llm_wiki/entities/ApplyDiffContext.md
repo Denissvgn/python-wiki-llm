@@ -1,6 +1,6 @@
 # _ApplyDiffContext
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:732`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:720`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

@@ -15,6 +15,7 @@ from llm_wiki_cli.services.drift_mapping import map_affected_sections
 from llm_wiki_cli.services.drift_snapshots import open_drift_snapshots
 from llm_wiki_cli.services.drift_view_projection import _view_workflows, project_views
 from llm_wiki_cli.services.extraction_service import AmbiguousWorkflowOwner, get_inventory
+from llm_wiki_cli.services.infrastructure_sync import infrastructure_tombstone_markdown
 from llm_wiki_engine.sync_manifest import SyncManifest
 from llm_wiki_engine.wiki_surface import PageKind, collect_wiki_pages
 from tests.test_change_selection import git
@@ -96,6 +97,31 @@ def test_full_render_matches_independent_bootstrap_ignoring_stale_wiki(repo, mon
             assert result.active == expected.keys()
             assert result.pages == expected
     assert _state(repo) == state
+
+
+def test_entry_points_without_a_generated_module_match_the_bootstrap(repo):
+    _write(repo, "src/cli.py", "def main(): pass\n")
+    # This module documents nothing, so neither it nor its entry gets a page.
+    # The second script names a target outside the sources. Its page has no
+    # source, so a sync only lists it.
+    _write(repo, "src/__main__.py", "if __name__ == '__main__':\n    from cli import main\n\n    main()\n")
+    _write(repo, "src/pyproject.toml", "[project]\nname = 'tool'\n\n[project.scripts]\n"
+           "tool = 'cli:main'\nother = 'elsewhere.cli:main'\n")
+    api.bootstrap_wiki("src", "wiki", api_contracts=True)
+    before = _generated(repo, "wiki")
+    _commit(repo, "baseline")
+    _write(repo, "src/cli.py", "def main(): return 1\n")
+    _commit(repo, "source changed")
+    api.bootstrap_wiki("src", "reference", api_contracts=True)
+    after = _generated(repo, "reference")
+    assert "**Source:**" in after["flows/process-tool.md"]
+    assert "**Source:**" not in after["flows/process-other.md"] and "flows/process-main.md" not in after
+    with _views(repo) as (project, _):
+        for side, expected in (("base", before), ("head", after)):
+            result = project(side)
+            assert result.evidence.complete, result.evidence.limitations
+            assert result.standing == {"flows/process-other.md"}
+            assert result.pages == {path: text for path, text in expected.items() if path not in result.standing}
 
 
 def test_new_and_retired_workflow_threshold_and_retired_entity_use_base_custody(repo):
@@ -384,8 +410,7 @@ def test_full_collector_and_unsupported_sections_preserve_independent_results(re
     with _views(repo) as (project, _):
         enabled = _ALL - {PageKind.API_CONTRACTS}
         result = project(enabled=enabled | {PageKind.GUIDES, PageKind.INFRASTRUCTURE})
-        assert not result.evidence.complete
-        assert result.excluded_headings == {"surface overview", "infrastructure"}
+        assert result.evidence.complete and not result.excluded_headings
         assert result.active is not None and "flows/api-run.md" in result.active
         path = "flows/api-run.md"
         assert path in result.pages
@@ -567,7 +592,7 @@ def test_guide_titles_use_each_committed_roster_and_charged_rechecks(repo):
         assert partial.active == new.active and partial.excluded_headings == {"guides", "surface overview"}
 
 
-def test_infrastructure_index_is_verified_against_source_and_prior_roster(repo):
+def test_infrastructure_page_and_index_follow_the_changed_source(repo):
     _write(repo, "src/app.py", "def service(): return 1\n")
     _write(repo, "src/Dockerfile", "FROM scratch\n")
     api.bootstrap_wiki("src", "wiki")
@@ -583,9 +608,9 @@ def test_infrastructure_index_is_verified_against_source_and_prior_roster(repo):
         assert baseline.evidence.complete, baseline.evidence.limitations
         assert baseline.pages["index.md"] == expected
         after = project(enabled=enabled)
-        assert not after.evidence.complete
-        assert after.excluded_headings == {"surface overview", "infrastructure"}
-        assert after.active is not None
+        assert after.evidence.complete and not after.excluded_headings
+        page = "infrastructure/Dockerfile.md"
+        assert "`/app`" in after.pages[page] and "`/app`" not in baseline.pages[page]
 
 
 def _action_source(*, revised=False) -> str:
@@ -624,25 +649,25 @@ def test_changed_existing_github_action_projects_stale_and_repaired_sections(rep
     assert "## Steps\n\n- `Verify the binding`" in expected
     assert "## Action references\n\n- `owner/verify@v2`" in expected
     assert f"]({destination})" in after.pages["index.md"]
-    stale = _check_infrastructure(repo, base)
+    stale = _check_range(repo, base)
     assert stale.complete, [(rule.rule, rule.limitations) for rule in stale.rules if not rule.complete]
     headings = {item.difference.heading_path[-1] for item in stale.introduced if item.path == destination}
     assert headings == {"Inputs", "Outputs", "Steps", "Action references"}
 
     _write(repo, "wiki/" + destination, page.read_text().replace("## Runtime\n\n- `composite`", "## Runtime\n\n- `node22`"))
     _commit(repo, "stale runtime section")
-    runtime = _check_infrastructure(repo, base)
+    runtime = _check_range(repo, base)
     assert runtime.complete and any(item.path == destination and item.difference.heading_path[-1:] == ("Runtime",)
                                     for item in runtime.introduced)
 
     api.sync_wiki("src", "wiki")
     _commit(repo, "regenerated Action documentation")
     assert notes in page.read_text() and page.read_text().count(notes) == 1
-    repaired = _check_infrastructure(repo, base)
+    repaired = _check_range(repo, base)
     assert repaired.complete and not repaired.introduced and not repaired.base_debt and not repaired.unclassified
 
 
-def test_changed_github_action_with_new_colliding_destination_remains_incomplete(repo):
+def test_changed_github_action_with_new_colliding_destination_moves_its_page(repo):
     _write(repo, "src/app.py", "def service(): return 1\n")
     _write(repo, "src/caller_tools/action.yml", _action_source())
     api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
@@ -652,9 +677,10 @@ def test_changed_github_action_with_new_colliding_destination_remains_incomplete
     _commit(repo, "changed Action and destination collision")
     with _views(repo) as (project, _):
         after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
-    assert not after.evidence.complete and not after.infrastructure
-    assert {"infrastructure", "surface overview"} <= after.excluded_headings
-    assert not _check_infrastructure(repo, base).complete
+    old, = after.departed
+    assert after.evidence.complete and old.path == "infrastructure/caller_tools_action_yml.md"
+    assert len(after.infrastructure) == 2 and old.path not in after.pages
+    _assert_follows_sync(repo, base)
 
 
 @pytest.mark.parametrize("header", [
@@ -664,7 +690,7 @@ def test_changed_github_action_with_new_colliding_destination_remains_incomplete
     "**Path:** `action.yml`\n**Format:** `github_action`\n\n__Path:__ `other/action.yml`",
     "**Path:** `action.yml`\n**Format:** `github_action`\n\n   __Format:__ `compose`",
 ], ids=["wrong-path", "duplicate-path", "indented-path", "underscored-path", "conflicting-format"])
-def test_changed_github_action_without_accepted_page_binding_remains_incomplete(repo, header):
+def test_changed_github_action_replaces_any_accepted_page_header(repo, header):
     _write(repo, "src/app.py", "def service(): return 1\n")
     _write(repo, "src/action.yml", _action_source())
     api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
@@ -675,23 +701,192 @@ def test_changed_github_action_without_accepted_page_binding_remains_incomplete(
     _write(repo, "wiki/" + destination, page.read_text().replace(original, header))
     base = _commit(repo, "mismatched accepted Action page header")
     _write(repo, "src/action.yml", _action_source(revised=True))
-    _commit(repo, "changed Action with unverifiable historical custody")
-    with _views(repo) as (project, _):
-        after = project(enabled=frozenset({PageKind.INDEX, PageKind.INFRASTRUCTURE}))
-    stale = _check_infrastructure(repo, base)
-    api.sync_wiki("src", "wiki")
-    _commit(repo, "regenerated head cannot prove historical ownership")
-    repaired = _check_infrastructure(repo, base)
-    assert not after.evidence.complete and destination not in after.pages
-    for result in stale, repaired:
-        assert not result.complete
-        assert not any(item.path == destination for item in (*result.introduced, *result.resolved))
+    _commit(repo, "changed Action below a header that the source contradicts")
+    stale = _check_range(repo, base)
+    assert stale.complete
+    assert "stale-header" in {item.difference.reason for item in stale.base_debt if item.path == destination}
+    assert {item.path for item in stale.introduced} == {destination}
+    api.sync_wiki("src", "wiki", force=True)
+    _commit(repo, "a sync writes the header from the source")
+    repaired = _check_range(repo, base)
+    assert repaired.complete and not (repaired.introduced or repaired.base_debt or repaired.unclassified)
+    assert original in page.read_text()
 
 
-def _check_infrastructure(repo, base):
+def _check_range(repo, base):
     selection = select_diff_range(repo, f"{base}..HEAD", source_root="src")
     with open_drift_snapshots(repo, selection, policy_sha=selection.base_sha) as pair:
         return verify_generated_content(pair, wiki_dir="wiki")
+
+
+def _wiki_pages(repo):
+    return {path.relative_to(repo / "wiki").as_posix(): path.read_text(encoding="utf-8")
+            for path in (repo / "wiki").rglob("*.md") if path.name != "log.md"}
+
+
+def _assert_follows_sync(repo, base):
+    """The findings name exactly the pages that a sync changes, and it resolves all of them."""
+    before = _wiki_pages(repo)
+    stale = _check_range(repo, base)
+    api.sync_wiki("src", "wiki", force=True)
+    _commit(repo, "refresh")
+    after = _wiki_pages(repo)
+    changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+    assert stale.complete, [(rule.rule, rule.limitations) for rule in stale.rules if not rule.complete]
+    assert {item.path for item in stale.introduced} == changed
+    fresh = _check_range(repo, base)
+    assert fresh.complete, [(rule.rule, rule.limitations) for rule in fresh.rules if not rule.complete]
+    assert not (fresh.introduced or fresh.base_debt or fresh.unclassified)
+    return changed
+
+
+_FORMATS = {
+    "Dockerfile": ("FROM python:3.12\n", "FROM python:3.13\nEXPOSE 80\n"),
+    "compose.yaml": ("services:\n  web:\n    image: nginx:1\n", "services:\n  db:\n    image: redis:7\n"),
+    ".github/workflows/ci.yml": (
+        "name: CI\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n",
+        "name: CI\non: [push, pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n"),
+    ".circleci/config.yml": (
+        "version: 2.1\njobs:\n  a:\n    docker:\n      - image: x:1\n    steps:\n      - checkout\n",
+        "version: 2.1\njobs:\n  b:\n    docker:\n      - image: x:2\n    steps:\n      - checkout\n"),
+    "k8s/pod.yml": ("apiVersion: v1\nkind: Pod\nmetadata:\n  name: a\n", "apiVersion: v1\nkind: Service\nmetadata:\n  name: b\n"),
+}
+
+
+@pytest.mark.parametrize("source", _FORMATS)
+def test_edit_move_and_removal_of_infrastructure_follow_a_sync(repo, source):
+    first, second = _FORMATS[source]
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    _write(repo, "src/" + source, first)
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "accepted page")
+    _write(repo, "src/" + source, second)
+    _commit(repo, "edit")
+    edited = _assert_follows_sync(repo, base)
+    page, = edited - {"index.md"}
+    base = git(repo, "rev-parse", "HEAD")
+    moved = "moved/" + source
+    (repo / "src" / moved).parent.mkdir(parents=True)
+    (repo / "src" / source).rename(repo / "src" / moved)
+    _commit(repo, "move")
+    # A CI file counts only in its own directory, so its move is a removal.
+    assert {page, "index.md"} <= _assert_follows_sync(repo, base)
+    base = git(repo, "rev-parse", "HEAD")
+    (repo / "src" / moved).unlink()
+    _commit(repo, "removal")
+    _assert_follows_sync(repo, base)
+    base = git(repo, "rev-parse", "HEAD")
+    _write(repo, "src/app.py", "def service(value): return value\n")
+    _commit(repo, "a later change to the code")
+    assert "modules/app.md" in _assert_follows_sync(repo, base)
+
+
+def test_file_that_comes_and_goes_on_one_branch_leaves_a_valid_notice(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "accepted")
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    api.sync_wiki("src", "wiki", force=True)
+    _commit(repo, "new file with its page")
+    (repo / "src/Dockerfile").unlink()
+    _commit(repo, "changed my mind")
+    destination = "infrastructure/Dockerfile.md"
+    assert destination in _assert_follows_sync(repo, base)
+    notice = (repo / "wiki" / destination).read_text()
+    assert notice.startswith("# Removed infrastructure: Dockerfile")
+    # A notice for a file that is still there, or for another page, is no notice.
+    for forged in (notice.replace("`Dockerfile`", "`app.py`"), notice.replace("source-removed", "current")):
+        _write(repo, "wiki/" + destination, forged)
+        _commit(repo, "forged notice")
+        result = _check_range(repo, base)
+        assert not result.complete or result.introduced
+
+
+def test_unmanaged_page_in_the_infrastructure_directory_is_listed_and_kept(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    _write(repo, "wiki/infrastructure/overview.md", "# Our servers\n\nWritten by hand.\n")
+    api.sync_wiki("src", "wiki", force=True)
+    base = _commit(repo, "accepted with a page of our own")
+    assert "[Our servers](infrastructure/overview.md)" in (repo / "wiki/index.md").read_text()
+    _write(repo, "src/Dockerfile", "FROM scratch\nEXPOSE 80\n")
+    _commit(repo, "edit")
+    assert _assert_follows_sync(repo, base) == {"infrastructure/Dockerfile.md"}
+
+
+@pytest.mark.parametrize("folder", ["infrastructure", "flows", "workflows"])
+def test_page_that_somebody_writes_beside_generated_ones_only_needs_its_index_entry(repo, folder):
+    for name in "abc":
+        _write(repo, f"src/{name}.py", "def work(): return 1\n")
+    _write(repo, "src/app.py", _program() + "\nif __name__ == '__main__':\n    start()\n")
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    api.bootstrap_wiki("src", "wiki")
+    base = _commit(repo, "accepted")
+    page = f"wiki/{folder}/overview.md"
+    _write(repo, page, "# Our servers\n\nWritten by hand.\n")
+    _commit(repo, "a page of our own")
+    assert _assert_follows_sync(repo, base) == {"index.md"}
+    base = git(repo, "rev-parse", "HEAD")
+    _write(repo, page, "# Our servers\n\nWritten again.\n")
+    _commit(repo, "the same title")
+    assert _assert_follows_sync(repo, base) == set()
+    base = git(repo, "rev-parse", "HEAD")
+    (repo / page).unlink()
+    _commit(repo, "no such page any more")
+    assert _assert_follows_sync(repo, base) == {"index.md"}
+
+
+def test_script_with_a_target_outside_the_sources_keeps_the_page_of_its_first_sync(repo):
+    project = "[project]\nname = 'tool'\n\n[project.scripts]\ntool = 'app:main'\nghost = 'missing.mod:run'\n"
+    _write(repo, "src/app.py", "def main(): return 1\n")
+    _write(repo, "src/pyproject.toml", project)
+    api.bootstrap_wiki("src", "wiki")
+    base = accepted = _commit(repo, "accepted")
+    ghost = (repo / "wiki/flows/process-ghost.md").read_text()
+    for change, expected in (
+        (project.replace("missing.mod:run", "missing.other:go"), {"index.md"}),
+        (project.replace("ghost =", "spirit ="), {"index.md", "flows/process-spirit.md"}),
+        (project.replace("ghost = 'missing.mod:run'\n", ""), set()),
+    ):
+        git(repo, "reset", "-q", "--hard", accepted)
+        _write(repo, "src/pyproject.toml", change)
+        _commit(repo, "change")
+        assert _assert_follows_sync(repo, base) == expected
+        assert (repo / "wiki/flows/process-ghost.md").read_text() == ghost
+    git(repo, "reset", "-q", "--hard", accepted)
+    _write(repo, "src/missing/mod.py", "def run(): return 0\n")
+    _commit(repo, "the target appears")
+    assert "flows/process-ghost.md" not in _assert_follows_sync(repo, base)
+
+
+def test_manifest_remembers_a_file_whose_page_is_gone(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "accepted")
+    before = _wiki_pages(repo)
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    api.sync_wiki("src", "wiki", force=True)
+    _commit(repo, "new file with its page")
+    (repo / "src/Dockerfile").unlink()
+    (repo / "wiki/infrastructure/Dockerfile.md").unlink()
+    _write(repo, "wiki/index.md", before["index.md"])
+    _commit(repo, "removed by hand, except for the manifest")
+    assert _wiki_pages(repo) == before
+    assert _assert_follows_sync(repo, base) == {"index.md", "infrastructure/Dockerfile.md"}
+
+
+def test_notice_for_a_file_that_only_moved_is_out_of_date(repo):
+    _write(repo, "src/app.py", "def service(): return 1\n")
+    _write(repo, "src/Dockerfile", "FROM scratch\n")
+    api.bootstrap_wiki("src", "wiki", skip_flows=True, skip_workflows=True, skip_dependencies=True)
+    base = _commit(repo, "accepted")
+    (repo / "src/deploy").mkdir()
+    (repo / "src/Dockerfile").rename(repo / "src/deploy/Dockerfile")
+    api.sync_wiki("src", "wiki", force=True)
+    _write(repo, "wiki/infrastructure/Dockerfile.md", infrastructure_tombstone_markdown("Dockerfile", {"adapter": "dockerfile"}))
+    _commit(repo, "a notice by hand")
+    assert "infrastructure/Dockerfile.md" in _assert_follows_sync(repo, base)
 
 
 @pytest.mark.parametrize("source,content,slug,heading", [
@@ -718,7 +913,7 @@ def test_first_infrastructure_source_projects_page_and_index_before_sync(repo, s
     assert (owner.path, owner.source, owner.kind) == (destination, source, PageKind.INFRASTRUCTURE)
     assert f"## {heading}" in new.pages[destination]
     assert f"]({destination})" in new.pages["index.md"]
-    stale = _check_infrastructure(repo, base)
+    stale = _check_range(repo, base)
     assert stale.complete
     assert any(item.path == destination and item.difference.reason == "missing-page" for item in stale.introduced)
     assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
@@ -727,7 +922,7 @@ def test_first_infrastructure_source_projects_page_and_index_before_sync(repo, s
     _commit(repo, "regenerate from the same source")
     for path in (destination, "index.md"):
         assert new.pages[path] == (repo / "wiki" / path).read_text(encoding="utf-8")
-    repaired = _check_infrastructure(repo, base)
+    repaired = _check_range(repo, base)
     assert repaired.complete and not repaired.introduced and not repaired.base_debt and not repaired.unclassified
 
 
@@ -741,14 +936,14 @@ def test_first_infrastructure_destination_and_index_are_independent_obligations(
     path = "infrastructure/Dockerfile.md"
     _write(repo, "wiki/index.md", index.replace(path, "infrastructure/wrong.md"))
     _commit(repo, "generated page with a stale index target")
-    broken = _check_infrastructure(repo, base)
+    broken = _check_range(repo, base)
     assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
                for item in broken.introduced)
     _write(repo, "wiki/index.md", index)
     page = (repo / "wiki" / path).read_text(encoding="utf-8")
     _write(repo, "wiki/" + path, page.replace("8080", "9999"))
     _commit(repo, "generated index with stale page under refreshed ownership metadata")
-    stale = _check_infrastructure(repo, base)
+    stale = _check_range(repo, base)
     assert any(item.path == path and item.difference.reason == "stale-section" for item in stale.introduced)
 
 
@@ -765,14 +960,14 @@ def test_new_infrastructure_roster_over_budget_cannot_certify_an_empty_index(rep
     assert {"infrastructure", "surface overview"} <= partial.excluded_headings
 
 
-def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo, monkeypatch):
+def test_new_yaml_headings_belong_to_the_generated_page(repo, monkeypatch):
     _write(repo, "src/app.py", "def service(): return 1\n")
     api.bootstrap_wiki("src", "wiki")
     base = _commit(repo, "no infrastructure")
     _write(repo, "src/Dockerfile", "FROM scratch\n")
     _write(repo, "src/action.yml", "name: Build\nruns:\n  using: node20\n  main: index.js\n")
     _commit(repo, "supported Dockerfile and GitHub Action")
-    supported = _check_infrastructure(repo, base)
+    supported = _check_range(repo, base)
     assert supported.complete, [(r.rule, r.limitations) for r in supported.rules if not r.complete]
     assert any(item.path == "infrastructure/action_yml.md" for item in supported.introduced)
     original = bootstrap_runtime._generate_infrastructure_md
@@ -781,14 +976,14 @@ def test_unowned_yaml_headings_keep_first_dockerfile_and_index_obligations(repo,
         markdown = original(path, *args, **kwargs)
         return markdown + ("\n## New adapter section\n\n- value\n" if path == "action.yml" else "")
 
-    monkeypatch.setattr(bootstrap_runtime, "_generate_infrastructure_md", extended)
-    result = _check_infrastructure(repo, base)
-    assert not result.complete
-    assert any("infrastructure/action_yml.md" in reason for rule in result.rules
-               if rule.rule == "view-projection-head" for reason in rule.limitations)
-    assert any(item.path == "infrastructure/Dockerfile.md" for item in result.introduced)
-    assert any(item.path == "index.md" and item.difference.heading_path[-1:] == ("Infrastructure",)
-               for item in result.introduced)
+    for module in (bootstrap_runtime, sync_runtime):
+        monkeypatch.setattr(module, "_generate_infrastructure_md", extended)
+    _assert_follows_sync(repo, base)
+    page = repo / "wiki/infrastructure/action_yml.md"
+    page.write_text(page.read_text().replace("- value", "- other"))
+    _commit(repo, "edit below the new heading")
+    stale, = _check_range(repo, base).introduced
+    assert stale.path == "infrastructure/action_yml.md" and stale.difference.heading_path[-1] == "New adapter section"
 
 
 @pytest.mark.parametrize("definition", [

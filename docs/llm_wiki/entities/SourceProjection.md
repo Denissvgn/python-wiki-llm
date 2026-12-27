@@ -1,6 +1,6 @@
 # SourceProjection
 
-**Location:** `src/llm_wiki_cli/services/drift_projection.py:35`
+**Location:** `src/llm_wiki_cli/services/drift_projection.py:37`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_projection](../modules/drift_projection.md)

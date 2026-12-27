@@ -1,6 +1,6 @@
 # _Wiki
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:96`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:119`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)

@@ -200,14 +200,14 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | validate_live_query_source_selection | SyncManifest.load | 166 | `SyncManifest.load(wiki_root)` |
-| SyncManifest.load | manifest_path.exists | 1060 | `manifest_path.exists(data not statically known)` |
-| SyncManifest.load | FileNotFoundError | 1061 | `FileNotFoundError(manifest_path)` |
-| SyncManifest.load | json.loads (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1080 | `json.loads(manifest_path.read_text(...), object_pairs_hook=unique_object, parse_constant=reject_constant)` |
-| SyncManifest.load | manifest_path.read_text | 1081 | `manifest_path.read_text(encoding='utf-8')` |
-| SyncManifest.load | isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1085 | `isinstance(data, dict)` |
-| SyncManifest.load | data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1085 | `data.get('version')` |
-| SyncManifest.load | StorageReadSession | 1088 | `StorageReadSession(wiki_dir)` |
-| SyncManifest.load | StorageReadSession.read | 1089 | `session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)` |
+| SyncManifest.load | manifest_path.exists | 1066 | `manifest_path.exists(data not statically known)` |
+| SyncManifest.load | FileNotFoundError | 1067 | `FileNotFoundError(manifest_path)` |
+| SyncManifest.load | json.loads (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1086 | `json.loads(manifest_path.read_text(...), object_pairs_hook=unique_object, parse_constant=reject_constant)` |
+| SyncManifest.load | manifest_path.read_text | 1087 | `manifest_path.read_text(encoding='utf-8')` |
+| SyncManifest.load | isinstance (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1091 | `isinstance(data, dict)` |
+| SyncManifest.load | data.get (src/llm_wiki_engine/sync_…fest.py:SyncManifest.load) | 1091 | `data.get('version')` |
+| SyncManifest.load | StorageReadSession | 1094 | `StorageReadSession(wiki_dir)` |
+| SyncManifest.load | StorageReadSession.read | 1095 | `session.read(MANIFEST_FILENAME, MAX_EXPANDED_BYTES)` |
 | StorageReadSession.read | _require_relative_name | 366 | `_require_relative_name(relative)` |
 | _require_relative_name | is_portable_relative_path | 44 | `is_portable_relative_path(relative)` |
 
@@ -215,17 +215,17 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1081 |
+| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1087 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1060 |
-| external_call | `SyncManifest.load` | `FileNotFoundError` | 1061 |
-| external_call | `SyncManifest.load` | `json.loads` | 1080 |
-| external_call | `SyncManifest.load` | `isinstance` | 1085 |
-| unresolved_call | `SyncManifest.load` | `data.get` | 1085 |
+| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1066 |
+| external_call | `SyncManifest.load` | `FileNotFoundError` | 1067 |
+| external_call | `SyncManifest.load` | `json.loads` | 1086 |
+| external_call | `SyncManifest.load` | `isinstance` | 1091 |
+| unresolved_call | `SyncManifest.load` | `data.get` | 1091 |
 | step_limit | `validate_live_query_source_selection` | `first 12 steps` | 0 |
 | truncated_flow | `validate_live_query_source_selection` | `depth limit` | 0 |
 

@@ -6,33 +6,41 @@ candidate's manifest is an oracle for the expected content of a live page.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, replace
+import json
 from pathlib import Path
 
+from llm_wiki_engine.canonical_json import compact_text
 from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.io import decode_markdown_bytes
+from llm_wiki_engine.knowledge_evidence import hash_json
 from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
-from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
+from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER, historical_entity_semantics
 from llm_wiki_engine.source_selection import locate_exact_repository_path
-from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest, TOMBSTONE_SOURCE_MISSING
+from llm_wiki_engine.sync_manifest import (
+    MANIFEST_FILENAME, ManifestPageSource, SyncManifest, TOMBSTONE_SOURCE_MISSING,
+)
 from llm_wiki_engine.validation import portable_path_key
-from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages
+from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages, mcp_uri
 
+from . import bootstrap_runtime as generator
 from .change_selection import _safe_diff_path
-from .drift_comparison import SectionDifference, compare_page
+from .drift_admission import named_paths
+from .drift_comparison import SectionDifference, compare_page, described_row, described_rows
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
 from .drift_lookups import LookupLimits
 from .drift_mapping import EndpointMapping, SectionImpact, map_affected_sections
 from .drift_owners import OwnedPage, _generator_inventory
-from .drift_projection import accepted_source_depth, project_sources
+from .drift_projection import SyncBasis, accepted_source_depth, project_sources, sync_basis
 from .drift_python import PythonExport
 from .drift_reachability import GraphLimits
 from .drift_sections import _wiki_root
-from .drift_snapshots import DriftEndpoint, DriftSnapshots
+from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .drift_traversal import FlowVerification
 from .drift_view_projection import ViewProjection, project_views
 from .drift_views import ViewPage
@@ -42,6 +50,7 @@ _SOURCE_KINDS = {PageKind.MODULES, PageKind.ENTITIES}
 _ENTRY_KINDS = {PageKind.FLOWS, PageKind.WORKFLOWS}
 _OTHER_KINDS = {PageKind.GUIDES, PageKind.INFRASTRUCTURE}
 _ERRORS = (ValueError, KeyError, TypeError, OSError, RecursionError, OverflowError)
+_UNRECORDED = "Current page without a recorded owner"
 
 
 @dataclass(frozen=True)
@@ -79,10 +88,24 @@ class ContentVerification:
     # temporary trees close, without retaining source or rendered bodies.
     base_flows: Mapping[str, FlowVerification]
     head_flows: Mapping[str, FlowVerification]
+    # The same rules without the gaps that are older than the change, and
+    # whether the change contains anything that a page can depend on.
+    caused: tuple[RuleFacts, ...] = ()
+    older: RuleFacts | None = None
+    reaches_wiki: bool = True
 
     @property
     def complete(self) -> bool:
         return all(rule.complete for rule in self.rules)
+
+    def attributed(self) -> ContentVerification:
+        """Let the verdict on a proposed change rest on the gaps that it causes.
+
+        Older gaps move to the analysis, where the report still lists them. A
+        writer must not use this view, because its output includes their pages.
+        """
+        analysis = (*self.analysis, self.older) if self.older else self.analysis
+        return replace(self, rules=self.caused, analysis=analysis, caused=(), older=None)
 
     def definitions(self) -> dict[str, dict]:
         """Plan a report. Accepted policy may also require analysis, never waive a rule."""
@@ -111,6 +134,19 @@ def language_coverage(endpoint: DriftEndpoint) -> RuleFacts:
     rule = "source-languages"
     request, row = endpoint.accepted.admission.language_evidence(rule, scope="head")
     return RuleFacts(rule, "1", (request,), (row,))
+
+
+def file_coverage(endpoint: DriftEndpoint) -> RuleFacts:
+    """Keep files and submodules visible that a sync of the same commit leaves out."""
+    rule = "source-files"
+    files, row = endpoint.accepted.admission.file_evidence(rule, scope="head")
+    submodules = Collector("submodules", "head")
+    names = endpoint.submodules
+    return RuleFacts(rule, "1", (files, submodules), (row, submodules.row(
+        rule, observed=len(names), emitted=0,
+        reason=f"Submodules are not read: {named_paths(names)}" if names else None,
+        recovery="Review the content of these submodules in their own repositories" if names else None,
+    )))
 
 
 def _committed_wiki(
@@ -212,9 +248,47 @@ def _retired_content(
     return bool(
         old and old.source_path == owner.source and old.entity_name == owner.symbol
         and old.occurrence == owner.occurrence and old == wiki.manifest.page_source_mappings.get(path)
-        and basis and tombstone and tombstone.reason == TOMBSTONE_SOURCE_MISSING
-        and tombstone.last_valid_basis == basis.basis
+        and tombstone and tombstone.reason == TOMBSTONE_SOURCE_MISSING
+        # A page can also have lost its source in an earlier sync.
+        and (tombstone.last_valid_basis == basis.basis if basis else tombstone == prior.manifest.tombstones.get(path))
     )
+
+
+def _recorded_page(path: str, recorded: ManifestPageSource) -> OwnedPage:
+    kind = PageKind.MODULES if recorded.scope == "module" else PageKind.ENTITIES
+    return OwnedPage(recorded.source_path, path, kind, mcp_uri(kind, Path(path).stem), (),
+                     recorded.entity_name, recorded.occurrence)
+
+
+def _recorded_rows(manifests: Iterable[SyncManifest | None], owner: OwnedPage | ViewPage) -> set[tuple[str, str]]:
+    """Return the descriptions that earlier syncs generated for one source page.
+
+    The record can only show that nobody wrote a text by hand. A stale row
+    remains a difference in either case. It holds the text as it stands in the
+    source, and a page can show it without its links.
+    """
+    rows: set[tuple[str, str]] = set()
+    if not isinstance(owner, OwnedPage):
+        return rows
+    for manifest in manifests:
+        semantics = manifest.sources.get(owner.source, {}).get("generated_semantics") if manifest else None
+        if not manifest or not isinstance(semantics, Mapping):
+            continue
+        records = [semantics.get("module")] if owner.kind is PageKind.MODULES else [
+            semantics.get("entities", {}).get(owner.symbol),
+            *semantics.get("entity_occurrences", {}).get(owner.symbol, ()),
+        ]
+        if owner.kind is PageKind.ENTITIES and owner.path in manifest.tombstones:
+            # A class that went away can come back. Its record has moved since.
+            records.append(historical_entity_semantics(
+                manifest, ManifestPageSource("entity", owner.source, owner.symbol, owner.occurrence),
+            ))
+        for record in records:
+            for group in record.values() if isinstance(record, Mapping) else ():
+                if isinstance(group, Mapping):
+                    rows.update(described_row(name, shown) for name, text in group.items() if isinstance(text, str)
+                                for shown in (text, generator._source_doc_first_line(text)))
+    return rows
 
 
 def _difference(
@@ -263,6 +337,22 @@ class _Inspection:
     evidence: RuleFacts
     observed: Mapping[str, str]
     index_omissions: Mapping[str, frozenset[str]]
+    # Reasons that concern a single page, and a digest of every text read.
+    limited: Mapping[str, frozenset[str]]
+    texts: Mapping[str, str | None]
+
+    def without(self, pages: Set[str]) -> RuleFacts:
+        """Restate the evidence for all pages except these."""
+        request, = self.evidence.collectors
+        row, = self.evidence.coverage
+        gaps = set(self.evidence.limitations)
+        for page in pages:
+            gaps.difference_update(f"{page}: {reason}" for reason in self.limited[page])
+        missing = sum(page not in self.excluded for page in pages)
+        return RuleFacts(self.evidence.rule, self.evidence.version, (request,), (request.row(
+            self.evidence.rule, observed=row["observed"] - missing, emitted=row["emitted"],
+            reason="; ".join(sorted(gaps)) or None, recovery=row["recovery"] if gaps else None,
+        ),), limitations=tuple(gaps))
 
     def covers(self, item: ContentMismatch) -> bool:
         omitted = self.excluded.get(item.path)
@@ -283,7 +373,7 @@ class _Inspection:
 def _inspect_content(
     scope: str, wiki: _Wiki, expected: _Expected, *, limits: LookupLimits,
     prior: _Wiki, retired: Mapping[str, OwnedPage | ViewPage], unowned: Set[str],
-    unbound: Set[str] = frozenset(),
+    basis: SyncBasis, unbound: Set[str] = frozenset(),
     previous: Mapping[str, str] | None = None,
     previous_actual: Mapping[str, str] | None = None,
     split: frozenset[str] = frozenset(),
@@ -302,12 +392,26 @@ def _inspect_content(
     differences: list[ContentMismatch] = []
     checked: dict[str, frozenset[str]] = {}
     observed: dict[str, str] = {}
+    limited: dict[str, set[str]] = defaultdict(set)
+    texts: dict[str, str | None] = {}
     if unowned:
         gaps.add("Changed generated destinations without a verified owner: " + ", ".join(sorted(unowned)))
     if len(paths) > limits.pages:
         gaps.add("Generated page inspection budget exhausted")
     if wiki.root is not None:
         session = StorageReadSession(wiki.root, max_bytes=limits.bytes)
+
+        def read(name: str) -> str | None:
+            if name not in wiki.pages:
+                return None
+            remaining = min(limits.bytes // 2, limits.expanded_bytes) - session.bytes_read
+            if remaining <= 0:
+                raise ValueError("Generated content byte budget exhausted")
+            try:
+                return decode_markdown_bytes(session.read(name, min(remaining, MAX_OBJECT_BYTES)))
+            except (KnowledgeStorageError, ValueError):
+                raise ValueError(f"Unsafe, unreadable or over-budget Markdown at {name}") from None
+
         try:
             with session.phase():
                 for path in paths[:limits.pages]:
@@ -315,25 +419,23 @@ def _inspect_content(
                     if owner is None:
                         gaps.add(f"Missing generated owner for {path}")
                         continue
-                    text = None
-                    if path in wiki.pages:
-                        remaining = min(limits.bytes // 2, limits.expanded_bytes) - session.bytes_read
-                        if remaining <= 0:
-                            gaps.add("Generated content byte budget exhausted")
-                            break
-                        try:
-                            raw = session.read(path, min(remaining, MAX_OBJECT_BYTES))
-                            text = decode_markdown_bytes(raw)
-                        except (KnowledgeStorageError, ValueError):
-                            gaps.add(f"Unsafe, unreadable or over-budget Markdown at {path}")
-                            continue
+                    # A sync can carry the text of another page to this one.
+                    origin = basis.origins.get(path)
+                    former = origin.source_path if origin else None
+                    try:
+                        text = read(path)
+                        moved = read(former) if former and former != path else None
+                    except ValueError as exc:
+                        gaps.add(str(exc))
+                        continue
+                    texts[path] = hash_json([text, moved]) if text is not None or moved is not None else None
                     if path in retired:
                         if text is not None and not _retired_content(path, text, owner, prior, wiki):
                             # Use the same structural commitment as for a missing
                             # page. The surviving prose is not part of the proof.
                             current = compare_page(kind=owner.kind, locator=owner.locator,
                                                    expected=text, actual=None)
-                            gaps.update(f"{path}: {reason}" for reason in current.limitations)
+                            limited[path].update(current.limitations)
                             digest = current.differences[0].expected_hash
                             differences.append(_difference(owner, SectionDifference(
                                 owner.locator, (), "obsolete-page", None, digest,
@@ -348,6 +450,11 @@ def _inspect_content(
                         gaps.add(f"Unverified index sections: {', '.join(sorted(excluded))}")
                     for name, keys in partial.items():
                         gaps.add(f"Unverified index rows in {name}: {', '.join(sorted(keys))}")
+                    manifests = (prior.manifest, wiki.manifest)
+                    recorded = _recorded_rows(manifests, owner)
+                    if origin and origin.previous_owner and former:
+                        recorded |= _recorded_rows(manifests, _recorded_page(former, origin.previous_owner))
+                        recorded |= described_rows(owner.kind, (previous or {}).get(former, ""))
                     result = compare_page(
                         kind=owner.kind, locator=owner.locator,
                         expected=expected.pages[path], actual=text,
@@ -356,14 +463,16 @@ def _inspect_content(
                         excluded_headings=excluded,
                         index_rows={title: partial.get(title, frozenset())
                                     for title in split} if owner.kind is PageKind.INDEX else None,
+                        recorded=recorded, rewritten=owner.source in basis.rewritten,
+                        carried="" if path in basis.refused else moved,
                     )
                     differences.extend(_difference(owner, delta) for delta in result.differences)
                     if path in unbound and not result.differences:
                         # A mismatch explains a missing owner. A page that is
                         # already current shows that its metadata was not saved.
-                        gaps.add(f"Current page without a recorded owner at {path}")
+                        limited[path].add(_UNRECORDED)
                     if result.limitations:
-                        gaps.update(f"{path}: {reason}" for reason in result.limitations)
+                        limited[path].update(result.limitations)
                     else:
                         checked[path] = omitted
                         # Reuse the same bounded, verified base read to distinguish
@@ -373,17 +482,120 @@ def _inspect_content(
             session.recheck()
         except _ERRORS:
             # Nothing from an unverified read phase can establish a verdict.
-            checked.clear()
-            differences.clear()
-            observed.clear()
+            for results in (checked, differences, observed, limited, texts):
+                results.clear()
             gaps.add("Generated page inspection or recheck failed")
+    gaps.update(f"{path}: {reason}" for path, reasons in limited.items() for reason in reasons)
     row = request.row(
         rule, observed=len(paths), emitted=len(checked), reason="; ".join(sorted(gaps)) or None,
         recovery="Restore unambiguous committed page ownership and repeat verification" if gaps else None,
     )
     return _Inspection(checked, tuple(differences), RuleFacts(
         rule, "1", (request,), (row,), limitations=tuple(gaps),
-    ), observed, expected.views.index_omissions)
+    ), observed, expected.views.index_omissions,
+        {path: frozenset(reasons) for path, reasons in limited.items() if reasons}, texts)
+
+
+def _reaches_wiki(snapshots: DriftSnapshots, wiki_dir: str) -> bool:
+    """Whether any page can depend on something that this change contains.
+
+    The captured hashes cover sources, package files, infrastructure and
+    selection controls. A page can also list a file by its path alone. The
+    inventory shows whatever else an extractor reads, such as a TypeScript
+    configuration above the source root.
+    """
+    base, head = snapshots.base, snapshots.head
+    prefix = "" if wiki_dir == "." else portable_path_key(wiki_dir) + "/"
+
+    def inputs(source: DriftSource) -> tuple:
+        return source.snapshot.captured_content_hashes, source.admission.paths, source.inventory.inventory
+
+    return bool(
+        (base.source_present, base.links, base.submodules) != (head.source_present, head.links, head.submodules)
+        or snapshots.changed_paths.intersection((*base.specs, *head.specs))
+        or any(portable_path_key(path).startswith(prefix) for path in snapshots.changed_paths)
+        or inputs(base.accepted) != inputs(head.accepted) or inputs(base.proposed) != inputs(head.proposed)
+    )
+
+
+def _endpoint_of(source: str) -> tuple[str | None, str]:
+    """Split a collector's source into its endpoint and the subject at that endpoint."""
+    if source in ("base", "head"):
+        return source, ""
+    if source.startswith("["):
+        scope, *subject = json.loads(source)
+        return (scope, compact_text(subject)) if scope in ("base", "head") else (None, source)
+    scope, _, name = source.partition("/")
+    return (scope, name) if scope in ("base", "head") and source != "base/head" else (None, source)
+
+
+def _attribute_gaps(
+    snapshots: DriftSnapshots, wiki_dir: str, reaches: bool, rules: tuple[RuleFacts, ...],
+    after: _Expected, candidate: _Inspection, settled: Set[str], unchanged: Set[str], edited: Set[str],
+) -> tuple[tuple[RuleFacts, ...], RuleFacts | None]:
+    """Separate the gaps that this change causes from older ones.
+
+    A gap is older if the change reaches nothing that a page depends on, or if
+    it lies in the base alone. Otherwise both sides must have it, for a page or
+    an index that the change leaves as it is. Any doubt keeps the gap.
+    """
+    prefix = "" if wiki_dir == "." else portable_path_key(wiki_dir) + "/"
+    same_wiki = not any(portable_path_key(path).startswith(prefix) for path in snapshots.changed_paths)
+    # A source without a usable page name has no owner to compare. Its own
+    # content still shows whether the change touched it.
+    affected = edited | {owner.source for path, owner in after.owners.items() if owner.source and path not in unchanged}
+
+    def stage(facts: RuleFacts, row: dict) -> tuple[str, str, str]:
+        return facts.rule.removesuffix("-base").removesuffix("-head"), row["origin"], _endpoint_of(row["source"])[1]
+
+    earlier = {
+        stage(facts, row): (row["status"], row["reason"]) for facts in rules for row in facts.coverage
+        if _endpoint_of(row["source"])[0] == "base"
+    }
+
+    def older(facts: RuleFacts, row: dict) -> bool:
+        scope, subject = _endpoint_of(row["source"])
+        if not reaches or scope == "base":
+            return True
+        if scope is None or earlier.get(stage(facts, row)) != (row["status"], row["reason"]):
+            return False
+        if row["origin"] in ("lookup", "section-join"):
+            return same_wiki
+        if row["origin"] == "page-owners":
+            source, = json.loads(subject)
+            return source not in affected
+        return False
+
+    caused: list[RuleFacts] = []
+    collectors: list[Collector] = []
+    rows: list[dict] = []
+    name = "older-gaps"
+    for facts in rules:
+        if facts is candidate.evidence and settled:
+            collectors.append(Collector(f"{facts.rule}/pages", "head"))
+            rows.append(collectors[-1].row(
+                name, observed=len(settled), emitted=0,
+                reason="; ".join(sorted(f"{page}: {reason}" for page in settled for reason in candidate.limited[page])),
+                recovery="Review these pages separately. This change does not affect them",
+            ))
+            facts = candidate.without(settled)
+        kept = []
+        for collector, row in zip(facts.collectors, facts.coverage, strict=True):
+            if row["status"] in ("complete", "inapplicable") or not older(facts, row):
+                kept.append((collector, row))
+                continue
+            collectors.append(replace(collector, origin=f"{facts.rule}/{collector.origin}"))
+            rows.append(dict(row, rule=name, origin=collectors[-1].origin))
+        if len(kept) == len(facts.collectors):
+            caused.append(facts)
+            continue
+        if not kept:
+            # A finding can still name this rule, so the report has to define it.
+            request = Collector("older-gaps", "base/head")
+            kept.append((request, request.row(facts.rule, observed=0, emitted=0)))
+        caused.append(replace(facts, collectors=tuple(c for c, _ in kept), coverage=tuple(r for _, r in kept),
+                              limitations=()))
+    return tuple(caused), RuleFacts(name, "1", tuple(collectors), tuple(rows)) if rows else None
 
 
 def verify_generated_content(
@@ -446,18 +658,42 @@ def verify_generated_content(
     )
     retired: dict[str, OwnedPage | ViewPage] = {}
     prior_owners = {} if current_only else before.owners
+    records = prior.manifest.page_source_mappings if prior.manifest else {}
     for path, owner in prior_owners.items():
         if isinstance(owner, OwnedPage):
             if path not in after.owners and after.rules[0].complete and snapshots.head.accepted.admission.complete:
-                retired[path] = owner
+                # The target can have moved the source without a refresh. A sync
+                # retires the page under the owner that the record names.
+                retired[path] = _recorded_page(path, records[path]) if path in records else owner
         elif owner.kind in _ENTRY_KINDS and after.views.proves_absent(owner.kind, path):
             retired[path] = owner
+    # The target can lose a source without a refresh, and then neither side names
+    # an owner for its page. The base names none at all if it contains a source
+    # that nobody can read. The accepted record still knows these pages.
+    head_basis = sync_basis(snapshots.head.accepted, wiki.manifest, wiki.root, survivors)
+    if prior.manifest and after.rules[0].complete:
+        orphans: set[str] = set()
+        if not before.rules[0].complete and head_basis.pages is not None:
+            orphans.update(records.keys() - head_basis.pages)
+        if not before.rules[1].complete and after.rules[1].complete:
+            orphans.update(mapping.base.managed or ())
+        for path in (changed | orphans) - after.owners.keys() - retired.keys():
+            kind = prior.pages.get(path)
+            if recorded := records.get(path):
+                retired[path] = _recorded_page(path, recorded)
+            elif kind and kind in _ENTRY_KINDS and after.views.proves_absent(kind, path):
+                retired[path] = ViewPage(path, kind, mcp_uri(kind, Path(path).stem), ())
+    # A page that was obsolete before this change is debt, which the index shows.
+    earlier = {page.path for page in before.views.departed}
+    retired.update((page.path, page) for page in after.views.departed
+                   if page.path not in after.owners and (page.path not in earlier or page.path in changed))
 
     # Split the same obligations on both sides, even if only one endpoint
     # has a partial roster. Unknown rows cannot establish debt or a repair.
     split = frozenset(before.views.index_omissions).union(after.views.index_omissions)
     baseline = _inspect_content("base", prior, before, limits=lookup_limits, split=split,
-                                prior=prior, retired={}, unowned=set())
+                                prior=prior, retired={}, unowned=set(),
+                                basis=sync_basis(snapshots.base.accepted, prior.manifest, prior.root, retained))
     # The source-based roster already uses the new allocation at both
     # endpoints. Historical proof accounts only for deleted legacy paths.
     # A live successor still needs an independent structural comparison.
@@ -469,11 +705,15 @@ def verify_generated_content(
         and after.owners[new].kind in _ENTRY_KINDS
     }
     unbound = {path for path, bound in mapping.head.bindings.items() if not bound}
+    old, new = (side.accepted.snapshot.captured_content_hashes for side in (snapshots.base, snapshots.head))
+    edited = {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
     candidate = _inspect_content(
         "head", wiki, after, limits=lookup_limits, prior=prior, retired=retired, split=split,
         previous=None if current_only else before.pages, previous_actual=None if current_only else baseline.observed,
-        unowned=changed - after.owners.keys() - retired.keys() - migrated,
+        unowned=(changed - after.owners.keys() - retired.keys() - migrated
+                 - before.views.standing - after.views.standing),
         unbound=unbound if mapping.head.lookup.evidence.complete else frozenset(),
+        basis=head_basis,
     )
     debt = set(baseline.mismatches)
     def obligation(row: ContentMismatch) -> tuple[str, str, str | None]:
@@ -488,10 +728,18 @@ def verify_generated_content(
     # leave a smaller section, or just a single row under another heading.
     for existing in baseline.mismatches:
         debt.update(_row_mismatches(existing))
+    # The change neither edited these pages nor what they should contain.
+    unchanged = {
+        path for path, text in after.pages.items() if before.pages.get(path) == text
+        and path in baseline.texts and path in candidate.texts and baseline.texts[path] == candidate.texts[path]
+    }
     introduced, inherited, unknown = [], [], []
     for item in candidate.mismatches:
         if current_only:
             unknown.append(item)
+            continue
+        if bound_pair and item.path in unchanged:
+            inherited.append(item)
             continue
         remaining = _row_mismatches(item) if item.difference.reason == "obsolete-section" else ()
         earlier = by_section.get(obligation(item), absent.get(item.path))
@@ -524,10 +772,19 @@ def verify_generated_content(
         and (item.path, item.difference.locator, None) not in outstanding
         and (item.difference.heading_path or item.path not in unresolved)
     )
+    rules = (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence)
+    reaches = _reaches_wiki(snapshots, wiki_dir) or before.pages != after.pages
+    # The base must have had the same reasons. In particular, a change can drop
+    # the record of a page's owner without any effect on the page.
+    unrecorded = {path for path, bound in mapping.base.bindings.items() if not bound}
+    settled = {
+        path for path, reasons in candidate.limited.items() if not reaches or path in unchanged
+        and reasons <= baseline.limited.get(path, frozenset()) | ({_UNRECORDED} if path in unrecorded else set())
+    }
+    caused, older = _attribute_gaps(snapshots, wiki_dir, reaches, rules, after, candidate, settled, unchanged, edited)
     return ContentVerification(
-        mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved,
-        (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence),
+        mapping, tuple(introduced), tuple(inherited), tuple(unknown), resolved, rules,
         (mapping.binding, *mapping.analysis, *before.views.analysis, *after.views.analysis,
-         language_coverage(snapshots.head)),
-        before.views.flow_verification, after.views.flow_verification,
+         language_coverage(snapshots.head), file_coverage(snapshots.head)),
+        before.views.flow_verification, after.views.flow_verification, caused, older, reaches,
     )

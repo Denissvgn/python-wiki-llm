@@ -1,6 +1,6 @@
 # _HeadingCandidate
 
-**Location:** `src/llm_wiki_engine/markdown_sections.py:200`
+**Location:** `src/llm_wiki_engine/markdown_sections.py:201`
 **Kind:** Class
 **Bases:** —
 **Module:** [markdown_sections](../modules/markdown_sections.md)
