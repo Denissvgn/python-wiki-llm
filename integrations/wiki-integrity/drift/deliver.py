@@ -280,7 +280,7 @@ def _installed_provider() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     for name in ("repo", "base-sha", "head-sha", "policy-sha", "src-dir", "wiki-dir", "repository", "base-ref",
-                 "head-repository", "head-ref"):
+                 "head-repository", "head-ref", "event-kind"):
         parser.add_argument(f"--{name}", required=True)
     parser.add_argument("--deadline", type=float, required=True)
     arguments = vars(parser.parse_args())

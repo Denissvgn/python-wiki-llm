@@ -1,6 +1,6 @@
 # Admission
 
-**Location:** `src/llm_wiki_cli/services/drift_admission.py:49`
+**Location:** `src/llm_wiki_cli/services/drift_admission.py:55`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_admission](../modules/drift_admission.md)
@@ -10,6 +10,9 @@
 ## Description
 
 One outcome for every requested path, including every absent response.
+
+No extractor reads an unsupported language and no generated page describes
+it. Such a file keeps its outcome, but the comparison lacks nothing.
 
 ## Attributes
 
@@ -22,9 +25,11 @@ One outcome for every requested path, including every absent response.
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
 | `complete` | `() -> bool` | `@property` | — |
+| `unsupported` | `() -> frozenset[str]` | `@property` | — |
 | `_requests` | `(scope, languages)` | — | — |
 | `collectors` | `(*, scope: str, languages: Iterable[str] \| None = None) -> list[Collector]` | — | The roster depends only on source selection, independent of responses. |
 | `evidence` | `(rule: str, *, scope: str, languages: Iterable[str] \| None = None) -> list[dict]` | — | — |
+| `language_evidence` | `(rule: str, *, scope: str) -> tuple[Collector, dict]` | — | Name the files that no extractor reads in a single row. |
 
 ## Relationships
 
@@ -48,7 +53,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_admission](../modules/drift_admission.md) | 4 | `paths` |
+| [drift_admission](../modules/drift_admission.md) | 6 | `paths` |
 
 ### References
 

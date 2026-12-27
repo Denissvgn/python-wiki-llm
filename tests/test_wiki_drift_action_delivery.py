@@ -17,7 +17,7 @@ ACTION = Path(__file__).resolve().parents[1] / "integrations/wiki-integrity/drif
 BINDING = {
     "base_sha": "1" * 40, "head_sha": "2" * 40, "policy_sha": "3" * 40,
     "src_dir": "src", "wiki_dir": "wiki", "repository": "owner/repo", "base_ref": "refs/heads/main",
-    "head_repository": "fork/repo", "head_ref": "docs/wiki-sync",
+    "head_repository": "fork/repo", "head_ref": "docs/wiki-sync", "event_kind": "fork",
 }
 
 
@@ -85,7 +85,7 @@ def test_verified_reports_drive_advisory_status_and_artifact(tmp_path, runner, c
 
 
 @pytest.mark.parametrize("case", ["missing", "malformed", "duplicate", "nonstandard", "mixed-exit", "wrong-base",
-                                     "wrong-root", "wrong-policy", "wrong-fork", "wrong-ref", "wrong-mode",
+                                     "wrong-root", "wrong-policy", "wrong-fork", "wrong-ref", "wrong-event", "wrong-mode",
                                      "unverified", "unknown-field", "oversized"])
 def test_rejected_reports_cannot_create_output_or_artifact(tmp_path, runner, case, monkeypatch):
     directory, output, summary = _paths(tmp_path)
@@ -111,6 +111,8 @@ def test_rejected_reports_cannot_create_output_or_artifact(tmp_path, runner, cas
         binding["head_repository"] = BINDING["repository"]
     elif case == "wrong-ref":
         binding["head_ref"] = "different"
+    elif case == "wrong-event":
+        binding["event_kind"] = "merge-group"
     elif case == "wrong-mode":
         changed = _inputs(report)
         changed["comparison"].update(mode="snapshot", base_sha=None)

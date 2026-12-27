@@ -96,7 +96,7 @@ def _event_document(raw: bytes) -> dict:
 class Request:
     repository: str
     policy_ref: str
-    policy_sha: str
+    base_sha: str  # An earlier tip of the target, or the parent of a merge group.
     head_ref: str
     head_sha: str
     kind: str
@@ -192,6 +192,15 @@ def _git(directory: Path, *args: str, token: str = "") -> str:
     return result.stdout.decode("ascii").strip()
 
 
+def _contains(directory: Path, commit: str, ancestor: str) -> bool:
+    """A commit outside the fetched history is no ancestor either."""
+    try:
+        _git(directory, "merge-base", "--is-ancestor", ancestor, commit)
+    except subprocess.CalledProcessError:
+        return False
+    return True
+
+
 def _resolve(directory: Path, request: Request, token: str) -> dict[str, str]:
     _git(directory, "init", "--quiet", "--bare", "--template=")
     for ref in (request.policy_ref, request.head_ref):
@@ -199,7 +208,6 @@ def _resolve(directory: Path, request: Request, token: str) -> dict[str, str]:
     if request.kind != "merge-group":
         _git(directory, "check-ref-format", "refs/heads/" + request.source_ref)
     # Fetch only from the event repository, including GitHub's numbered fork ref.
-    # Comparing both advertised tips rejects superseded events and rebases.
     _git(directory, "fetch", "--quiet", "--atomic", "--no-tags", "--no-recurse-submodules",
          "--no-write-fetch-head", "--no-auto-maintenance",
          f"https://github.com/{request.repository}.git",
@@ -207,18 +215,29 @@ def _resolve(directory: Path, request: Request, token: str) -> dict[str, str]:
          token=token)
     _require(_git(directory, "rev-parse", "--is-shallow-repository") == "false",
              "Full history is required.", "shallow-history")
-    for ref, expected in (("policy", request.policy_sha), ("candidate", request.head_sha)):
-        _require(_git(directory, "rev-parse", "--verify", f"refs/drift/{ref}^{{commit}}") == expected,
-                 "A revision moved. Run again on the current event.", "revision-moved")
-
-    policy, head = request.policy_sha, request.head_sha
+    policy, head = (_sha(_git(directory, "rev-parse", "--verify", f"refs/drift/{ref}^{{commit}}"))
+                    for ref in ("policy", "candidate"))
+    _require(head == request.head_sha, "A newer revision has replaced this one. See its own run.", "revision-moved")
     bases = _git(directory, "merge-base", "--all", policy, head).splitlines()
     _require(len(bases) == 1, "A unique merge base is required.", "ambiguous-history")
+    base = _sha(bases[0])
+    _require(base != head, "The target branch already contains this change.", "already-merged")
+    # GitHub keeps the base a pull request was opened with while the target moves
+    # on. Take the policy from the target as fetched. The event can only show that
+    # the target was rewritten, never select an older policy.
     if request.kind == "merge-group":
-        _require(bases[0] == policy and policy != head,
+        # A group can wait behind another one. Its parent is the base of its own
+        # changes, and supplies no policy before it reaches the target.
+        _require(request.base_sha != head and _contains(directory, request.base_sha, policy)
+                 and _contains(directory, head, request.base_sha),
                  "Queue commit does not integrate this base.", "invalid-integration")
+        base = request.base_sha
+    else:
+        _require(_contains(directory, policy, request.base_sha),
+                 "The target branch does not contain the event's base. Run again, or update the "
+                 "pull request if that branch was rewritten.", "revision-moved")
     return {
-        "base-sha": _sha(bases[0]), "head-sha": head, "policy-sha": policy,
+        "base-sha": base, "head-sha": head, "policy-sha": policy,
         "head-tree": _sha(_git(directory, "rev-parse", "--verify", f"{head}^{{tree}}")),
         "policy-tree": _sha(_git(directory, "rev-parse", "--verify", f"{policy}^{{tree}}")),
     }
@@ -335,6 +354,7 @@ def _analyze(directory: Path, request: Request, bindings: dict[str, str], deadli
         "src-dir": os.environ["SRC_DIR"], "wiki-dir": os.environ["WIKI_DIR"],
         "repository": request.repository, "base-ref": request.policy_ref,
         "head-repository": request.head_repository, "head-ref": request.source_ref,
+        "event-kind": request.kind,
     }
     # Even delivery's runner destinations are private until its receipt passes.
     # The provider process itself never receives the event file or credentials.

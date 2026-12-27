@@ -108,6 +108,23 @@ def test_whole_snapshot_detects_stale_page_and_is_cwd_independent(repository, mo
     assert _state(repository) == state
 
 
+def test_check_and_preview_name_sources_without_an_extractor(repository, monkeypatch, capsys):
+    _write(repository, "src/run.sh", "echo ready\n")
+    api.bootstrap_wiki("src", "wiki")
+    _commit(repository, "initialized wiki")
+    _write(repository, "README.md", "Notes\n")
+    _commit(repository, "unrelated change")
+    roots = ("--src-dir", "src", "--wiki-dir", "wiki")
+    for options, expected in (((), 0), (("--diff", "HEAD~..HEAD"), 0)):
+        code, result = _call(monkeypatch, capsys, "--check", *roots, *options)
+        assert code == expected, result.out
+        assert "Decision: clean" in result.out and "shell&#61;1 &#40;run&#46;sh&#41;" in result.out
+    code, result = _call(monkeypatch, capsys, "--dry-run", *roots, "--diff", "HEAD~..HEAD", "--format", "json")
+    assert code == 2
+    gaps = {row["rule"]: row["reason"] for row in json.loads(result.out)["coverage"] if row["status"] == "partial"}
+    assert "shell=1 (run.sh)" in gaps["source-languages"] and "source-preview" not in gaps
+
+
 @pytest.mark.parametrize("stale", [False, True], ids=["pristine", "stale-signature"])
 def test_first_committed_bootstrap_checks_current_head_without_historical_repairs(
     repository, monkeypatch, capsys, stale,
