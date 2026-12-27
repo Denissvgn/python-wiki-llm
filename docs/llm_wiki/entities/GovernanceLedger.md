@@ -45,10 +45,10 @@ flowchart LR
     n5["_prepare_existing_mutation (src/llm_wiki_cli/commands/knowledge_cmd.py)"]
     n6["_projected_commit_plan (src/llm_wiki_cli/commands/knowledge_cmd.py)"]
     n7["_status_payload (src/llm_wiki_cli/commands/knowledge_cmd.py)"]
-    n8["src/llm_wiki_cli/services/knowledge_generation.py"]
-    n9["_prepared_runtime_governance (src/llm_wiki_cli/services/knowledge_orchestration.py)"]
-    n10["_add_supersession_edges (src/llm_wiki_engine/knowledge_governance.py)"]
-    n11["_governance_concept_summaries (src/llm_wiki_engine/knowledge_governance.py)"]
+    n8["governed_names (src/llm_wiki_cli/services/governed_names.py)"]
+    n9["identity_moves (src/llm_wiki_cli/services/governed_names.py)"]
+    n10["names_by_identity (src/llm_wiki_cli/services/governed_names.py)"]
+    n11["src/llm_wiki_cli/services/knowledge_generation.py"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -68,10 +68,10 @@ flowchart LR
     click n5 "../modules/knowledge_cmd.md"
     click n6 "../modules/knowledge_cmd.md"
     click n7 "../modules/knowledge_cmd.md"
-    click n8 "../modules/knowledge_generation.md"
-    click n9 "../modules/knowledge_orchestration.md"
-    click n10 "../modules/knowledge_governance.md"
-    click n11 "../modules/knowledge_governance.md"
+    click n8 "../modules/governed_names.md"
+    click n9 "../modules/governed_names.md"
+    click n10 "../modules/governed_names.md"
+    click n11 "../modules/knowledge_generation.md"
 ```
 
 ### Summary
@@ -92,9 +92,9 @@ flowchart LR
 | `_prepare_existing_mutation` | type_reference | [knowledge_cmd](../modules/knowledge_cmd.md) | — |
 | `_projected_commit_plan` | type_reference | [knowledge_cmd](../modules/knowledge_cmd.md) | — |
 | `_status_payload` | type_reference | [knowledge_cmd](../modules/knowledge_cmd.md) | — |
+| `governed_names` | type_reference | [governed_names](../modules/governed_names.md) | — |
+| `identity_moves` | type_reference | [governed_names](../modules/governed_names.md) | — |
+| `names_by_identity` | type_reference | [governed_names](../modules/governed_names.md) | — |
 | `knowledge_generation` | import | [knowledge_generation](../modules/knowledge_generation.md) | — |
-| `_prepared_runtime_governance` | type_reference | [knowledge_orchestration](../modules/knowledge_orchestration.md) | — |
-| `_add_supersession_edges` | type_reference | [knowledge_governance](../modules/knowledge_governance.md) | — |
-| `_governance_concept_summaries` | type_reference | [knowledge_governance](../modules/knowledge_governance.md) | — |
 
-> References: showing 12 of 33 logical references; 21 omitted by the 12-row generated summary limit.
+> References: showing 12 of 37 logical references; 25 omitted by the 12-row generated summary limit.

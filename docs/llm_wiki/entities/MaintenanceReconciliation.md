@@ -1,13 +1,13 @@
 # _MaintenanceReconciliation
 
-**Location:** `src/llm_wiki_engine/maintenance_state.py:1060`
+**Location:** `src/llm_wiki_engine/maintenance_state.py:1099`
 **Kind:** Class
 **Bases:** —
 **Module:** [maintenance_state](../modules/maintenance_state.md)
 
 ## Description
 
-One detached reconciliation; only membership-preserving observes are local.
+One detached reconciliation; only events that leave a record at its place are local.
 
 ## Attributes
 

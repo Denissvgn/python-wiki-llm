@@ -24,18 +24,17 @@ The intended page writes cannot preserve verified ownership.
 flowchart LR
     n0["PageTransitionError (src/llm_wiki_engine/sync_ownership.py)"]
     n1["SyncOwnershipError (src/llm_wiki_engine/sync_ownership.py)"]
-    n2["_preserve_cells (src/llm_wiki_cli/services/sync_generated_sections.py)"]
-    n3["_source_markdown (src/llm_wiki_cli/services/sync_generated_sections.py)"]
-    n4["plan_generated_source_repairs (src/llm_wiki_cli/services/sync_generated_sections.py)"]
-    n5["repair_source_sections (src/llm_wiki_cli/services/sync_generated_sections.py)"]
-    n6["_current_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n7["_existing_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n8["_Ownership.resolve (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n9["_page_path (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n10["_prior_ownership (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n11["_released_revivals (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n12["_retained_page_repairs (src/llm_wiki_cli/services/sync_transitions.py)"]
-    n13["find_missing_source_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
+    n2["_taken (src/llm_wiki_cli/services/governed_names.py)"]
+    n3["identity_moves (src/llm_wiki_cli/services/governed_names.py)"]
+    n4["_preserve_cells (src/llm_wiki_cli/services/sync_generated_sections.py)"]
+    n5["_source_markdown (src/llm_wiki_cli/services/sync_generated_sections.py)"]
+    n6["plan_generated_source_repairs (src/llm_wiki_cli/services/sync_generated_sections.py)"]
+    n7["repair_source_sections (src/llm_wiki_cli/services/sync_generated_sections.py)"]
+    n8["_current_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
+    n9["_existing_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
+    n10["_inspected_pages (src/llm_wiki_cli/services/sync_transitions.py)"]
+    n11["_Ownership.resolve (src/llm_wiki_cli/services/sync_transitions.py)"]
+    n12["_page_path (src/llm_wiki_cli/services/sync_transitions.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -48,21 +47,19 @@ flowchart LR
     n10 --> n0
     n11 --> n0
     n12 --> n0
-    n13 --> n0
     click n0 "../modules/sync_ownership.md"
     click n1 "../modules/sync_ownership.md"
-    click n2 "../modules/sync_generated_sections.md"
-    click n3 "../modules/sync_generated_sections.md"
+    click n2 "../modules/governed_names.md"
+    click n3 "../modules/governed_names.md"
     click n4 "../modules/sync_generated_sections.md"
     click n5 "../modules/sync_generated_sections.md"
-    click n6 "../modules/sync_transitions.md"
-    click n7 "../modules/sync_transitions.md"
+    click n6 "../modules/sync_generated_sections.md"
+    click n7 "../modules/sync_generated_sections.md"
     click n8 "../modules/sync_transitions.md"
     click n9 "../modules/sync_transitions.md"
     click n10 "../modules/sync_transitions.md"
     click n11 "../modules/sync_transitions.md"
     click n12 "../modules/sync_transitions.md"
-    click n13 "../modules/sync_transitions.md"
 ```
 
 ### Summary
@@ -81,17 +78,17 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_taken` | call | [governed_names](../modules/governed_names.md) | 2 |
+| `_taken` | type_reference | [governed_names](../modules/governed_names.md) | — |
+| `identity_moves` | call | [governed_names](../modules/governed_names.md) | 1 |
 | `_preserve_cells` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 2 |
 | `_source_markdown` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 1 |
 | `plan_generated_source_repairs` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 1 |
 | `repair_source_sections` | call | [sync_generated_sections](../modules/sync_generated_sections.md) | 2 |
 | `_current_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 3 |
 | `_existing_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
+| `_inspected_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 1 |
 | `_Ownership.resolve` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
 | `_page_path` | call | [sync_transitions](../modules/sync_transitions.md) | 1 |
-| `_prior_ownership` | call | [sync_transitions](../modules/sync_transitions.md) | 1 |
-| `_released_revivals` | call | [sync_transitions](../modules/sync_transitions.md) | 1 |
-| `_retained_page_repairs` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
-| `find_missing_source_pages` | call | [sync_transitions](../modules/sync_transitions.md) | 2 |
 
-> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.
+> References: showing 12 of 28 logical references; 16 omitted by the 12-row generated summary limit.

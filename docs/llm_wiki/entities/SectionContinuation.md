@@ -1,6 +1,6 @@
 # SectionContinuation
 
-**Location:** `src/llm_wiki_cli/services/drift_sections.py:516`
+**Location:** `src/llm_wiki_cli/services/drift_sections.py:527`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_sections](../modules/drift_sections.md)

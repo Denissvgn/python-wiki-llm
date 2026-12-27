@@ -40,6 +40,7 @@ Operational state; maintenance is present only after explicit adoption.
 | `with_artifact_hashes` | `(*, surface_index_hash: str, knowledge_index_hash: str, evaluated_envelope_hash: str, governance_hash: str \| None = None, maintenance_adoption_hash: str \| None = None) -> SyncManifest` | — | Return a copy carrying one complete artifact-set commitment. |
 | `without_artifact_hashes` | `() -> SyncManifest` | — | Return a copy with no artifact-set commitment. |
 | `with_maintenance_state` | `(value: Mapping[str, Any]) -> SyncManifest` | — | Replace explicit authority, invalidating projections until publication. |
+| `with_retained_pages` | `(pages: Mapping[str, tuple[str, ManifestPageSource]]) -> SyncManifest` | — | Return this state with pages of former declarations at another place. |
 | `with_generation_state` | `(*, surfaces: Mapping[str, Mapping], generation_inputs: Mapping[str, object]) -> SyncManifest` | — | Replace generation policy while invalidating any prior commitment. |
 | `build_from_inventory` | `(inventory: dict, src_dir: str, entity_page_cache: dict[tuple[str, str], str], module_page_map: dict[str, str], *, entity_occurrence_page_cache: dict[tuple[str, str, int], str] \| None = None, surfaces: Mapping[str, Mapping] \| None = None, generation_inputs: Mapping[str, object] \| None = None, previous_manifest: SyncManifest \| None = None, evidence_baselines: Mapping[str, ConceptObservationBasis \| ManifestEvidenceBaseline] \| None = None, source_content_hashes: Mapping[str, str] \| None = None, retained_page_paths: Iterable[str] \| None = None, unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED) -> SyncManifest` | `@classmethod` | Build current state and reconcile retained prior page evidence. |
 
@@ -92,7 +93,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_manifest](../modules/sync_manifest.md) | 12 | `artifact_hashes`, `evidence_baselines`, `generation_inputs`, `maintenance_state`, `page_source_mappings`, `sources`, `storage_objects`, `storage_version`, `surfaces`, `tombstones` |
+| [sync_manifest](../modules/sync_manifest.md) | 13 | `artifact_hashes`, `evidence_baselines`, `generation_inputs`, `maintenance_state`, `page_source_mappings`, `sources`, `storage_objects`, `storage_version`, `surfaces`, `tombstones` |
 
 ### References
 
@@ -111,4 +112,4 @@ flowchart LR
 | `context_service` | import | [context_service](../modules/context_service.md) | — |
 | `doctor_service` | import | [doctor_service](../modules/doctor_service.md) | — |
 
-> References: showing 12 of 137 logical references; 125 omitted by the 12-row generated summary limit.
+> References: showing 12 of 146 logical references; 134 omitted by the 12-row generated summary limit.

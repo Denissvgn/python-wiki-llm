@@ -21,12 +21,16 @@ retry.
 | Source | Symbols |
 |--------|---------|
 | `.bootstrap_runtime` | `_module_name_from_path` |
+| `.governed_names` | `governed_names` |
+| `.page_custody` | `PageCustody`, `RetainedPage`, `trace_page_custody` |
 | `.sync_analysis` | `_recorded_entity_pages` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
+| `collections.abc` | `Set` |
 | `dataclasses` | `dataclass`, `field` |
 | `llm_wiki_engine` | `historical_sources` |
 | `llm_wiki_engine.knowledge_evidence` | `sha256_bytes` |
+| `llm_wiki_engine.knowledge_governance` | `GOVERNANCE_FILENAME`, `load_governance` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError`, `MAX_EXPANDED_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `StorageReadSession` |
 | `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
@@ -58,33 +62,36 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (7) |
-| Outbound | `src` (13) |
+| Inbound | `src` (11) |
+| Outbound | `src` (16) |
 
-> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 25 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [PageTransition](../entities/PageTransition.md) | 26 | — | — |
-| [StagedPageMove](../entities/StagedPageMove.md) | 51 | — | — |
-| [RetainedPageRepair](../entities/RetainedPageRepair.md) | 58 | — | — |
-| [ReleasedPageInputs](../entities/ReleasedPageInputs.md) | 67 | — | Evidence from this run's source capture and its validated previous native projection. |
-| [PageTransitionPlan](../entities/PageTransitionPlan.md) | 74 | — | — |
-| [_Ownership](../entities/Ownership.md) | 149 | — | — |
+| [PageTransition](../entities/PageTransition.md) | 30 | — | — |
+| [StagedPageMove](../entities/StagedPageMove.md) | 55 | — | — |
+| [RetainedPageRepair](../entities/RetainedPageRepair.md) | 63 | — | — |
+| [ReleasedPageInputs](../entities/ReleasedPageInputs.md) | 77 | — | Evidence from this run's source capture and its validated previous native projection. |
+| [PageTransitionPlan](../entities/PageTransitionPlan.md) | 84 | — | — |
+| [_Ownership](../entities/Ownership.md) | 170 | — | — |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
-| `_retained_page_repairs` | `(wiki_dir: Path, transitions: list[PageTransition], prior: _Ownership, existing: Mapping[str, tuple[str, bool]], deleted_source_paths: frozenset[str]) -> tuple[RetainedPageRepair, ...]` | — | — |
+| `_retained_page_repairs` | `(wiki_dir: Path, transitions: list[PageTransition], prior: _Ownership, existing: Mapping[str, tuple[str, bool]], deleted_source_paths: frozenset[str], retained: tuple[RetainedPage, ...]) -> tuple[RetainedPageRepair, ...]` | — | — |
 | `_page_path` | `(scope: str, page: str) -> str` | — | — |
 | `_prior_ownership` | `(manifest: SyncManifest) -> _Ownership` | — | — |
-| `_moved_module_owner` | `(prior: _Ownership, target: str, inventory: Mapping[str, Mapping]) -> ManifestPageSource \| None` | — | Return the retired module whose page a new module continues, if any. |
-| `_moved_entity_owner` | `(prior: _Ownership, target: str, owner: ManifestPageSource, inventory: Mapping[str, Mapping]) -> ManifestPageSource \| None` | — | Return the retired declaration whose page a moved declaration continues. |
 | `_existing_pages` | `(wiki_dir: Path) -> dict[str, tuple[str, bool]]` | — | Inventory names and file kinds without reading content or following links. |
 | `_current_pages` | `(inventory: Mapping[str, Mapping], module_pages: Mapping[str, str], entity_pages: Mapping[tuple[str, str, int], str]) -> dict[ManifestPageSource, str]` | — | — |
 | `_released_revivals` | `(wiki_dir, manifest, current, existing, enrolled, inputs)` | — | — |
-| `plan_page_transitions` | `(wiki_dir: Path, manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], refresh_sources: frozenset[str] = frozenset(), moved_entities: Mapping[str, tuple[str, str]] \| None = None, deleted_source_paths: frozenset[str] = frozenset(), released_inputs: ReleasedPageInputs \| None = None) -> PageTransitionPlan` | — | Plan every live source-owned page using supplied names, without mutations. |
-| `find_missing_source_pages` | `(wiki_dir: Path, manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], refresh_sources: frozenset[str] = frozenset(), moved_entities: Mapping[str, tuple[str, str]] \| None = None, released_inputs: ReleasedPageInputs \| None = None) -> dict[str, ManifestPageSource]` | — | Find missing canonical paths without inventing source changes or ownership. |
+| `_trace_custody` | `(manifest: SyncManifest, inventory: Mapping[str, Mapping], prior: _Ownership, existing: Mapping[str, tuple[str, bool]], current: Mapping[ManifestPageSource, str], source_content_hashes: Mapping[str, str] \| None, governed: Set[str] = frozenset()) -> PageCustody` | — | — |
+| `_governed_names` | `(wiki_dir: Path) -> Set[str]` | — | Return all names that the governance ledger of a wiki keeps, if it has one. |
+| `_inspected_pages` | `(wiki_dir: Path) -> dict[str, tuple[str, bool]]` | — | — |
+| `source_page_custody` | `(wiki_dir: Path, manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], source_content_hashes: Mapping[str, str] \| None = None) -> PageCustody` | — | Return which recorded pages continue, and the place of all others. |
+| `continued_owners` | `(manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], source_content_hashes: Mapping[str, str]) -> Mapping[ManifestPageSource, ManifestPageSource]` | — | Return the recorded declaration that each current one continues, without a look at the wiki. |
+| `plan_page_transitions` | `(wiki_dir: Path, manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], refresh_sources: frozenset[str] = frozenset(), deleted_source_paths: frozenset[str] = frozenset(), released_inputs: ReleasedPageInputs \| None = None, source_content_hashes: Mapping[str, str] \| None = None) -> PageTransitionPlan` | — | Plan every live source-owned page using supplied names, without mutations. |
+| `find_missing_source_pages` | `(wiki_dir: Path, manifest: SyncManifest, inventory: Mapping[str, Mapping], *, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], refresh_sources: frozenset[str] = frozenset(), released_inputs: ReleasedPageInputs \| None = None, source_content_hashes: Mapping[str, str] \| None = None) -> dict[str, ManifestPageSource]` | — | Find missing canonical paths without inventing source changes or ownership. |

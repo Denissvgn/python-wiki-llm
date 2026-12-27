@@ -61,8 +61,8 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [DeselectedPageEvidence](../entities/DeselectedPageEvidence.md) | 64 | — | Whole-body evidence for concept pages leaving the selected scope. |
-| [ModuleRetirementPlan](../entities/ModuleRetirementPlan.md) | 98 | — | Potential removals and retained pages, independent of write permission. |
+| [DeselectedPageEvidence](../entities/DeselectedPageEvidence.md) | 68 | — | Whole-body evidence for concept pages leaving the selected scope. |
+| [ModuleRetirementPlan](../entities/ModuleRetirementPlan.md) | 102 | — | Potential removals and retained pages, independent of write permission. |
 
 ## Functions
 
@@ -70,7 +70,7 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `rendered_hash` | `(text)` | — | — |
 | `_basis` | `(manifest, path)` | — | — |
-| `body_records` | `(manifest, rendered, prior)` | — | Carry commitments only across an identical source coordinate and source hash. |
+| `body_records` | `(manifest, rendered, prior, moved = ())` | — | Carry commitments only across an identical source coordinate and source hash. |
 | `_matches_generated_body` | `(manifest, path, raw, row)` | — | — |
 | `inspect_deselections` | `(wiki_dir, manifest, committed, paths) -> DeselectedPageEvidence` | — | Inspect prior mappings before pruning. This does not select pages for deletion. |
 | `plan` | `(options, manifest, committed, snapshot, inventory, transitions, generation_inputs) -> ModuleRetirementPlan` | — | Select exact preimages before sync can change either pages or source mappings. |

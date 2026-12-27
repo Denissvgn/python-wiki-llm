@@ -31,11 +31,11 @@ flowchart LR
     n6["_historical_pages_for_lint (src/llm_wiki_cli/services/lint_service.py)"]
     n7["confirm_absence (src/llm_wiki_cli/services/module_retirement.py)"]
     n8["retire (src/llm_wiki_cli/services/module_retirement.py)"]
-    n9["_enforce_sync_write_safety (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_merge_revived_source_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_plan_source_page_transitions (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n12["_prepare_sync_run (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n13["_qualify_surviving_module_inventory (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_retained_pages (src/llm_wiki_cli/services/page_custody.py)"]
+    n10["_enforce_sync_write_safety (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_merge_revived_source_page (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n12["_plan_source_page_transitions (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n13["_prepare_sync_run (src/llm_wiki_cli/services/sync_runtime.py)"]
     n0 --> n1
     n2 --> n0
     n3 --> n0
@@ -57,7 +57,7 @@ flowchart LR
     click n6 "../modules/lint_service.md"
     click n7 "../modules/module_retirement.md"
     click n8 "../modules/module_retirement.md"
-    click n9 "../modules/sync_runtime.md"
+    click n9 "../modules/page_custody.md"
     click n10 "../modules/sync_runtime.md"
     click n11 "../modules/sync_runtime.md"
     click n12 "../modules/sync_runtime.md"
@@ -87,10 +87,10 @@ flowchart LR
 | `_historical_pages_for_lint` | call | [lint_service](../modules/lint_service.md) | 1 |
 | `confirm_absence` | call | [module_retirement](../modules/module_retirement.md) | 1 |
 | `retire` | call | [module_retirement](../modules/module_retirement.md) | 1 |
+| `_retained_pages` | call | [page_custody](../modules/page_custody.md) | 1 |
 | `_enforce_sync_write_safety` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_merge_revived_source_page` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_plan_source_page_transitions` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_prepare_sync_run` | call | [sync_runtime](../modules/sync_runtime.md) | 2 |
-| `_qualify_surviving_module_inventory` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 
-> References: showing 12 of 23 logical references; 11 omitted by the 12-row generated summary limit.
+> References: showing 12 of 24 logical references; 12 omitted by the 12-row generated summary limit.

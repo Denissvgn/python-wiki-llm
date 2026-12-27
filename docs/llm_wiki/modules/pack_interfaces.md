@@ -43,28 +43,33 @@ handles; the engine passes both through without inspecting them.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/domain_pack.py"]
-    n1["src/llm_wiki_engine/engine.py"]
-    n2["src/llm_wiki_engine/integrations.py"]
-    n3["src/llm_wiki_engine/pack_interfaces.py"]
-    n4["src/llm_wiki_engine/validation.py"]
-    n5["src/llm_wiki_engine/wiki_operations.py"]
-    n6["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n3
-    n1 --> n2
-    n1 --> n3
+    n1["src/llm_wiki_cli/services/page_custody.py"]
+    n2["src/llm_wiki_engine/engine.py"]
+    n3["src/llm_wiki_engine/integrations.py"]
+    n4["src/llm_wiki_engine/pack_interfaces.py"]
+    n5["src/llm_wiki_engine/validation.py"]
+    n6["src/llm_wiki_engine/wiki_operations.py"]
+    n7["src/llm_wiki_engine/wiki_surface.py"]
+    n0 --> n4
+    n1 --> n4
     n1 --> n5
-    n3 --> n2
-    n3 --> n4
-    n3 --> n6
-    n5 --> n3
+    n1 --> n7
+    n2 --> n3
+    n2 --> n4
+    n2 --> n6
+    n4 --> n3
+    n4 --> n5
+    n4 --> n7
     n6 --> n4
+    n7 --> n5
     click n0 "../modules/domain_pack.md"
-    click n1 "../modules/engine.md"
-    click n2 "../modules/integrations.md"
-    click n3 "../modules/pack_interfaces.md"
-    click n4 "../modules/validation.md"
-    click n5 "../modules/wiki_operations.md"
-    click n6 "../modules/wiki_surface.md"
+    click n1 "../modules/page_custody.md"
+    click n2 "../modules/engine.md"
+    click n3 "../modules/integrations.md"
+    click n4 "../modules/pack_interfaces.md"
+    click n5 "../modules/validation.md"
+    click n6 "../modules/wiki_operations.md"
+    click n7 "../modules/wiki_surface.md"
 ```
 
 ### Internal neighbors
@@ -72,6 +77,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [domain_pack](../modules/domain_pack.md) |
+| Inbound | [page_custody](../modules/page_custody.md) |
 | Inbound | [engine](../modules/engine.md) |
 | Inbound | [wiki_operations](../modules/wiki_operations.md) |
 | Outbound | [integrations](../modules/integrations.md) |

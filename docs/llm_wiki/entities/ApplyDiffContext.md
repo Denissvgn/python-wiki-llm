@@ -1,6 +1,6 @@
 # _ApplyDiffContext
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:736`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:741`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -48,13 +48,13 @@ flowchart LR
     n2["_apply_module_page (src/llm_wiki_cli/services/sync_runtime.py)"]
     n3["_apply_refreshed_file_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
     n4["_build_apply_diff_context (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["_deprecate_removed_files (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n6["_merge_entity_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_merge_module_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_moved_entity_retained_page_names (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["_departed_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n6["_deprecate_removed_files (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_merge_entity_page (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_merge_module_page (src/llm_wiki_cli/services/sync_runtime.py)"]
     n9["_previous_entity_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_read_transition_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_record_unchanged_file_skips (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_previous_file_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_previous_module_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -95,12 +95,12 @@ flowchart LR
 | `_apply_refreshed_file_pages` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_build_apply_diff_context` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `_build_apply_diff_context` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_departed_pages` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_deprecate_removed_files` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_merge_entity_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_merge_module_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_moved_entity_retained_page_names` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_previous_entity_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_read_transition_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_record_unchanged_file_skips` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_previous_file_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_previous_module_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 17 logical references; 5 omitted by the 12-row generated summary limit.
+> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.

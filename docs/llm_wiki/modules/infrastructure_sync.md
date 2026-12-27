@@ -58,7 +58,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [InfrastructureSyncPlan](../entities/InfrastructureSyncPlan.md) | 394 | — | One immutable infrastructure regeneration plan. |
+| [InfrastructureSyncPlan](../entities/InfrastructureSyncPlan.md) | 402 | — | One immutable infrastructure regeneration plan. |
 
 ## Functions
 

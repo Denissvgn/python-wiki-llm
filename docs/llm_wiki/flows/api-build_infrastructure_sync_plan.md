@@ -84,9 +84,9 @@ sequenceDiagram
     p0-->>p30: inventory.items
 ```
 
-> Call sequence diagram shows 30 of 336 interactions; 306 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 345 interactions; 315 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 140 (139 omitted); unresolved 1 of 96 (95 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 143 (142 omitted); unresolved 1 of 101 (100 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -113,9 +113,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 101; effect analysis evaluated: 55, partial: 8, unavailable: 38. Counts include steps omitted from the displayed trace.
+Source steps: 102; effect analysis evaluated: 56, partial: 8, unavailable: 38. Counts include steps omitted from the displayed trace.
 
-Collector observations for 63 source steps with known totals: observed: 391, emitted: 368, omitted: 23. Unavailable totals are excluded.
+Collector observations for 64 source steps with known totals: observed: 401, emitted: 378, omitted: 23. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -123,7 +123,7 @@ Collector observations for 63 source steps with known totals: observed: 391, emi
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `build_infrastructure_sync_plan` | `available` | `evaluated` | `available` | `9` | `9` | `0` |
+| `build_infrastructure_sync_plan` | `available` | `evaluated` | `available` | `10` | `10` | `0` |
 | `deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `dict (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -177,7 +177,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `build_infrastructure_sync_plan` | `snapshot: SourceSnapshot`, `inventory: Mapping[str, Mapping[str, object]]`, `generation_inputs: Mapping[str, object] \| None` | `INFRASTRUCTURE_SYNC_SCHEMA_VERSION` | `tombstones[...]`, `tombstones[...]` | `InfrastructureSyncPlan(...)` |
+| `build_infrastructure_sync_plan` | `snapshot: SourceSnapshot`, `inventory: Mapping[str, Mapping[str, object]]`, `generation_inputs: Mapping[str, object] \| None` | `INFRASTRUCTURE_SYNC_SCHEMA_VERSION` | `tombstones[...]`, `tombstones[...]`, `tombstones[...]` | `InfrastructureSyncPlan(...)` |
 | `deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | - | - | - | - |
 | `dict (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | - | - | - | - |
 | `sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan)` | - | - | - | - |
@@ -194,11 +194,11 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_infrastructure_sync_plan | deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 479 | `deepcopy(dict(...))` |
-| build_infrastructure_sync_plan | dict (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 479 | `dict(info)` |
-| build_infrastructure_sync_plan | sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 480 | `sorted(inventory.items(...))` |
-| build_infrastructure_sync_plan | inventory.items | 480 | `inventory.items(data not statically known)` |
-| build_infrastructure_sync_plan | build_infrastructure_page_map | 482 | `build_infrastructure_page_map(normalized_inventory)` |
+| build_infrastructure_sync_plan | deepcopy (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 487 | `deepcopy(dict(...))` |
+| build_infrastructure_sync_plan | dict (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 487 | `dict(info)` |
+| build_infrastructure_sync_plan | sorted (src/llm_wiki_cli/services…_infrastructure_sync_plan) | 488 | `sorted(inventory.items(...))` |
+| build_infrastructure_sync_plan | inventory.items | 488 | `inventory.items(data not statically known)` |
+| build_infrastructure_sync_plan | build_infrastructure_page_map | 490 | `build_infrastructure_page_map(normalized_inventory)` |
 | build_infrastructure_page_map | sorted (src/llm_wiki_cli/services…d_infrastructure_page_map) | 44 | `sorted(source_paths)` |
 | build_infrastructure_page_map | infrastructure_page_name | 47 | `infrastructure_page_name(source_path)` |
 | infrastructure_page_name | source_path.replace(…).replace(…).replace | 31 | `source_path.replace('\\', '/').replace('/', '_').replace('.', '_')` |
@@ -210,16 +210,16 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `deselected_records.update` | `build_infrastructure_sync_plan` | 506 |
-| mutation | `tombstones.pop` | `build_infrastructure_sync_plan` | 548 |
+| mutation | `deselected_records.update` | `build_infrastructure_sync_plan` | 514 |
+| mutation | `tombstones.pop` | `build_infrastructure_sync_plan` | 556 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `build_infrastructure_sync_plan` | `deepcopy` | 479 |
-| external_call | `build_infrastructure_sync_plan` | `sorted` | 480 |
-| unresolved_call | `build_infrastructure_sync_plan` | `inventory.items` | 480 |
+| external_call | `build_infrastructure_sync_plan` | `deepcopy` | 487 |
+| external_call | `build_infrastructure_sync_plan` | `sorted` | 488 |
+| unresolved_call | `build_infrastructure_sync_plan` | `inventory.items` | 488 |
 | external_call | `build_infrastructure_page_map` | `sorted` | 44 |
 | unresolved_call | `infrastructure_page_name` | `source_path.replace('\\', '/').replace('/', '_').replace` | 31 |
 | unresolved_call | `infrastructure_page_name` | `source_path.replace('\\', '/').replace` | 31 |

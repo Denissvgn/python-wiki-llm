@@ -3,7 +3,9 @@
 **Entry point:** `sync_runtime._planned_workflow_moves`
 **Modules involved:** [io](../modules/io.md), [sync_runtime](../modules/sync_runtime.md), [validation](../modules/validation.md), [wiki_surface](../modules/wiki_surface.md), [workflow_migration](../modules/workflow_migration.md)
 
-> Only a committed file owner and a matching generated header can move prose.
+> Return renamed pages, and pages whose name another function takes over.
+
+Only a committed file owner and a matching generated header can move prose.
 
 ## Sequence
 
@@ -17,9 +19,11 @@
 7. `io.read_md`
 8. `validation.portable_path_key`
 9. `workflow_migration.has_generated_surface_shape`
-10. `workflow_migration.has_generated_surface_shape`
-11. `validation.portable_path_key`
-12. `validation.portable_path_key`
+10. `validation.portable_path_key`
+11. `workflow_migration.continues_workflow`
+12. `workflow_migration.has_generated_surface_shape`
+13. `validation.portable_path_key`
+14. `validation.portable_path_key`
 
 ## Touches
 

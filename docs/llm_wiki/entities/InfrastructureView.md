@@ -1,6 +1,6 @@
 # _InfrastructureView
 
-**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:397`
+**Location:** `src/llm_wiki_cli/services/drift_view_projection.py:389`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_view_projection](../modules/drift_view_projection.md)

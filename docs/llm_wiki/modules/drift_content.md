@@ -45,7 +45,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `historical_entity_semantics` |
 | `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
-| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `ManifestPageSource`, `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
+| `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `ManifestPageSource`, `PRODUCER_BASIS_INCOMPATIBLE`, `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind`, `canonical_path`, `collect_wiki_pages`, `mcp_uri` |
 | `pathlib` | `Path` |
@@ -81,7 +81,7 @@ flowchart LR
 | [ContentVerification](../entities/ContentVerification.md) | 70 | — | Carry identical mismatches or proven subsets for the same owner. |
 | [_Wiki](../entities/Wiki.md) | 119 | — | — |
 | [_Expected](../entities/Expected.md) | 200 | — | — |
-| [_Inspection](../entities/Inspection.md) | 343 | — | — |
+| [_Inspection](../entities/Inspection.md) | 349 | — | — |
 
 ## Functions
 
@@ -94,7 +94,8 @@ flowchart LR
 | `_with_ownership` | `(wiki: _Wiki, mapping: EndpointMapping) -> _Wiki` | — | — |
 | `_enabled_views` | `(prior: _Wiki) -> tuple[frozenset[PageKind], bool, str]` | — | — |
 | `_expected_content` | `(endpoint: DriftEndpoint, mapping: EndpointMapping, scope: str, retained: frozenset[str], *, prior: DriftEndpoint, wiki_dir: str, wiki: _Wiki, limits: LookupLimits) -> _Expected` | — | — |
-| `_retired_content` | `(path: str, text: str, owner: OwnedPage \| ViewPage, prior: _Wiki, wiki: _Wiki) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |
+| `_former_owner` | `(path: str, wiki: _Wiki) -> ManifestPageSource \| None` | — | Return the declaration that is gone, if the last sync has kept this page for it. |
+| `_retired_content` | `(path: str, text: str, wiki: _Wiki, current: Set[ManifestPageSource]) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |
 | `_recorded_page` | `(path: str, recorded: ManifestPageSource) -> OwnedPage` | — | — |
 | `_recorded_texts` | `(manifests: Iterable[SyncManifest \| None], owner: OwnedPage \| ViewPage) -> tuple[set[tuple[str, str]], tuple[str, ...], Mapping \| None]` | — | Return what earlier syncs wrote on one source page: its table rows and docstrings. |
 | `_difference` | `(owner: OwnedPage \| ViewPage, difference: SectionDifference) -> ContentMismatch` | — | — |

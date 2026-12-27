@@ -2,7 +2,7 @@
 
 **Entry point:** `compute_sync_diff` (`api`)
 **Source:** [sync_analysis](../modules/sync_analysis.md)
-**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [domain_pack](../modules/domain_pack.md), [knowledge_evidence](../modules/knowledge_evidence.md), and 4 more
+**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [domain_pack](../modules/domain_pack.md), [knowledge_evidence](../modules/knowledge_evidence.md), and 5 more
 
 **Complete modules touched:**
 
@@ -11,6 +11,7 @@
 - [domain_pack](../modules/domain_pack.md)
 - [knowledge_evidence](../modules/knowledge_evidence.md)
 - [pack_interfaces](../modules/pack_interfaces.md)
+- [page_custody](../modules/page_custody.md)
 - [sync_analysis](../modules/sync_analysis.md)
 - [sync_ownership](../modules/sync_ownership.md)
 - [validation](../modules/validation.md)
@@ -24,7 +25,7 @@
 sequenceDiagram
     participant p0 as compute_sync_diff
     participant p1 as _recorded_entity_pages
-    participant p2 as _ownership_error
+    participant p2 as moved_classes
     participant p3 as hash_file
     participant p4 as semantic_hash_for_file
     participant p5 as build_entity_page_map
@@ -33,27 +34,28 @@ sequenceDiagram
     participant p8 as _module_name_from_path
     participant p9 as _page_name_for_module
     participant p10 as build_entity_occurrence_page_map
-    participant p11 as without_line_metadata
-    participant p12 as _page_name_for_entity
-    participant p13 as _safe_page_component
-    participant p14 as portable_page_component
-    participant p15 as current_pack
-    participant p16 as portable_page_component.<locals>.sanitize
-    participant p17 as _RecordedEntityPages
-    participant p18 as SyncOwnershipError
-    participant p19 as sha256_digest
-    participant p20 as _legacy_entity_page_map
-    participant p21 as active_pack
-    participant p22 as is_portable_path_component
-    participant p23 as Counter (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
-    participant p24 as manifest.sources.items (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
-    participant p25 as old_cls_counts.update
-    participant p26 as info.get (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
-    participant p27 as old_cls_to_files.setdefault(…).add
-    participant p28 as old_cls_to_files.setdefault
-    participant p29 as set
+    participant p11 as _moved_groups
+    participant p12 as without_line_metadata
+    participant p13 as _page_name_for_entity
+    participant p14 as _safe_page_component
+    participant p15 as _moved_files
+    participant p16 as portable_page_component
+    participant p17 as current_pack
+    participant p18 as portable_page_component.<locals>.sanitize
+    participant p19 as _RecordedEntityPages
+    participant p20 as sha256_digest
+    participant p21 as _legacy_entity_page_map
+    participant p22 as SyncOwnershipError
+    participant p23 as _language
+    participant p24 as _exclusive
+    participant p25 as _moved_files.<locals>.traits
+    participant p26 as active_pack
+    participant p27 as is_portable_path_component
+    participant p28 as sorted (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
+    participant p29 as diff.moved_entities.items
+    participant p30 as recorded_pages.resolve
     p0->>p1: _recorded_entity_pages
-    p0->>p2: _ownership_error
+    p0->>p2: moved_classes
     p0->>p3: hash_file
     p0->>p4: semantic_hash_for_file
     p0->>p5: build_entity_page_map
@@ -62,31 +64,31 @@ sequenceDiagram
     p0->>p8: _module_name_from_path
     p0->>p9: _page_name_for_module
     p0->>p10: build_entity_occurrence_page_map
-    p4->>p11: without_line_metadata
-    p1->>p12: _page_name_for_entity
-    p12->>p13: _safe_page_component
-    p13->>p14: portable_page_component
-    p7->>p15: current_pack
-    p14->>p16: portable_page_component.<locals>.sanitize
-    p1->>p17: _RecordedEntityPages
-    p2->>p18: SyncOwnershipError
-    p3->>p19: sha256_digest
-    p5->>p20: _legacy_entity_page_map
-    p15->>p21: active_pack
-    p16->>p22: is_portable_path_component
-    p0-->>p23: Counter (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
-    p0-->>p24: manifest.sources.items (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)
-    p0-->>p25: old_cls_counts.update(info.get(...))
-    p0-->>p26: info.get (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)('entities', [...])
-    p0-->>p26: info.get (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)('entities', [...])
-    p0-->>p27: old_cls_to_files.setdefault(…).add(filepath)
-    p0-->>p28: old_cls_to_files.setdefault(class_name, set(...))
-    p0-->>p29: set
+    p2->>p11: _moved_groups
+    p4->>p12: without_line_metadata
+    p1->>p13: _page_name_for_entity
+    p13->>p14: _safe_page_component
+    p11->>p15: _moved_files
+    p14->>p16: portable_page_component
+    p7->>p17: current_pack
+    p16->>p18: portable_page_component.<locals>.sanitize
+    p1->>p19: _RecordedEntityPages
+    p3->>p20: sha256_digest
+    p5->>p21: _legacy_entity_page_map
+    p1->>p22: SyncOwnershipError
+    p11->>p23: _language
+    p15->>p24: _exclusive
+    p15->>p25: _moved_files.<locals>.traits
+    p17->>p26: active_pack
+    p18->>p27: is_portable_path_component
+    p0-->>p28: sorted (src/llm_wiki_cli/services…ysis.py:compute_sync_diff)(inventory.items(...))
+    p0-->>p29: diff.moved_entities.items
+    p0-->>p30: recorded_pages.resolve((...))
 ```
 
-> Call sequence diagram shows 30 of 131 interactions; 101 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 169 interactions; 139 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 2 of 42 (40 omitted); unresolved 6 of 58 (52 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 47 (46 omitted); unresolved 2 of 81 (79 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -94,13 +96,13 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_cli/services/sync_analysis.py:_recorded_entity_pages` | 3 | - | external | 12 |
 | `src/llm_wiki_cli/services/sync_analysis.py:_recorded_entity_pages` | 3 | - | unresolved | 14 |
-| `src/llm_wiki_cli/services/sync_analysis.py:_recorded_entity_pages` | 3 | [src/llm_wiki_engine/sync_ownership.py](../modules/sync_ownership.md) | internal | 2 |
+| `src/llm_wiki_cli/services/sync_analysis.py:_recorded_entity_pages` | 3 | [src/llm_wiki_engine/sync_ownership.py](../modules/sync_ownership.md) | internal | 1 |
 | `src/llm_wiki_engine/validation.py:portable_page_component.<locals>.sanitize` | 36 | - | unresolved | 6 |
 | `src/llm_wiki_engine/validation.py:portable_page_component.<locals>.sanitize` | 36 | - | external | 3 |
 | `src/llm_wiki_engine/validation.py:portable_page_component` | 35 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
-| `src/llm_wiki_cli/services/sync_analysis.py:compute_sync_diff` | 1 | - | external | 17 |
-| `src/llm_wiki_cli/services/sync_analysis.py:compute_sync_diff` | 1 | - | unresolved | 23 |
-> Omission summary shows 8 of 27 groups; 19 further groups are not expanded here. Counts above include all omitted interactions.
+| `src/llm_wiki_cli/services/page_custody.py:_moved_groups` | 49 | - | external | 7 |
+| `src/llm_wiki_cli/services/page_custody.py:_moved_groups` | 49 | - | unresolved | 19 |
+> Omission summary shows 8 of 41 groups; 33 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -113,16 +115,16 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 32; effect analysis evaluated: 27, partial: 0, unavailable: 5. Counts include steps omitted from the displayed trace.
+Source steps: 42; effect analysis evaluated: 38, partial: 0, unavailable: 4. Counts include steps omitted from the displayed trace.
 
-Collector observations for 27 source steps with known totals: observed: 85, emitted: 85, omitted: 0. Unavailable totals are excluded.
+Collector observations for 38 source steps with known totals: observed: 117, emitted: 117, omitted: 0. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector totals unavailable; observed counts cover captured records only.
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `compute_sync_diff` | `available` | `evaluated` | `available` | `16` | `16` | `0` |
+| `compute_sync_diff` | `available` | `evaluated` | `available` | `15` | `15` | `0` |
 | `SyncDiff` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
 | `_recorded_entity_pages` | `available` | `evaluated` | `available` | `5` | `5` | `0` |
 | `_RecordedEntityPages` | `unavailable` | `unavailable` | `unavailable` | — | — | — |
@@ -160,20 +162,18 @@ flowchart LR
     s3 -. "info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages)('entity_pages')" .-> s10
     s3 -. "isinstance (src/llm_wiki_cli/services…py:_recorded_entity_pages)(entity_pages, Mapping)" .-> s11
     s3 -. "sorted (src/llm_wiki_cli/services…py:_recorded_entity_pages)(entity_pages.items(...))" .-> s12
-    b0["mutation old_cls_counts.update"]
-    s1 -. "mutation old_cls_counts.update" .-> b0
-    b1["mutation diff.new_files.append"]
-    s1 -. "mutation diff.new_files.append" .-> b1
-    b2["mutation diff.unchanged_files.append"]
-    s1 -. "mutation diff.unchanged_files.append" .-> b2
-    b3["mutation diff.metadata_only_files.append"]
-    s1 -. "mutation diff.metadata_only_files.append" .-> b3
-    b4["mutation diff.changed_files.append"]
-    s1 -. "mutation diff.changed_files.append" .-> b4
-    b5["mutation diff.removed_files.append"]
-    s1 -. "mutation diff.removed_files.append" .-> b5
-    b6["mutation recorded.add"]
-    s3 -. "mutation recorded.add" .-> b6
+    b0["mutation diff.new_files.append"]
+    s1 -. "mutation diff.new_files.append" .-> b0
+    b1["mutation diff.unchanged_files.append"]
+    s1 -. "mutation diff.unchanged_files.append" .-> b1
+    b2["mutation diff.metadata_only_files.append"]
+    s1 -. "mutation diff.metadata_only_files.append" .-> b2
+    b3["mutation diff.changed_files.append"]
+    s1 -. "mutation diff.changed_files.append" .-> b3
+    b4["mutation diff.removed_files.append"]
+    s1 -. "mutation diff.removed_files.append" .-> b4
+    b5["mutation recorded.add"]
+    s3 -. "mutation recorded.add" .-> b5
     click s1 "../modules/sync_analysis.md"
     click s2 "../modules/sync_analysis.md"
     click s3 "../modules/sync_analysis.md"
@@ -185,14 +185,13 @@ flowchart LR
     class b3 boundary
     class b4 boundary
     class b5 boundary
-    class b6 boundary
 ```
 
 ### Step data
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `compute_sync_diff` | `manifest: SyncManifest`, `inventory: dict`, `src_dir: str`, `entity_page_cache: dict[tuple[str, str], str] \| None`, `module_page_map: dict[str, str] \| None`, `source_content_hashes: Mapping[str, str] \| None` | - | `diff.moved_entities[...]`, `diff.renamed_module_pages[...]`, `seen[...]` | `diff` |
+| `compute_sync_diff` | `manifest: SyncManifest`, `inventory: dict`, `src_dir: str`, `entity_page_cache: dict[tuple[str, str], str] \| None`, `module_page_map: dict[str, str] \| None`, `source_content_hashes: Mapping[str, str] \| None` | - | `diff.moved_entities`, `diff.renamed_module_pages[...]`, `seen[...]` | `diff` |
 | `SyncDiff` | - | - | - | - |
 | `_recorded_entity_pages` | `manifest: SyncManifest` | `Mapping`, `Mapping` | - | `recorded` |
 | `_RecordedEntityPages` | - | - | - | - |
@@ -209,42 +208,41 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| compute_sync_diff | SyncDiff | 199 | `SyncDiff(data not statically known)` |
-| compute_sync_diff | _recorded_entity_pages | 200 | `_recorded_entity_pages(manifest)` |
-| _recorded_entity_pages | _RecordedEntityPages | 73 | `_RecordedEntityPages(data not statically known)` |
-| _recorded_entity_pages | Counter (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 75 | `Counter(info.get(...))` |
-| _recorded_entity_pages | info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 75 | `info.get('entities', [...])` |
-| _recorded_entity_pages | manifest.sources.items (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 76 | `manifest.sources.items(data not statically known)` |
-| _recorded_entity_pages | sorted (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 93 | `sorted(manifest.sources.items(...))` |
-| _recorded_entity_pages | manifest.sources.items (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 93 | `manifest.sources.items(data not statically known)` |
-| _recorded_entity_pages | info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 94 | `info.get('entity_pages')` |
-| _recorded_entity_pages | isinstance (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 95 | `isinstance(entity_pages, Mapping)` |
-| _recorded_entity_pages | sorted (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 96 | `sorted(entity_pages.items(...))` |
+| compute_sync_diff | SyncDiff | 200 | `SyncDiff(data not statically known)` |
+| compute_sync_diff | _recorded_entity_pages | 201 | `_recorded_entity_pages(manifest)` |
+| _recorded_entity_pages | _RecordedEntityPages | 74 | `_RecordedEntityPages(data not statically known)` |
+| _recorded_entity_pages | Counter (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 76 | `Counter(info.get(...))` |
+| _recorded_entity_pages | info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 76 | `info.get('entities', [...])` |
+| _recorded_entity_pages | manifest.sources.items (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 77 | `manifest.sources.items(data not statically known)` |
+| _recorded_entity_pages | sorted (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 94 | `sorted(manifest.sources.items(...))` |
+| _recorded_entity_pages | manifest.sources.items (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 94 | `manifest.sources.items(data not statically known)` |
+| _recorded_entity_pages | info.get (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 95 | `info.get('entity_pages')` |
+| _recorded_entity_pages | isinstance (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 96 | `isinstance(entity_pages, Mapping)` |
+| _recorded_entity_pages | sorted (src/llm_wiki_cli/services…py:_recorded_entity_pages) | 97 | `sorted(entity_pages.items(...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `old_cls_counts.update` | `compute_sync_diff` | 205 |
-| mutation | `diff.new_files.append` | `compute_sync_diff` | 233 |
-| mutation | `diff.unchanged_files.append` | `compute_sync_diff` | 241 |
-| mutation | `diff.metadata_only_files.append` | `compute_sync_diff` | 245 |
-| mutation | `diff.changed_files.append` | `compute_sync_diff` | 247 |
-| mutation | `diff.removed_files.append` | `compute_sync_diff` | 251 |
-| mutation | `recorded.add` | `_recorded_entity_pages` | 130 |
+| mutation | `diff.new_files.append` | `compute_sync_diff` | 209 |
+| mutation | `diff.unchanged_files.append` | `compute_sync_diff` | 217 |
+| mutation | `diff.metadata_only_files.append` | `compute_sync_diff` | 221 |
+| mutation | `diff.changed_files.append` | `compute_sync_diff` | 223 |
+| mutation | `diff.removed_files.append` | `compute_sync_diff` | 227 |
+| mutation | `recorded.add` | `_recorded_entity_pages` | 131 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_recorded_entity_pages` | `Counter` | 75 |
-| unresolved_call | `_recorded_entity_pages` | `info.get` | 75 |
-| unresolved_call | `_recorded_entity_pages` | `manifest.sources.items` | 76 |
-| external_call | `_recorded_entity_pages` | `sorted` | 93 |
-| unresolved_call | `_recorded_entity_pages` | `manifest.sources.items` | 93 |
-| unresolved_call | `_recorded_entity_pages` | `info.get` | 94 |
-| external_call | `_recorded_entity_pages` | `isinstance` | 95 |
-| external_call | `_recorded_entity_pages` | `sorted` | 96 |
+| external_call | `_recorded_entity_pages` | `Counter` | 76 |
+| unresolved_call | `_recorded_entity_pages` | `info.get` | 76 |
+| unresolved_call | `_recorded_entity_pages` | `manifest.sources.items` | 77 |
+| external_call | `_recorded_entity_pages` | `sorted` | 94 |
+| unresolved_call | `_recorded_entity_pages` | `manifest.sources.items` | 94 |
+| unresolved_call | `_recorded_entity_pages` | `info.get` | 95 |
+| external_call | `_recorded_entity_pages` | `isinstance` | 96 |
+| external_call | `_recorded_entity_pages` | `sorted` | 97 |
 | step_limit | `compute_sync_diff` | `first 12 steps` | 0 |
 | truncated_flow | `compute_sync_diff` | `depth limit` | 0 |
 

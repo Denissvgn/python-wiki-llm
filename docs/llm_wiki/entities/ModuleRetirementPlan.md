@@ -1,6 +1,6 @@
 # ModuleRetirementPlan
 
-**Location:** `src/llm_wiki_cli/services/module_retirement.py:98`
+**Location:** `src/llm_wiki_cli/services/module_retirement.py:102`
 **Kind:** Class
 **Bases:** —
 **Module:** [module_retirement](../modules/module_retirement.md)

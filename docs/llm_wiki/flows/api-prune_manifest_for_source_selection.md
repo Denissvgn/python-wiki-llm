@@ -75,7 +75,7 @@ sequenceDiagram
 
 > Call sequence diagram shows 30 of 133 interactions; 103 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 5 of 53 (48 omitted); unresolved 4 of 33 (29 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 5 of 54 (49 omitted); unresolved 4 of 32 (28 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -104,7 +104,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 48; effect analysis evaluated: 16, partial: 5, unavailable: 27. Counts include steps omitted from the displayed trace.
 
-Collector observations for 21 source steps with known totals: observed: 143, emitted: 131, omitted: 12. Unavailable totals are excluded.
+Collector observations for 21 source steps with known totals: observed: 142, emitted: 130, omitted: 12. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -182,32 +182,32 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| prune_manifest_for_source_selection | isinstance (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1648 | `isinstance(manifest, SyncManifest)` |
-| prune_manifest_for_source_selection | SyncManifestError | 1649 | `SyncManifestError('manifest', 'must be a SyncManifest')` |
-| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1651 | `SourceSelectionPruneResult(manifest, (...), (...))` |
-| prune_manifest_for_source_selection | SyncManifestError | 1660 | `SyncManifestError('source_selection', 'source snapshot must match the pruning selection policy')` |
-| prune_manifest_for_source_selection | set (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1672 | `set(manifest.sources)` |
-| prune_manifest_for_source_selection | source_paths.update | 1673 | `source_paths.update(...)` |
-| prune_manifest_for_source_selection | manifest.page_source_mappings.values | 1674 | `manifest.page_source_mappings.values(data not statically known)` |
-| prune_manifest_for_source_selection | tuple (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1676 | `tuple(sorted(...))` |
-| prune_manifest_for_source_selection | sorted (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1677 | `sorted(...)` |
-| prune_manifest_for_source_selection | is_selected | 1677 | `is_selected(path)` |
-| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1680 | `SourceSelectionPruneResult(manifest, (...), (...))` |
+| prune_manifest_for_source_selection | isinstance (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1674 | `isinstance(manifest, SyncManifest)` |
+| prune_manifest_for_source_selection | SyncManifestError | 1675 | `SyncManifestError('manifest', 'must be a SyncManifest')` |
+| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1677 | `SourceSelectionPruneResult(manifest, (...), (...))` |
+| prune_manifest_for_source_selection | SyncManifestError | 1686 | `SyncManifestError('source_selection', 'source snapshot must match the pruning selection policy')` |
+| prune_manifest_for_source_selection | set (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1698 | `set(manifest.sources)` |
+| prune_manifest_for_source_selection | source_paths.update | 1699 | `source_paths.update(...)` |
+| prune_manifest_for_source_selection | manifest.page_source_mappings.values | 1700 | `manifest.page_source_mappings.values(data not statically known)` |
+| prune_manifest_for_source_selection | tuple (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1702 | `tuple(sorted(...))` |
+| prune_manifest_for_source_selection | sorted (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1703 | `sorted(...)` |
+| prune_manifest_for_source_selection | is_selected | 1703 | `is_selected(path)` |
+| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1706 | `SourceSelectionPruneResult(manifest, (...), (...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `source_paths.update` | `prune_manifest_for_source_selection` | 1673 |
+| mutation | `source_paths.update` | `prune_manifest_for_source_selection` | 1699 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `prune_manifest_for_source_selection` | `isinstance` | 1648 |
-| unresolved_call | `prune_manifest_for_source_selection` | `manifest.page_source_mappings.values` | 1674 |
-| external_call | `prune_manifest_for_source_selection` | `sorted` | 1677 |
-| unresolved_call | `prune_manifest_for_source_selection` | `is_selected` | 1677 |
+| external_call | `prune_manifest_for_source_selection` | `isinstance` | 1674 |
+| unresolved_call | `prune_manifest_for_source_selection` | `manifest.page_source_mappings.values` | 1700 |
+| external_call | `prune_manifest_for_source_selection` | `sorted` | 1703 |
+| unresolved_call | `prune_manifest_for_source_selection` | `is_selected` | 1703 |
 | step_limit | `prune_manifest_for_source_selection` | `first 12 steps` | 0 |
 | truncated_flow | `prune_manifest_for_source_selection` | `depth limit` | 0 |
 

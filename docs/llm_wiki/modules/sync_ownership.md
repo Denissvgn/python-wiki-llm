@@ -18,20 +18,25 @@ Errors raised when a sync cannot keep verified page ownership.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/services/extraction_service.py"]
-    n1["src/llm_wiki_cli/services/sync_analysis.py"]
-    n2["src/llm_wiki_cli/services/sync_transitions.py"]
-    n3["src/llm_wiki_engine/sync_ownership.py"]
-    n4["src/llm_wiki_engine/sync_transition_execution.py"]
-    n0 --> n3
+    n1["src/llm_wiki_cli/services/governed_names.py"]
+    n2["src/llm_wiki_cli/services/sync_analysis.py"]
+    n3["src/llm_wiki_cli/services/sync_transitions.py"]
+    n4["src/llm_wiki_engine/sync_ownership.py"]
+    n5["src/llm_wiki_engine/sync_transition_execution.py"]
+    n0 --> n4
     n1 --> n3
-    n2 --> n1
-    n2 --> n3
-    n4 --> n3
+    n1 --> n4
+    n2 --> n4
+    n3 --> n1
+    n3 --> n2
+    n3 --> n4
+    n5 --> n4
     click n0 "../modules/extraction_service.md"
-    click n1 "../modules/sync_analysis.md"
-    click n2 "../modules/sync_transitions.md"
-    click n3 "../modules/sync_ownership.md"
-    click n4 "../modules/sync_transition_execution.md"
+    click n1 "../modules/governed_names.md"
+    click n2 "../modules/sync_analysis.md"
+    click n3 "../modules/sync_transitions.md"
+    click n4 "../modules/sync_ownership.md"
+    click n5 "../modules/sync_transition_execution.md"
 ```
 
 ### Internal neighbors
@@ -39,6 +44,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [extraction_service](../modules/extraction_service.md) |
+| Inbound | [governed_names](../modules/governed_names.md) |
 | Inbound | [sync_analysis](../modules/sync_analysis.md) |
 | Inbound | [sync_transitions](../modules/sync_transitions.md) |
 | Inbound | [sync_transition_execution](../modules/sync_transition_execution.md) |

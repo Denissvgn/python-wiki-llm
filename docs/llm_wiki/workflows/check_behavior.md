@@ -6,10 +6,11 @@
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `workflow_migration.rewrite_workflow_links`
-2. `validation.portable_path_key`
-3. `drift_report._require`
+1. `workflow_migration.has_neutral_generated_behavior`
+2. `workflow_migration.rewrite_workflow_links`
+3. `validation.portable_path_key`
 4. `drift_report._require`
+5. `drift_report._require`
 
 ## Touches
 

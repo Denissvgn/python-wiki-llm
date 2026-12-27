@@ -1,6 +1,6 @@
 # DeselectedPageEvidence
 
-**Location:** `src/llm_wiki_cli/services/module_retirement.py:64`
+**Location:** `src/llm_wiki_cli/services/module_retirement.py:68`
 **Kind:** Class
 **Bases:** —
 **Module:** [module_retirement](../modules/module_retirement.md)

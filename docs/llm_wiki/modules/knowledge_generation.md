@@ -52,7 +52,7 @@ producer incompatibility can still downgrade historical provenance explicitly.
 | `llm_wiki_engine.knowledge_links` | `KnowledgeLinkError`, `collect_link_observations` |
 | `llm_wiki_engine.knowledge_model` | `KnowledgeModelError`, `ProducerRecord`, `concept_kind_for_page_kind` |
 | `llm_wiki_engine.knowledge_packs` | `FINE_FORMATS` |
-| `llm_wiki_engine.maintenance_evidence` | `captured_observations_from_knowledge`, `reconcile_pending_maintenance`, `maintenance_transfers_from_page_plan`, `unresolved_transfer_message` |
+| `llm_wiki_engine.maintenance_evidence` | `captured_observations_from_knowledge`, `follow_retained_pages`, `reconcile_pending_maintenance`, `maintenance_transfers_from_page_plan`, `unresolved_transfer_message` |
 | `llm_wiki_engine.maintenance_projection` | `project_maintenance_knowledge` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.section_ownership` | `observe_page_sections`, `section_ownership_extension` |
