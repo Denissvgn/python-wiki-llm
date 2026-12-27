@@ -57,6 +57,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changing a docstring that contains a code block no longer damages the page.
   Before, `sync` could keep half of the block, which hid the tables below it,
   and every further `sync` added the same tables again.
+- `sync` no longer stops when a class or file comes back, when something else
+  needs the page name of a former one, or when a file keeps only some of the
+  definitions of a class. Your text stays with its class, and the page of a
+  former class gets a longer name if necessary. See
+  [When code moves](docs/automation.md#when-code-moves).
+- If several files have a class with the same name, a page now follows its class
+  when the class moves, provided that `sync` can tell which one it is. Before,
+  `sync` stopped or left your text behind.
+- Your text about a class no longer goes to a different one that has nothing but
+  the name in common, such as a new `Config` with other members in another file.
+  The new class gets a page of its own. The same applies to a new file with the
+  name of an earlier one in another folder.
+- If a file defines a class more than once, your text now stays with its
+  definition when their order changes. Before, another definition got it.
+- A workflow page keeps its Behavior text when its function moves to another
+  file and no other workflow has the same name. Before, `sync` stopped.
+- The drift check now knows what every `sync` in a pull request has done. Before,
+  it could report `drift` or `incomplete` for a current wiki, for example if a
+  class changed or appeared in one commit and went in a later one.
+- `sync` no longer stops when a page gets a new name while its class changes and
+  its Description contains a heading.
+- `sync` no longer stops at every second run after a Dockerfile has moved between
+  two folders with the same page name, such as `a/b` and `a_b`.
+- When a file goes away, `sync` no longer marks the page of a former class in
+  another file as stale. This happened if somebody had already deleted a page of
+  the first file.
+- The page of a former class now links to the page of its module when that gets a
+  new name. Before, `lint` reported a broken link that `sync` did not repair.
 - The index now keeps sections of yours that start with a single `#`, and those
   with a title that it does not use itself at the moment, such as
   `## Architecture`.

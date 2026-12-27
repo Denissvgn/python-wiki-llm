@@ -665,14 +665,9 @@ def test_moved_module_whose_page_was_removed_is_refused(tmp_path, monkeypatch, c
 
 @pytest.mark.parametrize("nested", [False, True])
 @pytest.mark.parametrize("edit", ["source", "section"])
-def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(tmp_path, monkeypatch, capsys, edit, nested):
-    import json
-    import os
-    import sys
-
-    from llm_wiki_cli import api, cli
-    from llm_wiki_cli.services.knowledge_generation import KnowledgeGenerationError
-    from llm_wiki_engine.paths import render_shell_command
+def test_records_follow_a_renamed_page_through_concurrent_edits(tmp_path, monkeypatch, edit, nested):
+    """A type alias has no evidence of its own. Its page still keeps its text and review history."""
+    from llm_wiki_cli import api
 
     alias = "from typing import Literal\nItemState = Literal['active']\n"
     project, wiki = _bootstrap_project(tmp_path, monkeypatch, {"model.py": alias})
@@ -683,54 +678,39 @@ def test_alias_with_concurrent_edits_reports_record_and_supports_separate_retry(
     _author_description(page, _description(read_md(page)), authored)
     _sync(wiki)
     api.adopt_maintenance(".", str(wiki), recovery_dir=tmp_path / "adoption")
-    state = SyncManifest.load(wiki).maintenance_state
-    assert state is not None
-    sections = {row["target"]["section_locator"]: rid for rid, row in state["observations"].items()
-                if row["target"]["canonical_path"] == "entities/ItemState.md"}
-    assert len(sections) == (2 if nested else 1)
-    rid, = [rid for locator, rid in sections.items() if locator.endswith("/Description~1")]
+
+    def records(path):
+        state = SyncManifest.load(wiki).maintenance_state
+        assert state is not None
+        return {row["target"]["section_locator"].partition("#")[2]: (record, state["records"][record])
+                for record, row in state["observations"].items() if row["target"]["canonical_path"] == path}
+
+    before = records("entities/ItemState.md")
+    assert len(before) == (2 if nested else 1)
     if edit == "source":
         (project / "pkg/model.py").write_text(alias.replace("'active'", "'retired'"), encoding="utf-8")
-        gap = "source bytes changed"
     else:
         updated = authored.replace("This state is visible to operators.", "Only operators can see a retired state.")
         _author_description(page, authored, updated)
         authored = updated
-        gap = "prior page section differs from its recorded bytes"
-    twin = project / "pkg/web.py"
-    twin.write_text(alias, encoding="utf-8")
-    before = _wiki_bytes(wiki)
-    lookup = ["llm-wiki", "maintenance", "status", "--snapshot", "--wiki-dir", str(wiki), "--record-id", rid]
-    for mode in ({"dry_run": True}, {"force": True}):
-        with pytest.raises(KnowledgeGenerationError) as raised:
-            _sync(wiki, **mode)
-        diagnostic = str(raised.value)
-        for detail in (rid, state["observations"][rid]["target"]["section_locator"],
-                       "entities/ItemState.md", "-> entities/model_ItemState.md",
-                       "implementation unavailable", gap, render_shell_command(lookup, windows=os.name == "nt"),
-                       "Sync outstanding source and section edits"):
-            assert detail in diagnostic
-        if edit == "source":
-            for record_id in sections.values():
-                assert render_shell_command([*lookup[:-1], record_id], windows=os.name == "nt") in diagnostic
-        assert _wiki_bytes(wiki) == before
-
-    capsys.readouterr()
-    monkeypatch.setattr(sys, "argv", [*lookup, "--format", "json"])
-    cli.main()
-    snapshot = json.loads(capsys.readouterr().out)
-    assert snapshot["records"][0]["qualification"] == "snapshot"
-    twin.unlink()
-    _sync(wiki, force=True)
-    twin.write_text(alias, encoding="utf-8")
+    (project / "pkg/web.py").write_text(alias, encoding="utf-8")
+    unchanged = _wiki_bytes(wiki)
     _sync(wiki, dry_run=True)
+    assert _wiki_bytes(wiki) == unchanged
+
     _sync(wiki, force=True)
     assert _description(read_md(wiki / "entities/model_ItemState.md")) == authored
     assert authored not in read_md(wiki / "entities/web_ItemState.md")
-    after = SyncManifest.load(wiki).maintenance_state
-    assert after is not None
-    for record_id in sections.values():
-        assert after["observations"][record_id]["target"]["canonical_path"] == "entities/model_ItemState.md"
+    after = records("entities/model_ItemState.md")
+    assert {section: record for section, (record, _) in after.items()} == {
+        section: record for section, (record, _) in before.items()}
+    changed = [section for section, (_, record) in after.items()
+               if ("source-basis-changed" if edit == "source" else "prose-changed") in record["reasons"]]
+    assert changed == list(after) if edit == "source" else any(name.endswith("/Description~1") for name in changed)
+    assert {record["status"] for _, record in after.values()} == {"pending"}
+    done = _wiki_bytes(wiki)
+    _sync(wiki, force=True)
+    assert _wiki_bytes(wiki) == done
 
 
 def test_unverifiable_transfer_is_still_refused_when_planning_knowledge(tmp_path, monkeypatch):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
@@ -35,7 +35,9 @@ from llm_wiki_engine.maintenance_state import maintenance_state_hash
 from llm_wiki_engine.manifest_storage import ManifestStoreReader
 from llm_wiki_engine.section_ownership import observe_page_sections
 from llm_wiki_engine.source_selection import locate_exact_repository_path
-from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, SyncManifest, SyncManifestError
+from llm_wiki_engine.sync_manifest import (
+    MANIFEST_FILENAME, PRODUCER_BASIS_INCOMPATIBLE, SyncManifest, SyncManifestError,
+)
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface_index import SURFACE_INDEX_FILENAME
 
@@ -44,6 +46,7 @@ from .change_selection import _safe_diff_path
 from .documentation_queries import surface_page_records
 from .drift_evidence import Collector
 from .drift_facts import RuleFacts
+from .governed_names import names_by_identity
 from .drift_lookups import DriftLookups, LookupBudgetError, LookupLimits, LookupPartition, LookupSnapshot, Row
 from .drift_section_budget import SectionBudget
 from .drift_snapshots import DriftEndpoint
@@ -85,6 +88,7 @@ class SectionDiscovery:
     exhausted: str | None = None
     completion: str | None = None
     continuation: SectionContinuation | None = None
+    names: Mapping[str, Set[str]] = field(default_factory=dict)  # All names of each identity in the governance ledger.
 
 
 def _wiki_root(endpoint: DriftEndpoint, wiki_dir: str) -> Path:
@@ -197,7 +201,7 @@ def _verify_owner_root(
 
 def _owners(
     session: StorageReadSession, limits: LookupLimits, work: dict[str, int], decoded: int,
-) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], LookupSnapshot, Mapping[str, Row], str]:
+) -> tuple[SyncManifest, Mapping[str, Row], dict[str, str], dict[str, set[str]], LookupSnapshot, Mapping[str, Row], str]:
     """Bind the independent owner roster to the generation paged by the lookup."""
     def before_decode(name: str, content: bytes) -> None:
         _check_budget(work, "decoded_bytes", len(content), min(decoded, limits.bytes))
@@ -243,12 +247,13 @@ def _owners(
     pages = surface_page_records(surface)
     expected = (len(pages) + len(surface["flows"]) + len(manifest.page_source_mappings)
                 + len(manifest.sources) + len(manifest.evidence_baselines) + len(manifest.tombstones))
-    uids = {}
+    uids, names = {}, {}
     if marker.governance_hash is not None:
         ledger = _bound(session, GOVERNANCE_FILENAME, marker.governance_hash)
         before_decode("governance", ledger)
         _check_budget(work, "records_read", _owner_count(ledger, {"concepts"}), limits.records)
-        allocations = parse_governance_ledger(_decode_json_object(ledger, "governance")).concepts
+        governance = parse_governance_ledger(_decode_json_object(ledger, "governance"))
+        allocations, names = governance.concepts, names_by_identity(governance)
         expected += len(allocations)
         uids = {allocation.locator: uid for uid, allocation in allocations.items()}
         if len(uids) != len(allocations):
@@ -268,7 +273,7 @@ def _owners(
     flows = {flow["id"]: flow for flow in surface["flows"]}
     if len(flows) != len(surface["flows"]):
         raise ValueError("Ambiguous recorded flow entry point")
-    return manifest, by_path, uids, snapshot, flows, schema
+    return manifest, by_path, uids, names, snapshot, flows, schema
 
 
 def _identity(endpoint: DriftEndpoint) -> str:
@@ -287,6 +292,7 @@ class _Owners:
     manifest: SyncManifest
     pages: Mapping[str, Row]
     uids: Mapping[str, str]
+    names: Mapping[str, Set[str]]
     flows: Mapping[str, Row]
     entities: _RecordedEntityPages
     budget: SectionBudget
@@ -299,7 +305,7 @@ def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
     part = {"records_read": 0, "expanded_bytes": 0, "decoded_bytes": 0}
     try:
         with session.phase():
-            manifest, pages, uids, snapshot, flows, schema = _owners(session, limits, part, decoded)
+            manifest, pages, uids, names, snapshot, flows, schema = _owners(session, limits, part, decoded)
     except KnowledgeStorageError as exc:
         if exc.code != "storage-budget-exhausted":
             raise
@@ -314,7 +320,7 @@ def _load_owners(endpoint: DriftEndpoint, budget: SectionBudget) -> _Owners:
     budget.work["owner_expanded_bytes"] = part["expanded_bytes"]
     budget.recheck(owner=True)
     drift_lookups.check_absent_authorities(session)
-    return _Owners(_identity(endpoint), snapshot, manifest, freeze(pages), freeze(uids),
+    return _Owners(_identity(endpoint), snapshot, manifest, freeze(pages), freeze(uids), names,
                    freeze(flows), _recorded_entity_pages(manifest), budget, schema)
 
 
@@ -375,7 +381,6 @@ def read_recorded_ownership(
         budget = SectionBudget(_wiki_root(endpoint, wiki_dir), limits)
         verified = _load_owners(endpoint, budget)
         manifest, pages = verified.manifest, verified.pages
-        retained = set()
         sources = {portable_path_key(path): page["source_path"] for path, page in pages.items()
                    if page["kind"] in ("flows", "workflows") and page["source_path"]}
         for path, owner in manifest.page_source_mappings.items():
@@ -385,15 +390,15 @@ def read_recorded_ownership(
             ):
                 raise ValueError("Inconsistent page ownership")
             sources[portable_path_key(path)] = owner.source_path
-            if owner.scope == "module":
-                retained.add(owner.source_path)
         entries = {}
         for path, page in pages.items():
             if page["kind"] == "flows" and (flow := verified.flows.get(page["id"])):
                 entry = flow["entry_point"]
                 if entry["source_path"] and entry["symbol"]:
                     entries[path] = (entry["source_path"], entry["symbol"], flow["category"])
-        return RecordedOwnership(frozenset(retained), freeze(sources), verified.snapshot.manifest_hash,
+        # A sync goes on to describe a file that has lost all symbols. One that
+        # was gone counts as new when it comes back.
+        return RecordedOwnership(frozenset(manifest.sources), freeze(sources), verified.snapshot.manifest_hash,
                                  freeze(entries), verified)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as exc:
         if on_failure:
@@ -475,6 +480,12 @@ def _join(
         concept = concepts.get(locator)
         mapping = mappings.get(path)
         source = mapping.source_path if mapping else page["source_path"]
+        former = retained.get(path)
+        if (concept is None and former is not None and former.unknown_reason == PRODUCER_BASIS_INCOMPATIBLE
+                and page["source_path"] is None and not relationships[locator]):
+            # Another version of the generator cannot vouch for the source of
+            # a former page. The index records none, and nothing depends on it.
+            continue
         if source not in selected or (uids and locator not in uids) or not _consistent_owner(
             manifest, page, source, concept, uids.get(locator), relationships[locator], result.fallback,
         ):
@@ -655,7 +666,7 @@ class _SectionRun:
         stamp = digest(compact_bytes([self.binding, self.chain, self.offset, missing])) if not self.issues else None
         self.budget.check_time()
         return SectionDiscovery(tuple(self.found), missing, facts, self.owners.snapshot, self.fallback,
-                                freeze(work), completion=stamp)
+                                freeze(work), completion=stamp, names=self.owners.names)
 
 
 def discover_sections(

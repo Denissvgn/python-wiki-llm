@@ -9,15 +9,18 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
 from dataclasses import dataclass, replace
+from functools import cache
 
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
-from llm_wiki_engine.sync_manifest import SyncManifest
+from llm_wiki_engine.sync_manifest import ManifestPageSource, SyncManifest
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind
 
+from . import bootstrap_runtime as generator
 from .change_selection import _safe_diff_path
+from .domain_pack import CODE_DOCS_PACK, using_pack
 from .drift_dependencies import compare_dependencies
 from .drift_dependents import EndpointDependents, discover_dependents
 from .drift_evidence import Collector
@@ -25,7 +28,7 @@ from .drift_facts import FactChange, RuleFacts, SourceFact
 from .drift_history import HistoricalProof, prove_history
 from .drift_lookups import LookupLimits
 from .drift_openapi import compare_openapi
-from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, build_page_ownership
+from .drift_owners import EndpointOwnership, OwnedPage, OwnedSection, _generator_inventory, build_page_ownership
 from .drift_python import PythonExport, compare_python
 from .drift_reachability import GraphLimits, Owner
 from .drift_sections import (
@@ -33,6 +36,7 @@ from .drift_sections import (
 )
 from .drift_snapshots import DriftEndpoint, DriftSnapshots, DriftSource
 from .drift_views import ViewDiscovery, ViewPage, discover_views, paired_workflow_rosters
+from .sync_transitions import continued_owners
 
 _EDGES = {"boundary-edge", "conditional-edge", "optional-edge"}
 _SOURCE = _EDGES | {"python-module", "python-api", "unresolved-import"}
@@ -179,8 +183,38 @@ def _bindings(base: EndpointMapping, head: EndpointMapping) -> RuleFacts:
     return RuleFacts(rule, "1", tuple(collectors), tuple(rows))
 
 
+_Moves = Set[tuple[ManifestPageSource, ManifestPageSource]]
+
+
+def _moves(manifest: SyncManifest | None, source: DriftSource) -> _Moves:
+    """Ask the planner of a sync which files and classes of the base are at another place.
+
+    A file can define a class more than once. All of its definitions move together.
+    """
+    if manifest is None:
+        return frozenset()
+    try:
+        with using_pack(CODE_DOCS_PACK):
+            inventory = _generator_inventory(source, frozenset(manifest.sources))
+            maps = generator._prepare_bootstrap_page_maps(inventory)
+            origins = continued_owners(
+                manifest, inventory, module_page_map=maps.module_page_map,
+                entity_occurrence_page_map=maps.entity_occurrence_page_name_cache,
+                source_content_hashes=source.snapshot.captured_content_hashes,
+            )
+    except (KeyError, TypeError, ValueError, OSError):
+        return frozenset()  # A sync refuses this commit, and nothing corroborates a move.
+    return {(_declared(old.source_path, old.entity_name), _declared(new.source_path, new.entity_name))
+            for new, old in origins.items()}
+
+
+def _declared(source: str, name: str | None) -> ManifestPageSource:
+    """Name a file, or all definitions of one class in a file."""
+    return ManifestPageSource("module", source) if name is None else ManifestPageSource("entity", source, name, 1)
+
+
 def _identities(
-    base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str],
+    base: EndpointMapping, head: EndpointMapping, python: RuleFacts, gaps: set[str], planned: Callable[[], _Moves],
 ) -> tuple[tuple[PageTarget, PageTarget], ...]:
     """Pair governed observations only if provenance corroborates continuity."""
     moves = set()
@@ -196,12 +230,15 @@ def _identities(
             continue
         old = previous[target.uid]
         before, after = old.observed[0], target.observed[0]
-        if ((before.page_kind, before.entity_name, before.occurrence)
-                != (after.page_kind, after.entity_name, after.occurrence)
+        if ((before.page_kind, before.entity_name) != (after.page_kind, after.entity_name)
                 or (old.source != target.source
                     and (old.source, target.source, before.entity_name) not in moves
-                    and (old.source, target.source, None) not in moves)):
-            gaps.add("Governance identity changed owner without a verified move")
+                    and (old.source, target.source, None) not in moves)
+        ) and (_declared(old.source, before.entity_name), _declared(target.source, after.entity_name)) not in planned():
+            # The ledger keeps every name for one identity, so whoever has this
+            # name has the identity. Only a new name needs a verified move.
+            if after.page_locator.casefold() not in base.lookup.names.get(target.uid, ()):
+                gaps.add("Governance identity changed owner without a verified move")
         else:
             pairs.append((old, target))
     return tuple(pairs)
@@ -285,7 +322,9 @@ def map_affected_sections(
     # needs a full scan without a baseline, but a mapping-only query must
     # still distinguish global dependency changes from affected sources.
     full_scope = full_scope or (verify_unbound_inventory and prior is None)
-    owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset())
+    current = read_owners("head", snapshots.head)
+    owners = build_page_ownership(snapshots, retained_paths=prior.modules if prior else frozenset(),
+                                  recorded_paths=current.modules if current else None)
     seeds = set(owners.changed_paths)
     if full_scope:
         # A writer owes a fresh snapshot, including pages whose owners
@@ -329,7 +368,6 @@ def map_affected_sections(
         global_change |= (snapshots.base.accepted.snapshot.captured_content_hashes
                           != snapshots.head.accepted.snapshot.captured_content_hashes)
     selectors = set(selected)
-    current = read_owners("head", snapshots.head)
     if prior and prior.manifest and current and current.manifest:
         # A manifest can remember a file whose page and index entry are gone.
         global_change |= prior.manifest.generation_inputs != current.manifest.generation_inputs
@@ -395,7 +433,7 @@ def map_affected_sections(
         elif selectors and recorded and (not side.lookup.snapshot
                                          or side.lookup.snapshot.manifest_hash != recorded.manifest_hash):
             sides[scope].add("Page retention could not be bound to the committed section lookup")
-    identities = _identities(base, head, python, gaps)
+    identities = _identities(base, head, python, gaps, cache(lambda: _moves(base.manifest, snapshots.head.accepted)))
     before, after = _destinations(base), _destinations(head)
     changes = tuple(
         FactImpact(rule.rule, change, before(change, change.before), after(change, change.after))

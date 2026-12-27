@@ -177,14 +177,18 @@ def with_entity_retirement_state(
     generation_inputs: Mapping[str, object], mappings: Mapping[str, ManifestPageSource],
     *, generated_semantics: Mapping[str, dict] | None = None,
 ) -> dict[str, object]:
-    """Retain the planned coordinates without minting evidence or lifecycle."""
+    """Retain the planned coordinates without minting evidence or lifecycle.
+
+    A page can have the name that another one had before. ``generated_semantics``
+    is therefore complete if a caller passes it, also for pages without a record.
+    """
     result = dict(generation_inputs)
     if mappings:
         read_entity_retirement_state(generation_inputs)
         previous = generation_inputs.get(ENTITY_RETIREMENT_INPUT_KEY, {})
         old_semantics = previous.get("generated_semantics", {}) if isinstance(previous, Mapping) else {}
-        baselines = {path: value for path, value in old_semantics.items() if path in mappings}
-        baselines.update(generated_semantics or {})
+        baselines = ({path: value for path, value in old_semantics.items() if path in mappings}
+                     if generated_semantics is None else dict(generated_semantics))
         payload: dict[str, object] = {
             "schema_version": ENTITY_RETIREMENT_SCHEMA_VERSION,
             "pages": {path: owner.to_payload() for path, owner in sorted(mappings.items())},
@@ -198,16 +202,25 @@ def with_entity_retirement_state(
     return result
 
 
-def historical_entity_semantics(manifest: SyncManifest, owner: ManifestPageSource) -> dict | None:
-    """Return recorded generated defaults for attribution when the owner revives."""
+def retired_entity_semantics(manifest: SyncManifest) -> dict[ManifestPageSource, Mapping]:
+    """Return the recorded generated defaults of every retired declaration."""
     marked = read_entity_retirement_state(manifest.generation_inputs)
     state = manifest.generation_inputs.get(ENTITY_RETIREMENT_INPUT_KEY, {})
     assert isinstance(state, Mapping)
-    for path, recorded_owner in marked.items():
-        if recorded_owner == owner:
-            baseline = state.get("generated_semantics", {}).get(path)
-            if baseline is not None:
-                return dict(baseline)
+    baselines = state.get("generated_semantics", {})
+    return {owner: baselines[path] for path, owner in marked.items() if path in baselines}
+
+
+def historical_entity_semantics(
+    manifest: SyncManifest, owner: ManifestPageSource, *, retired: Mapping[ManifestPageSource, Mapping] | None = None,
+) -> dict | None:
+    """Return recorded generated defaults for attribution when the owner revives.
+
+    Pass the ``retired`` ones of this manifest to look up many owners.
+    """
+    baseline = (retired_entity_semantics(manifest) if retired is None else retired).get(owner)
+    if baseline is not None:
+        return dict(baseline)
     source = manifest.sources.get(owner.source_path, {})
     generated = source.get("generated_semantics", {})
     if not isinstance(generated, Mapping):
@@ -216,7 +229,7 @@ def historical_entity_semantics(manifest: SyncManifest, owner: ManifestPageSourc
     occurrences = duplicates.get(owner.entity_name) if isinstance(duplicates, Mapping) else None
     if isinstance(occurrences, list) and owner.occurrence and owner.occurrence <= len(occurrences):
         value = occurrences[owner.occurrence - 1]
-    elif Counter(source.get("entities", []))[owner.entity_name] == 1:
+    elif owner.occurrence == 1 and Counter(source.get("entities", []))[owner.entity_name] == 1:
         entities = generated.get("entities", {})
         value = entities.get(owner.entity_name) if isinstance(entities, Mapping) else None
     else:

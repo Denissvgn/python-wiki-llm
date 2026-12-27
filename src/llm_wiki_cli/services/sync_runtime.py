@@ -20,6 +20,7 @@ from llm_wiki_engine.maintenance_protocol import STORAGE_LOCK_FILENAME, unlink_m
 from llm_wiki_engine.knowledge_links import iter_resolved_page_links
 from .workflow_migration import (
     WorkflowDestination,
+    continues_workflow,
     has_generated_surface_shape as _has_generated_surface_shape,
     has_neutral_generated_behavior as _has_neutral_generated_behavior,
     rendered_workflow_targets as _rendered_workflow_targets,
@@ -109,6 +110,7 @@ from llm_wiki_engine.source_retirement import (
     discover_retired_entities,
     read_entity_retirement_state,
     historical_entity_semantics,
+    retired_entity_semantics,
     with_entity_retirement_state,
 )
 from llm_wiki_engine.knowledge_artifacts import (
@@ -127,8 +129,10 @@ from llm_wiki_engine.knowledge_governance import (
     GOVERNANCE_FILENAME,
     GOVERNANCE_LOCK_FILENAME,
     GovernanceError,
+    GovernanceLedger,
     load_governance,
 )
+from .governed_names import identity_moves
 from .knowledge_orchestration import (
     RUNTIME_GENERATION_OPTION_DEFAULTS,
     RuntimeKnowledgeInputs,
@@ -188,8 +192,10 @@ from llm_wiki_engine.sync_manifest import (
     MANIFEST_REPAIR_UNAVAILABLE,
     MANIFEST_STATE_UNAVAILABLE,
     MANIFEST_VERSION,  # noqa: F401 - compatibility re-export
+    ManifestPageSource,
     SourceSelectionPruneResult,
     SyncManifest,
+    generated_semantics_for_file,
     prune_manifest_for_source_selection,
     retained_concept_page_paths,
 )
@@ -200,7 +206,9 @@ from .sync_analysis import (
 )
 from .sync_generated_sections import plan_generated_source_repairs, repair_source_sections
 from .sync_transitions import (
-    PageTransitionPlan, ReleasedPageInputs, find_missing_source_pages, plan_page_transitions,
+    PageTransitionPlan, ReleasedPageInputs, find_missing_source_pages,
+    plan_page_transitions,
+    source_page_custody,
 )
 from llm_wiki_engine.sync_transition_execution import (
     PageTransitionExecution,
@@ -342,6 +350,7 @@ _GUARD_PATH_SAMPLE_LIMIT = 8
 _GUARD_PREVIEW_COMMAND_LIMIT = 3072
 _FLOW_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _DEPRECATION_HEADER = historical.STALE_HEADER
+_FORMER_PAGE_HEADERS = (_DEPRECATION_HEADER, SOURCE_MEMBER_REMOVED_HEADER)
 _GENERATED_ENTRY_POINT_RE = re.compile(
     r"(?m)^\*\*Entry point:\*\* `([^`\r\n]+)`"
 )
@@ -570,6 +579,7 @@ def _governance_moves_for_sync(
     *,
     entity_page_cache: Mapping[tuple[str, str], str],
     page_transitions: PageTransitionPlan | None = None,
+    ledger: GovernanceLedger | None = None,
 ) -> dict[str, str]:
     """Carry identity from the executed plan, or a compatibility diff.
 
@@ -579,12 +589,7 @@ def _governance_moves_for_sync(
     """
 
     if page_transitions is not None:
-        return {
-            mcp_uri(PageKind.ENTITIES if item.owner.scope == "entity" else PageKind.MODULES, Path(item.old_path).stem):
-                mcp_uri(PageKind.ENTITIES if item.owner.scope == "entity" else PageKind.MODULES, Path(item.final_path).stem)
-            for item in page_transitions.transitions
-            if item.old_path is not None and item.old_path != item.final_path
-        }
+        return identity_moves(page_transitions, ledger)
 
     candidates: dict[str, set[str]] = {}
 
@@ -917,6 +922,38 @@ def _write_transition_page(ctx: _ApplyDiffContext, path: Path, text: str) -> str
     return ctx.transition_execution.write(path.relative_to(ctx.wiki_dir).as_posix(), text)
 
 
+def _returned_unchanged(ctx: _ApplyDiffContext, owner: ManifestPageSource, path: str | None) -> bool:
+    """Whether the file of a former page is back with the content that the page describes."""
+    tombstone = ctx.manifest.tombstones.get(path or "")
+    basis = tombstone.last_valid_basis if tombstone is not None else None
+    return (basis is not None and owner.source_path in ctx.inventory
+            and hash_file(Path(ctx.src_dir) / owner.source_path) == basis.source_content_hash)
+
+
+def _previous_file_semantics(ctx: _ApplyDiffContext, owner: ManifestPageSource, path: str | None) -> Mapping:
+    """Return the texts that the last sync of a file has generated.
+
+    A sync forgets them once the file is gone. A file that returns unchanged
+    still generates the same ones.
+    """
+    source = ctx.manifest.sources.get(owner.source_path)
+    if source is not None:
+        semantics = source.get("generated_semantics", {})
+        return semantics if isinstance(semantics, Mapping) else {}
+    if not _returned_unchanged(ctx, owner, path):
+        return {}
+    return generated_semantics_for_file(owner.source_path, ctx.inventory[owner.source_path])
+
+
+def _previous_module_semantics(ctx: _ApplyDiffContext, path: Path) -> Mapping | None:
+    assert ctx.transition_execution is not None
+    item = ctx.transition_execution.by_path[path.relative_to(ctx.wiki_dir).as_posix()]
+    if item.previous_owner is None:
+        return None
+    previous = _previous_file_semantics(ctx, item.previous_owner, item.old_path).get("module")
+    return previous if isinstance(previous, Mapping) else None
+
+
 def _previous_entity_semantics(ctx: _ApplyDiffContext, path: Path) -> dict | None:
     assert ctx.transition_execution is not None
     item = ctx.transition_execution.by_path[path.relative_to(ctx.wiki_dir).as_posix()]
@@ -926,7 +963,11 @@ def _previous_entity_semantics(ctx: _ApplyDiffContext, path: Path) -> dict | Non
     historical = historical_entity_semantics(ctx.manifest, owner)
     if historical is not None:
         return historical
-    source = ctx.manifest.sources.get(owner.source_path, {})
+    source = ctx.manifest.sources.get(owner.source_path)
+    if source is None:
+        source = {"generated_semantics": _previous_file_semantics(ctx, owner, item.old_path), "entities": [
+            str(cls["name"]) for cls in ctx.inventory.get(owner.source_path, {}).get("classes", ())
+        ]}
     semantics = source.get("generated_semantics", {})
     if not isinstance(semantics, Mapping):
         return None
@@ -975,7 +1016,12 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
     item = ctx.transition_execution.by_path.get(relative) if ctx.transition_execution is not None else None
     body_hash = row["page_hash"] if row is not None else (item.revival_body_hash if item is not None else None)
     if body_hash is None:
-        return None
+        header = next((mark for mark in _FORMER_PAGE_HEADERS if existing is not None and existing.startswith(mark)), None)
+        if existing is None or header is None or item is None or not _returned_unchanged(ctx, item.owner, item.old_path):
+            return None
+        return SemanticMergeResult(repair_source_sections(
+            existing.removeprefix(header), generated, kind, relative, docstring,
+        ))
     from llm_wiki_engine.knowledge_evidence import sha256_bytes
     if existing is None or not historical.page_matches(existing.encode("utf-8"), body_hash):
         raise SourceRetirementError(f"Historical page changed before revival at {relative!r}")
@@ -983,6 +1029,31 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
     # all authored, mixed-table descriptions, nested and unknown sections stay in place.
     original = existing if sha256_bytes(existing.encode("utf-8")) == body_hash else existing.removeprefix(_DEPRECATION_HEADER)
     return SemanticMergeResult(repair_source_sections(original, generated, kind, relative, docstring))
+
+
+def _keep_own_sections(
+    existing: str, merge_result: SemanticMergeResult, previous: Mapping | None,
+) -> SemanticMergeResult:
+    """Keep the sections that somebody has added to the page of a class or module that was gone.
+
+    They are retained authored context. Generated sections still come from the new source.
+    """
+    from llm_wiki_engine.markdown_sections import description_parts, is_generated_section, parse_markdown_document
+
+    if not existing.startswith(_FORMER_PAGE_HEADERS):
+        return merge_result
+    generated_doc = parse_markdown_document(merge_result.text, "revived-generated")
+    old_doc = parse_markdown_document(existing, "revived-retained")
+    known = {section.title.casefold() for section in generated_doc.sections if section.level == 2}
+    # A heading of the old docstring is no section of somebody's own.
+    written = shown_docstring((previous or {}).get("description"))
+    known.update(title.casefold() for level, title, _ in description_parts(written or "") if level == 2)
+    extra = [text for section in old_doc.sections if section.level == 2 and section.title.casefold() not in known
+             and not is_generated_section(section.title, text := old_doc.normalized_markdown[section.start:section.end])]
+    if not extra:
+        return merge_result
+    markdown = merge_result.text.rstrip() + "\n\n" + "\n\n".join(section.rstrip() for section in extra) + "\n"
+    return replace(merge_result, text=markdown, preserved=merge_result.preserved + len(extra))
 
 
 def _merge_entity_page(
@@ -1005,20 +1076,7 @@ def _merge_entity_page(
             previous,
             docstring=docstring,
         )
-        if existing.startswith(SOURCE_MEMBER_REMOVED_HEADER):
-            # Unknown/custom sections remain retained authored context on exact
-            # owner revival; generated sections still come from the new source.
-            from llm_wiki_engine.markdown_sections import description_parts, parse_markdown_document
-            generated_doc = parse_markdown_document(merge_result.text, "revived-generated")
-            old_doc = parse_markdown_document(existing, "revived-retained")
-            known = {section.title.casefold() for section in generated_doc.sections if section.level == 2}
-            # A heading of the old docstring is no section of somebody's own.
-            written = shown_docstring((previous or {}).get("description"))
-            known.update(title.casefold() for level, title, _ in description_parts(written or "") if level == 2)
-            extra = [old_doc.normalized_markdown[section.start:section.end] for section in old_doc.sections if section.level == 2 and section.title.casefold() not in known]
-            if extra:
-                markdown = merge_result.text.rstrip() + "\n\n" + "\n\n".join(section.rstrip() for section in extra) + "\n"
-                merge_result = replace(merge_result, text=markdown, preserved=merge_result.preserved + len(extra))
+        merge_result = _keep_own_sections(existing, merge_result, previous)
         result.preserved_semantic += merge_result.preserved
     return merge_result
 
@@ -1027,7 +1085,6 @@ def _merge_module_page(
     ctx: _ApplyDiffContext,
     module_path: Path,
     generated: str,
-    old_generated_semantics: dict,
     result: SyncResult,
     docstring: str | None,
 ) -> SemanticMergeResult:
@@ -1037,17 +1094,14 @@ def _merge_module_page(
     if revived is not None:
         return revived
     if ctx.preserve_semantic and existing is not None:
-        old_module_semantics = (
-            old_generated_semantics.get("module")
-            if isinstance(old_generated_semantics, dict)
-            else None
-        )
+        previous = _previous_module_semantics(ctx, module_path)
         merge_result = _merge_module_semantics(
             existing,
             generated,
-            old_module_semantics,
+            previous,
             docstring=docstring,
         )
+        merge_result = _keep_own_sections(existing, merge_result, previous)
         result.preserved_semantic += merge_result.preserved
     return merge_result
 
@@ -1145,7 +1199,6 @@ def _apply_module_page(
     filepath: str,
     file_data: dict,
     mod_page_name: str,
-    old_generated_semantics: dict,
     file_entity_page_map: dict[str, str],
 ) -> None:
     relative_path = canonical_path(PageKind.MODULES, mod_page_name)
@@ -1158,7 +1211,7 @@ def _apply_module_page(
     )
     result.rendered_module_hashes[relative_path] = module_retirement.rendered_hash(generated)
     merge_result = _merge_module_page(
-        ctx, module_path, generated, old_generated_semantics, result, file_data.get("module_docstring"),
+        ctx, module_path, generated, result, file_data.get("module_docstring"),
     )
     write_state = _write_transition_page(ctx, module_path, merge_result.text)
     _record_page_write(
@@ -1183,9 +1236,6 @@ def _apply_refreshed_file_pages(
         file_data = ctx.inventory[filepath]
         mod_page_name = ctx.module_page_map.get(
             filepath, _page_name_for_module(filepath)
-        )
-        old_generated_semantics = ctx.manifest.sources.get(filepath, {}).get(
-            "generated_semantics", {}
         )
         file_entity_page_map = _file_entity_page_map(
             filepath,
@@ -1222,7 +1272,6 @@ def _apply_refreshed_file_pages(
             filepath,
             file_data,
             mod_page_name,
-            old_generated_semantics,
             file_entity_page_map,
         )
 
@@ -1291,33 +1340,32 @@ def _deprecate_existing_page(
         emit(f"  DEPRECATE {page_kind}: {page_name}")
 
 
-def _deprecate_removed_entities(
-    wiki_dir: Path,
-    filepath: str,
-    old_info: dict,
-    result: SyncResult,
-    *,
-    retained_page_names: frozenset[str] = frozenset(),
-    execution: PageTransitionExecution | None = None,
-) -> None:
-    retained_page_keys = {portable_path_key(name) for name in retained_page_names}
-    for entity_page_name in _removed_entity_page_names(wiki_dir, filepath, old_info):
-        if portable_path_key(entity_page_name) not in retained_page_keys:
-            entity_path = wiki_dir / "entities" / f"{entity_page_name}.md"
-            _deprecate_existing_page(entity_path, result, "entity", entity_page_name, execution=execution)
+def _departed_pages(
+    ctx: _ApplyDiffContext, filepath: str, old_info: Mapping[str, object], sources: Mapping[str, str],
+) -> list[str]:
+    """Return the pages that a removed file leaves behind, by the names they have now.
 
-
-def _deprecate_removed_module(
-    wiki_dir: Path,
-    filepath: str,
-    old_info: dict,
-    result: SyncResult,
-    *,
-    execution: PageTransitionExecution | None = None,
-) -> None:
-    old_mod_page = old_info.get("module_page", _module_name_from_path(filepath))
-    mod_page_path = wiki_dir / "modules" / f"{old_mod_page}.md"
-    _deprecate_existing_page(mod_page_path, result, "module", mod_page_path.stem, execution=execution)
+    The manifest of an earlier version can lack a page. Its name is a guess
+    then, and ``sources`` tells whether it belongs to another file. The pages of
+    declarations that were gone before keep the notice they have.
+    """
+    assert ctx.page_transitions is not None
+    retained, tombstones = ctx.page_transitions.retained, ctx.manifest.tombstones
+    module = str(old_info.get("module_page") or _module_name_from_path(filepath))
+    paths = [
+        *(page.final_path for page in retained if page.recorded.source_path == filepath),
+        *(f"entities/{name}.md" for name in _removed_entity_page_names(ctx.wiki_dir, filepath, old_info)),
+        f"modules/{module}.md",
+    ]
+    current = {"entities": ctx.current_entity_page_keys, "modules": ctx.current_module_page_keys}
+    former = {portable_path_key(path) for path in tombstones.keys() - {page.old_path for page in retained}}
+    former.update(portable_path_key(page.final_path) for page in retained if page.old_path in tombstones)
+    return [
+        path for path in dict.fromkeys(paths)
+        if sources.get(portable_path_key(path), filepath) == filepath
+        and portable_path_key(path) not in former
+        and portable_path_key(Path(path).stem) not in current[Path(path).parent.name]
+    ]
 
 
 def _deprecate_removed_files(
@@ -1325,92 +1373,31 @@ def _deprecate_removed_files(
     diff: SyncDiff,
     result: SyncResult,
 ) -> None:
+    if not diff.removed_files:
+        return
+    assert ctx.page_transitions is not None
+    retained = ctx.page_transitions.retained
+    moved = {page.old_path for page in retained if page.moved}
+    sources = {portable_path_key(path): owner.source_path
+               for path, owner in ctx.manifest.page_source_mappings.items() if path not in moved}
+    sources.update((portable_path_key(page.final_path), page.recorded.source_path) for page in retained)
     for filepath in diff.removed_files:
         old_info = ctx.manifest.sources.get(filepath)
         if old_info is None:
             old_info = _removed_source_info_from_mappings(ctx.manifest, filepath)
-        if ctx.source_selection_policy is not None and not path_is_selected(
+        deselected = ctx.source_selection_policy is not None and not path_is_selected(
             ctx.source_selection_policy, filepath
-        ):
-            _remove_deselected_file_pages(ctx, filepath, old_info, result)
-            continue
-        retained_entity_pages = _moved_entity_retained_page_names(
-            ctx,
-            diff,
-            filepath,
-            old_info,
         )
-        _deprecate_removed_entities(
-            ctx.wiki_dir,
-            filepath,
-            old_info,
-            result,
-            retained_page_names=retained_entity_pages | frozenset(ctx.current_entity_page_keys),
-            execution=ctx.transition_execution,
-        )
-        old_module = str(old_info.get("module_page") or _module_name_from_path(filepath))
-        if (portable_path_key(old_module) not in ctx.current_module_page_keys
-                and f"modules/{old_module}.md" not in diff.module_retirements):
-            _deprecate_removed_module(ctx.wiki_dir, filepath, old_info, result, execution=ctx.transition_execution)
-
-
-def _remove_deselected_file_pages(
-    ctx: _ApplyDiffContext,
-    filepath: str,
-    old_info: Mapping[str, object],
-    result: SyncResult,
-) -> None:
-    """Remove generated pages whose still-existing source left the policy set."""
-
-    for page_name in _removed_entity_page_names(ctx.wiki_dir, filepath, old_info):
-        if portable_path_key(page_name) in ctx.current_entity_page_keys:
-            continue
-        page = ctx.wiki_dir / "entities" / f"{page_name}.md"
-        if page.is_file():
-            unlink_maintenance_page(page)
-            result.deprecated += 1
-            emit(f"  REMOVE deselected entity: {page_name}")
-
-    module_name = str(old_info.get("module_page") or _module_name_from_path(filepath))
-    if portable_path_key(module_name) in ctx.current_module_page_keys:
-        return
-    module_page = ctx.wiki_dir / "modules" / f"{module_name}.md"
-    if module_page.is_file():
-        unlink_maintenance_page(module_page)
-        result.deprecated += 1
-        emit(f"  REMOVE deselected module: {module_name}")
-
-
-def _moved_entity_retained_page_names(
-    ctx: _ApplyDiffContext,
-    diff: SyncDiff,
-    old_source_path: str,
-    old_info: Mapping[str, object],
-) -> frozenset[str]:
-    """Return moved entity pages whose current path rule keeps the locator."""
-
-    retained: set[str] = set()
-    for entity_name, (old_path, new_path) in diff.moved_entities.items():
-        if old_path != old_source_path:
-            continue
-        old_page_name = _removed_entity_page_name(
-            ctx.wiki_dir,
-            entity_name,
-            old_source_path,
-            dict(old_info),
-        )
-        if old_page_name is None:
-            continue
-        current_pages = {
-            page_name
-            for (name, source_path, _occurrence), page_name in (
-                ctx.entity_occurrence_page_cache.items()
-            )
-            if name == entity_name and source_path == new_path
-        }
-        if old_page_name in current_pages:
-            retained.add(old_page_name)
-    return frozenset(retained)
+        for path in _departed_pages(ctx, filepath, old_info, sources):
+            page, kind = ctx.wiki_dir / path, "entity" if path.startswith("entities/") else "module"
+            if not deselected:
+                if path not in diff.module_retirements:
+                    _deprecate_existing_page(page, result, kind, page.stem, execution=ctx.transition_execution)
+            elif page.is_file():
+                # The source still exists, but has left the policy set.
+                unlink_maintenance_page(page)
+                result.deprecated += 1
+                emit(f"  REMOVE deselected {kind}: {page.stem}")
 
 
 def _removed_source_info_from_mappings(
@@ -1629,10 +1616,12 @@ def _build_apply_diff_context(
     include_plugins: bool,
     source_selection_policy: SourceSelectionPolicy | None,
     released_inputs: ReleasedPageInputs | None = None,
+    source_content_hashes: Mapping[str, str] | None = None,
 ) -> _ApplyDiffContext:
     transitions = _plan_source_page_transitions(
         wiki_dir, manifest, inventory, diff, module_page_map, entity_occurrence_page_cache,
         source_selection_policy=source_selection_policy, released_inputs=released_inputs,
+        source_content_hashes=source_content_hashes,
     )
     if diff.generated_page_repairs:
         transitions, _ = plan_generated_source_repairs(
@@ -1668,11 +1657,11 @@ def _apply_planned_diff(ctx, diff, result, refresh_files, execution=None, *, ref
     execution.apply(ctx.page_transitions)
     ctx = replace(ctx, transition_execution=execution)
     for repair in ctx.page_transitions.retained_page_repairs:
-        if execution.write(repair.path, repair.text) == "updated":
+        if execution.write(repair.target, repair.text) == "updated":
             result.updated += 1
-            emit(f"  UPDATE retained page {repair.reason}: {repair.path}")
+            emit(f"  UPDATE retained page {repair.reason}: {repair.target}")
             if repair.reason == "generated sections":
-                result.regenerated_evidence_page_paths.add(repair.path)
+                result.regenerated_evidence_page_paths.add(repair.target)
     refresh_files = list(dict.fromkeys(refresh_files + [
         item.owner.source_path for item in ctx.page_transitions.transitions
         if item.action == "rename" or (item.old_path is not None and item.old_path != item.final_path)
@@ -1708,6 +1697,7 @@ def _apply_diff(
     source_selection_policy: SourceSelectionPolicy | None = None,
     transition_execution: PageTransitionExecution | None = None,
     refresh_unchanged_sections: bool = True,
+    source_content_hashes: Mapping[str, str] | None = None,
 ) -> SyncResult:
     """Regenerate pages for new/changed files, deprecate pages for removed files."""
     entity_page_cache, entity_occurrence_page_cache, module_page_map = (
@@ -1741,6 +1731,7 @@ def _apply_diff(
         include_plugins=include_plugins,
         source_selection_policy=source_selection_policy,
         released_inputs=transition_execution.plan.released_inputs if transition_execution is not None else None,
+        source_content_hashes=source_content_hashes,
     )
 
     emit("Applying wiki page changes...", flush=True)
@@ -3237,6 +3228,7 @@ def _apply_sync_changes(
         source_selection_policy=source_snapshot.source_selection_policy,
         transition_execution=transition_execution,
         refresh_unchanged_sections=refresh_unchanged_sections,
+        source_content_hashes=source_snapshot.hashes_for(inventory),
     )
     _apply_source_selection_prune(
         options.wiki_dir,
@@ -3407,8 +3399,11 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
 
 def _planned_workflow_moves(
     wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState | None,
-) -> dict[str, str]:
-    """Only a committed file owner and a matching generated header can move prose."""
+) -> tuple[dict[str, str], frozenset[str]]:
+    """Return renamed pages, and pages whose name another function takes over.
+
+    Only a committed file owner and a matching generated header can move prose.
+    """
     owners = {}
     candidates = set()
     collision_paths = set()
@@ -3422,6 +3417,7 @@ def _planned_workflow_moves(
         if name != legacy:
             collision_paths.update(portable_path_key(stem + ".md") for stem in (name, legacy))
     moves = {}
+    replaced = set()
     directory = wiki_dir / PageKind.WORKFLOWS.value
     if directory.is_symlink():
         raise GeneratedSurfacePruneError("Review symlinked workflow directory")
@@ -3441,8 +3437,14 @@ def _planned_workflow_moves(
         header = text.split("\n", 3)
         owner = owners.get((source, header[2])) if len(header) >= 3 else None
         if owner is None:
-            if portable_path_key(name) in candidates and _has_generated_surface_shape(PageKind.WORKFLOWS, text):
+            if portable_path_key(name) not in candidates or not _has_generated_surface_shape(PageKind.WORKFLOWS, text):
+                continue
+            if any(live.source == source and live.allocates(name) for live in owners.values()):
                 raise GeneratedSurfacePruneError(f"Review uncertain workflow owner: {old}")
+            # The function has left its file. Its page stays with it, or goes.
+            unverified.discard(portable_path_key(path.name))
+            if name in workflows and not continues_workflow(text, workflows[name]):
+                replaced.add(old)
             continue
         if _has_generated_surface_shape(PageKind.WORKFLOWS, text):
             unverified.discard(portable_path_key(path.name))
@@ -3464,7 +3466,7 @@ def _planned_workflow_moves(
         assert committed_state is not None
         committed_state.assert_current()
         _workflow_link_updates(wiki_dir, moves)
-    return moves
+    return moves, frozenset(replaced)
 
 
 def _planned_generated_surface_prune(
@@ -3534,9 +3536,9 @@ def _planned_generated_surface_prune(
 
     workflows = get_call_graph(dict(inventory))
     live_paths = {canonical_path(PageKind.WORKFLOWS, name) for name in workflows}
-    workflow_moves = (
+    workflow_moves, replaced = (
         _planned_workflow_moves(wiki_dir, workflows, payload["pages"], committed_state)
-        if migrate_workflows and not defer_detector_retirement else {}
+        if migrate_workflows and not defer_detector_retirement else ({}, frozenset())
     )
     live_paths.update(
         canonical_path(PageKind.FLOWS, str(entry["id"]))
@@ -3601,7 +3603,7 @@ def _planned_generated_surface_prune(
             continue
         if source_selected:
             prior_source_overrides[canonical] = source_path
-        if source_selected and canonical in live_paths:
+        if source_selected and canonical in live_paths and canonical not in replaced:
             if page_kind is PageKind.FLOWS:
                 managed_flows.add(canonical)
             else:
@@ -4264,7 +4266,7 @@ def _try_sync_knowledge_reuse(
     )
 
 
-def _preflight_page_transition_governance(wiki_dir, plan, diff) -> None:
+def _preflight_page_transition_governance(wiki_dir: Path, plan: PageTransitionPlan) -> None:
     if not (wiki_dir / GOVERNANCE_FILENAME).is_file():
         return
     from llm_wiki_engine.knowledge_governance import (
@@ -4273,8 +4275,9 @@ def _preflight_page_transition_governance(wiki_dir, plan, diff) -> None:
     from llm_wiki_engine.knowledge_model import PAGE_KIND_TO_CONCEPT_KIND
 
     ledger = load_governance(wiki_dir).ledger
+    moves = identity_moves(plan, ledger)
     references = []
-    for item in plan.transitions:
+    for item in (*plan.transitions, *plan.retained):
         page_kind = PageKind.ENTITIES if item.owner.scope == "entity" else PageKind.MODULES
         concept_kind = PAGE_KIND_TO_CONCEPT_KIND[page_kind].value
         references.append(ConceptGovernanceReference(
@@ -4282,10 +4285,7 @@ def _preflight_page_transition_governance(wiki_dir, plan, diff) -> None:
             concept_kind=concept_kind,
             natural_key=natural_key_for(concept_kind, item.final_path),
         ))
-    reconcile_concepts(
-        ledger, references,
-        moves=_governance_moves_for_sync(diff, SyncManifest(), entity_page_cache={}, page_transitions=plan),
-    )
+    reconcile_concepts(ledger, references, moves=moves)
 
 
 def _plan_source_page_transitions(
@@ -4298,6 +4298,7 @@ def _plan_source_page_transitions(
     *,
     source_selection_policy: SourceSelectionPolicy | None = None,
     released_inputs: ReleasedPageInputs | None = None,
+    source_content_hashes: Mapping[str, str] | None = None,
 ) -> PageTransitionPlan:
     deleted_sources = frozenset(
         source for source in {
@@ -4312,20 +4313,18 @@ def _plan_source_page_transitions(
         module_page_map=module_page_map,
         entity_occurrence_page_map=entity_occurrence_page_map,
         refresh_sources=frozenset(_refresh_files_for_diff(diff)),
-        moved_entities=diff.moved_entities,
         deleted_source_paths=deleted_sources, released_inputs=released_inputs,
+        source_content_hashes=source_content_hashes,
     )
-    retired = discover_retired_entities(manifest, inventory)
     repairs = {item.path: item for item in plan.retained_page_repairs}
     from .sync_transitions import RetainedPageRepair
     from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES
     from llm_wiki_engine.knowledge_storage_io import StorageReadSession
-    live_paths = {item.final_path for item in plan.transitions}
-    outgoing_paths = {item.old_path for item in plan.transitions if item.previous_owner != item.owner}
     with StorageReadSession(wiki_dir).phase() as reader:
-        for path in sorted(retired):
-            if path in live_paths or path in outgoing_paths or not (wiki_dir / path).exists():
+        for number, page in enumerate(plan.retained):
+            if not page.retired:
                 continue
+            path = page.source_path
             content = reader.read(path, MAX_EXPANDED_BYTES)
             try:
                 original = content.decode("utf-8")
@@ -4336,10 +4335,14 @@ def _plan_source_page_transitions(
                     raise SourceRetirementError(f"Retained page encoding is unavailable: {path!r}") from exc
             text = repairs[path].text if path in repairs else original
             if not text.startswith(SOURCE_MEMBER_REMOVED_HEADER):
-                text = SOURCE_MEMBER_REMOVED_HEADER + text
-                repairs[path] = RetainedPageRepair(path, content, text, f"retirement-{len(repairs):06d}", "source member retirement")
+                # Its file can have come back without the declaration.
+                text = SOURCE_MEMBER_REMOVED_HEADER + text.removeprefix(_DEPRECATION_HEADER)
+                repairs[path] = RetainedPageRepair(
+                    path, content, text, f"retirement-{number:06d}", "source member retirement",
+                    final_path=page.final_path if page.moved else None,
+                )
     plan = replace(plan, retained_page_repairs=tuple(repairs.values()))
-    _preflight_page_transition_governance(wiki_dir, plan, diff)
+    _preflight_page_transition_governance(wiki_dir, plan)
     return plan
 
 
@@ -4505,29 +4508,38 @@ def _prepare_sync_run(
         maps,
         source_content_hashes,
     )
-    retirement_mappings = discover_retired_entities(manifest, inventory)
     # Membership is qualified by prior source coordinates before any unchanged
     # fast path. Absent physical pages do not acquire invented retained content.
-    current_entity_paths = {portable_path_key(canonical_path(PageKind.ENTITIES, name)) for name in maps.entity_occurrence_page_cache.values()}
-    retirement_mappings = {
-        path: owner for path, owner in retirement_mappings.items()
-        if (options.wiki_dir / path).exists()
-        and portable_path_key(path) not in current_entity_paths
-        and not (owner.entity_name in diff.moved_entities and diff.moved_entities[owner.entity_name][0] == owner.source_path)
-    }
+    if seed_manifest or repair_only or options.initialize_surfaces:
+        # These runs move no pages.
+        current_entity_paths = {portable_path_key(canonical_path(PageKind.ENTITIES, name)) for name in maps.entity_occurrence_page_cache.values()}
+        retired_pages = [
+            (path, owner, owner) for path, owner in discover_retired_entities(manifest, inventory).items()
+            if (options.wiki_dir / path).exists()
+            and portable_path_key(path) not in current_entity_paths
+            and not (owner.entity_name in diff.moved_entities and diff.moved_entities[owner.entity_name][0] == owner.source_path)
+        ]
+    else:
+        retired_pages = [(page.final_path, page.owner, page.recorded) for page in source_page_custody(
+            options.wiki_dir, manifest, inventory, module_page_map=maps.module_page_map,
+            entity_occurrence_page_map=maps.entity_occurrence_page_cache, source_content_hashes=source_content_hashes,
+        ).retained if page.retired]
+    earlier = retired_entity_semantics(manifest)
     retained_semantics = {
-        path: baseline for path, owner in retirement_mappings.items()
-        if (baseline := historical_entity_semantics(manifest, owner)) is not None
+        path: baseline for path, _, recorded in retired_pages
+        if (baseline := historical_entity_semantics(manifest, recorded, retired=earlier)) is not None
     }
-    generation_inputs = with_entity_retirement_state(generation_inputs, retirement_mappings, generated_semantics=retained_semantics)
+    generation_inputs = with_entity_retirement_state(
+        generation_inputs, {path: owner for path, owner, _ in retired_pages}, generated_semantics=retained_semantics,
+    )
     released_inputs = historical_plan.released_inputs(manifest, committed_state.artifacts, source_snapshot)
     missing_pages = (
         find_missing_source_pages(
             options.wiki_dir, manifest, inventory,
             module_page_map=maps.module_page_map,
             entity_occurrence_page_map=maps.entity_occurrence_page_cache,
-            refresh_sources=frozenset(_refresh_files_for_diff(diff)),
-            moved_entities=diff.moved_entities, released_inputs=released_inputs,
+            refresh_sources=frozenset(_refresh_files_for_diff(diff)), released_inputs=released_inputs,
+            source_content_hashes=source_content_hashes,
         )
         if not seed_manifest and not repair_only and not options.initialize_surfaces
         else {}
@@ -4538,6 +4550,7 @@ def _prepare_sync_run(
             options.wiki_dir, manifest, inventory, diff,
             maps.module_page_map, maps.entity_occurrence_page_cache,
             source_selection_policy=source_snapshot.source_selection_policy, released_inputs=released_inputs,
+            source_content_hashes=source_content_hashes,
         )
         generated_plan, diff.generated_page_repairs = plan_generated_source_repairs(
             options.wiki_dir, generated_plan, inventory,
@@ -4848,6 +4861,7 @@ def _prepare_sync_run(
             options.wiki_dir, manifest, inventory, application_diff,
             maps.module_page_map, maps.entity_occurrence_page_cache,
             source_selection_policy=source_snapshot.source_selection_policy, released_inputs=released_inputs,
+            source_content_hashes=source_content_hashes,
         )
     if page_transitions is not None and generated_plan is not None:
         generated_repairs = tuple(r for r in generated_plan.retained_page_repairs if r.reason == "generated sections")
@@ -5020,6 +5034,7 @@ def _qualify_infrastructure_page_drift(
 
     repair_tombstones: list[str] = []
     cleanup_moved_pages: list[str] = []
+    live_pages = {record["page_path"] for record in plan.current_sources.values()}
     raw_tombstones = plan.next_state.get("tombstones")
     tombstones = raw_tombstones if isinstance(raw_tombstones, Mapping) else {}
     for source_path, raw_record in sorted(tombstones.items()):
@@ -5030,7 +5045,7 @@ def _qualify_infrastructure_page_drift(
         path = _infrastructure_page_path(options.wiki_dir, raw_record)
         reason = raw_record.get("reason")
         if reason == "source-moved":
-            if path.is_file():
+            if path.is_file() and raw_record["page_path"] not in live_pages:
                 cleanup_moved_pages.append(source_path)
             continue
         if reason != "source-removed":
@@ -5520,6 +5535,7 @@ def _finalize_prepared_sync(
                 prepared.manifest,
                 entity_page_cache=prepared.page_maps.entity_page_cache,
                 page_transitions=prepared.page_transitions,
+                ledger=load_governance(target).ledger,
             )
             if prepared.page_transitions is not None and (target / GOVERNANCE_FILENAME).is_file()
             else {},
@@ -6231,6 +6247,7 @@ def _run_sync_options(options, write_basis=None) -> None:
                     prepared.manifest, prepared.committed_state.artifacts if prepared.committed_state else None,
                     prepared.source_snapshot,
                 ),
+                source_content_hashes=prepared.source_snapshot.hashes_for(prepared.inventory),
             )
             if transitions.staged_moves or transitions.retained_page_repairs or any(
                 p.action in {"create", "rename"} or p.owner != p.previous_owner for p in transitions.transitions

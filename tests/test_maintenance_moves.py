@@ -6,27 +6,36 @@ from copy import deepcopy
 from dataclasses import replace
 
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 
 from llm_wiki_cli.services.extraction_service import get_inventory_result
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
 from llm_wiki_engine.maintenance_evidence import (
     MaintenanceCapture,
+    _unavailable,
+    canonical_hash,
     captured_observations_from_knowledge,
+    follow_retained_pages,
     maintenance_transfers_from_page_plan,
     owner_key,
     reconcile_pending_maintenance,
 )
 from llm_wiki_cli.services.python_implementation import analysis_identity
+from llm_wiki_engine.maintenance_state import maintenance_core, new_identity
 from llm_wiki_engine.maintenance_status import build_maintenance_status
 from llm_wiki_cli.services.sync_transitions import plan_page_transitions
+from llm_wiki_engine.sync_manifest import ManifestPageSource
 from tests.test_maintenance_reconciliation import (
     MARKDOWN,
     SOURCE,
     adopted,
     acknowledged,
+    marker,
     project as project,
 )
+from tests.test_maintenance_state import event, evidence, target
 
 
 def moved(project, *, markdown=MARKDOWN):
@@ -47,7 +56,6 @@ def moved(project, *, markdown=MARKDOWN):
         collected.inventory,
         module_page_map={"moved.py": "moved"},
         entity_occurrence_page_map={("Batch", "moved.py", 1): "Moved"},
-        moved_entities={"Batch": ("policy.py", "moved.py")},
     )
     entity = next(t for t in plan.transitions if t.owner.scope == "entity")
     assert entity.previous_owner is not None and entity.old_path == "entities/Batch.md"
@@ -113,6 +121,51 @@ def test_verified_source_and_page_move_preserves_every_section_id_and_history(pr
     assert reconcile_pending_maintenance(result, guard, capture) == result
 
 
+def _registered(state, observed):
+    """Return the state with one more record, as an earlier run could have left it."""
+    record = new_identity()
+    event = {"schema_version": "llm-wiki-maintenance-event/v1", "kind": "register", "record_id": record,
+             "expected_state_hash": canonical_hash(state), "observation": deepcopy(observed)}
+    return maintenance_core().transition(state, event, deepcopy(observed["basis"])), record
+
+
+def test_section_with_a_record_of_its_own_gets_no_second_one(project):
+    guard, state = adopted(project)
+    updated, collected, plan, pages = moved(project)
+    capture = current_capture(updated, collected, plan, pages, state)
+    taken = next(row for row in capture.by_owner.values() if row["target"]["canonical_path"] == "entities/Moved.md")
+    state, other = _registered(state, taken)
+    capture = current_capture(updated, collected, plan, pages, state)
+    transfers = maintenance_transfers_from_page_plan(
+        state, capture, plan, previous_raw_content_by_page={"entities/Batch.md": MARKDOWN.encode()})
+    assert len(transfers.confirmed) == len(state["records"]) - 2
+    result = reconcile_pending_maintenance(state, guard, capture, confirmed_transfers=transfers.confirmed)
+    assert result["records"].keys() == state["records"].keys()
+    assert result["observations"][other]["target"] == taken["target"]
+
+
+def test_possible_place_of_another_record_is_still_observed(project):
+    guard, state = adopted(project)
+    updated, collected, plan, pages = moved(project)
+    capture = current_capture(updated, collected, plan, pages, state)
+    place, second = [row for row in capture.by_owner.values() if row["target"]["canonical_path"] == "entities/Moved.md"][:2]
+    unsure = next(iter(state["records"]))
+    state, known = _registered(state, place)
+    old = state["observations"][unsure]
+    observed = maintenance_core().observation(
+        _unavailable(old["implementation"], reason="ambiguous-owner", source_hash=None), None,
+        presence="ambiguous", target=old["target"], target_presence="present")
+    candidates = [{"coordinate": deepcopy(row["coordinate"]), "target": deepcopy(row["target"])} for row in (place, second)]
+    state = maintenance_core().transition(state, {
+        "schema_version": "llm-wiki-maintenance-event/v1", "kind": "ambiguous-move", "record_id": unsure,
+        "expected_state_hash": canonical_hash(state), "observation": observed, "candidates": candidates}, observed["basis"])
+    # Somebody edits this section. Its own record has to notice.
+    changed = {"entities/Moved.md": pages["entities/Moved.md"].replace("\n\n## ", "\n\nEdited.\n\n## ").rstrip() + "\n\nEdited.\n"}
+    result = reconcile_pending_maintenance(state, guard, current_capture(updated, collected, plan, changed, state))
+    before, after = (value["observations"][known]["basis"]["prose_hash"] for value in (state, result))
+    assert before != after and result["records"][known]["status"] == "pending"
+
+
 def test_missing_prior_capture_never_guesses_section_transfer_from_names_or_hashes(
     project,
 ):
@@ -131,7 +184,7 @@ def test_missing_prior_capture_never_guesses_section_transfer_from_names_or_hash
 
 
 def test_retained_destination_cannot_verify_a_section_transfer(project):
-    _, state = adopted(project)
+    guard, state = adopted(project)
     updated, collected, plan, pages = moved(project)
     capture = current_capture(updated, collected, plan, pages, state)
     historical = replace(capture, retained_owner_keys=frozenset(capture.by_owner))
@@ -139,8 +192,11 @@ def test_retained_destination_cannot_verify_a_section_transfer(project):
         state, historical, plan, previous_raw_content_by_page={"entities/Batch.md": MARKDOWN.encode()}
     )
     assert result.confirmed == result.ambiguous == ()
-    assert {issue["record_id"] for issue in result.issues if "record_id" in issue} == state["records"].keys()
-    assert all(issue["detail"] == "0 matching destination sections" for issue in result.issues if "record_id" in issue)
+    assert not [issue for issue in result.issues if "record_id" in issue]
+    # The records keep their history at the former place, whose source is gone.
+    after = reconcile_pending_maintenance(state, guard, historical)
+    assert after["records"].keys() == state["records"].keys()
+    assert {row["mapping"]["state"] for row in after["records"].values()} == {"deleted"}
 
 
 def test_retained_owner_observations_cannot_allocate_after_verified_transfer(project):
@@ -289,3 +345,46 @@ def test_real_ambiguous_source_move_cannot_guess_or_clear_durable_history(
     before_repeat = deepcopy(after)
     cli.main()
     assert SyncManifest.load(Path("wiki")).maintenance_state == before_repeat
+
+
+@pytest.mark.parametrize("unclear", ["Description", "Details"])
+@pytest.mark.parametrize("change", ["source changed", "file gone", "class gone"])
+def test_unclear_section_is_settled_together_with_a_clear_one(unclear, change):
+    """Earlier versions could leave such a pair for one class. The order of the two does not matter."""
+    core, guard = maintenance_core(), marker()
+    records = {heading: new_identity() for heading in ("Description", "Details")}
+    state = core.initial_state(guard, {
+        record: core.observation(evidence(), canonical_hash(heading), target=target(heading))
+        for heading, record in records.items()})
+    lost = core.observation(evidence(reason="ambiguous-owner"), None, presence="ambiguous", target=target(unclear))
+    state = core.transition(state, event(state, records[unclear], "ambiguous-move", observation=lost, candidates=[
+        {"coordinate": evidence(path=f"{name}.py")["coordinate"], "target": target(unclear, page=f"entities/{name}.md")}
+        for name in ("first", "second")]), lost["basis"])
+
+    def seen(heading, presence):
+        implementation = {"present": evidence("changed", "changed"), "deleted": evidence(reason="missing-source"),
+                          "ambiguous": evidence(reason="ambiguous-owner")}[presence]
+        return core.observation(implementation, canonical_hash(heading), presence=presence, target=target(heading))
+
+    present = change == "source changed"
+    rows = {heading: seen(heading, "present" if present else
+                          "ambiguous" if change == "class gone" and heading == unclear else "deleted") for heading in records}
+    by_owner = {owner_key(row["coordinate"], row["target"]): row for row in rows.values()}
+    result = reconcile_pending_maintenance(state, guard, MaintenanceCapture(
+        by_owner, retained_owner_keys=frozenset() if present else frozenset(by_owner)))
+    expected = {record: seen(heading, "present" if present else "deleted") for heading, record in records.items()}
+    assert result["observations"] == expected
+
+
+def test_record_stays_if_another_one_already_describes_its_section_under_the_new_name():
+    core = maintenance_core()
+    current, left = new_identity(), new_identity()
+    state = core.initial_state(marker(), {
+        current: core.observation(evidence(), canonical_hash("prose"), target=target()),
+        # An earlier version did not take this one along when the page got its present name.
+        left: core.observation(evidence(), None, target=target(page="entities/Old.md"), target_presence="deleted"),
+    })
+    owner = ManifestPageSource("entity", "policy.py", "Batch", 1)
+    plan = SimpleNamespace(retained=(), transitions=(SimpleNamespace(
+        owner=owner, previous_owner=owner, old_path="entities/Batch.md", final_path="entities/Old.md"),))
+    assert follow_retained_pages(state, plan) == state

@@ -183,6 +183,26 @@ def test_partial_extraction_cannot_fabricate_removal_and_keeps_independent_chang
     assert all(item["recovery"] for item in gaps)
 
 
+def test_files_with_equal_content_are_paired_by_their_paths(repo):
+    names = ("__init__.py", "one/__init__.py", "two/__init__.py", "two/deep/__init__.py")
+    for name in names:
+        _write(repo, f"pkg/{name}", "")
+    _write(repo, "gone/__init__.py", "")
+    _commit(repo, "empty initializers")
+    (repo / "gone/__init__.py").unlink()
+    for name in names:
+        _write(repo, f"lib/{name}", "")
+        (repo / "pkg" / name).unlink()
+    _commit(repo, "rename a package and remove another one")
+    facts = _compare(repo)
+    assert facts.complete, facts.coverage
+    moves = {c.before.source: c.after.source for c in facts.changes if c.before and c.after}
+    assert moves == {f"pkg/{name}": f"lib/{name}" for name in names[1:]}
+    # The initializers of two packages went, and only one came.
+    assert {c.entity for c in facts.changes if not (c.before and c.after)} == {
+        "pkg/__init__.py", "gone/__init__.py", "lib/__init__.py"}
+
+
 def test_ambiguous_declarations_and_module_candidates_keep_locations(repo):
     _write(repo, "start.py", "class Event: pass\n")
     _write(repo, "duplicates.py", "def duplicate(): pass\n")
@@ -207,9 +227,11 @@ def test_ambiguous_declarations_and_module_candidates_keep_locations(repo):
     ])
     facts = _compare(repo, *exports)
     assert not facts.complete and not _api(facts)
-    assert all(c.entity not in {"old1.py", "old2.py", "new.py"} for c in facts.changes)
+    # Two files with equal content became one. No path tells which of them it was.
+    modules = {c.entity: (c.before is not None, c.after is not None) for c in facts.changes if c.category == "python-module"}
+    assert {name: modules[name] for name in ("old1.py", "old2.py", "new.py")} == {
+        "old1.py": (True, False), "old2.py": (True, False), "new.py": (False, True)}
     reasons = {item["source"]: item["reason"] for item in facts.coverage if item["reason"]}
-    assert "old1.py, old2.py, new.py" in reasons["head"]
     assert "end.py, other.py" in reasons['["head","event"]']
     assert "multiple declarations" in reasons['["head","duplicate"]']
     assert "conditional" in reasons['["head","toggle"]']

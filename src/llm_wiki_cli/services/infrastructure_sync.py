@@ -199,11 +199,19 @@ def _detect_moves(
         new_by_key.setdefault(_move_key(current_sources[source_path]), []).append(
             source_path
         )
-    return {
+    moves = {
         old_paths[0]: new_by_key[key][0]
         for key, old_paths in sorted(old_by_key.items(), key=lambda item: repr(item[0]))
         if len(old_paths) == 1 and len(new_by_key.get(key, ())) == 1
     }
+    # Two paths can share a page name, such as a/b/Dockerfile and a_b/Dockerfile.
+    # The new source then continues the page, whatever else has changed.
+    new_pages = {current_sources[path]["page_path"]: path for path in sorted(added - set(moves.values()))}
+    for source_path in sorted(removed - moves.keys()):
+        successor = new_pages.get(prior_sources[source_path]["page_path"])
+        if successor is not None:
+            moves[source_path] = successor
+    return moves
 
 
 def _tombstone(
@@ -546,6 +554,13 @@ def build_infrastructure_sync_plan(
 
     for source_path in current_paths:
         tombstones.pop(source_path, None)
+    live_pages = {record["page_path"]: source_path for source_path, record in current_sources.items()}
+    for source_path, record in tombstones.items():
+        # A current source now writes the page that an earlier removal has left.
+        if record["page_path"] in live_pages:
+            tombstones[source_path] = _tombstone(
+                record, reason="source-moved", moved_to=live_pages[record["page_path"]],
+            )
     for source_path in sorted(removed - moved_old):
         tombstones[source_path] = _tombstone(
             prior_sources[source_path],

@@ -37,7 +37,7 @@ def test_restored_selected_source_prose_updates_historical_targets_without_reviv
     assert all(row["presence"] == "present" and row["implementation"]["status"] == "available"
                for row in fresh.by_owner.values())
     core = maintenance_core()
-    transition = core.transition
+    transition = core._transition_owned
     events = []
 
     def counted(state, event, basis):
@@ -45,7 +45,7 @@ def test_restored_selected_source_prose_updates_historical_targets_without_reviv
         return transition(state, event, basis)
 
     with monkeypatch.context() as count:
-        count.setattr(core, "transition", counted)
+        count.setattr(core, "_transition_owned", counted)
         result = reconcile_pending_maintenance(deleted, guard, fresh)
         assert events == ["delete"] * len(deleted["records"])
         events.clear()
@@ -117,7 +117,7 @@ def test_divergent_deleted_peer_producers_keep_conservative_history_and_strict_p
     before = deepcopy(divergent)
     fresh = capture(project, previous=divergent)
     with monkeypatch.context() as unchanged:
-        unchanged.setattr(core, "transition", lambda *args: pytest.fail("divergent history must not be homogenized"))
+        unchanged.setattr(core, "_transition_owned", lambda *args: pytest.fail("divergent history must not be homogenized"))
         result = reconcile_pending_maintenance(divergent, guard, fresh)
     assert result == before and divergent == before
     with pytest.raises(MaintenanceError, match="deleted semantic target"):

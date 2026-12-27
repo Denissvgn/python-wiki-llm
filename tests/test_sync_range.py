@@ -237,11 +237,13 @@ def test_first_infrastructure_and_global_input_keep_separate_counts(repo):
     assert next(g.numerator for g in plan.guards.checks if g.guard == "infrastructure-count") == 1
 
 
-def test_ambiguous_moved_symbol_stays_blocked(repo):
-    landed = _land(repo)
-    (repo / "src/stable.py").unlink()
-    _write(repo, "src/new.py", "class Stable: pass\nclass Stable: pass\n")
-    _commit(repo, "ambiguous move")
+def test_page_without_an_owner_stays_blocked(repo):
+    api.bootstrap_wiki("src", "wiki")
+    _write(repo, "wiki/entities/Later.md", "# Later\n\nSomebody wrote this page.\n")
+    api.sync_wiki("src", "wiki")
+    landed = _commit(repo, "land a wiki with an authored page")
+    _write(repo, "src/new.py", "class Later: pass\n")
+    _commit(repo, "a class with the name of an authored page")
     plan = _plan(repo, landed)
     assert not plan.complete and "unverified-owner" in _guards(plan)
     assert plan.guards.disposition() == "blocked"

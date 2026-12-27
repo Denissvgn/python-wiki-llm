@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Set
 from dataclasses import dataclass, field
 from pathlib import Path
 import stat
@@ -19,7 +20,10 @@ from llm_wiki_engine.sync_retained_links import repair_retained_page_links
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, WikiSurfaceError, canonical_path
 from llm_wiki_engine import historical_sources
+from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME, load_governance
 from llm_wiki_engine.source_retirement import retired_entity_mappings
+from .governed_names import governed_names
+from .page_custody import PageCustody, RetainedPage, trace_page_custody
 
 
 @dataclass(frozen=True)
@@ -52,6 +56,7 @@ class StagedPageMove:
     source_path: str
     staging_slot: str
     final_path: str
+    retained: bool = False
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,11 @@ class RetainedPageRepair:
     text: str
     staging_slot: str
     reason: str = "links"
+    final_path: str | None = None  # A page that makes room for another one.
+
+    @property
+    def target(self) -> str:
+        return self.final_path or self.path
 
 
 @dataclass(frozen=True)
@@ -79,11 +89,19 @@ class PageTransitionPlan:
     reserved_path_keys: tuple[str, ...]
     retained_page_repairs: tuple[RetainedPageRepair, ...] = ()
     released_inputs: ReleasedPageInputs | None = field(default=None, repr=False, compare=False)
+    retained: tuple[RetainedPage, ...] = ()  # Pages without a current declaration.
+
+    @property
+    def retained_moves(self) -> dict[str, str]:
+        """New names of retained pages that make room for a current one."""
+        return {page.old_path: page.final_path for page in self.retained if page.moved}
 
     @property
     def affected_paths(self) -> frozenset[str]:
         """Include vacated names and retained pages that need link or header repairs."""
-        paths = {repair.path for repair in self.retained_page_repairs}
+        paths = {path for repair in self.retained_page_repairs for path in (repair.path, repair.target)}
+        paths.update(path for page in self.retained if page.moved
+                     for path in (page.old_path, page.source_path, page.final_path))
         for item in self.transitions:
             if item.action != "retain":
                 paths.update(path for path in (item.old_path, item.source_path, item.final_path) if path)
@@ -96,6 +114,7 @@ def _retained_page_repairs(
     prior: _Ownership,
     existing: Mapping[str, tuple[str, bool]],
     deleted_source_paths: frozenset[str],
+    retained: tuple[RetainedPage, ...],
 ) -> tuple[RetainedPageRepair, ...]:
     moves = {
         portable_path_key(old): item.final_path
@@ -103,6 +122,8 @@ def _retained_page_repairs(
         for old in (item.old_path, item.source_path)
         if old is not None and old != item.final_path
     }
+    rooms = {portable_path_key(page.old_path): page.final_path for page in retained if page.moved}
+    moves.update(rooms)
     if not moves:
         return ()
     # Live pages are regenerated from their current owners. Never remap links
@@ -115,7 +136,7 @@ def _retained_page_repairs(
         with reader.phase():
             for key, (relative, _regular) in sorted(existing.items()):
                 owners = prior.claims.get(key)
-                if not owners or key in live or key in outgoing:
+                if not owners or (key in live or key in outgoing) and key not in rooms:
                     continue
                 if any(owner.source_path in deleted_source_paths for owner in owners):
                     continue
@@ -131,7 +152,7 @@ def _retained_page_repairs(
                 repaired = repair_retained_page_links(text, relative, kind, moves)
                 if repaired != text:
                     repairs.append(RetainedPageRepair(
-                        relative, content, repaired, f"retained-{len(repairs):06d}"
+                        relative, content, repaired, f"retained-{len(repairs):06d}", final_path=rooms.get(key),
                     ))
     except (OSError, KnowledgeStorageError) as exc:
         raise PageTransitionError(f"Cannot inspect retained source pages: {exc}") from exc
@@ -202,56 +223,6 @@ def _prior_ownership(manifest: SyncManifest) -> _Ownership:
     for path, owner in retired_entity_mappings(manifest).items():
         prior.add(owner, path)
     return prior
-
-
-def _moved_module_owner(
-    prior: _Ownership, target: str, inventory: Mapping[str, Mapping]
-) -> ManifestPageSource | None:
-    """Return the retired module whose page a new module continues, if any.
-
-    A module moved to another directory keeps its page name. When exactly one
-    recorded module owns that page and its source no longer has documentable
-    inventory (removed, or now a static alias), the new source takes the page
-    over, so authored text stays with the moved implementation.
-    """
-    owners = prior.claims.get(portable_path_key(target), set())
-    if len(owners) != 1:
-        return None
-    (owner,) = owners
-    if owner.scope != "module" or owner.source_path in inventory:
-        return None
-    if owner not in prior.candidates:
-        return None
-    return owner
-
-
-def _moved_entity_owner(
-    prior: _Ownership,
-    target: str,
-    owner: ManifestPageSource,
-    inventory: Mapping[str, Mapping],
-) -> ManifestPageSource | None:
-    """Return the retired declaration whose page a moved declaration continues.
-
-    A class whose name is not unique gets a module-qualified page, so name
-    based move detection cannot follow it. When exactly one recorded owner
-    holds the target page, declares the same name and occurrence, and its
-    source no longer has documentable inventory, the declaration moved with
-    its module and keeps its page.
-    """
-    owners = prior.claims.get(portable_path_key(target), set())
-    if len(owners) != 1:
-        return None
-    (previous,) = owners
-    if (
-        previous.scope != "entity"
-        or previous.entity_name != owner.entity_name
-        or previous.occurrence != owner.occurrence
-        or previous.source_path in inventory
-        or previous not in prior.candidates
-    ):
-        return None
-    return previous
 
 
 def _existing_pages(wiki_dir: Path) -> dict[str, tuple[str, bool]]:
@@ -370,6 +341,69 @@ def _released_revivals(wiki_dir, manifest, current, existing, enrolled, inputs):
     return revivals
 
 
+def _trace_custody(
+    manifest: SyncManifest, inventory: Mapping[str, Mapping], prior: _Ownership,
+    existing: Mapping[str, tuple[str, bool]], current: Mapping[ManifestPageSource, str],
+    source_content_hashes: Mapping[str, str] | None, governed: Set[str] = frozenset(),
+) -> PageCustody:
+    # Explicitly archived and released pages return only with their own proof,
+    # and so do all pages of a later file that has taken a released name.
+    released = historical_sources.latest_released_pages(manifest.generation_inputs).keys()
+    sources = {owner.source_path for path, owner in manifest.page_source_mappings.items()
+               if path in released and path in manifest.tombstones}
+    reserved = set(historical_sources.bound_records(manifest))
+    reserved.update(path for path, owner in manifest.page_source_mappings.items()
+                    if owner.source_path in sources and path in manifest.tombstones)
+    return trace_page_custody(
+        manifest, inventory, prior=prior, pages=current, existing=existing, source_content_hashes=source_content_hashes,
+        reserved=reserved, marked=retired_entity_mappings(manifest).keys(), governed=governed,
+    )
+
+
+def _governed_names(wiki_dir: Path) -> Set[str]:
+    """Return all names that the governance ledger of a wiki keeps, if it has one."""
+    return governed_names(load_governance(wiki_dir).ledger).keys() if (wiki_dir / GOVERNANCE_FILENAME).is_file() else frozenset()
+
+
+def _inspected_pages(wiki_dir: Path) -> dict[str, tuple[str, bool]]:
+    try:
+        return _existing_pages(wiki_dir)
+    except OSError as exc:
+        raise PageTransitionError(f"Cannot inspect entity/module page paths: {exc}") from exc
+
+
+def source_page_custody(
+    wiki_dir: Path,
+    manifest: SyncManifest,
+    inventory: Mapping[str, Mapping],
+    *,
+    module_page_map: Mapping[str, str],
+    entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
+    source_content_hashes: Mapping[str, str] | None = None,
+) -> PageCustody:
+    """Return which recorded pages continue, and the place of all others."""
+    return _trace_custody(
+        manifest, inventory, _prior_ownership(manifest), _inspected_pages(wiki_dir),
+        _current_pages(inventory, module_page_map, entity_occurrence_page_map), source_content_hashes,
+        _governed_names(wiki_dir),
+    )
+
+
+def continued_owners(
+    manifest: SyncManifest,
+    inventory: Mapping[str, Mapping],
+    *,
+    module_page_map: Mapping[str, str],
+    entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
+    source_content_hashes: Mapping[str, str],
+) -> Mapping[ManifestPageSource, ManifestPageSource]:
+    """Return the recorded declaration that each current one continues, without a look at the wiki."""
+    return _trace_custody(
+        manifest, inventory, _prior_ownership(manifest), {},
+        _current_pages(inventory, module_page_map, entity_occurrence_page_map), source_content_hashes,
+    ).origins
+
+
 def plan_page_transitions(
     wiki_dir: Path,
     manifest: SyncManifest,
@@ -378,9 +412,9 @@ def plan_page_transitions(
     module_page_map: Mapping[str, str],
     entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
     refresh_sources: frozenset[str] = frozenset(),
-    moved_entities: Mapping[str, tuple[str, str]] | None = None,
     deleted_source_paths: frozenset[str] = frozenset(),
     released_inputs: ReleasedPageInputs | None = None,
+    source_content_hashes: Mapping[str, str] | None = None,
 ) -> PageTransitionPlan:
     """Plan every live source-owned page using supplied names, without mutations.
 
@@ -390,10 +424,7 @@ def plan_page_transitions(
     when an unchanged source has not yet been scheduled by sync for refresh.
     """
     prior = _prior_ownership(manifest)
-    try:
-        existing = _existing_pages(wiki_dir)
-    except OSError as exc:
-        raise PageTransitionError(f"Cannot inspect entity/module page paths: {exc}") from exc
+    existing = _inspected_pages(wiki_dir)
     # Retired owners are not in the live transition list, but sync can still
     # deprecate or remove their pages after staging. Validate those paths too.
     for key, (path, regular) in existing.items():
@@ -403,21 +434,15 @@ def plan_page_transitions(
     enrolled = historical_sources.bound_records(manifest)
     historical = {manifest.page_source_mappings[path]: path for path in enrolled}
     restored = _released_revivals(wiki_dir, manifest, current, existing, enrolled, released_inputs)
+    custody = _trace_custody(
+        manifest, inventory, prior, existing, current, source_content_hashes, _governed_names(wiki_dir))
     for owner, path in historical.items():
         if owner in current:
             prior.add(owner, path)
     for owner in restored:
         prior.add(owner, current[owner])
-    old_counts = {
-        source: Counter(info.get("entities", []))
-        for source, info in manifest.sources.items()
-    }
-    new_names = Counter(owner.entity_name for owner in current if owner.scope == "entity")
-    old_names: Counter[str] = Counter()
-    for counts in old_counts.values():
-        old_names.update(counts)
-    moves = moved_entities or {}
-    retired = retired_entity_mappings(manifest)
+    for owner, path in custody.revived.items():
+        prior.add(owner, path)
     targets: set[str] = set()
     origins: dict[str, PageTransition] = {}
     transitions = []
@@ -426,30 +451,7 @@ def plan_page_transitions(
         if target_key in targets:
             raise PageTransitionError(f"Multiple current owners target {target!r}")
         targets.add(target_key)
-        previous = None
-        if owner in historical or owner in restored:
-            previous = owner
-        elif owner.scope == "module" and owner.source_path in manifest.sources:
-            previous = owner
-        elif owner.scope == "module":
-            previous = _moved_module_owner(prior, target, inventory)
-        elif owner.scope == "entity":
-            name, occurrence = str(owner.entity_name), int(owner.occurrence or 0)
-            if old_counts.get(owner.source_path, {}).get(name, 0) >= occurrence:
-                previous = owner
-            elif owner in retired.values():
-                previous = owner
-            elif name in moves and moves[name][1] == owner.source_path:
-                old_source = moves[name][0]
-                if (
-                    old_names[name] != 1
-                    or new_names[name] != 1
-                    or old_counts.get(old_source, {}).get(name) != 1
-                ):
-                    raise PageTransitionError(f"Ambiguous source move for {name!r}")
-                previous = ManifestPageSource("entity", old_source, name, 1)
-            else:
-                previous = _moved_entity_owner(prior, target, owner, inventory)
+        previous = owner if owner in historical or owner in restored else custody.origins.get(owner)
         if previous in historical and previous != owner:
             raise PageTransitionError(f"A different declaration occupies historical source page {historical[previous]!r}; preview --release-historical-page {historical[previous]!r}")
         old_path = prior.resolve(previous) if previous is not None else None
@@ -474,9 +476,10 @@ def plan_page_transitions(
                 raise PageTransitionError(f"Multiple current owners claim old page {old_path!r}")
             origins[key] = item
 
+    rooms = {portable_path_key(page.old_path) for page in custody.retained if page.moved}
     for item in transitions:
         key = portable_path_key(item.final_path)
-        if key not in existing:
+        if key not in existing or key in rooms:
             continue
         occupant, regular = existing[key]
         if not regular:
@@ -485,14 +488,6 @@ def plan_page_transitions(
         if outgoing is None or prior.claims.get(key) != {outgoing.previous_owner}:
             if any(portable_path_key(path) == key for path in historical.values()):
                 raise PageTransitionError(f"Occupied historical page {occupant!r}; preview --release-historical-page {occupant!r}")
-            if retired.get(occupant) is not None:
-                raise PageTransitionError(
-                    f"Occupied target has no verified outgoing owner: {occupant!r}. It is the retained page of a "
-                    f"retired source member ({retired[occupant].entity_name!r} from {retired[occupant].source_path!r}), "
-                    f"and {item.owner.source_path!r} now declares a member that maps to the same page. Sync does not "
-                    "give retained history to a different declaration. Move the retained page to a tracked history "
-                    "path outside the generated wiki, then preview again; sync then creates a new page."
-                )
             raise PageTransitionError(
                 f"Occupied target has no verified outgoing owner: {occupant!r}. Sync never overwrites a page it "
                 "does not own; move or rename that file, then preview again."
@@ -504,6 +499,9 @@ def plan_page_transitions(
         StagedPageMove(item.source_path, f"page-{index:06d}", item.final_path)
         for index, item in enumerate(sorted(transitions, key=lambda item: item.old_path or ""))
         if item.source_path is not None and item.action == "rename"
+    ) + tuple(
+        StagedPageMove(page.source_path, f"page-{index:06d}", page.final_path, retained=True)
+        for index, page in enumerate(custody.retained, len(transitions)) if page.moved
     )
     return PageTransitionPlan(
         released_inputs=released_inputs,
@@ -511,8 +509,9 @@ def plan_page_transitions(
         staged_moves=staged,
         reserved_path_keys=tuple(sorted(prior.claims)),
         retained_page_repairs=_retained_page_repairs(
-            wiki_dir, transitions, prior, existing, deleted_source_paths
+            wiki_dir, transitions, prior, existing, deleted_source_paths, custody.retained,
         ),
+        retained=custody.retained,
     )
 
 
@@ -524,8 +523,8 @@ def find_missing_source_pages(
     module_page_map: Mapping[str, str],
     entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
     refresh_sources: frozenset[str] = frozenset(),
-    moved_entities: Mapping[str, tuple[str, str]] | None = None,
     released_inputs: ReleasedPageInputs | None = None,
+    source_content_hashes: Mapping[str, str] | None = None,
 ) -> dict[str, ManifestPageSource]:
     """Find missing canonical paths without inventing source changes or ownership.
 
@@ -543,10 +542,7 @@ def find_missing_source_pages(
     }
     if not candidates:
         return {}
-    try:
-        existing = _existing_pages(wiki_dir)
-    except OSError as exc:
-        raise PageTransitionError(f"Cannot inspect entity/module page paths: {exc}") from exc
+    existing = _inspected_pages(wiki_dir)
     absent = set()
     for path in sorted(candidates):
         current = existing.get(portable_path_key(path))
@@ -562,8 +558,8 @@ def find_missing_source_pages(
         wiki_dir, manifest, inventory,
         module_page_map=module_page_map,
         entity_occurrence_page_map=entity_occurrence_page_map,
-        refresh_sources=refresh_sources,
-        moved_entities=moved_entities, released_inputs=released_inputs,
+        refresh_sources=refresh_sources, released_inputs=released_inputs,
+        source_content_hashes=source_content_hashes,
     )
     return {
         item.final_path: item.owner for item in plan.transitions

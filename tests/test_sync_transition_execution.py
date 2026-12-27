@@ -491,13 +491,15 @@ def test_governance_identity_reuse_conflicts_before_any_page_write(tmp_path, mon
     with pytest.raises(SystemExit) as exc:
         _sync(wiki, dry_run=dry_run)
     assert exc.value.code == 2
-    assert "UID" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "keeps the name of 'entities/Draft.md' for 'Draft' from 'pkg/model.py', which has another page now" in error
     assert _snapshot(wiki) == before
     assert not list(wiki.glob(f"{execution.RECOVERY_PREFIX}*"))
 
 
 def test_governance_moves_follow_the_plan_not_a_legacy_name_guess(tmp_path):
     from llm_wiki_cli.services.sync_analysis import SyncDiff
+    from llm_wiki_engine.knowledge_governance import ConceptGovernanceReference, GovernanceLedger, reconcile_concepts
     from llm_wiki_engine.wiki_surface import PageKind, mcp_uri
 
     manifest = _manifest(_inventory(alpha=["Draft"], beta=["Other"]))
@@ -507,9 +509,12 @@ def test_governance_moves_follow_the_plan_not_a_legacy_name_guess(tmp_path):
     incorrect_legacy_diff = SyncDiff(renamed_entity_pages={
         ("Draft", "pkg/beta.py"): ("Draft", "beta_Draft"),
     })
+    draft = mcp_uri(PageKind.ENTITIES, "Draft")
+    ledger = reconcile_concepts(GovernanceLedger.empty("kb_moves"), [
+        ConceptGovernanceReference(draft, "code-entity", "code-entity:entities/Draft.md")])
     assert sync_cmd._governance_moves_for_sync(
-        incorrect_legacy_diff, manifest, entity_page_cache={}, page_transitions=plan,
-    ) == {mcp_uri(PageKind.ENTITIES, "Draft"): mcp_uri(PageKind.ENTITIES, "alpha_Draft")}
+        incorrect_legacy_diff, manifest, entity_page_cache={}, page_transitions=plan, ledger=ledger,
+    ) == {draft: mcp_uri(PageKind.ENTITIES, "alpha_Draft")}
 
 
 @pytest.mark.parametrize("scope", ["entity", "module"])

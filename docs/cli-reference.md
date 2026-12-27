@@ -477,7 +477,10 @@ module pages can be removed. Apply the preview with `llm-wiki sync --force`.
 Sync checks the former owner, compares the entire page with the recorded
 generator output, and keeps pages that still have incoming wiki links.
 Ordinary sync marks missing-source pages stale. A later forced sync can
-remove eligible modules even when the source diff is empty.
+remove eligible modules even when the source diff is empty. If another file has
+the path of the deleted one by now, sync keeps the old module page. If you no
+longer need it, delete it yourself, together with the pages of its former
+classes.
 
 If an older wiki reports missing generated-body evidence, start from a copy
 of the matching pre-deletion source and wiki. Run

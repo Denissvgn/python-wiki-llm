@@ -106,12 +106,11 @@ A gap makes the job end `incomplete` only if the change itself causes it.
 |---|---|
 | It adds or edits a source file that cannot be parsed. | Correct the file. To keep it as it is, first exclude it with a [source selection](wiki-guide.md#source-selection) in a separate pull request. |
 | It changes code, and a `sync` would then drop a description that differs from the docstring, usually because somebody edited it. An example is a renamed function. The report names the row. | Move the text to the page's Description section or to a page in `guides/`. Then run `sync` and commit the result. To keep the text in the table, run `sync`, put it in the new row and run `sync` again. |
-| It edits a module, entity, flow or workflow page by hand. | Run `sync` to record the edit and commit the result. Not all text stays, see [What `sync` keeps](#what-sync-keeps). |
+| It edits or deletes a module, entity, flow or workflow page by hand. | Run `sync` to record the edit and commit the result. Not all text stays, see [What `sync` keeps](#what-sync-keeps). |
 | It adds a second script with the name of an existing one, such as another `main.py`. The page of the first one then gets a new name, and a page that you wrote still links to the old one. | Correct the link that the report names. |
 | It gives the flow page of a script a new name in this way or by renaming the script, and somebody has written its Behavior section. | The check cannot tell whether the text has moved, so the job stays `incomplete` for this pull request. Compare the two pages yourself. |
 | It edits a `.gitignore` file or the source selection, so that other files are selected. | Review which sources it adds or removes. |
 | It puts a symbolic link in place of a wiki page, an ignore file or a setting. | Use a regular file. |
-| It keeps only some of the definitions of a class that a file defines more than once, and their pages cannot be told apart. | `sync` stops as well and names the class. Review its pages yourself. |
 | It changes code, but a helper or a page's source is missing for the check, such as a file in a submodule. | Prepare the helper, or generate the wiki from a plain checkout. |
 | It changes code in a Rust project with well over 1,000 files. The extractor reads such a project in parts and cannot link all methods. | Run `sync` and review the affected pages yourself. |
 
@@ -168,12 +167,60 @@ only guess where an open one ends.
 
 If a flow or workflow page with your Behavior text has to go, because its entry
 point has a new name or is gone, `sync` stops and names the page. Move the text
-first, then run `sync --force`.
+first, then run `sync --force`. A workflow page stays if its function has only
+moved to another file and no other workflow has the same name.
 
 If somebody removes the generated sections of a flow or workflow page, or puts
 a page of their own in its place, `sync` leaves the page alone from then on.
 Run `sync` before you commit such a change. The check then reports `drift` for
 this change only. To generate the page again, delete it and run `sync`.
+
+### When code moves
+
+The page of a class belongs to this class, not to its name. When code moves,
+`sync` finds the class again, and your text stays with it:
+
+- A class that moves to another file keeps its page. If no other file has a class
+  with this name, the name is enough, unless hardly anything else fits.
+- If other files have a class with the same name, `sync` needs one of these
+  signs: only the name of the file has changed, the docstring starts with the
+  same line or paragraph, or most members are the same and one of the two has no
+  docstring. A sign that another one of these classes shares does not count.
+- A class that goes away leaves its page as history, with a line at the top that
+  says so. When it comes back to its file, it gets this page back. If the file
+  was gone as well, it has to come back unchanged, and before you have run `sync`
+  with a newer version of Agent Wiki.
+- If something else needs the name of such a page, the old page gets a longer
+  name, such as `old_Shop.md` or `Shop_2.md`. `sync` lists every new name.
+- If a file defines a class more than once, for example once for each operating
+  system, each page follows the definition that resembles it most. If a removed
+  one comes back in place of another, `sync` recognizes it if several docstrings
+  show it, or if the whole file is as it was then. Otherwise the page of the
+  other one stays. If you change several of these definitions in one commit, or
+  give one of them the docstrings of another one, check that your text is still
+  on the right page.
+
+If `sync` is not sure, the class starts with a new page, and the old one stays
+as history. If a class moves and leaves another one with its name behind, for
+example for old imports, the text stays with that one. If you expected your text
+to move, copy it yourself.
+
+The page of a file keeps your text when the file moves to another folder, unless
+another file has the same name. If the file itself gets a new name, it starts
+with a new page, and the old one stays as history.
+
+A few things remain for you:
+
+- Links in `guides/` still use the old name. `llm-wiki lint` lists those that
+  lead nowhere now.
+- `sync` never overwrites a page that it has not created. It stops and names it.
+- With a governance ledger, a page name stays with its concept, also after this
+  has another name. If a class or file elsewhere needs it, `sync` stops before it
+  changes anything and says what to do. Usually, you move the old page out of the
+  wiki and run `sync` again.
+- If only the case of a name changes, such as `Url` and `URL`, Git misses it on
+  most computers with macOS or Windows. `sync` prints a command that records the
+  new name. Without it, the check reports `drift` for this page.
 
 ### Prepare and install the workflow
 

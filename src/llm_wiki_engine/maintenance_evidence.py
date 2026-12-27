@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from llm_wiki_engine.integrations import attributes
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 import os
@@ -30,7 +32,7 @@ from .maintenance_state import (
     _has_reconciliation_owner,
 )
 from .knowledge_storage import digest
-from llm_wiki_engine.markdown_sections import parse_markdown_document
+from llm_wiki_engine.markdown_sections import section_locator, parse_markdown_document
 from llm_wiki_engine.section_ownership import SectionOwnership, observe_page_sections
 
 
@@ -310,11 +312,14 @@ def captured_observations_from_knowledge(
     previous_state=None,
     known_absent_pages=(),
     raw_content_by_page=None,
+    former_pages=(),
 ) -> MaintenanceCapture:
     """Join actual current captures; unavailable old owners retain honest gaps.
 
     ``content_by_page`` supplies exact captured Markdown. Pages omitted from it
     remain unobserved unless separately listed in ``known_absent_pages``.
+    ``former_pages`` belong to declarations that are gone. They keep their text,
+    and nothing on them is observed as current.
     Source absence similarly requires ``missing_source_paths``. No declaration
     disappears merely because the bounded sidecar omitted its row.
     """
@@ -333,6 +338,8 @@ def captured_observations_from_knowledge(
         if previous_state is not None
         else None
     )
+    current = {path: mapping for path, mapping in page_source_mappings.items() if path not in former_pages}
+    placed = {canonical_hash(_mapping_values(mapping)[0]) for mapping in current.values()}
     observations, issues, semantic_by_page, evidence_by_coordinate = {}, [], {}, {}
     semantic_targets = {}
     retained = set()
@@ -352,7 +359,7 @@ def captured_observations_from_knowledge(
             )
         if path not in content_by_page:
             continue
-        mapping = page_source_mappings.get(path)
+        mapping = current.get(path)
         if mapping is not None and kind in {"modules", "entities"}:
             current_evidence, current_reason = _current_evidence(
                 concept,
@@ -447,7 +454,10 @@ def captured_observations_from_knowledge(
                 if target_exists and page_semantics is not None
                 else None
             )
-            if source in missing:
+            if source in missing or (
+                source in selected and canonical_hash(old["coordinate"]) not in placed
+                and old["presence"] != "ambiguous"
+            ):
                 evidence = _unavailable(
                     old["implementation"], reason="missing-source", source_hash=None
                 )
@@ -564,18 +574,22 @@ def reconcile_pending_maintenance(
                     )
                 initial[record_id] = deepcopy(observed)
         return core.initial_state(guard, initial)
+    with _reconciling(previous_state, core) as operation:
+        return _reconcile_existing_maintenance(
+            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
+        )
+
+
+@contextmanager
+def _reconciling(previous_state, core):
     if _has_reconciliation_owner():
         # Public allocation callbacks may reconcile another independent owner.
         # Such nested work uses the strict public transition path and cannot
         # borrow the outer invocation's validation or private mutable state.
-        operation = _StrictMaintenanceReconciliation(previous_state, core)
-        return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
-        )
+        yield _StrictMaintenanceReconciliation(previous_state, core)
+        return
     with _maintenance_reconciliation(previous_state, core) as operation:
-        return _reconcile_existing_maintenance(
-            operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
-        )
+        yield operation
 
 
 class _StrictMaintenanceReconciliation:
@@ -597,6 +611,35 @@ class _StrictMaintenanceReconciliation:
         return self._state
 
 
+def _confirm_transfers(operation, current, transfers):
+    for transfer in transfers:
+        observed = deepcopy(transfer["observation"])
+        current = operation._apply_owned(
+            current,
+            operation._event_owned(
+                current,
+                transfer["record_id"],
+                "confirm-move",
+                observation=observed,
+                confirmation=deepcopy(transfer["confirmation"]),
+            ),
+            observed["basis"],
+        )
+    return current
+
+
+def _leave_unresolved(operation, current, transfer):
+    observed = deepcopy(transfer["observation"])
+    return operation._apply_owned(
+        current,
+        operation._event_owned(
+            current, transfer["record_id"], "ambiguous-move",
+            observation=observed, candidates=deepcopy(transfer["candidates"]),
+        ),
+        observed["basis"],
+    )
+
+
 def _reconcile_existing_maintenance(
     operation, guard, capture, confirmed_transfers, ambiguous_transfers, id_for_owner,
 ):
@@ -610,54 +653,40 @@ def _reconcile_existing_maintenance(
         )
     if not isinstance(capture, MaintenanceCapture):
         raise TypeError("capture must be an owned MaintenanceCapture")
-    for transfer in confirmed_transfers:
-        record_id = transfer["record_id"]
-        observed = deepcopy(transfer["observation"])
-        current = operation._apply_owned(
-            current,
-            operation._event_owned(
-                current,
-                record_id,
-                "confirm-move",
-                observation=observed,
-                confirmation=deepcopy(transfer["confirmation"]),
-            ),
-            observed["basis"],
-        )
+    current = _confirm_transfers(operation, current, confirmed_transfers)
     unresolved_ids = {
         record_id
         for record_id, record in current["records"].items()
         if record["mapping"]["state"] == "ambiguous"
     }
-    unresolved_keys = {
-        owner_key(candidate["coordinate"], candidate["target"])
-        for record_id in unresolved_ids
-        for candidate in current["records"][record_id]["mapping"]["candidates"]
-    }
+    # A section whose new place was unclear can be back at its old one.
+    restored = set()
+    for record_id in unresolved_ids:
+        row = current["observations"][record_id]
+        key = owner_key(row["coordinate"], row["target"])
+        seen = capture.by_owner.get(key)
+        if (seen is not None and key not in capture.retained_owner_keys
+                and seen["target_presence"] == "present" and _has_known_source(seen)):
+            restored.add(record_id)
+    unresolved_ids -= restored
     for transfer in ambiguous_transfers:
-        record_id = transfer["record_id"]
-        unresolved_ids.add(record_id)
-        unresolved_keys.update(
-            owner_key(candidate["coordinate"], candidate["target"])
-            for candidate in transfer["candidates"]
-        )
-        observed = deepcopy(transfer["observation"])
-        current = operation._apply_owned(
-            current,
-            operation._event_owned(
-                current,
-                record_id,
-                "ambiguous-move",
-                observation=observed,
-                candidates=deepcopy(transfer["candidates"]),
-            ),
-            observed["basis"],
-        )
-    incoming = deepcopy(capture.by_owner)
+        unresolved_ids.add(transfer["record_id"])
+        current = _leave_unresolved(operation, current, transfer)
+    incoming = dict(deepcopy(capture.by_owner))
     existing = {
         owner_key(o["coordinate"], o["target"]): record_id
         for record_id, o in current["observations"].items()
     }
+    # The capture does not know yet that a declaration is back. Its sections
+    # that have left the page still have the earlier observation.
+    returned = {_position(transfer["observation"]["coordinate"]) for transfer in confirmed_transfers}
+    for key in capture.retained_owner_keys & existing.keys():
+        old, observed = current["observations"][existing[key]], incoming[key]
+        if observed["presence"] == "deleted" and old["presence"] == "present" and _position(old["coordinate"]) in returned:
+            incoming[key] = core.observation(
+                old["implementation"], observed["basis"]["prose_hash"],
+                target=observed["target"], target_presence=observed["target_presence"],
+            )
     deleted_implementations, divergent_deleted_coordinates = {}, set()
     for historical in current["observations"].values():
         if historical["presence"] != "deleted":
@@ -667,27 +696,28 @@ def _reconcile_existing_maintenance(
         if previous != historical["implementation"]:
             divergent_deleted_coordinates.add(coordinate)
     # Observing a known section updates the source of all sections of its
-    # declaration. A new section can only join them after that.
-    for key in sorted(incoming, key=lambda key: (key not in existing, key)):
-        observed = incoming[key]
-        record_id = existing.get(key)
-        if record_id in unresolved_ids or key in unresolved_keys:
-            continue
-        if record_id is None:
-            if capture.can_register(key, observed):
-                record_id = id_for_owner(key)
-                current = operation._apply_owned(
-                    current,
-                    operation._event_owned(current, record_id, "register", observation=observed),
-                    observed["basis"],
-                )
-                existing[key] = record_id
-            continue
+    # declaration, and its end is the end of all. An unclear or new section can
+    # only join them after that.
+    unclear = {key for key, record_id in existing.items() if current["observations"][record_id]["presence"] == "ambiguous"}
+    for key in sorted(incoming.keys() & existing.keys(), key=lambda key: (key in unclear, key)):
+        observed, record_id = incoming[key], existing[key]
         old = current["observations"][record_id]
-        if (old["presence"] == "deleted" and observed["presence"] == "present"
+        if record_id in unresolved_ids and old["presence"] == "ambiguous":
+            # Nothing is known about its source, but its former place can come and go.
+            if old["target_presence"] != observed["target_presence"]:
+                candidates = current["records"][record_id]["mapping"]["candidates"]
+                current = _leave_unresolved(operation, current, _ambiguous_transfer(
+                    record_id, old, candidates, observed["target_presence"],
+                ))
+            continue
+        if record_id in restored:
+            current = _confirm_transfers(operation, current, [_confirmed_transfer(current, record_id, observed)])
+            continue
+        if old["presence"] == "deleted" and (observed["presence"] == "ambiguous" and key in unclear or (
+                observed["presence"] == "present"
                 and observed["coordinate"] == old["coordinate"] and observed["target"] == old["target"]
                 and observed["target_presence"] == "present" and observed["basis"]["prose_hash"] is not None
-                and canonical_hash(old["coordinate"]) not in divergent_deleted_coordinates):
+                and canonical_hash(old["coordinate"]) not in divergent_deleted_coordinates)):
             # Physical prose can be retained or restored without reviving the
             # deleted source identity. Keep its unavailable execution/history;
             # only an explicit transfer may resolve ownership again.
@@ -695,7 +725,7 @@ def _reconcile_existing_maintenance(
             # producers keep their original conservative unresolved behavior.
             observed = core.observation(
                 old["implementation"], observed["basis"]["prose_hash"],
-                presence="deleted", target=old["target"], target_presence="present",
+                presence="deleted", target=old["target"], target_presence=observed["target_presence"],
             )
         if observed == old:
             continue
@@ -737,6 +767,19 @@ def _reconcile_existing_maintenance(
                     operation._event_owned(current, record_id, "observe", observation=observed),
                     observed["basis"],
                 )
+    possible = {
+        owner_key(candidate["coordinate"], candidate["target"])
+        for record in current["records"].values() if record["mapping"]["state"] == "ambiguous"
+        for candidate in record["mapping"]["candidates"]
+    }
+    for key in sorted(incoming.keys() - existing.keys() - possible):
+        observed = incoming[key]
+        if capture.can_register(key, observed):
+            current = operation._apply_owned(
+                current,
+                operation._event_owned(current, id_for_owner(key), "register", observation=observed),
+                observed["basis"],
+            )
     return operation.finish()
 
 
@@ -757,13 +800,9 @@ def unresolved_transfer_message(issues, wiki_dir):
     lines = ["Unresolved maintenance transfer prevents publication."]
     shown = issues[:5]
     for issue in shown:
-        line = f"{issue['reason']} ({issue['canonical_path']})"
-        if "planned_path" in issue:
-            line += f" -> {issue['planned_path']}"
+        line = f"{issue['reason']} ({issue['canonical_path']}) -> {issue['planned_path']}"
         if "record_id" in issue:
             line += f"  record {issue['record_id']}  {issue['section_locator']}"
-        if "detail" in issue:
-            line += f"  {issue['detail']}"
         lines.append(line)
     if len(issues) > len(shown):
         lines.append(f"{len(issues) - len(shown)} more unresolved transfers.")
@@ -773,13 +812,7 @@ def unresolved_transfer_message(issues, wiki_dir):
             windows=os.name == "nt",
         )
         lines.append(f"Inspect the recorded source and section with {command}")
-    preimage_errors = {"previous-semantic-preimage-unavailable", "prose-encoding-unavailable"}
-    if any(issue["reason"] in preimage_errors for issue in shown):
-        lines.append("Restore the prior page from its matching wiki snapshot and repeat the preview.")
-    elif any(issue["reason"] == "source-owner-transfer-unconfirmed" for issue in shown):
-        lines.append("Preview the source move separately so its destination owner can be identified.")
-    else:
-        lines.append("Sync outstanding source and section edits at their original paths, then preview the rename separately.")
+    lines.append("Restore the prior page from its matching wiki snapshot and repeat the preview.")
     return "\n".join(lines)
 
 
@@ -813,6 +846,223 @@ def missing_preimage_message(state, transition, wiki_dir):
     return unresolved_transfer_message(issues, wiki_dir)
 
 
+def _confirmed_transfer(state, record_id, incoming):
+    old = state["observations"][record_id]
+    return {
+        "record_id": record_id,
+        "observation": incoming,
+        "confirmation": {
+            "actor": {"kind": "agent", "actor_id": "agent-wiki-cli/sync", "authority": "ordinary-maintenance"},
+            "governance_effect": "none",
+            "from_coordinate": deepcopy(old["coordinate"]),
+            "to_coordinate": deepcopy(incoming["coordinate"]),
+            "from_target": deepcopy(old["target"]),
+            "to_target": deepcopy(incoming["target"]),
+            "from_basis_hash": canonical_hash(state["records"][record_id]["last_present_basis"]),
+            "to_basis_hash": canonical_hash(incoming["basis"]),
+        },
+    }
+
+
+def _section_below_title(locator, old_name, new_name):
+    """Return the place of a section on its page. The title is the name of the class."""
+    title, separator, rest = locator.partition("#section/")[2].partition("/")
+    before, after = (section_locator("page", (name,), (1,)).partition("#section/")[2] for name in (old_name, new_name))
+    return (after if title == before else title) + separator + rest
+
+
+def _renamed_target(target, path):
+    from urllib.parse import quote
+
+    suffix = target["section_locator"].partition("#")[2]
+    locator = f"llm-wiki://{quote(path[:-3], safe='/-._~')}#{suffix}"
+    return {**target, "canonical_path": path, "section_locator": locator}
+
+
+def _renamed_observation(state, record_id, target, *, occurrence=None):
+    """Describe a move of the page alone: the recorded source and text at another place.
+
+    What else has changed is observed afterwards. Return ``None`` if the
+    record does not prove its own source and text.
+    """
+    old = state["observations"][record_id]
+    evidence = old["implementation"]
+    if occurrence is not None:
+        evidence = {**evidence, "coordinate": {**evidence["coordinate"], "occurrence": occurrence}}
+    incoming = maintenance_core().observation(
+        evidence, old["basis"]["prose_hash"], presence=old["presence"],
+        target=deepcopy(target), target_presence=old["target_presence"],
+    )
+    gap = section_rename_gap(state["records"][record_id], old, incoming)
+    return incoming if gap is None else None
+
+
+def _record_keys(state) -> set[str]:
+    return {owner_key(row["coordinate"], row["target"]) for row in state["observations"].values()}
+
+
+_Position = tuple[str, str, int]  # source path, class name, and number among the classes of this name
+_Place = tuple[_Position, str]  # with the page
+
+
+def _position(coordinate) -> _Position:
+    return coordinate["source_path"], coordinate["qualified_owner"], coordinate["occurrence"]
+
+
+def _owner_position(owner) -> _Position:
+    return _position(_mapping_values(owner)[0])
+
+
+class _FreeNumbers:
+    """Numbers that no page and no record of a class has."""
+
+    def __init__(self, positions: Iterable[_Position]):
+        self._highest: dict[tuple[str, str], int] = {}
+        self._given: dict[_Position, _Position] = {}
+        for source, name, number in positions:
+            self._highest[source, name] = max(number, self._highest.get((source, name), 0))
+
+    def instead_of(self, position: _Position) -> _Position:
+        """Return the same new position for all records at this one."""
+        if position not in self._given:
+            source, name, _ = position
+            self._highest[source, name] += 1
+            self._given[position] = source, name, self._highest[source, name]
+        return self._given[position]
+
+
+def _goals(places: Iterable[_Place], page_plan) -> tuple[dict[_Place, _Place], dict[_Position, str]]:
+    """Map the places that records have to leave to new ones, and each position to its page.
+
+    A record describes a section on the page of one declaration. It goes where
+    this page goes, as long as the declaration stays in its file. Otherwise, or
+    if nobody knows the page, it stays. It gets a free number if other records
+    need its position, or if a declaration with another page has it now.
+    """
+    places = list(places)
+    pages = {_owner_position(item.owner): item.final_path for item in page_plan.transitions}
+    pages |= {_owner_position(page.owner): page.final_path for page in page_plan.retained if page.owner.scope != "module"}
+    free = _FreeNumbers((*pages, *(position for position, _ in places)))
+    # A module has no number of its own, but the records of a former one can
+    # need it, because another file has its path now. What is left of a deleted
+    # page with the same name has a higher number.
+    modules: dict[tuple[tuple[str, str], str], _Position] = {}
+    for position, path in sorted(places):
+        modules.setdefault((position[:2], path), position)
+
+    def place_of(owner, path) -> _Place:
+        position = _owner_position(owner)
+        return modules.get((position[:2], path), position) if owner.scope == "module" else position, path
+
+    known = {place_of(item.previous_owner, item.old_path): (_owner_position(item.owner), item.final_path)
+             for item in page_plan.transitions if item.previous_owner is not None}
+    changed = {_owner_position(item.owner) for item in page_plan.transitions if item.previous_owner != item.owner}
+    for page in page_plan.retained:
+        place, after = place_of(page.recorded, page.old_path), _owner_position(page.owner)
+        if page.owner.scope == "module":
+            after = free.instead_of(place[0]) if place[0] in pages else place[0]
+        known[place] = after, page.final_path
+    goals = {place: known[place] for place in places if place in known and known[place][0][:2] == place[0][:2]}
+    expected = {target for (position, _), (target, _) in goals.items() if target != position}
+    for position, path in places:
+        if (position, path) not in goals and (
+                position in expected or position in changed and pages[position] != path):
+            goals[position, path] = free.instead_of(position), path
+    return goals, pages
+
+
+def _moved_places(observations, page_plan) -> Iterator[tuple[str, _Position, str]]:
+    """Yield each record that has to move, with its new position and page, in a safe order.
+
+    Those that arrive at a position wait until all others have left it. If
+    definitions of a class only trade places, nobody can begin. Their records
+    stay, and what the pages say now is observed afterwards.
+    """
+    records: dict[_Place, list[str]] = {}
+    for record_id, row in observations.items():
+        records.setdefault((_position(row["coordinate"]), row["target"]["canonical_path"]), []).append(record_id)
+    goals, pages = _goals(records, page_plan)
+    leaving = Counter(position for (position, _), (target, _) in goals.items() if target != position)
+    ready: list[_Place] = []
+    waiting: dict[_Position, list[_Place]] = {}
+    for place, (target, _) in goals.items():
+        (waiting.setdefault(target, []) if target != place[0] and leaving[target] else ready).append(place)
+    for place in ready:  # This list grows.
+        position = place[0]
+        if goals[place][0] != position:
+            leaving[position] -= 1
+            if not leaving[position]:
+                ready += waiting.pop(position, [])
+    for place in (place for circle in waiting.values() for place in circle):
+        goals[place] = place[0], pages.get(*place)
+        ready.append(place)
+    for place in ready:
+        if goals[place] != place:
+            yield from ((record_id, *goals[place]) for record_id in records[place])
+
+
+def _gone_observation(old):
+    return maintenance_core().observation(
+        _unavailable(old["implementation"], reason="missing-source", source_hash=None), old["basis"]["prose_hash"],
+        presence="deleted", target=deepcopy(old["target"]), target_presence=old["target_presence"],
+    )
+
+
+def follow_retained_pages(previous_state, page_plan) -> dict:
+    """Let records follow their pages to other names and numbers in the same file.
+
+    The recorded source and text stay the same here. What else has changed is
+    observed afterwards. A record counts as deleted while it gets another number.
+    """
+    if page_plan is None or not (moves := [*_moved_places(previous_state["observations"], page_plan)]):
+        return previous_state
+    state = validate_maintenance_state(previous_state)
+    taken = _record_keys(state)
+    with _reconciling(state, maintenance_core()) as operation:
+        current = operation._state
+        for record_id, position, path in moves:
+            old = current["observations"][record_id]
+            taken.discard(owner_key(old["coordinate"], old["target"]))
+            if old["presence"] == "ambiguous" or old["presence"] == "present" and position != _position(old["coordinate"]):
+                gone = _gone_observation(old)
+                current = operation._apply_owned(
+                    current, operation._event_owned(current, record_id, "delete", observation=gone), gone["basis"])
+            incoming = _renamed_observation(
+                current, record_id, _renamed_target(old["target"], path), occurrence=position[2])
+            if incoming is not None and owner_key(incoming["coordinate"], incoming["target"]) not in taken:
+                old = incoming
+                current = _confirm_transfers(operation, current, [_confirmed_transfer(current, record_id, incoming)])
+            taken.add(owner_key(old["coordinate"], old["target"]))
+        return operation.finish()
+
+
+def _returned_records(state, capture):
+    """Confirm each declaration that was gone and is back in its file.
+
+    All records of others have left its position by now. One of its own is
+    enough. The others share whether it exists.
+    """
+    gone: dict[_Position, tuple[str, dict]] = {}
+    for record_id, old in state["observations"].items():
+        if old["presence"] == "deleted":
+            gone.setdefault(_position(old["coordinate"]), (record_id, old))
+    current = {}
+    for key, row in capture.by_owner.items() if gone else ():
+        if key not in capture.retained_owner_keys and _has_known_source(row):
+            current.setdefault(_position(row["coordinate"]), row["implementation"])
+    for position in sorted(gone.keys() & current.keys()):
+        record_id, old = gone[position]
+        seen = capture.by_owner[owner_key(old["coordinate"], old["target"])]
+        yield _confirmed_transfer(state, record_id, maintenance_core().observation(
+            deepcopy(current[position]), seen["basis"]["prose_hash"],
+            target=deepcopy(old["target"]), target_presence=seen["target_presence"],
+        ))
+
+
+def _has_known_source(row) -> bool:
+    return row["presence"] == "present" and row["basis"]["source_hash"] is not None
+
+
 def maintenance_transfers_from_page_plan(
     previous_state,
     capture: MaintenanceCapture,
@@ -820,7 +1070,11 @@ def maintenance_transfers_from_page_plan(
     *,
     previous_raw_content_by_page,
 ) -> MaintenanceTransfers:
-    """Use verified page owners and captured semantic sections, never names/hashes."""
+    """Use verified page owners and captured semantic sections, never names/hashes.
+
+    A record without proof for its new place does not follow. It keeps its
+    history, and the section at the new place starts with a record of its own.
+    """
     from urllib.parse import quote
     (PageTransitionPlan,) = attributes("page_transitions", "PageTransitionPlan")
 
@@ -829,8 +1083,9 @@ def maintenance_transfers_from_page_plan(
     state = validate_maintenance_state(previous_state)
     if not isinstance(page_plan, PageTransitionPlan):
         raise TypeError("page_plan must be the verified PageTransitionPlan")
-    confirmed, ambiguous, issues = [], [], []
+    confirmed, ambiguous, issues = [*_returned_records(state, capture)], [], []
     selected = set()
+    taken = _record_keys(state)
     for transition in page_plan.transitions:
         if transition.previous_owner is None:
             continue
@@ -838,7 +1093,9 @@ def maintenance_transfers_from_page_plan(
         new_coordinate, new_scope = _mapping_values(transition.owner)
         if old_scope != new_scope:
             continue
-        if old_coordinate == new_coordinate and transition.old_path in (None, transition.final_path):
+        if _position(old_coordinate)[:2] == _position(new_coordinate)[:2]:
+            # Records describe a position in the file, and have followed the
+            # name of its page. What it says now is observed there.
             continue
         prior_records = _prior_records(state, transition, old_coordinate)
         record_ids = {rid for rid, _ in prior_records}
@@ -873,150 +1130,74 @@ def maintenance_transfers_from_page_plan(
             and value["target_presence"] == "present"
         ]
         for record_id, old in prior_records:
-            suffix = old["target"]["section_locator"].partition("#section/")[2]
+            suffix = _section_below_title(
+                old["target"]["section_locator"], old_coordinate["qualified_owner"], new_coordinate["qualified_owner"],
+            )
             matches = [
                 value
                 for value in candidates
                 if value["target"]["section_locator"].partition("#section/")[2]
                 == suffix
             ]
-            previous_section = old_sections.get(old["target"]["section_locator"])
-            if previous_section is None:
-                gap = "previous section absent"
-            elif len(matches) != 1:
-                gap = f"{len(matches)} matching destination sections"
-            elif matches[0]["implementation"]["status"] == "available":
-                gap = None
-            else:
-                incoming = matches[0]
-                gap = section_rename_gap(state["records"][record_id], old, incoming)
-                if previous_section["prose_hash"] != old["basis"]["prose_hash"]:
-                    gap = "prior page section differs from its recorded bytes"
-                if gap is not None:
-                    reason = incoming["implementation"]["unavailable_reason"]
-                    gap = f"implementation unavailable ({reason}), {gap}"
-            if gap is None:
-                incoming = matches[0]
-                confirmation = {
-                    "actor": {
-                        "kind": "agent",
-                        "actor_id": "agent-wiki-cli/sync",
-                        "authority": "ordinary-maintenance",
-                    },
-                    "governance_effect": "none",
-                    "from_coordinate": old_coordinate,
-                    "to_coordinate": new_coordinate,
-                    "from_target": deepcopy(old["target"]),
-                    "to_target": deepcopy(incoming["target"]),
-                    "from_basis_hash": canonical_hash(
-                        state["records"][record_id]["last_present_basis"]
-                    ),
-                    "to_basis_hash": canonical_hash(incoming["basis"]),
-                }
-                confirmed.append(
-                    {
-                        "record_id": record_id,
-                        "observation": incoming,
-                        "confirmation": confirmation,
-                    }
-                )
-            else:
-                # A source move can also change the heading ancestry. A page-only
-                # rename cannot turn unrelated sections into candidate owners.
-                possible = candidates if old_coordinate != new_coordinate and not matches else matches
-                references = [
-                    {"coordinate": value["coordinate"], "target": value["target"]}
-                    for value in possible
-                ]
-                if 2 <= len(references) <= 8:
-                    evidence = _unavailable(
-                        old["implementation"],
-                        reason="ambiguous-owner",
-                        source_hash=None,
-                    )
-                    observed = maintenance_core().observation(
-                        evidence,
-                        None,
-                        presence="ambiguous",
-                        target=old["target"],
-                        target_presence=old["target_presence"],
-                    )
-                    ambiguous.append(
-                        {
-                            "record_id": record_id,
-                            "observation": observed,
-                            "candidates": references,
-                        }
-                    )
-                else:
-                    issues.append(
-                        {
-                            "record_id": record_id,
-                            "canonical_path": transition.old_path,
-                            "planned_path": transition.final_path,
-                            "section_locator": old["target"]["section_locator"],
-                            "detail": gap,
-                            "reason": "semantic-section-transfer-unconfirmed",
-                        }
-                    )
+            if len(matches) == 1 and old["target"]["section_locator"] in old_sections:
+                incoming, key = matches[0], owner_key(matches[0]["coordinate"], matches[0]["target"])
+                if incoming["implementation"]["status"] == "available" and old["presence"] == "present" and key not in taken:
+                    taken.add(key)
+                    confirmed.append(_confirmed_transfer(state, record_id, incoming))
+                continue
+            # A source move can also change the heading ancestry.
+            possible = matches or candidates
+            references = [
+                {"coordinate": value["coordinate"], "target": value["target"]}
+                for value in possible
+            ]
+            if 2 <= len(references) <= 8:
+                ambiguous.append(_ambiguous_transfer(record_id, old, references, old["target_presence"]))
     # A plan may expose only newly created owners when source movement is
     # ambiguous. These are uncertainty candidates, never identity proof.
     new_owners = {
-        _mapping_values(item.owner)[0]["source_path"]
+        canonical_hash(_mapping_values(item.owner)[0])
         for item in page_plan.transitions
         if item.previous_owner is None
     }
     for record_id, old in state["observations"].items():
         if (
             record_id in selected
+            or old["presence"] == "deleted"
             or old["coordinate"]["source_path"] not in capture.missing_source_paths
             or old["implementation"]["scope"] == "module"
         ):
             continue
         suffix = old["target"]["section_locator"].partition("#section/")[2]
-        candidates = [
-            deepcopy(value)
+        references = [
+            {"coordinate": deepcopy(value["coordinate"]), "target": deepcopy(value["target"])}
             for value in capture.by_owner.values()
             if value["presence"] == value["target_presence"] == "present"
-            and value["coordinate"]["source_path"] in new_owners
+            and canonical_hash(value["coordinate"]) in new_owners
             and value["coordinate"]["qualified_owner"]
             == old["coordinate"]["qualified_owner"]
             and value["implementation"]["scope"] == old["implementation"]["scope"]
             and value["target"]["section_locator"].partition("#section/")[2] == suffix
         ]
-        if not candidates:
-            continue
-        references = [
-            {"coordinate": value["coordinate"], "target": value["target"]}
-            for value in candidates
-        ]
         if 2 <= len(references) <= 8:
-            evidence = _unavailable(
-                old["implementation"], reason="ambiguous-owner", source_hash=None
-            )
-            observed = maintenance_core().observation(
-                evidence,
-                None,
-                presence="ambiguous",
-                target=old["target"],
-                target_presence="deleted"
-                if old["target"]["canonical_path"] in capture.known_absent_pages
-                else old["target_presence"],
-            )
-            ambiguous.append(
-                {
-                    "record_id": record_id,
-                    "observation": observed,
-                    "candidates": references,
-                }
-            )
-        else:
-            issues.append(
-                {
-                    "record_id": record_id,
-                    "canonical_path": old["target"]["canonical_path"],
-                    "section_locator": old["target"]["section_locator"],
-                    "reason": "source-owner-transfer-unconfirmed",
-                }
-            )
+            ambiguous.append(_ambiguous_transfer(
+                record_id, old, references,
+                "deleted" if old["target"]["canonical_path"] in capture.known_absent_pages else old["target_presence"],
+            ))
+    # The other sections of a declaration that has left are gone, and so is a
+    # section whose new place is unclear. They share whether it exists.
+    settled = {transfer["record_id"] for transfer in (*confirmed, *ambiguous)}
+    left = {_position(old["coordinate"]) for record_id, old in state["observations"].items() if record_id not in settled}
+    ambiguous = [transfer for transfer in ambiguous if _position(transfer["observation"]["coordinate"]) not in left]
     return MaintenanceTransfers(tuple(confirmed), tuple(ambiguous), tuple(issues))
+
+
+def _ambiguous_transfer(record_id, old, references, target_presence):
+    evidence = _unavailable(old["implementation"], reason="ambiguous-owner", source_hash=None)
+    return {
+        "record_id": record_id,
+        "observation": maintenance_core().observation(
+            evidence, None, presence="ambiguous", target=old["target"], target_presence=target_presence,
+        ),
+        "candidates": references,
+    }

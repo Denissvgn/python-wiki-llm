@@ -118,7 +118,7 @@ def test_removed_and_relocated_pages_keep_former_coordinates(repo):
         new = _discover(pair.head, paths)
         prior = read_recorded_ownership(pair.head, _WIKI)
         assert prior and prior.occupants(["entities/Left.md"]) == {"left.py"}
-        assert {"left.py", "moved.py", _TARGET} <= prior.modules
+        assert {"moved.py", _TARGET} <= prior.modules and "left.py" not in prior.modules
         assert new.snapshot is not None and prior.manifest_hash == new.snapshot.manifest_hash
         assert read_recorded_ownership(pair.head, _WIKI, limits=LookupLimits(bytes=1)) is None
     assert old.evidence.complete and new.evidence.complete, (old.evidence, new.evidence)

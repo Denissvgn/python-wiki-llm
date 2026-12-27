@@ -56,17 +56,20 @@ def new_identity() -> str:
 
 def section_rename_gap(record, previous, incoming) -> str | None:
     """Return the missing proof, if any, for a page-only semantic section rename."""
+    if previous["presence"] == incoming["presence"] == "deleted":
+        return _former_section_gap(record, previous, incoming)
     if record["mapping"]["state"] != "resolved":
         return "prior owner is unresolved"
     if previous["presence"] != "present" or incoming["presence"] != "present":
         return "declaration presence is unverified"
-    if previous["target_presence"] != "present" or incoming["target_presence"] != "present":
+    if previous["target_presence"] != incoming["target_presence"]:
         return "section presence is unverified"
     before, after = previous["basis"], incoming["basis"]
     if previous["coordinate"] != incoming["coordinate"] or before["scope"] != after["scope"]:
         return "source owner changed"
     for field, label in (("source_hash", "source"), ("prose_hash", "section")):
-        if before[field] is None or after[field] is None:
+        # A section that has left its page has no text on either side.
+        if None in (before[field], after[field]) and (field, incoming["target_presence"]) != ("prose_hash", "deleted"):
             return f"{label} bytes are unverified"
         if before[field] != after[field]:
             return f"{label} bytes changed"
@@ -77,6 +80,41 @@ def section_rename_gap(record, previous, incoming) -> str | None:
     if old["section_locator"].partition("#section/")[2] != new["section_locator"].partition("#section/")[2]:
         return "section heading or occurrence changed"
     return None
+
+
+def _former_section_gap(record, previous, incoming) -> str | None:
+    """Return what else has changed if a section of a former declaration gets another place.
+
+    Its page can get another name. A current definition of the same class can
+    also need its number. The record stays deleted, and its section the same.
+    """
+    if record["mapping"]["state"] != "deleted":
+        return "prior owner is unresolved"
+    before, after = previous["coordinate"], incoming["coordinate"]
+    if any(before[field] != after[field] for field in ("source_path", "qualified_owner")):
+        return "source owner changed"
+    if before == after and previous["target"] == incoming["target"]:
+        return "neither the page nor the number changed"
+    if (previous["basis"]["scope"] != incoming["basis"]["scope"]
+            or previous["target_presence"] != incoming["target_presence"]
+            or previous["basis"]["prose_hash"] != incoming["basis"]["prose_hash"]):
+        return "section bytes changed"
+    places = [target["canonical_path"].partition("/")[0] + target["section_locator"].partition("#")[2]
+              for target in (previous["target"], incoming["target"])]
+    return "section heading or occurrence changed" if places[0] != places[1] else None
+
+
+def _has_returned(previous, incoming) -> bool:
+    """Whether a declaration that was gone is back in its file.
+
+    Its source bytes are enough, as they are for a new record. Not every
+    language has evidence for a single declaration. If it was unclear where a
+    section went, the section has to be back on its page.
+    """
+    return (incoming["presence"] == "present" and incoming["basis"]["source_hash"] is not None
+            and previous["coordinate"] == incoming["coordinate"]
+            and (previous["presence"] == "deleted" or previous["presence"] == "ambiguous"
+                 and previous["target"] == incoming["target"] and incoming["target_presence"] == "present"))
 
 
 def _identity(value: str) -> None:
@@ -833,9 +871,9 @@ class MaintenanceCore:
             elif kind == "confirm-move":
                 confirmation = event["confirmation"]
                 require(
-                    incoming["presence"] == "present"
-                    and (incoming["implementation"]["status"] == "available"
-                         or section_rename_gap(target, current, incoming) is None)
+                    (incoming["presence"] == "present" and incoming["implementation"]["status"] == "available"
+                     or _has_returned(current, incoming)
+                     or section_rename_gap(target, current, incoming) is None)
                     and (confirmation["from_coordinate"] == current["coordinate"])
                     and (confirmation["to_coordinate"] == incoming["coordinate"])
                     and (confirmation["from_target"] == current["target"])
@@ -850,7 +888,7 @@ class MaintenanceCore:
                     "move-unconfirmed",
                     "confirmed mapping lacks its exact old/new captured declaration bindings",
                 )
-                if target["mapping"]["state"] == "ambiguous":
+                if target["mapping"]["state"] == "ambiguous" and not _has_returned(current, incoming):
                     require(
                         {
                             "coordinate": incoming["coordinate"],
@@ -861,7 +899,7 @@ class MaintenanceCore:
                         "target was not one of the unresolved candidates",
                     )
                 target["mapping"] = {
-                    "state": "resolved",
+                    "state": "resolved" if incoming["presence"] == "present" else "deleted",
                     "previous_coordinate": deepcopy(current["coordinate"]),
                     "previous_target": deepcopy(current["target"]),
                     "candidates": [],
@@ -881,33 +919,9 @@ class MaintenanceCore:
                 target["last_present_basis"] = deepcopy(current_basis)
             target.update(status="pending", current_acknowledgment_id=None)
             if kind == "delete":
-                for peer_id, peer in list(result["observations"].items()):
-                    if (
-                        peer_id == record_id
-                        or peer["coordinate"] != current["coordinate"]
-                    ):
-                        continue
-                    peer_record = result["records"][peer_id]
-                    result["observations"][peer_id] = self.observation(
-                        incoming["implementation"],
-                        peer["basis"]["prose_hash"],
-                        presence="deleted",
-                        target=peer["target"],
-                        target_presence=peer["target_presence"],
-                    )
-                    peer_record.update(
-                        status="pending",
-                        current_acknowledgment_id=None,
-                        reasons=sorted(
-                            set(peer_record["reasons"] + ["source-deleted"])
-                        ),
-                        mapping={
-                            "state": "deleted",
-                            "previous_coordinate": deepcopy(peer["coordinate"]),
-                            "previous_target": deepcopy(peer["target"]),
-                            "candidates": [],
-                        },
-                    )
+                self._share_presence(result, record_id, incoming, "source-deleted")
+            elif kind == "confirm-move" and current["presence"] == "deleted" and _has_returned(current, incoming):
+                self._share_presence(result, record_id, incoming, "confirmed-move-basis-changed")
             if (
                 kind == "observe"
                 and incoming["implementation"] != current["implementation"]
@@ -973,6 +987,31 @@ class MaintenanceCore:
                     result["observations"][peer_id] = updated
         result["generation"] += 1
         return result
+
+
+    def _share_presence(self, state, record_id, incoming, reason) -> None:
+        """Let all sections of a declaration know that it is gone, or back."""
+        present = incoming["presence"] == "present"
+        for peer_id, peer in list(state["observations"].items()):
+            if peer_id == record_id or peer["coordinate"] != incoming["coordinate"]:
+                continue
+            observed = self.observation(
+                incoming["implementation"], peer["basis"]["prose_hash"], presence=incoming["presence"],
+                target=peer["target"], target_presence=peer["target_presence"],
+            )
+            record = state["records"][peer_id]
+            record.update(
+                status="pending", current_acknowledgment_id=None, reasons=sorted({*record["reasons"], reason}),
+                mapping={
+                    "state": "resolved" if present else "deleted",
+                    "previous_coordinate": deepcopy(peer["coordinate"]),
+                    "previous_target": deepcopy(peer["target"]),
+                    "candidates": [],
+                },
+            )
+            if present:
+                record["last_present_basis"] = deepcopy(observed["basis"])
+            state["observations"][peer_id] = observed
 
 
 _CORE: MaintenanceCore | None = None
@@ -1058,7 +1097,7 @@ def _reconciliation_validator_identity(core, operation):
 
 
 class _MaintenanceReconciliation:
-    """One detached reconciliation; only membership-preserving observes are local."""
+    """One detached reconciliation; only events that leave a record at its place are local."""
 
     def __init__(self, previous_state, core):
         (validate_implementation_evidence,) = attributes("implementation_evidence", "validate_implementation_evidence")
@@ -1131,7 +1170,7 @@ class _MaintenanceReconciliation:
             self._core.validate_schema("maintenance-event-v1", event)
             self._core.validate_schema("maintenance-basis-v1", current_basis)
             event, current_basis = deepcopy((event, current_basis))
-            if event["kind"] != "observe":
+            if event["kind"] not in {"observe", "delete", "delete-target", "ambiguous-move"}:
                 self._state = self._core.transition(self._state, event, current_basis)
                 self._refresh_groups()
                 self._state_hash = canonical_hash(self._state)
@@ -1150,8 +1189,9 @@ class _MaintenanceReconciliation:
                         "state-limit", "canonical maintenance state exceeds 64 MiB")
                 self._pending += sum(self._state["records"][key]["status"] == "pending" for key in group) - before
                 require(self._pending <= LIMITS["pending_records"], "record-limit", "pending record limit exceeded")
-                # Observe cannot change coordinates, targets, presence or owner
-                # membership. Validate every same-coordinate peer, including
+                # These events cannot change coordinates, targets or owner
+                # membership, and only the peers of a declaration share whether
+                # it exists. Validate every same-coordinate peer, including
                 # deleted/ambiguous observations, before accepting another event.
                 self._core.validate_state(subset)
                 self._state_hash = digest(encoded)

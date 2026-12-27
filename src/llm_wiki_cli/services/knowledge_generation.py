@@ -251,6 +251,12 @@ def _build_knowledge_generation_plan(
             "previous_manifest",
             "must be a SyncManifest or None",
         )
+    page_plan = inputs.maintenance_page_transitions
+    if previous is not None and page_plan is not None:
+        previous = previous.with_retained_pages({
+            page.old_path: (page.final_path, page.owner) for page in page_plan.retained
+            if page.moved or page.owner != page.recorded
+        })
     baselines = _build_evidence_baselines(
         inventory,
         source_hashes,
@@ -400,7 +406,10 @@ def _build_knowledge_generation_plan(
     )
     from . import module_retirement
 
-    records = module_retirement.body_records(manifest, inputs.rendered_module_hashes, inputs.prior_artifacts)
+    records = module_retirement.body_records(
+        manifest, inputs.rendered_module_hashes, inputs.prior_artifacts,
+        page_plan.retained_moves if page_plan is not None else {},
+    )
     if records:
         knowledge_extensions[module_retirement.EXTENSION] = records
     from .knowledge_reuse import (
@@ -494,35 +503,39 @@ def _build_knowledge_generation_plan(
             inputs.governance,
         )
     if manifest.maintenance_state is not None:
-        from llm_wiki_engine.maintenance_evidence import captured_observations_from_knowledge, reconcile_pending_maintenance
+        from llm_wiki_engine.maintenance_evidence import (
+            captured_observations_from_knowledge, follow_retained_pages, reconcile_pending_maintenance,
+        )
         from llm_wiki_engine.maintenance_projection import project_maintenance_knowledge
         from .implementation_evidence import analysis_hash_from_producer
 
         if inputs.maintenance_adoption is None:
             raise KnowledgeGenerationError("maintenance", "captured immutable adoption marker is required")
+        previous_state = follow_retained_pages(manifest.maintenance_state, page_plan)
         capture = captured_observations_from_knowledge(
             knowledge, content_by_page=inputs.content_by_page,
             page_source_mappings=manifest.page_source_mappings,
+            former_pages=manifest.tombstones,
             captures=inputs.implementation_observations,
             source_content_hashes=inputs.maintenance_source_hashes if inputs.maintenance_source_hashes is not None else source_hashes,
             captured_paths=inputs.maintenance_captured_paths,
             missing_source_paths=inputs.maintenance_missing_source_paths,
             analysis_compatibility_hash=analysis_hash_from_producer(knowledge.bundle.producer),
-            previous_state=manifest.maintenance_state,
+            previous_state=previous_state,
             known_absent_pages=inputs.maintenance_known_absent_pages,
             raw_content_by_page=inputs.maintenance_raw_content_by_page,
         )
         from llm_wiki_engine.maintenance_evidence import maintenance_transfers_from_page_plan, unresolved_transfer_message
 
         transfers = maintenance_transfers_from_page_plan(
-            manifest.maintenance_state, capture, inputs.maintenance_page_transitions,
+            previous_state, capture, page_plan,
             previous_raw_content_by_page=inputs.maintenance_previous_raw_content_by_page,
         )
         if transfers.issues:
             raise KnowledgeGenerationError(
                 "maintenance.moves", unresolved_transfer_message(transfers.issues, inputs.wiki_dir),
             )
-        state = reconcile_pending_maintenance(manifest.maintenance_state, inputs.maintenance_adoption, capture,
+        state = reconcile_pending_maintenance(previous_state, inputs.maintenance_adoption, capture,
             planned_record_ids=inputs.planned_record_ids,
             confirmed_transfers=transfers.confirmed, ambiguous_transfers=transfers.ambiguous)
         manifest = manifest.with_maintenance_state(state)

@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 import hashlib
 import json
+import os
 from pathlib import Path
 import stat
 from typing import Any
@@ -28,6 +29,7 @@ from llm_wiki_engine.filesystem_guard import (
 from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES, KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession, read_guarded
 from llm_wiki_engine.markdown_sections import normalize_markdown
+from llm_wiki_engine.paths import display_project_path, render_shell_command
 from llm_wiki_engine.protected_artifacts import ProtectedArtifactStore
 from llm_wiki_engine.sync_ownership import PageTransitionError
 from llm_wiki_engine.validation import portable_path_key
@@ -162,7 +164,7 @@ class PageTransitionExecution:
         self.plan = plan
         self.preview = preview
         self.by_path = {item.final_path: item for item in plan.transitions}
-        self.retained_paths = {portable_path_key(item.path): item.path for item in plan.retained_page_repairs}
+        self.retained_paths = {portable_path_key(item.target): item.target for item in plan.retained_page_repairs}
         self.expected: dict[str, bytes | None] = {}
         self.modes: dict[str, int] = {}
         self.recovery_dir: Path | None = None
@@ -211,7 +213,7 @@ class PageTransitionExecution:
                 "source": repair.path,
                 "backup": repair.staging_slot,
                 "sha256": hashlib.sha256(self.originals[repair.path]).hexdigest(),
-                "mode": self.modes[repair.path],
+                "mode": self.modes[repair.target],
             } for repair in self.plan.retained_page_repairs],
         }, indent=2, sort_keys=True) + "\n").encode("utf-8")
         atomic_write_private_bytes(
@@ -267,8 +269,9 @@ class PageTransitionExecution:
                     if content != repair.expected_bytes:
                         raise PageTransitionError(f"Retained page changed before application: {repair.path}")
                     self.originals[repair.path] = content
-                    self.expected[repair.path] = content
-                    self.modes[repair.path] = stat.S_IMODE(captured.observations[repair.path].identity[2])
+                    self.modes.setdefault(repair.target, stat.S_IMODE(captured.observations[repair.path].identity[2]))
+                    if repair.target == repair.path:
+                        self.expected[repair.path] = content
             if self.plan.staged_moves or self.plan.retained_page_repairs:
                 store = ProtectedArtifactStore(
                     self.root / f"{RECOVERY_PREFIX}{uuid.uuid4().hex}", create=True
@@ -304,11 +307,28 @@ class PageTransitionExecution:
                     )
                     self.expected[move.final_path] = data
                     kind = "entity" if move.final_path.startswith("entities/") else "module"
-                    emit(f"  RENAME {kind}: {Path(move.source_path).stem} -> {Path(move.final_path).stem}")
+                    former = "former " if move.retained else ""
+                    emit(f"  RENAME {former}{kind}: {Path(move.source_path).stem} -> {Path(move.final_path).stem}")
+                for move in self.plan.staged_moves:
+                    self._note_spelling(move.final_path)
                 self._journal("applied")
             self.applied = True
         except (OSError, KnowledgeStorageError) as exc:
             raise PageTransitionError(f"Cannot apply page transitions: {exc}") from exc
+
+    def _note_spelling(self, new: str) -> None:
+        """Tell how to record a new name that Git misses, as the file system finds the old one as well.
+
+        The page with the old name has moved. It can be this one or another one.
+        """
+        old = next((move.source_path for move in self.plan.staged_moves
+                    if portable_path_key(move.source_path) == portable_path_key(new)), new)
+        if old != new and not self.preview and os.path.lexists(self.root / old):
+            command = render_shell_command(
+                ["git", "mv", "--force", *(display_project_path(self.root / name) for name in (old, new))],
+                windows=os.name == "nt",
+            )
+            emit(f"    Git does not notice this rename here, because only the spelling of the name changes. Record it with: {command}")
 
     def _expected(self, relative: str) -> bytes | None:
         if not self.applied:
@@ -352,6 +372,8 @@ class PageTransitionExecution:
                 expected_existing=old,
             )
             self.expected[relative] = data
+            if old is None:
+                self._note_spelling(relative)
             return "created" if old is None else "updated"
         except (OSError, KnowledgeStorageError) as exc:
             raise PageTransitionError(f"Cannot write owned page {relative!r}: {exc}") from exc

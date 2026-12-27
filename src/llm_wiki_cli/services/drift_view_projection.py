@@ -42,7 +42,7 @@ from .extraction_service import AmbiguousWorkflowOwner, _allocated_workflows
 from .infrastructure_sync import (
     InfrastructureSyncPlan, infrastructure_page_names, infrastructure_tombstone_markdown,
 )
-from .sync_analysis import compute_sync_diff
+from .sync_transitions import source_page_custody
 from .workflow_migration import has_generated_surface_shape
 
 _ARCHITECTURE = {PageKind.DEPENDENCIES: "Dependencies", PageKind.LOAD_ORDER: "Load order"}
@@ -77,28 +77,20 @@ class ViewProjection:
 
 
 def _index_retirements(
-    manifest: SyncManifest | None, wiki: Path | None, endpoint: DriftEndpoint,
-    inventory: dict, maps: generator._BootstrapPageMaps,
+    manifest: SyncManifest | None, wiki: Path | None, inventory: dict, maps: generator._BootstrapPageMaps,
+    source_content_hashes: Mapping[str, str],
 ) -> list[str]:
+    """Return the retired pages that the index lists after a sync of this recorded state."""
     if manifest is None:
         return []
-    candidates = discover_retired_entities(manifest, inventory)
-    if not candidates:
-        return []
     if wiki is None:
-        raise ValueError("Missing prior entity custody")
-    snapshot = endpoint.accepted.snapshot
-    moves = compute_sync_diff(
-        manifest, inventory, str(snapshot.root), module_page_map=maps.module_page_map,
-        entity_page_cache=maps.entity_page_name_cache, source_content_hashes=snapshot.hashes_for(inventory),
-    ).moved_entities
-    live = {portable_path_key(canonical_path(PageKind.ENTITIES, name))
-            for name in maps.entity_occurrence_page_name_cache.values()}
-    return [
-        path for path, owner in candidates.items() if (wiki / path).is_file()
-        and portable_path_key(path) not in live
-        and not (owner.entity_name in moves and moves[owner.entity_name][0] == owner.source_path)
-    ]
+        if discover_retired_entities(manifest, inventory):
+            raise ValueError("Missing prior entity custody")
+        return []
+    return [page.final_path for page in source_page_custody(
+        wiki, manifest, inventory, module_page_map=maps.module_page_map,
+        entity_occurrence_page_map=maps.entity_occurrence_page_name_cache, source_content_hashes=source_content_hashes,
+    ).retained if page.retired]
 
 
 def _view_contracts(endpoint: DriftEndpoint, inventory: dict, manifest: SyncManifest | None) -> dict:
@@ -747,8 +739,15 @@ def project_views(
                 excluded.update(("infrastructure", "surface overview"))
                 gaps.add("Missing, ambiguous or over-budget infrastructure index inputs")
             try:
-                retired = _index_retirements(accepted_manifest, wiki, endpoint, inventory, maps)
-                log = locate_exact_repository_path(_wiki_root(endpoint, wiki_dir), canonical_path(PageKind.LOG))
+                root = _wiki_root(endpoint, wiki_dir)
+                # A change can contain several syncs. Only its own record knows
+                # the pages that all of them have retired.
+                own = mapping.manifest is not None
+                retired = _index_retirements(
+                    mapping.manifest if own else accepted_manifest, root if own else wiki, inventory, maps,
+                    source.snapshot.captured_content_hashes,
+                )
+                log = locate_exact_repository_path(root, canonical_path(PageKind.LOG))
                 pages[index] = _view_index(
                     inventory, maps, retired, workflows, flows, architecture, api, guides,
                     infrastructure_view.entries, standing=standing,

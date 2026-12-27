@@ -224,9 +224,14 @@ def _destinations(pages: tuple[OwnedPage, ...]) -> set[tuple]:
 
 def build_page_ownership(
     snapshots: DriftSnapshots, *, rule: str = "section-owners",
-    retained_paths: frozenset[str] = frozenset(),
+    retained_paths: frozenset[str] = frozenset(), recorded_paths: frozenset[str] | None = None,
 ) -> PageOwnership:
-    """Project accepted captures, using only trusted base paths for prior retention."""
+    """Project accepted captures. A file without symbols has a page only if the last sync knew it before.
+
+    ``retained_paths`` are the files in the record of the base, and
+    ``recorded_paths`` those in the record of the head. A change can contain
+    several syncs, and each of them goes by the one before.
+    """
     old, new = snapshots.base.accepted, snapshots.head.accepted
     broken = frozenset(
         path for path, item in new.admission.paths.items() if item.state == "unreadable"
@@ -240,7 +245,7 @@ def build_page_ownership(
             rule, collectors, rows,
         )
         head = _capture_page_owners(
-            new, "head", retained_paths.union(base.pages), _unread_sources(snapshots.head, retained_paths), broken,
+            new, "head", retained_paths.union(base.pages) if recorded_paths is None else recorded_paths, _unread_sources(snapshots.head, retained_paths), broken,
             rule, collectors, rows,
         )
     changed = frozenset(

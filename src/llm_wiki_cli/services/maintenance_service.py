@@ -41,11 +41,12 @@ def capture_maintenance_observations(captured, state=None, *, raw_pages=None, kn
     hashes = captured.source_snapshot.captured_content_hashes
     old_targets = {row["target"]["canonical_path"] for row in (state["observations"].values() if state is not None else ())}
     absent = {p for p in old_targets if not (captured.wiki_root / p).exists() and not (captured.wiki_root / p).is_symlink()}
+    basis = manifest if manifest is not None else captured.knowledge_view.manifest_basis
     return captured_observations_from_knowledge(
         knowledge if knowledge is not None else captured.knowledge_view.knowledge,
         content_by_page=captured.surface_evaluation.content_by_path,
         raw_content_by_page=raw_pages,
-        page_source_mappings=(manifest if manifest is not None else captured.knowledge_view.manifest_basis).page_source_mappings,
+        page_source_mappings=basis.page_source_mappings, former_pages=basis.tombstones,
         captures=captured.inventory_result.implementation_observations,
         source_content_hashes=hashes, captured_paths=set(hashes) | set(missing),
         missing_source_paths=missing,

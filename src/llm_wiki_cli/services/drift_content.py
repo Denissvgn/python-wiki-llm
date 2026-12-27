@@ -22,7 +22,7 @@ from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER, historical_entity_semantics
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import (
-    MANIFEST_FILENAME, ManifestPageSource, SyncManifest, TOMBSTONE_SOURCE_MISSING,
+    MANIFEST_FILENAME, ManifestPageSource, PRODUCER_BASIS_INCOMPATIBLE, SyncManifest, TOMBSTONE_SOURCE_MISSING,
 )
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_pages, mcp_uri
@@ -233,27 +233,33 @@ def _expected_content(
                      modules.docstrings)
 
 
-def _retired_content(
-    path: str, text: str, owner: OwnedPage | ViewPage, prior: _Wiki, wiki: _Wiki,
-) -> bool:
+def _former_owner(path: str, wiki: _Wiki) -> ManifestPageSource | None:
+    """Return the declaration that is gone, if the last sync has kept this page for it.
+
+    Only the record of the same wiki can tell. A sync gives such a page another
+    name or number if a current declaration needs its own, and one change can
+    contain several syncs. The base then need not know the page.
+    """
+    if wiki.manifest is None:
+        return None
+    owner, tombstone = wiki.manifest.page_source_mappings.get(path), wiki.manifest.tombstones.get(path)
+    if owner is None or tombstone is None:
+        return None
+    # Another version of the generator does not take over the earlier evidence.
+    known = tombstone.reason == TOMBSTONE_SOURCE_MISSING or tombstone.unknown_reason == PRODUCER_BASIS_INCOMPATIBLE
+    return owner if known else None
+
+
+def _retired_content(path: str, text: str, wiki: _Wiki, current: Set[ManifestPageSource]) -> bool:
     """A marker alone cannot retire a live page or prove the old identity.
 
-    Sync marks a page for a missing file or for one removed declaration. The
-    tombstone it records has to account for either.
+    Sync marks a page for a missing file or for one removed declaration. Its
+    record has to name this declaration. No ``current`` one has the same place
+    in its source, except for a file whose path another one has taken.
     """
-    if (not isinstance(owner, OwnedPage) or not text.startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER))
-            or not prior.manifest or not wiki.manifest):
-        return False
-    old = prior.manifest.page_source_mappings.get(path)
-    basis = prior.manifest.evidence_baselines.get(path)
-    tombstone = wiki.manifest.tombstones.get(path)
-    return bool(
-        old and old.source_path == owner.source and old.entity_name == owner.symbol
-        and old.occurrence == owner.occurrence and old == wiki.manifest.page_source_mappings.get(path)
-        and tombstone and tombstone.reason == TOMBSTONE_SOURCE_MISSING
-        # A page can also have lost its source in an earlier sync.
-        and (tombstone.last_valid_basis == basis.basis if basis else tombstone == prior.manifest.tombstones.get(path))
-    )
+    owner = _former_owner(path, wiki)
+    return (text.startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER)) and owner is not None
+            and (owner.scope == "module" or owner not in current))
 
 
 def _recorded_page(path: str, recorded: ManifestPageSource) -> OwnedPage:
@@ -405,6 +411,10 @@ def _inspect_content(
     observed: dict[str, str] = {}
     limited: dict[str, set[str]] = defaultdict(set)
     texts: dict[str, str | None] = {}
+    living = {
+        ManifestPageSource("module" if owner.kind is PageKind.MODULES else "entity", owner.source, owner.symbol, owner.occurrence)
+        for owner in expected.owners.values() if isinstance(owner, OwnedPage)
+    } if retired else set()
     if unowned:
         gaps.add("Changed generated destinations without a verified owner: " + ", ".join(sorted(unowned)))
     if len(paths) > limits.pages:
@@ -441,7 +451,7 @@ def _inspect_content(
                         continue
                     texts[path] = hash_json([text, moved]) if text is not None or moved is not None else None
                     if path in retired:
-                        if text is not None and not _retired_content(path, text, owner, prior, wiki):
+                        if text is not None and not _retired_content(path, text, wiki, living):
                             # Use the same structural commitment as for a missing
                             # page. The surviving prose is not part of the proof.
                             current = compare_page(kind=owner.kind, locator=owner.locator,
@@ -484,7 +494,7 @@ def _inspect_content(
                         index_rows={title: partial.get(title, frozenset())
                                     for title in split} if owner.kind is PageKind.INDEX else None,
                         recorded=recorded, rewritten=owner.source in basis.rewritten,
-                        carried="" if path in basis.refused else moved,
+                        carried="" if path in basis.fresh else moved,
                         docstrings=Docstrings(
                             expected.docstrings.get(path),
                             previous.docstrings.get(path) if previous is not None else None, written, semantics,
@@ -666,16 +676,15 @@ def verify_generated_content(
     # manifest is missing or malformed. It cannot establish historical debt.
     current_only = prior.manifest is None
     bound_pair = not current_only and wiki.manifest is not None
-    retained = frozenset(
-        owner.source_path for owner in prior.manifest.page_source_mappings.values() if owner.scope == "module"
-    ) if prior.manifest else frozenset()
+    retained = frozenset(prior.manifest.sources) if prior.manifest else frozenset()
     before = _expected_content(
         snapshots.base, mapping.base, "base", retained, prior=snapshots.base,
         wiki_dir=wiki_dir, wiki=prior, limits=lookup_limits,
     )
     basis = wiki if current_only else prior
     previous_endpoint = snapshots.head if current_only else snapshots.base
-    survivors = retained.union(_generator_inventory(previous_endpoint.accepted, retained))
+    survivors = (frozenset(wiki.manifest.sources) if wiki.manifest
+                 else retained.union(_generator_inventory(previous_endpoint.accepted, retained)))
     after = _expected_content(
         snapshots.head, mapping.head, "head", survivors, prior=previous_endpoint,
         wiki_dir=wiki_dir, wiki=basis, limits=lookup_limits,
@@ -683,12 +692,20 @@ def verify_generated_content(
     retired: dict[str, OwnedPage | ViewPage] = {}
     prior_owners = {} if current_only else before.owners
     records = prior.manifest.page_source_mappings if prior.manifest else {}
+    latest = wiki.manifest.page_source_mappings if wiki.manifest else {}
+
+    def recorded(path: str) -> OwnedPage | None:
+        # The change can contain several syncs, and each of them can give a name
+        # to another page. The last one knows whom the page describes.
+        owner = latest.get(path) or records.get(path)
+        return _recorded_page(path, owner) if owner is not None else None
+
     for path, owner in prior_owners.items():
         if isinstance(owner, OwnedPage):
             if path not in after.owners and after.rules[0].complete and snapshots.head.accepted.admission.complete:
                 # The target can have moved the source without a refresh. A sync
                 # retires the page under the owner that the record names.
-                retired[path] = _recorded_page(path, records[path]) if path in records else owner
+                retired[path] = recorded(path) or owner
         elif owner.kind in _ENTRY_KINDS and after.views.proves_absent(owner.kind, path):
             retired[path] = owner
     # The target can lose a source without a refresh, and then neither side names
@@ -703,8 +720,8 @@ def verify_generated_content(
             orphans.update(mapping.base.managed or ())
         for path in (changed | orphans) - after.owners.keys() - retired.keys():
             kind = prior.pages.get(path)
-            if recorded := records.get(path):
-                retired[path] = _recorded_page(path, recorded)
+            if (known := recorded(path)) is not None:
+                retired[path] = known
             elif kind and kind in _ENTRY_KINDS and after.views.proves_absent(kind, path):
                 retired[path] = ViewPage(path, kind, mcp_uri(kind, Path(path).stem), ())
     # A page that was obsolete before this change is debt, which the index shows.
@@ -796,6 +813,12 @@ def verify_generated_content(
         and (item.path, item.difference.locator, None) not in outstanding
         and (item.difference.heading_path or item.path not in unresolved)
     )
+    # A sync that is due for another page also records the owners of these.
+    unsaved = {path for path, reasons in candidate.limited.items() if reasons == {_UNRECORDED}} if introduced else set()
+    if unsaved:
+        candidate = replace(candidate, evidence=candidate.without(unsaved), limited={
+            path: reasons for path, reasons in candidate.limited.items() if path not in unsaved
+        })
     rules = (*mapping.rules, *before.rules, *after.rules, baseline.evidence, candidate.evidence)
     reaches = _reaches_wiki(snapshots, wiki_dir) or before.pages != after.pages
     # The base must have had the same reasons. In particular, a change can drop
