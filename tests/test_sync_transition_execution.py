@@ -167,6 +167,38 @@ def test_all_sources_are_backed_up_before_any_destination_is_placed(tmp_path, mo
     assert not list(wiki.glob(f"{execution.RECOVERY_PREFIX}*"))
 
 
+def test_a_page_that_another_one_repeats_has_a_backup_until_the_sync_has_finished(tmp_path):
+    inventory = _inventory(model=["Draft"])
+    manifest = _manifest(inventory)
+    wiki = _wiki(tmp_path, manifest)
+    (wiki / "entities/Draft_2.md").write_bytes(b"The same.\r\n")
+    plan = replace(_plan(wiki, manifest, inventory), repeated=("entities/Draft_2.md",))
+
+    with pytest.raises(RuntimeError, match="a later step"):
+        with execution.PageTransitionExecution(wiki, plan) as session:
+            session.apply(plan)
+            assert not (wiki / "entities/Draft_2.md").exists()
+            raise RuntimeError("a later step")
+
+    root, record = _recovery(wiki)
+    (row,) = record["repeated_pages"]
+    assert row["source"] == "entities/Draft_2.md"
+    assert (root / row["backup"]).read_bytes() == b"The same.\r\n"
+
+
+def test_a_page_starts_once_with_the_texts_of_two_branches(tmp_path):
+    inventory = _inventory(model=["Draft"])
+    manifest = _manifest(inventory)
+    wiki = _wiki(tmp_path, manifest)
+    plan = replace(_plan(wiki, manifest, inventory), texts={"entities/Draft.md": "Both texts.\n"})
+
+    with execution.PageTransitionExecution(wiki, plan) as session:
+        session.apply(plan)
+        assert session.read_text("entities/Draft.md") == "Both texts.\n"
+        assert session.write("entities/Draft.md", "Both texts, written anew.\n") == "updated"
+        assert session.read_text("entities/Draft.md") == "Both texts, written anew.\n"
+
+
 def test_missing_original_never_consumes_the_new_page_at_its_old_path(tmp_path):
     manifest = _manifest(_inventory(model=["Draft"]))
     wiki = _wiki(tmp_path, manifest)

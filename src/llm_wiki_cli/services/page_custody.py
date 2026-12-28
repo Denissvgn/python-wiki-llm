@@ -60,7 +60,8 @@ class RetainedPage:
 
     @property
     def moved(self) -> bool:
-        return portable_path_key(self.old_path) != portable_path_key(self.final_path)
+        # After a merge, the file can have another name than its record.
+        return any(portable_path_key(path) != portable_path_key(self.final_path) for path in (self.old_path, self.source_path))
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,24 @@ class PageCustody:
     origins: Mapping[ManifestPageSource, ManifestPageSource]
     revived: Mapping[ManifestPageSource, str]
     retained: tuple[RetainedPage, ...]
+
+
+@dataclass(frozen=True)
+class MergedPages:
+    """What a merge has done to the pages since the last sync."""
+
+    files: Mapping[str, str] = field(default_factory=dict)  # The file of each recorded page that has another name now.
+    origins: Mapping[ManifestPageSource, ManifestPageSource] = field(default_factory=dict)  # Like those of the custody.
+    # Pages that go, because the current declaration has another page that says the same.
+    repeated: Mapping[str, ManifestPageSource] = field(default_factory=dict)
+    combined: Mapping[str, str] = field(default_factory=dict)  # Pages with the texts of both branches, by their recorded names.
+    acknowledgments: tuple[Mapping, ...] = field(default=(), repr=False)  # Those of merged branches that we do not have.
+    # What merged branches have generated for a class or module, by its recorded page. The page can show it.
+    texts: Mapping[str, tuple[Mapping, ...]] = field(default_factory=dict, repr=False)
+    refresh: frozenset[str] = frozenset()  # Files whose pages can show such a text, although they are unchanged.
+    aside: frozenset[str] = frozenset()  # Pages that only this sync has written, to combine them.
+    # The names that merged branches use in their links, with what these stand for now: a class or module, or a recorded page.
+    names: Mapping[str, ManifestPageSource | str] = field(default_factory=dict, repr=False)
 
 
 def _page_component(name: str) -> str:
@@ -155,8 +174,8 @@ class _Definition:
         return False
 
     def same_structure(self, earlier: _Definition) -> bool:
-        """A definition that is gone can have moved to a higher number since then."""
-        return self._has_structure(earlier.structure, (earlier.number, *range(1, min(earlier.number, _NUMBERS_LIMIT))))
+        """A definition that is gone can have moved to a higher number since then. Two recorded ones only have texts."""
+        return self.record is None or self._has_structure(earlier.structure, (earlier.number, *range(1, min(earlier.number, _NUMBERS_LIMIT))))
 
     def is_back(self, earlier: _Definition) -> bool:
         """Whether ``earlier`` was exactly this definition in exactly this file."""
@@ -258,6 +277,13 @@ def _summaries(descriptions: Iterable[str]) -> frozenset[str]:
     """
     paragraphs = [text.strip().partition("\n\n")[0] for text in descriptions if text.strip()]
     return frozenset(form for text in paragraphs for form in (text.partition("\n")[0].strip(), " ".join(text.split())))
+
+
+def are_unrelated(left: Mapping, right: Mapping) -> bool:
+    """Whether two recorded descriptions of a class or module hardly have anything in common but the name."""
+    before, after = (_Traits(_summaries([_described(texts)]), _members(texts) | frozenset((*texts.get("classes", ()), *texts.get("functions", ()))))
+                     for texts in (left, right))
+    return before.unrelated(after)
 
 
 def _moved_groups(
@@ -490,6 +516,18 @@ def _as_numbers(costs: list[list[tuple[float, int, int] | None]]) -> list[list[i
              for found in row] for row in costs]
 
 
+def continued_definitions(
+    earlier: SyncManifest, later: SyncManifest, source: str, name: str,
+) -> Mapping[ManifestPageSource, ManifestPageSource]:
+    """Return which earlier definition each one of a file continues, for a class that the file defines several times."""
+    def definitions(manifest: SyncManifest) -> list[_Definition]:
+        number = Counter(map(str, manifest.sources.get(source, {}).get("entities", ())))[name]
+        owners = (ManifestPageSource("entity", source, name, n + 1) for n in range(number))
+        return [_recorded_definition(manifest, owner, None, {}, None) for owner in owners]
+
+    return _match(definitions(later), definitions(earlier), [])
+
+
 class _Recorded:
     """The definitions and pages that the previous sync left behind."""
 
@@ -511,7 +549,9 @@ class _Recorded:
         self.reserved = reserved
         self.hashes = hashes
         self.retired = retired_entity_semantics(manifest)
-        self.former: dict[ManifestPageSource, str] = {}
+        # Pages of a merged branch. That it has followed them itself settles where they go.
+        settled = set(manifest.merged.origins.values()) if manifest.merged is not None else set()
+        self.former: dict[ManifestPageSource, str] = {owner: path for path, owner in self.gone.items() if owner in settled}
         self.former_groups: dict[_Group, list[ManifestPageSource]] = defaultdict(list)
         for path, owner in self.gone.items():
             if owner in living or owner in self.former or path in reserved or not self._can_return(path, owner):
@@ -650,6 +690,10 @@ def _retained_pages(
             raise SourceRetirementError(f"Removed page has ambiguous ownership: {path!r}")
     modules = {owner: path for path, owner in recorded.gone.items() if owner.scope == "module"} | recorded.pages
     targets = {portable_path_key(path) for path in pages.values()}
+    # Another sync can have moved the file of a page. Then it is not where its record says.
+    places = {path: file if portable_path_key(file) != portable_path_key(path) else path
+              for path in (*recorded.gone, *recorded.pages.values()) if portable_path_key(path) in existing
+              for file in (existing[portable_path_key(path)][0],)}
     # A definition that is gone keeps its number unless a current one has it.
     numbers: dict[_Group, set[int]] = defaultdict(set)
     for owner in (*pages, *left.values()):
@@ -659,9 +703,13 @@ def _retained_pages(
     successors = {portable_path_key(path): pages[owner] for owner, origin in origins.items()
                   if (path := recorded.page(origin)) is not None and path != pages[owner]}
     leaving = set(successors)
-    leaving.update(portable_path_key(path) for path in left
-                   if portable_path_key(path) in targets and path not in recorded.reserved)
-    taken = targets | ((existing.keys() | prior.claims.keys()) - leaving)
+    leaving.update(portable_path_key(places[path]) for origin in origins.values()
+                   if (path := recorded.page(origin)) in places)
+    leaving.update(portable_path_key(path) for path in left if places[path] != path)
+    leaving.update(portable_path_key(places[path]) for path in left
+                   if portable_path_key(places[path]) in targets and path not in recorded.reserved)
+    held = {portable_path_key(file) for file, _ in existing.values()}
+    taken = targets | ((held | existing.keys() | prior.claims.keys()) - leaving)
 
     def available(path: str, owner: ManifestPageSource) -> bool:
         """Names in a governance ledger have an identity, which goes along with a page to a new name.
@@ -683,8 +731,8 @@ def _retained_pages(
             used = numbers[owner.source_path, str(owner.entity_name)]
             used.add(max(used) + 1)
             place = ManifestPageSource("entity", owner.source_path, owner.entity_name, max(used))
-        final = path
-        if portable_path_key(path) in targets and path not in recorded.reserved:
+        final = places[path]
+        if portable_path_key(final) in targets and path not in recorded.reserved:
             stem = Path(modules.get(ManifestPageSource("module", owner.source_path), owner.source_path)).stem
             final = next(name for name in _other_names(place, stem) if available(name, owner))
             taken.add(portable_path_key(final))
@@ -719,10 +767,12 @@ def trace_page_custody(
         claimant = _same_page_claimant(prior, target, owner.source_path, inventory, recorded)
         if claimant is not None and claimant.scope == "module":
             origins[owner] = claimant
+    if manifest.merged is not None:
+        origins.update(manifest.merged.origins)
     revived = {origin: recorded.former[origin] for origin in origins.values() if origin in recorded.former}
     return PageCustody(origins, revived, _retained_pages(
         recorded, prior, inventory, pages, origins, existing, marked, governed,
     ))
 
 
-__all__ = ["PageCustody", "RetainedPage", "moved_classes", "trace_page_custody"]
+__all__ = ["MergedPages", "PageCustody", "RetainedPage", "are_unrelated", "continued_definitions", "moved_classes", "trace_page_custody"]

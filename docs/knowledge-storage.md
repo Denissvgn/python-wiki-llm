@@ -206,7 +206,8 @@ all manifest entries; selected queries read the commit header and policy.
 Generation, governance and review writes preserve adoption and publish the
 manifest last. Commit its referenced catalogs alongside the other artifacts.
 Older manifest writers reject version 6. A conflicted v6 root requires restoring
-one complete committed root before sync can rebuild it.
+one complete committed root before sync can rebuild it. After a merge,
+`llm-wiki team resolve-conflicts --write` does that.
 
 Unchanged packed members and compatible compressed bytes can be reused during
 generation. Global logical hashing and complete validation still run where

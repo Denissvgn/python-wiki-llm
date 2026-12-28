@@ -222,6 +222,91 @@ A few things remain for you:
   most computers with macOS or Windows. `sync` prints a command that records the
   new name. Without it, the check reports `drift` for this page.
 
+### When you merge branches
+
+If two branches have both run `sync`, merging them gives conflicts in the index
+files of the wiki, and sometimes on pages. Resolve the conflicts in the source
+first. Then run these commands:
+
+```bash
+llm-wiki team resolve-conflicts --write --src-dir . --wiki-dir docs/llm_wiki
+llm-wiki sync --src-dir . --wiki-dir docs/llm_wiki
+git add docs/llm_wiki
+```
+
+The first command resolves every conflict that nobody has to decide. If both
+branches have changed the same text, the conflict marks stay around it, and the
+command names the page. Edit such a page before you go on. In a table, leave
+only one row for each name.
+
+`sync` then combines both branches. It reads their complete versions from Git,
+so every class and file gets one page with the text of either branch. Text that
+somebody has written wins over a docstring. If only one branch has changed a
+text, the changed one stays. At the end, `sync` names every text that has given
+way to another one, with a command that shows it.
+
+You can also take the wiki from one branch to resolve the conflicts:
+
+```bash
+git checkout HEAD -- docs/llm_wiki
+llm-wiki sync --src-dir . --wiki-dir docs/llm_wiki
+git add docs/llm_wiki
+```
+
+`sync` still combines both versions. Only where both branches have changed the
+same text, the version stays that you have taken. The same goes for pictures and
+other files next to your guides. A guide that only the other branch has removed
+stays as well.
+
+You can edit pages by hand before you run `sync`. What you write stays, and the
+other texts of both branches come to the same page.
+
+`sync` reports two things about pages in capital letters:
+
+- `REMOVE`: Both branches had a page for the same class or file. Its text is on
+  the other page now.
+- `KEEP`: Both branches have changed the same text on two such pages, or one of
+  them hardly fits the class any more. The page that stays under this name says
+  at the top that it is history. Copy what you need from it to the current page.
+
+Some more things to know:
+
+- You can also commit the merge first and run `sync` later, even after more
+  merges or commits. It combines all branches that no `sync` has combined yet.
+  If a later merge has dropped a text that you have written in between, `sync`
+  names it as well.
+- All of this also works for `git merge --squash`, `git cherry-pick` and
+  `git rebase`, and if local changes come back with `git stash pop`. During a
+  rebase, it is enough to run `sync` once at the end.
+- Git has to know which commits you have combined. So run `sync` before you do
+  one of these things:
+  - commit a squashed branch with a message of your own
+  - commit local changes that `git stash pop` has brought back, or drop the stash
+  - skip a picked commit
+  - bring a reverted merge back with `git revert`
+  - push a rebased branch or a picked commit, because other copies of the
+    repository lack the original commits
+- `git cherry-pick --no-commit` leaves no trace of the original commit. Pick it
+  without this option. If the same commit goes to several branches, add `-x`, so
+  that `sync` knows which version you have picked.
+- Reviews that you have acknowledged stay valid if the source and the text are
+  the same as in the branch.
+- `sync` never changes a page that a person has created. If a class needs the
+  name of such a page, `sync` stops and names it. Then give your page another
+  name.
+- A shallow clone, as many CI jobs use it, lacks the two branches, and so does a
+  clone made with `--filter=tree:0`. `sync` then only recognizes the pages of
+  classes and files that are new in the other one. Clone the complete history if
+  a job has to finish a merge.
+- A partial clone, made with `git clone --filter`, lacks files of earlier commits.
+  If `sync` needs them, it stops and shows a command that gets them.
+- If the merge has mixed up files, there is no `--dry-run` for the first `sync`
+  after it. Options such as `--repair-evidence` have to wait for this `sync` as
+  well.
+
+To avoid these conflicts, let only one branch
+[write the wiki](cli-reference.md#wiki-ownership).
+
 ### Prepare and install the workflow
 
 These instructions apply to the installer in the source checkout. The

@@ -911,6 +911,8 @@ class SyncManifest:
     storage_version: int = field(default=5, repr=False, compare=False)
     storage_objects: dict[str, bytes] = field(default_factory=dict, repr=False, compare=False)
     maintenance_state: dict[str, Any] | None = field(default=None, repr=False)
+    # Not recorded. What a merge has done to the pages since the last sync.
+    merged: Any = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_payload(cls, value: object, *, object_reader=None) -> SyncManifest:

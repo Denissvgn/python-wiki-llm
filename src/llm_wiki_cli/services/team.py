@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import stat
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
@@ -27,6 +28,7 @@ from llm_wiki_engine.validation import (
 
 if TYPE_CHECKING:
     from .source_snapshot import SourceSnapshot
+    from .wiki_merge import ConflictResolver, Resolution
     from llm_wiki_engine.sync_manifest import SyncManifest
 
 TEAM_CONFIG_PATH = Path(".llm-wiki") / "team.json"
@@ -75,6 +77,10 @@ _CONVENTION_KEYS = {
     "workflow_filename_pattern",
 }
 _AGENT_KEYS = {"prompt_template", "required_lint_rules", "required_skills"}
+
+
+class TeamConflictError(ValueError):
+    """The conflicts of a wiki cannot be decided yet."""
 
 
 class TeamConfigError(ValueError):
@@ -1174,6 +1180,30 @@ def _resolution_for_target(
     return None, "file is not a supported safe wiki conflict target"
 
 
+def _resolved_file(
+    resolver: ConflictResolver, target: str | None, path: str, wiki_dir: Path, inventory: dict, src_dir: str, source_snapshot: SourceSnapshot,
+) -> Resolution | None:
+    """Combine what both branches have written. Return nothing for a file that has to be generated anew."""
+    from .wiki_merge import Resolution, combine_ledgers
+
+    if path == DEFAULT_LAYOUT.governance:
+        # The index refers to the ledger of its side.
+        mine, other = (resolver.commits.version(path, stage) for stage in ((3, 2) if resolver.keeps_theirs else (2, 3)))
+        ledger = combine_ledgers(mine, other, resolver.commits.version(path, 1)) if mine is not None and other is not None else None
+        side = "the merged branch" if resolver.keeps_theirs else "this branch"
+        return Resolution(ledger, "combined the ledgers of both branches") if ledger is not None else Resolution(
+            reason=f"the branches have made different decisions. Take the version of {side}, because the index comes from there, "
+                   "and repeat what you need from the other one")
+    if target == DEFAULT_LAYOUT.manifest or path.endswith(".json"):
+        return None
+    fresh = None
+    if target == "index.md":
+        fresh = _index_content(wiki_dir, inventory)
+    elif target == "infrastructure":
+        fresh, _ = _infrastructure_content(Path(path).stem, inventory, src_dir, source_snapshot=source_snapshot)
+    return resolver.resolve(path, fresh)
+
+
 def resolve_conflicts(
     wiki_dir: str | Path,
     src_dir: str,
@@ -1192,9 +1222,16 @@ def resolve_conflicts(
         capture_source_selection_inputs,
     )
     from llm_wiki_engine.sync_manifest import SyncManifest
+    from .wiki_commits import WikiCommits, lost_state_files
+    from .wiki_merge import ConflictResolver, is_in_conflict, open_source_conflicts, state_to_keep
 
     wiki_path = Path(wiki_dir)
     policy = resolve_source_selection(src_dir, source_selection)
+    commits = WikiCommits(wiki_path)
+    if (sources := open_source_conflicts(commits, src_dir)) is not None:
+        raise TeamConflictError(sources)
+    previous_manifest: SyncManifest | None = None
+    sides: list[SyncManifest] = []
     try:
         previous_manifest = SyncManifest.load(wiki_path)
     except FileNotFoundError:
@@ -1209,7 +1246,12 @@ def resolve_conflicts(
             manifest_text = read_md(manifest_path)
         except OSError:
             manifest_text = ""
-        if has_conflict_markers(manifest_text):
+        sides = [] if (wiki_path / DEFAULT_LAYOUT.manifest).is_symlink() else [
+            manifest for commit in commits.sides if (manifest := commits.manifest(commit)) is not None and manifest.artifact_hashes is not None
+        ]
+        if sides:
+            conflict_inputs = sides[0].generation_inputs
+        elif has_conflict_markers(manifest_text):
             _surfaces, conflict_inputs, _manifest, _error = (
                 _manifest_resolution_state_from_conflict(manifest_text)
             )
@@ -1255,21 +1297,40 @@ def resolve_conflicts(
     )
     resolved: list[dict[str, str]] = []
     unresolved: list[dict[str, str]] = []
+    state_files: Mapping[str, bytes | None] = {}
+    origin = ""
+    if sides:
+        kept = state_to_keep(commits, source_snapshot.hashes_for())
+        if kept is not None:
+            validate_persisted_source_selection_identity(
+                kept.manifest.generation_inputs,
+                source_snapshot.source_selection_identity,
+                operation="team resolve-conflicts",
+                live_selection_inputs=source_snapshot.source_selection_inputs,
+            )
+            previous_manifest, state_files = kept.manifest, kept.files
+            origin = f"{'this' if kept.current else 'the merged'} branch ({kept.commit[:12]})"
+    elif previous_manifest is not None and (state_files := lost_state_files(commits)):
+        origin = "the last sync"
 
     from llm_wiki_engine.knowledge_storage_lifecycle import is_storage_path
 
     conflicts = []
+    unmerged = {name.removeprefix(commits.prefix or "") for name in commits.open_conflicts()[0]}
     for path in sorted(p for p in wiki_path.rglob("*") if p.is_file()):
         rel_path = path.relative_to(wiki_path).as_posix()
         # Immutable storage objects are restored through their owning roots;
-        # they are neither Markdown nor supported textual merge targets.
-        if is_storage_path(rel_path):
+        # they are neither Markdown nor supported textual merge targets. Git
+        # can also have put one into the wrong folder. The next sync knows that.
+        if rel_path.startswith((f"{DEFAULT_LAYOUT.manifest_objects}/", f"{DEFAULT_LAYOUT.knowledge_store}/")):
             continue
         try:
             captured = path.read_bytes()
         except OSError:
             continue
-        if has_conflict_markers(decode_markdown_bytes(captured)):
+        if rel_path in state_files:
+            continue
+        if is_in_conflict(captured, rel_path in unmerged or rel_path.endswith(".json")):
             conflicts.append((rel_path, path, _conflict_target(rel_path), hashlib.sha256(captured).digest()))
 
     inventory = {}
@@ -1279,6 +1340,17 @@ def resolve_conflicts(
             raise ExtractorFailureError(inventory_result)
         inventory = inventory_result.inventory
         source_snapshot = inventory_result.source_snapshot or source_snapshot
+    resolver = ConflictResolver(commits, inventory, previous_manifest)
+    if state_files:
+        from .wiki_commits import INDEX_FILES
+
+        if write:
+            commits.write(state_files)
+        shown = [name for name in state_files if not is_storage_path(name)]
+        resolved += [{"path": name, "action": f"kept the index of {origin}"} for name in sorted(shown)]
+        if len(state_files) > len(shown):
+            resolved.append({"path": DEFAULT_LAYOUT.knowledge_store, "action": f"brought back {len(state_files) - len(shown)} stored object(s) of {origin}"})
+        assert set(shown) <= {DEFAULT_LAYOUT.manifest, *INDEX_FILES.values()}
 
     for rel_path, path, target, before in conflicts:
         # Source extraction can take time. Preserve edits made after discovery.
@@ -1289,25 +1361,32 @@ def resolve_conflicts(
         if hashlib.sha256(captured).digest() != before:
             unresolved.append({"path": rel_path, "reason": "file changed during conflict resolution"})
             continue
-        new_content, reason = _resolution_for_target(
-            target,
-            path,
-            decode_markdown_bytes(captured),
-            wiki_path,
-            inventory,
-            src_dir,
-            source_snapshot=source_snapshot,
-        )
-        if new_content is None:
-            unresolved.append({"path": rel_path, "reason": reason})
-            continue
-        if write:
+        resolution = _resolved_file(resolver, target, rel_path, wiki_path, inventory, src_dir, source_snapshot)
+        if resolution is None:
+            new_content, reason = _resolution_for_target(
+                target,
+                path,
+                decode_markdown_bytes(captured),
+                wiki_path,
+                inventory,
+                src_dir,
+                source_snapshot=source_snapshot,
+            )
+            if new_content is None:
+                unresolved.append({"path": rel_path, "reason": reason})
+                continue
+        else:
+            new_content, reason = resolution.text, resolution.action
+        if write and new_content is not None:
             from llm_wiki_engine.filesystem_guard import atomic_write_guarded_bytes
             from llm_wiki_engine.knowledge_storage_io import _absolute_path
 
             normalized = new_content.replace("\r\n", "\n").replace("\r", "\n")
             atomic_write_guarded_bytes(_absolute_path(path), normalized.encode(), expected_existing=captured)
-        resolved.append({"path": rel_path, "action": reason})
+        if resolution is not None and resolution.reason is not None:
+            unresolved.append({"path": rel_path, "reason": resolution.reason})
+        else:
+            resolved.append({"path": rel_path, "action": reason})
 
     return {
         "wiki_dir": str(wiki_path),

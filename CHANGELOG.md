@@ -89,6 +89,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a title that it does not use itself at the moment, such as
   `## Architecture`.
 
+- `sync` no longer stops after a merge of two branches that have both run it.
+  However you resolve the conflicts in the wiki, it combines the versions of both
+  branches, so every class and file has one page with the text of either branch.
+  Before, `sync` stopped after most of these merges, or text of one branch was
+  gone. See [When you merge branches](docs/automation.md#when-you-merge-branches).
+- After a merge, a text no longer ends up on the page of a similar class. Git
+  could put it there without a conflict.
+- `llm-wiki team resolve-conflicts --write` now combines the texts of both
+  branches on a page and leaves only those to you that both have changed. Before,
+  it could replace both with generated text, and the next `sync` stopped. It also
+  keeps the entries of both logs whole, instead of each line only once.
+
 ### Compatibility
 
 - The first `sync` after the upgrade writes every page again and repairs those

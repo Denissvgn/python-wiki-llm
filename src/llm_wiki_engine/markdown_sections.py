@@ -1365,8 +1365,8 @@ def is_generated_index_section(title: str, body: Iterable[str]) -> bool:
     return links > 0 or not rows
 
 
-def preserve_index_custom_sections(old_markdown: str, new_markdown: str) -> str:
-    """Preserve the introduction and sections that people add to the index."""
+def _index_custom_sections(old_markdown: str, new_markdown: str) -> list[_IndexSection]:
+    """Return the introduction and sections that people have added to the index."""
 
     # A heading the new index writes itself (built in or added by a page
     # renderer) is generated, not custom.
@@ -1392,6 +1392,35 @@ def preserve_index_custom_sections(old_markdown: str, new_markdown: str) -> str:
         else:
             body = intro + ([""] if notes.body else []) + notes.body
             preserved[preserved.index(notes)] = replace(notes, body=body)
+    return preserved
+
+
+def index_custom_sections(markdown: str, generated: str) -> dict[str, str]:
+    """Return what people have added to an index, by heading. ``generated`` is an index that a sync has written."""
+
+    found: dict[str, str] = {}
+    for section in _index_custom_sections(markdown, generated):
+        text = "\n".join(section.body)
+        found[section.heading] = f"{found[section.heading]}\n\n{text}" if section.heading in found else text
+    return found
+
+
+def with_index_custom_sections(markdown: str, sections: Mapping[str, str]) -> str:
+    """Return an index with exactly these additions of people, by heading."""
+
+    lines = _markdown_lines(markdown)
+    first = lines[:1] if lines and lines[0].startswith("# ") else []
+    custom = {section.heading for section in _index_custom_sections(markdown, "\n".join(first))}
+    found = [(section.heading, section.body) for section in _index_sections(lines, _INDEX_GENERATED_HEADINGS)[1] if section.heading not in custom]
+    found += [(heading, text.split("\n")) for heading, text in sections.items()]
+    return "\n".join([*first, "", *(line for heading, body in found for line in (heading, "", *body, ""))])
+
+
+def preserve_index_custom_sections(old_markdown: str, new_markdown: str) -> str:
+    """Preserve the introduction and sections that people add to the index."""
+
+    lines = _markdown_lines(new_markdown)
+    preserved = _index_custom_sections(old_markdown, new_markdown)
     if not preserved:
         return new_markdown
 

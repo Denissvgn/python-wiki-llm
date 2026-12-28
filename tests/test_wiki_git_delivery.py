@@ -735,7 +735,7 @@ def test_preflight_honors_target_rules_for_proposed_files_including_assets(tmp_p
         _check(live, staged)
 
 
-@pytest.mark.parametrize("index", ["tracked", "staged-deletion", "missing", "corrupt", "unmerged"])
+@pytest.mark.parametrize("index", ["tracked", "staged-deletion", "missing", "corrupt"])
 def test_preflight_refuses_unprovable_or_ignored_tracked_index(tmp_path, monkeypatch, index):
     root, live, staged = _proposal(tmp_path, monkeypatch)
     git(root, "add", "wiki")
@@ -744,10 +744,6 @@ def test_preflight_refuses_unprovable_or_ignored_tracked_index(tmp_path, monkeyp
         (root / ".gitignore").write_text("wiki/\n")
         if index == "staged-deletion":
             git(root, "rm", "--cached", "-rq", "wiki")
-    elif index == "unmerged":
-        oid = git(root, "rev-parse", ":wiki/index.md").strip()
-        git(root, "update-index", "--force-remove", "wiki/index.md")
-        git(root, "update-index", "--index-info", data=b"100644 " + oid + b" 2\twiki/index.md\n")
     elif index == "missing":
         (root / ".git/index").unlink()
     else:

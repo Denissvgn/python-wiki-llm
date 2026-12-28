@@ -446,7 +446,9 @@ their provenance.
 
 The ledger uses map-keyed records plus predecessor-linked lifecycle events so
 ordinary independent additions merge predictably and conflicting ownership or
-event forks remain visible. Resolve ledger conflicts manually:
+event forks remain visible. After a merge, `llm-wiki team resolve-conflicts --write`
+joins the additions of both branches. If they contradict each other, it leaves
+the ledger to you:
 
 1. preserve every previously allocated UID;
 2. keep both non-conflicting additions;

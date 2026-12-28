@@ -39,7 +39,8 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
     """Drain both pipes with hard byte/time bounds; never invoke a shell."""
     env = {**(current_host().environ if environment is None else environment), "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
            "GIT_NO_LAZY_FETCH": "1", "GIT_PAGER": "cat"}
-    command = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-C", str(root), *arguments]
+    command = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
+               "-C", str(root), *arguments]
     buffers = [bytearray(), bytearray()]
     exceeded = Event()
     observed = [0, 0]

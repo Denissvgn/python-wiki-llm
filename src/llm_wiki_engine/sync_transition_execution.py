@@ -73,7 +73,7 @@ def preview_maintenance_preimages(
             original, commitment = _capture_preview_page(
                 live, staged_wiki, item.source_path, f"{item.old_path!r} for {item.previous_owner.source_path!r}", max_bytes
             )
-            preimages[item.old_path] = original
+            preimages[item.source_path] = original
             commitments[item.source_path] = commitment
         for relative in sorted(guarded_pages - commitments.keys()):
             _, commitments[relative] = _capture_preview_page(live, staged_wiki, relative, repr(relative), max_bytes)
@@ -163,6 +163,8 @@ class PageTransitionExecution:
         self.root = StorageReadSession(wiki_dir).root
         self.plan = plan
         self.preview = preview
+        self.repeated = tuple(getattr(plan, "repeated", ()))  # Pages that go, because another one says the same.
+        self.texts = dict(getattr(plan, "texts", {}))  # Pages that continue with the texts of two branches.
         self.by_path = {item.final_path: item for item in plan.transitions}
         self.retained_paths = {portable_path_key(item.target): item.target for item in plan.retained_page_repairs}
         self.expected: dict[str, bytes | None] = {}
@@ -197,6 +199,10 @@ class PageTransitionExecution:
                 )
         return False
 
+    @property
+    def _repeated_slots(self) -> list[tuple[str, str]]:
+        return [(path, f"repeated-{index:06d}") for index, path in enumerate(self.repeated)]
+
     def _journal(self, state: str) -> None:
         assert self.recovery_dir is not None
         content = (json.dumps({
@@ -215,6 +221,9 @@ class PageTransitionExecution:
                 "sha256": hashlib.sha256(self.originals[repair.path]).hexdigest(),
                 "mode": self.modes[repair.target],
             } for repair in self.plan.retained_page_repairs],
+            **({"repeated_pages": [{
+                "source": path, "backup": slot, "sha256": hashlib.sha256(self.originals[path]).hexdigest(),
+            } for path, slot in self._repeated_slots]} if self.repeated else {}),
         }, indent=2, sort_keys=True) + "\n").encode("utf-8")
         atomic_write_private_bytes(
             self.recovery_dir / "recovery.json", content,
@@ -260,6 +269,8 @@ class PageTransitionExecution:
             # even the first original pathname or placing a destination.
             captured = StorageReadSession(self.root)
             with captured.phase():
+                for path in self.repeated:
+                    self.originals[path] = captured.read(path, MAX_EXPANDED_BYTES)
                 for move in self.plan.staged_moves:
                     self.originals[move.source_path] = captured.read(move.source_path, MAX_EXPANDED_BYTES)
                     observed = captured.observations[move.source_path]
@@ -272,7 +283,7 @@ class PageTransitionExecution:
                     self.modes.setdefault(repair.target, stat.S_IMODE(captured.observations[repair.path].identity[2]))
                     if repair.target == repair.path:
                         self.expected[repair.path] = content
-            if self.plan.staged_moves or self.plan.retained_page_repairs:
+            if self.plan.staged_moves or self.plan.retained_page_repairs or self.repeated:
                 store = ProtectedArtifactStore(
                     self.root / f"{RECOVERY_PREFIX}{uuid.uuid4().hex}", create=True
                 )
@@ -280,12 +291,11 @@ class PageTransitionExecution:
                 metadata = self.recovery_dir.lstat()
                 self.recovery_identity = (metadata.st_dev, metadata.st_ino)
                 self._journal("capturing")
-                for move in self.plan.staged_moves:
-                    data = self.originals[move.source_path]
-                    atomic_write_private_bytes(
-                        self.recovery_dir / move.staging_slot, data, expected_existing=None
-                    )
-                    self.recovery_files[move.staging_slot] = data
+                slots = [*((move.source_path, move.staging_slot) for move in self.plan.staged_moves), *self._repeated_slots]
+                for path, slot in slots:
+                    data = self.originals[path]
+                    atomic_write_private_bytes(self.recovery_dir / slot, data, expected_existing=None)
+                    self.recovery_files[slot] = data
                 for repair in self.plan.retained_page_repairs:
                     data = self.originals[repair.path]
                     atomic_write_private_bytes(
@@ -294,6 +304,10 @@ class PageTransitionExecution:
                     self.recovery_files[repair.staging_slot] = data
                 self._journal("prepared")
                 self._verified_recovery_manifest()
+                for path in self.repeated:
+                    unlink_guarded_bytes(self.root / path, expected=self.originals[path])
+                    if path not in getattr(self.plan, "aside", ()):
+                        emit(f"  REMOVE {path}: another page says the same")
                 for move in self.plan.staged_moves:
                     unlink_guarded_bytes(
                         self.root / move.source_path, expected=self.originals[move.source_path]
@@ -354,7 +368,7 @@ class PageTransitionExecution:
                 raise PageTransitionError(f"Unexpected page appeared during application: {relative}")
             if content is not None and read_guarded(self.root / relative, MAX_EXPANDED_BYTES).content != content:
                 raise PageTransitionError(f"Page changed during application: {relative}")
-            return _decode(content) if content is not None else None
+            return self.texts.get(relative, _decode(content)) if content is not None else None
         except (OSError, KnowledgeStorageError) as exc:
             raise PageTransitionError(f"Cannot read owned page {relative!r}: {exc}") from exc
 
@@ -364,6 +378,7 @@ class PageTransitionExecution:
             content = normalize_markdown(text)
             if old is not None and normalize_markdown(_decode(old)) == content:
                 self.read_text(relative)
+                self.texts.pop(relative, None)
                 return "unchanged"
             ensure_guarded_directory((self.root / relative).parent)
             data = content.encode("utf-8")
@@ -372,6 +387,7 @@ class PageTransitionExecution:
                 expected_existing=old,
             )
             self.expected[relative] = data
+            self.texts.pop(relative, None)
             if old is None:
                 self._note_spelling(relative)
             return "created" if old is None else "updated"

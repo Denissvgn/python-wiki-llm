@@ -82,6 +82,11 @@ Deleted targets and ambiguous moves remain pending with their retained identity
 and candidate targets; acknowledgment does not guess a replacement owner. When a
 deleted class or file comes back, its records are open for review again.
 
+After a merge of two branches, sync keeps the acknowledgments of both where the
+source and the prose are the same as in the branch. All other sections that the
+merge has changed are open for review. See
+[When you merge branches](automation.md#when-you-merge-branches).
+
 `maintenance status --snapshot` reports historical recorded review only. It does
 not claim that an acknowledgment still matches current source or prose. Output
 is bounded; select an exact record to obtain its current basis when the broader

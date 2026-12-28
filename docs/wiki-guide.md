@@ -48,7 +48,9 @@ removed-member page. A declaration that reappears in its source gets its page
 and authored context back. After its whole file was gone, this needs the same
 file content. An unrelated declaration with the same page name gets a page of
 its own, and the retained page makes room under a longer name. See
-[When code moves](automation.md#when-code-moves).
+[When code moves](automation.md#when-code-moves). After a merge of two branches
+that have both run sync, the pages of both continue with their classes and
+files. See [When you merge branches](automation.md#when-you-merge-branches).
 
 Previously documented sources with no documentable inventory receive a narrow
 parser qualification: a valid empty module retains its module page and source

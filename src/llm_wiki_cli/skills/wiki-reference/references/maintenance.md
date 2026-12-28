@@ -313,10 +313,12 @@ the permitted handoff; creating a wiki is a separate explicit choice.
    `modules/`, `workflows/`, `infrastructure/`, and a present, valid, fresh
    sync manifest. Dependency cycle, undeclared-dependency, and unused-dependency
    warnings remain diagnostics for the dependency-audit workflow; do not
-   silence them or confuse them with strict structural failures. `team
-   resolve-conflicts` only auto-resolves generated-page conflicts;
-   workflow-page or other semantic conflicts remain a manual, evidence-backed
-   decision. Never leave the wiki in a state where lint reports errors.
+   silence them or confuse them with strict structural failures. After a merge
+   of two branches, resolve the source conflicts, run `team resolve-conflicts
+   --write`, and then the owning sync. The command combines the prose of both
+   branches; a text that both have changed keeps its conflict marks and remains
+   a manual, evidence-backed decision. Never leave the wiki in a state where
+   lint reports errors.
 
 7. Inspect ordinary pending review separately when adopted. A semantic review
    may acknowledge an exact current basis with an explicit agent identity using
