@@ -1,6 +1,6 @@
 # _SyncRunOptions
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1802`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1834`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -51,6 +51,8 @@ requires built-in producers and cannot request storage or surface-policy changes
 | `expected_historical_release` | `str \| None` | `None` | — |
 | `log_date` | `str` | `field(default_factory=lambda: current_host().today().isoformat())` | — |
 | `delivery` | `GitDelivery \| None` | `None` | — |
+| `commits` | `WikiCommits \| None` | `None` | — |
+| `layout` | `Layout \| None` | `None` | — |
 
 ## Methods
 
@@ -105,7 +107,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_runtime](../modules/sync_runtime.md) | 0 | `allow_external_src`, `cache_options`, `cache_stats_enabled`, `capture_cache_options`, `captured_revision`, `clear_openapi_file`, `delivery`, `dry_run`, `exclude_tests`, `expected_historical_release`, `flow_categories`, `force` |
+| [sync_runtime](../modules/sync_runtime.md) | 0 | `allow_external_src`, `cache_options`, `cache_stats_enabled`, `capture_cache_options`, `captured_revision`, `clear_openapi_file`, `commits`, `delivery`, `dry_run`, `exclude_tests`, `expected_historical_release`, `flow_categories` |
 
 ### References
 
@@ -124,4 +126,4 @@ flowchart LR
 | `_build_sync_graph_observations` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_canonical_sync_surface_flow_targets` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 49 logical references; 37 omitted by the 12-row generated summary limit.
+> References: showing 12 of 52 logical references; 40 omitted by the 12-row generated summary limit.

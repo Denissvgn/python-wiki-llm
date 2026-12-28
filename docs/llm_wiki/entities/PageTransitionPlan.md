@@ -21,6 +21,9 @@ _Auto-generated from `PageTransitionPlan` in `src/llm_wiki_cli/services/sync_tra
 | `retained_page_repairs` | `tuple[RetainedPageRepair, ...]` | `()` | — |
 | `released_inputs` | `ReleasedPageInputs \| None` | `field(default=None, repr=False, compare=False)` | — |
 | `retained` | `tuple[RetainedPage, ...]` | `()` | — |
+| `repeated` | `tuple[str, ...]` | `()` | — |
+| `aside` | `frozenset[str]` | `frozenset()` | — |
+| `texts` | `Mapping[str, str]` | `field(default_factory=dict)` | — |
 
 ## Methods
 
@@ -66,7 +69,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_transitions](../modules/sync_transitions.md) | 2 | `released_inputs`, `reserved_path_keys`, `retained`, `retained_page_repairs`, `staged_moves`, `transitions` |
+| [sync_transitions](../modules/sync_transitions.md) | 2 | `aside`, `released_inputs`, `repeated`, `reserved_path_keys`, `retained`, `retained_page_repairs`, `staged_moves`, `texts`, `transitions` |
 
 ### References
 

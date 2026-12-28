@@ -89,13 +89,13 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 42; effect analysis evaluated: 41, partial: 1, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 42 source steps with known totals: observed: 154, emitted: 128, omitted: 26. Unavailable totals are excluded.
+Collector observations for 42 source steps with known totals: observed: 155, emitted: 129, omitted: 26. Unavailable totals are excluded.
 
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
 
 | Step | Callable record | Effect analysis | Collector totals | Observed | Emitted | Omitted |
 |---|---|---|---|---:|---:|---:|
-| `render_api_contracts_markdown` | `available` | `partial` | `available` | `42` | `16` | `26` |
+| `render_api_contracts_markdown` | `available` | `partial` | `available` | `43` | `17` | `26` |
 | `contracts.get` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `isinstance (src/llm_wiki_cli/services…er_api_contracts_markdown)` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
 | `lines.extend` | `not_applicable` | `not_applicable` | `not_applicable` | — | — | — |
@@ -166,7 +166,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `render_api_contracts_markdown` | `contracts: Mapping[str, Any]`, `module_page_map: Mapping[str, str] \| None`, `entity_page_map: Mapping[Any, str] \| None` | `Mapping`, `Mapping`, `Mapping`, `Mapping` | - | `...` |
+| `render_api_contracts_markdown` | `contracts: Mapping[str, Any]`, `module_page_map: Mapping[str, str] \| None`, `entity_page_map: Mapping[Any, str] \| None` | `Mapping`, `Mapping`, `Mapping`, `Mapping`, `API_NOTES` | - | `...` |
 | `contracts.get` | - | - | - | - |
 | `isinstance (src/llm_wiki_cli/services…er_api_contracts_markdown)` | - | - | - | - |
 | `lines.extend` | - | - | - | - |
@@ -183,42 +183,42 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| render_api_contracts_markdown | contracts.get | 2023 | `contracts.get('openapi')` |
-| render_api_contracts_markdown | isinstance (src/llm_wiki_cli/services…er_api_contracts_markdown) | 2024 | `isinstance(openapi, Mapping)` |
-| render_api_contracts_markdown | lines.extend | 2025 | `lines.extend([...])` |
-| render_api_contracts_markdown | openapi.get | 2027 | `openapi.get('version')` |
-| render_api_contracts_markdown | _md_code | 2027 | `_md_code(openapi.get(...))` |
-| _md_code | str(…).replace(…).replace (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1974 | `str(value).replace('\|', '\\\|').replace('\n', ' ')` |
-| _md_code | str(…).replace (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1974 | `str(value).replace('\|', '\\\|')` |
-| _md_code | str (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1974 | `str(value)` |
-| _md_code | max | 1976 | `max(..., default=0)` |
-| _md_code | len (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1976 | `len(match)` |
-| _md_code | re.findall | 1976 | `re.findall('`+', text)` |
+| render_api_contracts_markdown | contracts.get | 2024 | `contracts.get('openapi')` |
+| render_api_contracts_markdown | isinstance (src/llm_wiki_cli/services…er_api_contracts_markdown) | 2025 | `isinstance(openapi, Mapping)` |
+| render_api_contracts_markdown | lines.extend | 2026 | `lines.extend([...])` |
+| render_api_contracts_markdown | openapi.get | 2028 | `openapi.get('version')` |
+| render_api_contracts_markdown | _md_code | 2028 | `_md_code(openapi.get(...))` |
+| _md_code | str(…).replace(…).replace (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1975 | `str(value).replace('\|', '\\\|').replace('\n', ' ')` |
+| _md_code | str(…).replace (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1975 | `str(value).replace('\|', '\\\|')` |
+| _md_code | str (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1975 | `str(value)` |
+| _md_code | max | 1977 | `max(..., default=0)` |
+| _md_code | len (src/llm_wiki_cli/services/api_contracts.py:_md_code) | 1977 | `len(match)` |
+| _md_code | re.findall | 1977 | `re.findall('`+', text)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `lines.extend` | `render_api_contracts_markdown` | 2025 |
-| mutation | `lines.extend` | `render_api_contracts_markdown` | 2033 |
-| mutation | `lines.extend` | `render_api_contracts_markdown` | 2042 |
-| mutation | `lines.extend` | `render_api_contracts_markdown` | 2044 |
-| mutation | `lines.append` | `render_api_contracts_markdown` | 2061 |
-| mutation | `lines.append` | `render_api_contracts_markdown` | 2074 |
-| mutation | `lines.extend` | `render_api_contracts_markdown` | 2082 |
-| mutation | `lines.append` | `render_api_contracts_markdown` | 2084 |
+| mutation | `lines.extend` | `render_api_contracts_markdown` | 2026 |
+| mutation | `lines.extend` | `render_api_contracts_markdown` | 2034 |
+| mutation | `lines.extend` | `render_api_contracts_markdown` | 2043 |
+| mutation | `lines.extend` | `render_api_contracts_markdown` | 2045 |
+| mutation | `lines.append` | `render_api_contracts_markdown` | 2062 |
+| mutation | `lines.append` | `render_api_contracts_markdown` | 2075 |
+| mutation | `lines.extend` | `render_api_contracts_markdown` | 2083 |
+| mutation | `lines.append` | `render_api_contracts_markdown` | 2085 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `render_api_contracts_markdown` | `contracts.get` | 2023 |
-| external_call | `render_api_contracts_markdown` | `isinstance` | 2024 |
-| unresolved_call | `render_api_contracts_markdown` | `openapi.get` | 2027 |
-| unresolved_call | `_md_code` | `str(value).replace('\|', '\\\|').replace` | 1974 |
-| unresolved_call | `_md_code` | `str(value).replace` | 1974 |
-| external_call | `_md_code` | `max` | 1976 |
-| external_call | `_md_code` | `re.findall` | 1976 |
+| unresolved_call | `render_api_contracts_markdown` | `contracts.get` | 2024 |
+| external_call | `render_api_contracts_markdown` | `isinstance` | 2025 |
+| unresolved_call | `render_api_contracts_markdown` | `openapi.get` | 2028 |
+| unresolved_call | `_md_code` | `str(value).replace('\|', '\\\|').replace` | 1975 |
+| unresolved_call | `_md_code` | `str(value).replace` | 1975 |
+| external_call | `_md_code` | `max` | 1977 |
+| external_call | `_md_code` | `re.findall` | 1977 |
 | step_limit | `render_api_contracts_markdown` | `first 12 steps` | 0 |
 
 ## Behavior

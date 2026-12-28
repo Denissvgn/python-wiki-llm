@@ -168,14 +168,14 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| preserve_table_description_cells | _markdown_lines | 1481 | `_markdown_lines(markdown)` |
+| preserve_table_description_cells | _markdown_lines | 1510 | `_markdown_lines(markdown)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| preserve_table_description_cells | section_bounds | 1482 | `section_bounds(lines, heading)` |
+| preserve_table_description_cells | section_bounds | 1511 | `section_bounds(lines, heading)` |
 | section_bounds | next (src/llm_wiki_engine/markd…ections.py:section_bounds) | 974 | `next(iter(...), None)` |
 | section_bounds | iter | 974 | `iter(_level_two_bounds(...))` |
 | section_bounds | _level_two_bounds | 974 | `_level_two_bounds(lines, heading, sections)` |
@@ -184,7 +184,7 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `rows.append` | `preserve_table_description_cells` | 1503 |
+| mutation | `rows.append` | `preserve_table_description_cells` | 1532 |
 | mutation | `found.append` | `_level_two_bounds` | 947 |
 | mutation | `found.append` | `_level_two_bounds` | 950 |
 

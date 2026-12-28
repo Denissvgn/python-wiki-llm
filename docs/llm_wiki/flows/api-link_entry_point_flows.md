@@ -112,17 +112,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| link_entry_point_flows | deepcopy | 1872 | `deepcopy(dict(...))` |
-| link_entry_point_flows | dict | 1872 | `dict(contracts)` |
-| link_entry_point_flows | entry.get | 1875 | `entry.get('category')` |
-| link_entry_point_flows | entry.get | 1875 | `entry.get('id')` |
-| link_entry_point_flows | str(…).rsplit (src/llm_wiki_cli/services….py:link_entry_point_flows) | 1877 | `str(entry.get('symbol') or '').rsplit('.', 1)` |
-| link_entry_point_flows | str | 1877 | `str(...)` |
-| link_entry_point_flows | entry.get | 1877 | `entry.get('symbol')` |
+| link_entry_point_flows | deepcopy | 1873 | `deepcopy(dict(...))` |
+| link_entry_point_flows | dict | 1873 | `dict(contracts)` |
+| link_entry_point_flows | entry.get | 1876 | `entry.get('category')` |
+| link_entry_point_flows | entry.get | 1876 | `entry.get('id')` |
+| link_entry_point_flows | str(…).rsplit (src/llm_wiki_cli/services….py:link_entry_point_flows) | 1878 | `str(entry.get('symbol') or '').rsplit('.', 1)` |
 | link_entry_point_flows | str | 1878 | `str(...)` |
-| link_entry_point_flows | entry.get | 1878 | `entry.get('file')` |
-| link_entry_point_flows | str | 1878 | `str(entry[...])` |
-| link_entry_point_flows | linked.get | 1879 | `linked.get('operations')` |
+| link_entry_point_flows | entry.get | 1878 | `entry.get('symbol')` |
+| link_entry_point_flows | str | 1879 | `str(...)` |
+| link_entry_point_flows | entry.get | 1879 | `entry.get('file')` |
+| link_entry_point_flows | str | 1879 | `str(entry[...])` |
+| link_entry_point_flows | linked.get | 1880 | `linked.get('operations')` |
 
 ### Boundary effects
 
@@ -132,12 +132,12 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `link_entry_point_flows` | `deepcopy` | 1872 |
-| unresolved_call | `link_entry_point_flows` | `entry.get` | 1875 |
-| unresolved_call | `link_entry_point_flows` | `str(entry.get('symbol') or '').rsplit` | 1877 |
-| unresolved_call | `link_entry_point_flows` | `entry.get` | 1877 |
+| external_call | `link_entry_point_flows` | `deepcopy` | 1873 |
+| unresolved_call | `link_entry_point_flows` | `entry.get` | 1876 |
+| unresolved_call | `link_entry_point_flows` | `str(entry.get('symbol') or '').rsplit` | 1878 |
 | unresolved_call | `link_entry_point_flows` | `entry.get` | 1878 |
-| unresolved_call | `link_entry_point_flows` | `linked.get` | 1879 |
+| unresolved_call | `link_entry_point_flows` | `entry.get` | 1879 |
+| unresolved_call | `link_entry_point_flows` | `linked.get` | 1880 |
 | step_limit | `link_entry_point_flows` | `first 12 steps` | 0 |
 
 ## Behavior

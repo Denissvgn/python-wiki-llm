@@ -1,6 +1,6 @@
 # TeamPolicyContext
 
-**Location:** `src/llm_wiki_cli/services/team.py:212`
+**Location:** `src/llm_wiki_cli/services/team.py:218`
 **Kind:** Class
 **Bases:** —
 **Module:** [team](../modules/team.md)

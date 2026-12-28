@@ -25,7 +25,7 @@ Python reference rendering distinguishes captured module-level type uses from le
 | `..` | `__version__` |
 | `..config` | `DEFAULT_WIKI_DIR`, `validate_path`, `validate_source_root` |
 | `..extractors.common` | `TYPESCRIPT_FAMILY_EXTENSIONS` |
-| `.api_contracts` | `ApiContractError`, `attach_routes_to_entry_points`, `build_api_contracts`, `link_entry_point_flows`, `render_api_contracts_markdown`, `render_flow_api_contract_section` |
+| `.api_contracts` | `API_NOTES`, `ApiContractError`, `attach_routes_to_entry_points`, `build_api_contracts`, `link_entry_point_flows`, `render_api_contracts_markdown`, `render_flow_api_contract_section` |
 | `.bootstrap_recovery` | `pending_bootstrap`, `bootstrap_write_operation`, `pending_bootstrap` |
 | `.bootstrap_service` | `BootstrapContractError`, `BootstrapExtractionError`, `BootstrapRequestError`, `BootstrapRequest`, `BootstrapResult` |
 | `.current_contracts` | `CURRENT_KNOWLEDGE_FORMAT`, `upgrade_current_knowledge` |
@@ -98,28 +98,28 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (24) |
+| Inbound | `src` (28) |
 | Outbound | `src` (43) |
 
-> All 67 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 71 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_BoundedGeneratedDiagram](../entities/BoundedGeneratedDiagram.md) | 675 | — | — |
-| [_ModuleDependencyDiagram](../entities/ModuleDependencyDiagram.md) | 953 | — | — |
-| [_RootDependencyDiagram](../entities/RootDependencyDiagram.md) | 3442 | — | — |
-| [_BootstrapRunOptions](../entities/BootstrapRunOptions.md) | 4831 | — | — |
-| [_BootstrapRunState](../entities/BootstrapRunState.md) | 4858 | — | — |
-| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4873 | — | — |
-| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4880 | — | — |
-| [_WorkflowResult](../entities/WorkflowResult.md) | 4888 | — | — |
-| [_FlowResult](../entities/FlowResult.md) | 4894 | — | — |
-| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4905 | — | — |
-| [_DependencyResult](../entities/DependencyResult.md) | 4916 | — | — |
-| [_ApiContractResult](../entities/ApiContractResult.md) | 4924 | — | — |
-| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4931 | — | — |
+| [_BoundedGeneratedDiagram](../entities/BoundedGeneratedDiagram.md) | 693 | — | — |
+| [_ModuleDependencyDiagram](../entities/ModuleDependencyDiagram.md) | 971 | — | — |
+| [_RootDependencyDiagram](../entities/RootDependencyDiagram.md) | 3460 | — | — |
+| [_BootstrapRunOptions](../entities/BootstrapRunOptions.md) | 4839 | — | — |
+| [_BootstrapRunState](../entities/BootstrapRunState.md) | 4866 | — | — |
+| [_BootstrapPageMaps](../entities/BootstrapPageMaps.md) | 4881 | — | — |
+| [_EntityModuleResult](../entities/EntityModuleResult.md) | 4888 | — | — |
+| [_WorkflowResult](../entities/WorkflowResult.md) | 4896 | — | — |
+| [_FlowResult](../entities/FlowResult.md) | 4902 | — | — |
+| [_InfrastructureResult](../entities/InfrastructureResult.md) | 4913 | — | — |
+| [_DependencyResult](../entities/DependencyResult.md) | 4924 | — | — |
+| [_ApiContractResult](../entities/ApiContractResult.md) | 4932 | — | — |
+| [_BootstrapGenerationResult](../entities/BootstrapGenerationResult.md) | 4939 | — | — |
 
 ## Functions
 

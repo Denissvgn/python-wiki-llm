@@ -26,9 +26,10 @@
 18. `maintenance_evidence.maintenance_transfers_from_page_plan`
 19. `maintenance_evidence.unresolved_transfer_message`
 20. `maintenance_evidence.reconcile_pending_maintenance`
-21. `maintenance_projection.project_maintenance_knowledge`
-22. `knowledge_reuse.bind_reuse_commitment`
-23. `knowledge_artifacts.build_knowledge_commit_plan`
+21. `maintenance_evidence.repeat_acknowledgments`
+22. `maintenance_projection.project_maintenance_knowledge`
+23. `knowledge_reuse.bind_reuse_commitment`
+24. `knowledge_artifacts.build_knowledge_commit_plan`
 
 ## Touches
 

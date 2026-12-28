@@ -63,7 +63,7 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [AuthenticatedWriter](../entities/AuthenticatedWriter.md) | 43 | — | Verified principal for this exact ref, commit and integration basis. |
-| [Change](../entities/Change.md) | 54 | — | — |
+| [Change](../entities/drift_ownership_Change.md) | 54 | — | — |
 | [NarrativeTopic](../entities/NarrativeTopic.md) | 65 | — | Accepted source-relative inputs for a wiki-relative page or ATX section. |
 | [AcceptedReview](../entities/AcceptedReview.md) | 84 | — | Authenticated still-current decision from the accepted review ledger. |
 | [AcceptedPolicy](../entities/AcceptedPolicy.md) | 94 | — | Host grants and rule inputs at the actual target tip, never the PR head. |

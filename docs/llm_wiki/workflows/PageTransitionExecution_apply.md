@@ -10,15 +10,18 @@
 2. `knowledge_storage_io.StorageReadSession`
 3. `knowledge_storage_io.StorageReadSession.read`
 4. `knowledge_storage_io.StorageReadSession.read`
-5. `sync_ownership.PageTransitionError`
-6. `protected_artifacts.ProtectedArtifactStore`
-7. `filesystem_guard.atomic_write_private_bytes`
+5. `knowledge_storage_io.StorageReadSession.read`
+6. `sync_ownership.PageTransitionError`
+7. `protected_artifacts.ProtectedArtifactStore`
 8. `filesystem_guard.atomic_write_private_bytes`
-9. `filesystem_guard.unlink_guarded_bytes`
-10. `filesystem_guard.ensure_guarded_directory`
-11. `filesystem_guard.atomic_write_guarded_bytes`
-12. `host.emit`
-13. `sync_ownership.PageTransitionError`
+9. `filesystem_guard.atomic_write_private_bytes`
+10. `filesystem_guard.unlink_guarded_bytes`
+11. `host.emit`
+12. `filesystem_guard.unlink_guarded_bytes`
+13. `filesystem_guard.ensure_guarded_directory`
+14. `filesystem_guard.atomic_write_guarded_bytes`
+15. `host.emit`
+16. `sync_ownership.PageTransitionError`
 
 ## Touches
 

@@ -2,7 +2,7 @@
 
 **Entry point:** `sync_wiki` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 82 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 92 more
 
 **Complete modules touched:**
 
@@ -14,6 +14,7 @@
 - [canonical_json](../modules/canonical_json.md)
 - [common](../modules/common.md)
 - [data_flow](../modules/data_flow.md)
+- [described_pages](../modules/described_pages.md)
 - [engine_events](../modules/engine_events.md)
 - [entrypoints](../modules/entrypoints.md)
 - [extraction_jobs](../modules/extraction_jobs.md)
@@ -52,14 +53,19 @@
 - [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md)
 - [knowledge_verification](../modules/knowledge_verification.md)
 - [lint_service](../modules/lint_service.md)
+- [maintenance_evidence](../modules/maintenance_evidence.md)
 - [maintenance_projection](../modules/maintenance_projection.md)
 - [maintenance_protocol](../modules/maintenance_protocol.md)
 - [maintenance_recovery](../modules/maintenance_recovery.md)
 - [maintenance_state](../modules/maintenance_state.md)
 - [manifest_storage](../modules/manifest_storage.md)
 - [markdown_sections](../modules/markdown_sections.md)
+- [merge_conflicts](../modules/merge_conflicts.md)
+- [merged_pages](../modules/merged_pages.md)
 - [module_retirement](../modules/module_retirement.md)
+- [page_custody](../modules/page_custody.md)
 - [path_policy](../modules/path_policy.md)
+- [paths](../modules/paths.md)
 - [plugins](../modules/plugins.md)
 - [progress](../modules/progress.md)
 - [python_implementation](../modules/python_implementation.md)
@@ -84,11 +90,15 @@
 - [sync_transition_execution](../modules/sync_transition_execution.md)
 - [sync_transitions](../modules/sync_transitions.md)
 - [team](../modules/team.md)
+- [unfinished_merges](../modules/unfinished_merges.md)
+- [unrecorded_pages](../modules/unrecorded_pages.md)
 - [validation](../modules/validation.md)
+- [wiki_commits](../modules/wiki_commits.md)
 - [wiki_git_delivery](../modules/wiki_git_delivery.md)
 - [wiki_git_policy](../modules/wiki_git_policy.md)
 - [wiki_lifecycle](../modules/wiki_lifecycle.md)
 - [wiki_media](../modules/wiki_media.md)
+- [wiki_merge](../modules/wiki_merge.md)
 - [wiki_surface](../modules/wiki_surface.md)
 - [wiki_write_basis](../modules/wiki_write_basis.md)
 - [workflow_migration](../modules/workflow_migration.md)
@@ -114,21 +124,21 @@ sequenceDiagram
     participant p11 as _outside_tree
     participant p12 as ownership_write_refusal
     participant p13 as _record_guard_plan
-    participant p14 as maintenance_write_operation
-    participant p15 as run_release
-    participant p16 as _run_sync_options
-    participant p17 as finalize_knowledge_storage
-    participant p18 as _verify_written_wiki
-    participant p19 as _absolute_path
-    participant p20 as _prepare_sync_run
-    participant p21 as build_report
-    participant p22 as cache_options_for
-    participant p23 as wiki_ownership
-    participant p24 as guard_maintenance_owner
-    participant p25 as load_team_config
-    participant p26 as governance_writer_lock
-    participant p27 as capture_committed_knowledge
-    participant p28 as current_branch
+    participant p14 as WikiCommits.open_conflicts
+    participant p15 as _refuse_open_conflicts
+    participant p16 as WikiCommits.has_no_question
+    participant p17 as _finish_merge
+    participant p18 as WikiCommits.undo
+    participant p19 as maintenance_write_operation
+    participant p20 as run_release
+    participant p21 as _run_sync_options
+    participant p22 as drop_unneeded_objects
+    participant p23 as _tell_dropped_texts
+    participant p24 as finalize_knowledge_storage
+    participant p25 as _verify_written_wiki
+    participant p26 as _absolute_path
+    participant p27 as WikiCommits.output
+    participant p28 as open_source_conflicts
     participant p29 as str (src/llm_wiki_cli/api.py:sync_wiki)
     participant p30 as current_host().with_output
     p0->>p1: discarding_output
@@ -144,28 +154,28 @@ sequenceDiagram
     p7->>p11: _outside_tree
     p7->>p12: ownership_write_refusal
     p7->>p13: _record_guard_plan
-    p7->>p14: maintenance_write_operation
-    p7->>p15: run_release
-    p7->>p16: _run_sync_options
-    p7->>p17: finalize_knowledge_storage
-    p7->>p18: _verify_written_wiki
-    p11->>p19: _absolute_path
-    p16->>p20: _prepare_sync_run
-    p18->>p21: build_report
-    p10->>p22: cache_options_for
-    p12->>p23: wiki_ownership
-    p14->>p24: guard_maintenance_owner
-    p12->>p25: load_team_config
-    p14->>p26: governance_writer_lock
-    p15->>p27: capture_committed_knowledge
-    p12->>p28: current_branch
+    p7->>p14: WikiCommits.open_conflicts
+    p7->>p15: _refuse_open_conflicts
+    p7->>p16: WikiCommits.has_no_question
+    p7->>p17: _finish_merge
+    p7->>p18: WikiCommits.undo
+    p7->>p19: maintenance_write_operation
+    p7->>p20: run_release
+    p7->>p21: _run_sync_options
+    p7->>p22: drop_unneeded_objects
+    p7->>p23: _tell_dropped_texts
+    p7->>p24: finalize_knowledge_storage
+    p7->>p25: _verify_written_wiki
+    p11->>p26: _absolute_path
+    p14->>p27: WikiCommits.output
+    p15->>p28: open_source_conflicts
     p0-->>p29: str (src/llm_wiki_cli/api.py:sync_wiki)(exc)
     p1-->>p30: current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))
 ```
 
-> Call sequence diagram shows 30 of 2785 interactions; 2755 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3247 interactions; 3217 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 725 (724 omitted); unresolved 1 of 731 (730 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 828 (827 omitted); unresolved 1 of 922 (921 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -179,7 +189,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | [src/llm_wiki_cli/services/sync_runtime.py](../modules/sync_runtime.md) | internal | 6 |
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | unresolved | 4 |
 | `src/llm_wiki_engine/host.py:recording_errors` | 19 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 3 |
-> Omission summary shows 8 of 756 groups; 748 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 894 groups; 886 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -192,9 +202,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1330; effect analysis evaluated: 918, partial: 85, unavailable: 327. Counts include steps omitted from the displayed trace.
+Source steps: 1498; effect analysis evaluated: 1063, partial: 90, unavailable: 345. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1003 source steps with known totals: observed: 6901, emitted: 6427, omitted: 474. Unavailable totals are excluded.
+Collector observations for 1153 source steps with known totals: observed: 7693, emitted: 7202, omitted: 491. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

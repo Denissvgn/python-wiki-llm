@@ -67,7 +67,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ApiContractError](../entities/ApiContractError.md) | 74 | `ValueError` | Raised when an API-contract input cannot be consumed safely. |
+| [ApiContractError](../entities/ApiContractError.md) | 75 | `ValueError` | Raised when an API-contract input cannot be consumed safely. |
 
 ## Functions
 

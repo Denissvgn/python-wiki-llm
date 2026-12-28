@@ -1,6 +1,6 @@
 # _Traits
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:215`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:234`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)
@@ -43,6 +43,7 @@ flowchart LR
     n6["_Traits.of (src/llm_wiki_cli/services/page_custody.py)"]
     n7["_Traits.of_module (src/llm_wiki_cli/services/page_custody.py)"]
     n8["_Traits.unrelated (src/llm_wiki_cli/services/page_custody.py)"]
+    n9["are_unrelated (src/llm_wiki_cli/services/page_custody.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -51,6 +52,7 @@ flowchart LR
     n6 --> n0
     n7 --> n0
     n8 --> n0
+    n9 --> n0
     click n0 "../modules/page_custody.md"
     click n1 "../modules/page_custody.md"
     click n2 "../modules/page_custody.md"
@@ -60,6 +62,7 @@ flowchart LR
     click n6 "../modules/page_custody.md"
     click n7 "../modules/page_custody.md"
     click n8 "../modules/page_custody.md"
+    click n9 "../modules/page_custody.md"
 ```
 
 ### Summary
@@ -83,3 +86,4 @@ flowchart LR
 | `_Traits.of_module` | call | [page_custody](../modules/page_custody.md) | 1 |
 | `_Traits.of_module` | type_reference | [page_custody](../modules/page_custody.md) | — |
 | `_Traits.unrelated` | type_reference | [page_custody](../modules/page_custody.md) | — |
+| `are_unrelated` | call | [page_custody](../modules/page_custody.md) | 1 |

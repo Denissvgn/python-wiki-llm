@@ -256,9 +256,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | _bootstrap_run_options_from_args | 7000 | `_bootstrap_run_options_from_args(args)` |
-| _bootstrap_run_options_from_args | Path (src/llm_wiki_cli/services…rap_run_options_from_args) | 4969 | `Path(args.wiki_dir)` |
-| _bootstrap_run_options_from_args | validate_path | 4970 | `validate_path(str(...), '--wiki-dir')` |
+| run | _bootstrap_run_options_from_args | 7008 | `_bootstrap_run_options_from_args(args)` |
+| _bootstrap_run_options_from_args | Path (src/llm_wiki_cli/services…rap_run_options_from_args) | 4977 | `Path(args.wiki_dir)` |
+| _bootstrap_run_options_from_args | validate_path | 4978 | `validate_path(str(...), '--wiki-dir')` |
 | validate_path | PathValidationError | 102 | `PathValidationError(...)` |
 | validate_path | (…).resolve | 103 | `(current_host().cwd() / path).resolve(data not statically known)` |
 | validate_path | current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `current_host().cwd(data not statically known)` |

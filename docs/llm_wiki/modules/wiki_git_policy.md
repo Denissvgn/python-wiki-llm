@@ -33,16 +33,19 @@ itself authorization to stage or commit anything.
 ```mermaid
 flowchart LR
     n0["src/llm_wiki_cli/commands/generate_prompt_cmd.py"]
-    n1["src/llm_wiki_cli/services/wiki_git_delivery.py"]
-    n2["src/llm_wiki_cli/services/wiki_git_policy.py"]
-    n3["src/llm_wiki_engine/host.py"]
-    n0 --> n2
-    n1 --> n2
+    n1["src/llm_wiki_cli/services/wiki_commits.py"]
+    n2["src/llm_wiki_cli/services/wiki_git_delivery.py"]
+    n3["src/llm_wiki_cli/services/wiki_git_policy.py"]
+    n4["src/llm_wiki_engine/host.py"]
+    n0 --> n3
+    n1 --> n3
     n2 --> n3
+    n3 --> n4
     click n0 "../modules/generate_prompt_cmd.md"
-    click n1 "../modules/wiki_git_delivery.md"
-    click n2 "../modules/wiki_git_policy.md"
-    click n3 "../modules/host.md"
+    click n1 "../modules/wiki_commits.md"
+    click n2 "../modules/wiki_git_delivery.md"
+    click n3 "../modules/wiki_git_policy.md"
+    click n4 "../modules/host.md"
 ```
 
 ### Internal neighbors
@@ -50,6 +53,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [generate_prompt_cmd](../modules/generate_prompt_cmd.md) |
+| Inbound | [wiki_commits](../modules/wiki_commits.md) |
 | Inbound | [wiki_git_delivery](../modules/wiki_git_delivery.md) |
 | Outbound | [host](../modules/host.md) |
 

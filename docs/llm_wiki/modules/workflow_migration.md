@@ -35,87 +35,29 @@ Read-only evidence shared by workflow planning and historical comparison.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/drift_history.py"]
-    n1["src/llm_wiki_cli/services/drift_view_projection.py"]
-    n2["src/llm_wiki_cli/services/extraction_service.py"]
-    n3["src/llm_wiki_cli/services/publication_links.py"]
-    n4["src/llm_wiki_cli/services/sync_runtime.py"]
-    n5["src/llm_wiki_cli/services/workflow_migration.py"]
-    n6["src/llm_wiki_engine/canonical_json.py"]
-    n7["src/llm_wiki_engine/markdown_sections.py"]
-    n8["src/llm_wiki_engine/sync_retained_links.py"]
-    n9["src/llm_wiki_engine/validation.py"]
-    n10["src/llm_wiki_engine/wiki_media.py"]
-    n11["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n2
-    n0 --> n5
-    n0 --> n6
-    n0 --> n7
-    n0 --> n9
-    n0 --> n11
-    n1 --> n2
-    n1 --> n5
-    n1 --> n7
-    n1 --> n9
-    n1 --> n11
-    n2 --> n9
-    n2 --> n11
-    n3 --> n7
-    n3 --> n9
-    n4 --> n2
-    n4 --> n5
-    n4 --> n7
-    n4 --> n9
-    n4 --> n11
-    n5 --> n2
-    n5 --> n3
-    n5 --> n6
-    n5 --> n7
-    n5 --> n8
-    n5 --> n9
-    n5 --> n10
-    n5 --> n11
-    n7 --> n10
-    n8 --> n7
-    n8 --> n9
-    n8 --> n10
-    n8 --> n11
-    n11 --> n9
-    click n0 "../modules/drift_history.md"
-    click n1 "../modules/drift_view_projection.md"
-    click n2 "../modules/extraction_service.md"
-    click n3 "../modules/publication_links.md"
-    click n4 "../modules/sync_runtime.md"
-    click n5 "../modules/workflow_migration.md"
-    click n6 "../modules/canonical_json.md"
-    click n7 "../modules/markdown_sections.md"
-    click n8 "../modules/sync_retained_links.md"
-    click n9 "../modules/validation.md"
-    click n10 "../modules/wiki_media.md"
-    click n11 "../modules/wiki_surface.md"
+    n0["src"]
+    n1["src/llm_wiki_cli/services/workflow_migration.py"]
+    n0 --> n1
+    n1 --> n0
+    click n1 "../modules/workflow_migration.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [drift_history](../modules/drift_history.md) |
-| Inbound | [drift_view_projection](../modules/drift_view_projection.md) |
-| Inbound | [sync_runtime](../modules/sync_runtime.md) |
-| Outbound | [extraction_service](../modules/extraction_service.md) |
-| Outbound | [publication_links](../modules/publication_links.md) |
-| Outbound | [canonical_json](../modules/canonical_json.md) |
-| Outbound | [markdown_sections](../modules/markdown_sections.md) |
-| Outbound | [sync_retained_links](../modules/sync_retained_links.md) |
-| Outbound | [validation](../modules/validation.md) |
-| Outbound | [wiki_media](../modules/wiki_media.md) |
-| Outbound | [wiki_surface](../modules/wiki_surface.md) |
+| Inbound | `src` (4) |
+| Outbound | `src` (8) |
 
 ### External packages
 
 | Language | Used packages | Undeclared packages |
 |---|---:|---:|
 | python | 1 | 1 |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

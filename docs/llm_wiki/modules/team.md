@@ -20,7 +20,10 @@ Text-conflict discovery skips immutable content-addressed storage objects, inclu
 | `.infrastructure_inventory` | `get_yaml_infrastructure_inventory` |
 | `.plugins` | `PluginError`, `iter_components` |
 | `.source_snapshot` | `SourceSnapshot`, `build_source_snapshot`, `capture_source_selection_inputs` |
+| `.wiki_commits` | `WikiCommits`, `lost_state_files`, `INDEX_FILES` |
+| `.wiki_merge` | `ConflictResolver`, `Resolution`, `Resolution`, `combine_ledgers`, `ConflictResolver`, `is_in_conflict`, `open_source_conflicts`, `state_to_keep` |
 | `__future__` | `annotations` |
+| `collections.abc` | `Mapping` |
 | `copy` | `deepcopy` |
 | `dataclasses` | `dataclass` |
 | `functools` | `lru_cache` |
@@ -60,18 +63,19 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (10) |
-| Outbound | `src` (17) |
+| Outbound | `src` (19) |
 
-> All 27 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 29 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [TeamConfigError](../entities/TeamConfigError.md) | 80 | `ValueError` | Raised when `.llm-wiki/team.json` is invalid. |
-| [WikiOwnership](../entities/WikiOwnership.md) | 85 | — | Which branches may write generated wiki state. |
-| [TeamPolicyContext](../entities/TeamPolicyContext.md) | 212 | — | One command's resolved policy and project-anchored wiki identity. |
-| [TeamConventionRequest](../entities/TeamConventionRequest.md) | 221 | — | Inputs needed to check wiki files against team conventions. |
+| [TeamConflictError](../entities/TeamConflictError.md) | 82 | `ValueError` | The conflicts of a wiki cannot be decided yet. |
+| [TeamConfigError](../entities/TeamConfigError.md) | 86 | `ValueError` | Raised when `.llm-wiki/team.json` is invalid. |
+| [WikiOwnership](../entities/WikiOwnership.md) | 91 | — | Which branches may write generated wiki state. |
+| [TeamPolicyContext](../entities/TeamPolicyContext.md) | 218 | — | One command's resolved policy and project-anchored wiki identity. |
+| [TeamConventionRequest](../entities/TeamConventionRequest.md) | 227 | — | Inputs needed to check wiki files against team conventions. |
 
 ## Functions
 
@@ -116,4 +120,5 @@ flowchart LR
 | `_merge_conflicted_log` | `(text: str) -> str` | — | — |
 | `_conflict_target` | `(rel_path: str) -> str \| None` | — | — |
 | `_resolution_for_target` | `(target: str \| None, path: Path, text: str, wiki_dir: Path, inventory: dict, src_dir: str, *, source_snapshot: SourceSnapshot \| None = None) -> tuple[str \| None, str]` | — | — |
+| `_resolved_file` | `(resolver: ConflictResolver, target: str \| None, path: str, wiki_dir: Path, inventory: dict, src_dir: str, source_snapshot: SourceSnapshot) -> Resolution \| None` | — | Combine what both branches have written. Return nothing for a file that has to be generated anew. |
 | `resolve_conflicts` | `(wiki_dir: str \| Path, src_dir: str, *, write: bool = False, source_selection: str \| Path \| None = None) -> dict[str, Any]` | — | — |

@@ -29,8 +29,8 @@ _Auto-generated from `_IndexSection` in `src/llm_wiki_engine/markdown_sections.p
 ```mermaid
 flowchart LR
     n0["_IndexSection (src/llm_wiki_engine/markdown_sections.py)"]
-    n1["_index_sections (src/llm_wiki_engine/markdown_sections.py)"]
-    n2["preserve_index_custom_sections (src/llm_wiki_engine/markdown_sections.py)"]
+    n1["_index_custom_sections (src/llm_wiki_engine/markdown_sections.py)"]
+    n2["_index_sections (src/llm_wiki_engine/markdown_sections.py)"]
     n1 --> n0
     n2 --> n0
     click n0 "../modules/markdown_sections.md"
@@ -48,6 +48,7 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `_index_custom_sections` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
+| `_index_custom_sections` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
 | `_index_sections` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
 | `_index_sections` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
-| `preserve_index_custom_sections` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |

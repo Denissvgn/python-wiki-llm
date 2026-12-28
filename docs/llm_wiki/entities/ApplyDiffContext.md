@@ -1,6 +1,6 @@
 # _ApplyDiffContext
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:741`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:761`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -50,11 +50,11 @@ flowchart LR
     n4["_build_apply_diff_context (src/llm_wiki_cli/services/sync_runtime.py)"]
     n5["_departed_pages (src/llm_wiki_cli/services/sync_runtime.py)"]
     n6["_deprecate_removed_files (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n7["_merge_entity_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n8["_merge_module_page (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n9["_previous_entity_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n10["_previous_file_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n11["_previous_module_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n7["_keep_own_sections (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["_merge_entity_page (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n9["_merge_module_page (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n10["_previous_entity_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n11["_previous_file_semantics (src/llm_wiki_cli/services/sync_runtime.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -97,10 +97,10 @@ flowchart LR
 | `_build_apply_diff_context` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_departed_pages` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_deprecate_removed_files` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
+| `_keep_own_sections` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_merge_entity_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_merge_module_page` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_previous_entity_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_previous_file_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
-| `_previous_module_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.
+> References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.

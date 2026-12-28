@@ -1,6 +1,6 @@
 # _Definition
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:95`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:114`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)
@@ -38,7 +38,7 @@ What is known about one class, from the source or from the last sync.
 | `observation` | `() -> dict \| None` | `@cached_property` | — |
 | `_structures` | `() -> dict[int, str]` | `@cached_property` | — |
 | `_has_structure` | `(structure: str \| None, numbers: Iterable[int]) -> bool` | — | The recorded hash covers the name and position of a class, but no documentation. |
-| `same_structure` | `(earlier: _Definition) -> bool` | — | A definition that is gone can have moved to a higher number since then. |
+| `same_structure` | `(earlier: _Definition) -> bool` | — | A definition that is gone can have moved to a higher number since then. Two recorded ones only have texts. |
 | `is_back` | `(earlier: _Definition) -> bool` | — | Whether ``earlier`` was exactly this definition in exactly this file. |
 | `changes` | `(earlier: _Definition) -> int` | — | Count the edits that lead from an earlier definition to this one. |
 
