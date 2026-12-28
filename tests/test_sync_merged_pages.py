@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 import re
+import subprocess
 
 import pytest
 
 from llm_wiki_cli import api
+from llm_wiki_cli.services.wiki_commits import WikiCommits
 from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER
+from llm_wiki_engine.source_selection import SOURCE_SELECTION_SCHEMA_VERSION
 from llm_wiki_engine.sync_manifest import SyncManifest
 
 from tests.merged_branches import MOST_WAYS, PLACES, Project, class_source, job_source
@@ -387,6 +392,47 @@ def test_page_names_that_only_differ_in_case_are_two_pages(project):
         assert "**Location:** `right.py:1`" in project.text(project.place("Words of the right branch."))
 
 
+@pytest.mark.parametrize("name", ["URL", "Url"])
+def test_an_edit_on_a_page_with_such_a_name_stays(project, name):
+    project.start({"base.py": class_source("Base")})
+    for branch, other in (("left", "URL"), ("right", "Url")):
+        project.branch(branch, {f"{branch}.py": class_source(other)}, {f"entities/{other}.md": f"Words of the {branch} branch."})
+
+    project.merge()
+    project.resolve("ours")
+    page = f"entities/{name}.md"
+    location = re.search(r"`(left|right)\.py:1`", project.text(page))  # Some systems have one file for both, with the page of either class.
+    project.edit(page, ("Words of the ", "More words. Words of the "))
+    project.sync(again_later=True)
+
+    assert location is not None and location[0] in project.text(project.place("More words."))
+    assert "**Location:** `left.py:1`" in project.text(project.place("Words of the left branch."))
+    assert "**Location:** `right.py:1`" in project.text(project.place("Words of the right branch."))
+
+
+def test_a_page_of_a_person_that_two_branches_have_moved_is_not_in_the_way(project):
+    """The current branch still has it, with a third name that only differs in case."""
+    project.start({"base.py": class_source("Base")})
+    project.put("entities/url.md", "# url\n\nMy own page.\n")
+    project.finish()
+    for branch, name in (("left", "URL"), ("right", "Url")):
+        project.git("checkout", "-q", "-B", branch, "base")
+        (project.wiki / "entities/url.md").rename(project.wiki / "guides/address.md")
+        project.commit()  # Otherwise, Git can keep this name for the next page.
+        project.branch(branch, {f"{branch}.py": class_source(name)}, {f"entities/{name}.md": f"Words of the {branch} branch."}, start="HEAD")
+    project.branch("main", {"main.py": class_source("Main")})
+
+    for branch in ("left", "right"):
+        project.merge(other=branch)
+        project.resolve("ours")
+        project.commit()
+    project.sync(again_later=True)
+
+    assert project.place("My own page.") == "guides/address.md"
+    assert "**Location:** `left.py:1`" in project.text(project.place("Words of the left branch."))
+    assert "**Location:** `right.py:1`" in project.text(project.place("Words of the right branch."))
+
+
 def test_texts_for_different_methods_come_together_on_the_page_that_stays(project):
     methods = 'class Shop:\n    """Shop text."""\n\n    def buy(self):\n        """Buy."""\n\n    def sell(self):\n        """Sell."""\n'
     project.start({"base.py": methods, "keep.py": class_source("Keep")})
@@ -430,8 +476,11 @@ def test_two_texts_about_one_class_on_two_pages_stay_side_by_side(project, capsy
     project.branch("left", {}, {"entities/Shop.md": "Words of the left branch."})
     project.branch("right", {"other.py": class_source("Shop", "Another shop.")}, {"entities/base_Shop.md": "Words of the right branch."})
 
-    project.merge("--strategy-option=no-renames")
+    project.merge()
     project.resolve("helper")
+    # Without a search for renamed files, Git leaves both pages as they are.
+    for side, page in (("left", "Shop"), ("right", "base_Shop")):
+        project.git("checkout", side, "--", f"wiki/entities/{page}.md")
     project.run("sync", *PLACES)
 
     assert "KEEP entities/Shop.md: both branches have changed the same text about Shop in base.py (Description)." in capsys.readouterr().out
@@ -508,3 +557,450 @@ def test_the_text_on_a_workflow_page_follows_a_new_name_or_is_named(project, cap
         assert project.pages("workflows") == {"run_task"}
         told = f"git show {left[:12]}:wiki/workflows/run_job.md  # workflows/run_job.md: Behavior" in capsys.readouterr().err
         assert told is ("Words on the job." not in project.text("workflows/run_task.md")) is (way not in ("theirs", "helper"))
+
+
+def test_an_index_can_name_a_class_for_the_page_of_a_person(project):
+    """One branch has given the class another name, and a person has then used the free one there."""
+    project.start({"one.py": class_source("Shop")})
+    project.branch("left", {"two.py": class_source("Shop", "Another shop.")})
+    project.put("entities/Shop.md", "# Shop\n\nMy own page.\n")
+    project.finish()
+    project.branch("right", {}, {"entities/Shop.md": "Words on the class."})
+
+    for way in project.ways("ours", "theirs"):
+        project.merge()
+        project.resolve(way)
+        project.git("checkout", "left", "--", "wiki/entities/Shop.md")
+        project.sync(again_later=True)
+
+        assert project.text("entities/Shop.md") == "# Shop\n\nMy own page.\n"
+        assert project.place("Words on the class.") == "entities/one_Shop.md"
+        assert "**Location:** `two.py:1`" in project.text("entities/two_Shop.md")
+
+
+@pytest.mark.parametrize("page", ["entities/Shop.md", "modules/shop.md"])
+def test_an_index_can_name_something_that_is_gone_for_the_page_of_a_person(project, page):
+    """Otherwise, this sync or a later one would mark the page as history, or remove it."""
+    project.start({"base.py": class_source("Base")})
+    project.branch("left", {"shop.py": class_source("Shop")}, {"entities/Shop.md": "Words on the class."})
+    project.edit("modules/shop.md", more="## Notes\n\nWords on the file.")
+    project.finish()
+    project.branch("right", {"right.py": class_source("Right")})
+    project.put(page, "# Shop\n\nMy own page.\n")
+    project.finish()
+
+    project.merge()
+    project.resolve("theirs")
+    project.git("checkout", "right", "--", f"wiki/{page}")
+    project.write({"shop.py": None})
+    project.sync(again_later=True)
+
+    assert project.text(page) == "# Shop\n\nMy own page.\n"
+    for words in ("Words on the class.", "Words on the file."):
+        assert project.text(project.place(words)).startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER))
+
+
+@pytest.mark.parametrize("page", ["entities/Shop.md", "modules/shop.md"])
+def test_a_page_of_a_person_does_not_leave_with_a_source(project, page):
+    """The selection of sources changes before the sync, and the index names a class or file for this page."""
+    project.start({"base.py": class_source("Base")})
+    project.branch("left", {"shop.py": class_source("Shop")})
+    project.branch("right", {"right.py": class_source("Right")})
+    project.put(page, "# Shop\n\nMy own page.\n")
+    project.finish()
+
+    project.merge()
+    project.resolve("theirs")
+    project.git("checkout", "right", "--", f"wiki/{page}")
+    selection = project.root / "src/.llm-wiki/source-selection.json"
+    selection.parent.mkdir(exist_ok=True)
+    selection.write_text(json.dumps({
+        "schema_version": SOURCE_SELECTION_SCHEMA_VERSION, "include": ["base.py", "right.py"], "exclude": []}), encoding="utf-8")
+    for _ in range(2):
+        api.sync_wiki("src", "wiki", source_selection=".llm-wiki/source-selection.json")
+        assert project.text(page) == "# Shop\n\nMy own page.\n"
+        assert {"Base", "Right"} <= project.pages() <= {"Base", "Right", "Shop"}
+
+
+def test_a_page_of_a_person_gives_way_if_nobody_can_move_it(project, capsys):
+    """Only together, both branches leave a single class, so that its page needs this name."""
+    project.start({f"{name}.py": class_source("Shop", f"The {name} one.") for name in ("one", "two", "three")}, {"entities/three_Shop.md": "Words on the class."})
+    project.branch("left", {"one.py": None})
+    project.put("entities/Shop.md", "# Shop\n\nMy own page.\n")
+    left = project.finish()[:12]
+    project.branch("right", {"two.py": None})
+
+    for way in project.ways("ours", "folder"):
+        project.merge()
+        project.resolve(way)
+        if way == "ours":
+            with pytest.raises(api.WorkspaceStateError, match="Occupied target has no verified outgoing owner: 'entities/Shop.md'"):
+                api.sync_wiki("src", "wiki")
+            (project.wiki / "entities/Shop.md").rename(project.wiki / "guides/shop.md")
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+        output = capsys.readouterr()
+        project.sync()
+
+        assert project.place("Words on the class.") == "entities/Shop.md"
+        assert (f"git show {left}:wiki/entities/Shop.md  # entities/Shop.md: the whole page" in output.err) is (way == "folder")
+        assert "another page says the same" not in output.out
+
+
+@pytest.mark.parametrize("current", ["left", "right"])
+@pytest.mark.parametrize("page", ["entities/Shop.md", "modules/shop.md"])
+def test_git_can_put_the_page_of_a_person_into_the_file_of_a_class(project, capsys, page, current):
+    """This file gets its own page back, so the other one is not there any more."""
+    body = '"""A shop."""\n\n\ndef sell():\n    """Sell."""\n    return 1\n'
+    before, after, second = (
+        ({"a.py": class_source("Shop")}, {"a.py": class_source("Store")}, {"b.py": class_source("Shop", "Another shop.")}) if page.startswith("entities")
+        else ({"shop.py": body}, {"shop.py": None, "store.py": body}, {"pkg/shop.py": body.replace("A shop", "Another shop")}))
+    project.start(before)
+    project.branch("left", after)
+    (project.wiki / page).unlink(missing_ok=True)
+    project.finish()
+    project.put(page, "# Shop\n\nMy own page.\n")
+    left = project.finish()[:12]
+    project.branch("right", second)
+    project.git("checkout", "-q", current)
+
+    for way in project.ways("ours", "helper"):
+        project.merge(other="right" if current == "left" else "left")
+        project.resolve(way)
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+
+        assert f"git show {left}:wiki/{page}  # {page}: the whole page\n" in capsys.readouterr().err
+        project.sync()
+
+
+def test_a_module_gets_its_page_after_a_person_has_moved_another_one(project):
+    project.start({"base.py": class_source("Base")})
+    project.branch("left", {"left.py": class_source("Left")})
+    project.edit("modules/left.md", more="## Notes\n\nWords on the file.")
+    project.finish()
+    project.branch("right", {"right.py": class_source("Right")})
+    project.put("modules/left.md", "# Left\n\nMy own page.\n")
+    project.finish()
+
+    project.merge()
+    project.resolve("ours")
+    with pytest.raises(api.WorkspaceStateError, match="Occupied target has no verified outgoing owner: 'modules/left.md'"):
+        api.sync_wiki("src", "wiki")
+    (project.wiki / "modules/left.md").rename(project.wiki / "guides/left.md")
+    project.sync(again_later=True)
+
+    assert project.place("Words on the file.") == "modules/left.md"
+    assert project.place("My own page.") == "guides/left.md"
+
+
+@pytest.mark.parametrize("act", ["move", "remove"])
+def test_somebody_who_moves_a_page_has_only_seen_one_version(project, capsys, act):
+    """Two people have used the same name."""
+    project.start({f"{name}.py": class_source("Shop", f"The {name} one.") for name in ("one", "two", "three")})
+    for branch, gone in (("left", "one.py"), ("right", "two.py")):
+        project.branch(branch, {gone: None})
+        project.put("entities/Shop.md", f"# Shop\n\nWords of the {branch} person.\n")
+        project.finish()
+    left = project.git("rev-parse", "left")[:12]
+
+    project.merge()
+    project.resolve("ours")
+    project.commit()
+    with pytest.raises(api.WorkspaceStateError, match="Occupied target has no verified outgoing owner: 'entities/Shop.md'"):
+        api.sync_wiki("src", "wiki")
+    page = project.wiki / "entities/Shop.md"
+    page.rename(project.wiki / "guides/shop.md") if act == "move" else page.unlink()
+    capsys.readouterr()
+    project.run("sync", *PLACES)
+
+    assert [row for row in capsys.readouterr().err.splitlines() if "git show" in row] == [
+        f"  git show {left}:wiki/entities/Shop.md  # entities/Shop.md: the whole page"]
+    project.sync()
+
+
+def test_a_guide_that_somebody_moves_after_git_has_merged_it_does_not_come_back(project, capsys):
+    text = "# How\n\nFirst line.\n\n" + "\n\n".join(f"Line {number}." for number in range(8)) + "\n\nLast line.\n"
+    project.start({"base.py": class_source("Base")})
+    project.put("guides/how.md", text)
+    project.finish()
+    for branch, old in (("left", "First line."), ("right", "Last line.")):
+        project.branch(branch, {f"{branch}.py": class_source(branch.title())})
+        project.put("guides/how.md", text.replace(old, f"Words of the {branch} branch."))
+        project.finish()
+
+    project.merge()
+    project.resolve("helper")
+    (project.wiki / "guides/how.md").rename(project.wiki / "guides/why.md")
+    project.git("add", "-A")
+    capsys.readouterr()
+    project.run("sync", *PLACES)
+
+    assert "git show" not in capsys.readouterr().err
+    assert project.place("Words of the left branch.") == project.place("Words of the right branch.") == "guides/why.md"
+
+
+def test_an_edited_page_under_a_wrong_name_stays_with_its_class(project):
+    """Git can take the page of another class for the new name of a page. Somebody has then edited it there."""
+    project.start({"one.py": class_source("Shop"), "two.py": class_source("Shop", "Another shop.")})
+    project.branch("left", {}, {"entities/one_Shop.md": "Words of the left branch."})
+    page = project.text("entities/one_Shop.md")
+    project.branch("right", {"three.py": class_source("Shop", "A third shop.")}, {"entities/three_Shop.md": "Words of the right branch."})
+
+    project.merge()
+    project.resolve("theirs")
+    project.put("entities/three_Shop.md", page.replace("Words of the left branch.", "Words of the left branch.\n\nMore words."))
+    project.sync(again_later=True)
+
+    assert project.place("Words of the right branch.") == "entities/three_Shop.md"
+    assert "**Location:** `one.py:1`" in project.text(project.place("More words."))
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_a_page_that_git_has_left_between_two_picked_commits_goes(project, edited):
+    """It is the page of one class under the name that another one had for a moment."""
+    project.start({"a.py": class_source("Shop")})
+    shop = class_source("Shop", "Another shop.").replace("def go", "def stop")
+    project.branch("left", {"a.py": class_source("Other") + shop, "b.py": class_source("Shop")})
+    project.write({"a.py": shop})
+    api.sync_wiki("src", "wiki")
+    (project.wiki / "entities/Other.md").unlink()
+    project.finish()
+    project.branch("right", {"a.py": class_source("Shop", "The right shop.")})
+
+    with contextlib.suppress(subprocess.CalledProcessError):
+        project.git("cherry-pick", "base..left")
+    for _ in range(2):
+        project.git("checkout", "--ours", "--", "src")
+        project.resolve("ours")
+        with contextlib.suppress(subprocess.CalledProcessError):
+            project.git("-c", "core.editor=true", "cherry-pick", "--continue")
+    assert "**Location:** `a.py:1`" in project.text("entities/Other.md")
+    if edited:
+        project.edit("entities/Other.md", ("The right shop.", "Words of a person."))
+    project.sync(again_later=True)
+
+    assert project.pages() == {"a_Shop", "b_Shop"}
+    assert ("Words of a person." if edited else "The right shop.") in project.text("entities/a_Shop.md")
+
+
+@pytest.mark.parametrize("shops", [["old"], ["old", "one", "two"]], ids=["one other", "several others"])
+@pytest.mark.parametrize("name", ["_Shop", "shop"])
+def test_a_similar_class_at_the_place_of_one_that_is_gone_is_another_one(project, name, shops):
+    """Only one branch has seen the first class go, and the index can come from the other one."""
+    project.start({"shop.py": class_source(name, "First."), **{f"{file}.py": class_source("Shop", f"The {file} one.") for file in shops}})
+    first, second = (next(page for page in project.pages() if f"`{file}:1`" in project.text(f"entities/{page}.md")) for file in ("shop.py", "old.py"))
+    project.note({f"entities/{first}.md": "Words on the first one.", f"entities/{second}.md": "Words on the second one."})
+    project.finish()
+    project.branch("left", {"old.py": None})
+    project.branch("right", {"shop.py": None})
+    project.write({"old.py": None, "shop.py": class_source("Shop", "The old one.")})
+    project.finish()
+
+    for way in project.ways("ours", "theirs"):
+        project.merge()
+        project.resolve(way)
+        project.sync(again_later=True)
+
+        assert "Words on the second one." in project.text(f"entities/{'Shop' if len(shops) == 1 else 'shop_Shop'}.md")
+        assert project.text(project.place("Words on the first one.")).startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER))
+
+
+def _keep_old_name(project: Project, page: str, name: str) -> str:
+    """Give a page the name in Git that it keeps on a system that does not tell upper from lower case."""
+    if f"wiki/{page}" in project.git("ls-files", "wiki").split():
+        project.git("mv", f"wiki/{page}", "wiki/moving.md")
+        project.git("mv", "wiki/moving.md", f"wiki/{name}")
+        project.commit()
+    return project.git("rev-parse", "HEAD")[:12]
+
+
+@pytest.mark.parametrize("repaired", ["none", "left"])
+def test_all_branches_can_have_the_old_name_of_a_page(project, capsys, repaired):
+    """The base comes from such a system as well. One of the branches can have corrected the name since then."""
+    project.start({"a.py": class_source("Url")})
+    project.write({"a.py": class_source("URL")})
+    project.finish()
+    _keep_old_name(project, "entities/URL.md", "entities/Url.md")
+    commits = {}
+    for branch in ("left", "right"):
+        project.branch(branch, {f"{branch}.py": class_source(branch.title())}, {"entities/URL.md": f"Words of the {branch} branch."})
+        commits[branch] = _keep_old_name(project, *(("entities/Url.md", "entities/URL.md") if repaired == branch else ("entities/URL.md", "entities/Url.md")))
+
+    for way in project.ways("ours", "theirs", "folder"):
+        project.merge()
+        project.resolve(way)
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+
+        told, texts = capsys.readouterr().err, [path.read_text(encoding="utf-8") for path in project.wiki.rglob("*.md")]
+        for branch, commit in commits.items():
+            page = "URL" if repaired == branch else "Url"
+            assert any(f"Words of the {branch} branch." in text for text in texts) or f"git show {commit}:wiki/entities/{page}.md  # " in told
+        assert project.pages() == {"URL", "Left", "Right"}
+
+
+def test_a_new_page_of_a_branch_gets_the_name_from_its_index(project):
+    """Git can have kept the name of a page that somebody has moved away before."""
+    project.start({"base.py": class_source("Base")})
+    project.branch("left", {"left.py": class_source("SHOP")}, {"entities/SHOP.md": "Words of the left branch."})
+    _keep_old_name(project, "entities/SHOP.md", "entities/shop.md")
+    project.branch("right", {"right.py": class_source("Right")})
+
+    for way in project.ways("ours", "theirs"):
+        project.merge()
+        project.resolve(way)
+        project.sync(again_later=True)
+
+        assert project.pages() == {"Base", "Right", "SHOP"}
+        assert "Words of the left branch." in project.text("entities/SHOP.md")
+
+
+def test_a_link_brings_no_page_back_next_to_a_similar_name(project):
+    """The history page of a file links to the page of its class. Another class has a name now that only differs in case."""
+    project.start({"base.py": class_source("Base"), "shop.py": class_source("Shop")})
+    project.branch("left", {"shop.py": None, "left.py": class_source("Left")})
+    project.branch("right", {"shop.py": class_source("SHOP", "Something else.", "return go()")}, {"modules/shop.md": "Words about the file."})
+    project.git("checkout", "-q", "left")
+
+    project.merge(other="right")
+    project.resolve("folder")
+    (project.root / "src/shop.py").unlink(missing_ok=True)
+    project.git("add", "-A")
+    project.sync(again_later=True)
+
+    assert {"Base", "Left"} <= project.pages()
+    assert project.place("Words about the file.") == "modules/shop.md"
+
+
+@pytest.mark.parametrize("later", ["modules/Net.md", "modules/net.md"])
+def test_the_name_with_the_later_text_counts_if_git_has_two_for_one_page(project, later):
+    """A system that does not tell them apart only updates one of them."""
+    project.start({"Net.py": class_source("Shop")})
+    identity = project.git("rev-parse", "HEAD:wiki/modules/Net.md").strip()
+    for name, text in (("modules/net.md", None), (later, "Later words.")):
+        if text is not None:
+            project.note({"modules/Net.md": text})
+            identity = project.git("hash-object", "-w", "wiki/modules/Net.md").strip()
+        project.git("update-index", "--add", "--cacheinfo", f"100644,{identity},wiki/{name}")
+        project.git("commit", "-q", "-m", name)
+    commits = WikiCommits(project.wiki)
+
+    assert commits.git_name("HEAD", "modules/Net.md") == later
+    assert b"Later words." in commits.read_page("HEAD", "modules/Net.md")
+    assert commits.recorded_pages("HEAD")["modules/Net.md"] == identity
+
+
+def test_a_branch_can_have_two_names_in_git_for_one_page(project, capsys):
+    """This is what a merge on such a system leaves. Elsewhere, Git has one name here."""
+    project.start({"base.py": class_source("Base")})
+    project.branch("one", {"Net.py": class_source("Left")})
+    project.branch("two", {"pkg/net.py": class_source("Right")})
+    project.merge(other="one")
+    project.resolve("ours")
+    project.finish()
+    project.git("branch", "both")
+    commits = {}
+    for branch in ("left", "right"):
+        project.branch(branch, {}, {"modules/Net.md": f"Words of the {branch} branch."}, start="both")
+        commits[branch] = project.git("rev-parse", "HEAD")[:12]
+
+    for way in project.ways("ours", "theirs", "folder"):
+        project.merge()
+        project.resolve(way)
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+
+        told, text = capsys.readouterr().err, project.text("modules/Net.md")
+        for branch, commit in commits.items():
+            assert f"Words of the {branch} branch." in text or f"git show {commit}:wiki/modules/" in told
+        project.sync(again_later=True)
+
+
+@pytest.mark.parametrize("current", ["left", "right"])
+def test_git_can_keep_the_old_name_of_a_page_if_only_its_case_changes(project, capsys, current):
+    """It does so on systems that do not tell both apart. The index has the new name."""
+    project.start({"a.py": class_source("Url")})
+    project.branch("left", {"a.py": class_source("URL")}, {"entities/URL.md": "Words of the left branch."})
+    left = _keep_old_name(project, "entities/URL.md", "entities/Url.md")
+    project.branch("right", {"right.py": class_source("Right")}, {"entities/Url.md": "Words of the right branch."})
+    right = project.git("rev-parse", "HEAD")[:12]
+    project.git("checkout", "-q", current)
+
+    for way in project.ways("ours", "helper", "folder"):
+        project.merge(other="right" if current == "left" else "left")
+        project.resolve(way)
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+
+        told = capsys.readouterr().err
+        for branch, commit in (("left", left), ("right", right)):
+            is_there = any(f"Words of the {branch} branch." in project.text(f"entities/{page}.md") for page in project.pages())
+            assert is_there or f"git show {commit}:wiki/entities/Url.md  # " in told
+        project.sync()
+
+
+def test_own_words_on_a_former_page_stay_or_are_named(project, capsys):
+    """The sync of this branch has accepted that a person has replaced its whole text."""
+    project.start({"a.py": class_source("Shop")})
+    project.branch("right", {"b.py": class_source("Shop", "Another shop.")})
+    project.branch("left", {"a.py": class_source("Store")})
+    project.put("entities/Shop.md", "# Shop\n\nMy own page.\n")
+    left = project.finish()[:12]
+
+    for way in project.ways("ours", "folder"):
+        project.merge(other="right")
+        project.resolve(way)
+        if way == "folder":
+            with pytest.raises(api.WorkspaceStateError, match="Occupied target has no verified outgoing owner: 'entities/Shop.md'"):
+                api.sync_wiki("src", "wiki")
+            (project.wiki / "entities/Shop.md").rename(project.wiki / "guides/shop.md")
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+
+        # Git has put it into the file of the other class, unless somebody has taken the wiki of this branch.
+        assert (f"git show {left}:wiki/entities/Shop.md  # entities/Shop.md: the whole page" in capsys.readouterr().err) is (way == "ours")
+        if way == "folder":
+            assert project.place("My own page.") == "guides/shop.md"
+        project.sync()
+
+
+def test_own_words_on_a_former_page_stay_next_to_those_of_the_other_branch(project):
+    project.start({"a.py": class_source("Shop")})
+    project.branch("right", {}, {"entities/Shop.md": "Words of the right branch."})
+    project.branch("left", {"a.py": class_source("Store")})
+    project.put("entities/Shop.md", "# Shop\n\nMy own page.\n")
+    project.finish()
+
+    for way in project.ways("ours", "folder"):
+        project.merge(other="right")
+        project.resolve(way)
+        project.sync()
+
+        assert project.place("My own page.") == "entities/Shop.md"
+        assert project.text(project.place("Words of the right branch.")).startswith((STALE_HEADER, SOURCE_MEMBER_REMOVED_HEADER))
+
+
+@pytest.mark.parametrize("folder", ["guides", "entities"])
+def test_two_people_can_use_names_that_only_differ_in_case(project, capsys, folder):
+    """On some systems, the second merge overwrites the page of the first one."""
+    project.start({"base.py": class_source("Base")})
+    for branch, name in (("left", "Notes"), ("right", "notes")):
+        project.branch(branch, {f"{branch}.py": class_source(branch.title())})
+        project.put(f"{folder}/{name}.md", f"# {name}\n\nWords of the {branch} person.\n")
+        project.finish()
+    project.branch("main", {"main.py": class_source("Main")})
+
+    for way in project.ways("ours", "folder"):
+        for branch in ("left", "right"):
+            project.merge(other=branch)
+            project.resolve(way)
+            project.commit()
+        capsys.readouterr()
+        with contextlib.suppress(SystemExit):  # In this folder, both cannot stay.
+            project.run("sync", *PLACES)
+
+        told = capsys.readouterr().err
+        texts = [path.read_text(encoding="utf-8") for path in project.wiki.rglob("*.md")]
+        for branch, name in (("left", "Notes"), ("right", "notes")):
+            assert any(f"Words of the {branch} person." in text for text in texts) or f"wiki/{folder}/{name}.md  # {folder}/{name}.md: the whole page" in told

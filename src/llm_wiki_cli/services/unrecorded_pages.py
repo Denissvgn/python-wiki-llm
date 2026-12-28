@@ -126,6 +126,9 @@ class _Search:
         self.wiki_dir, self.manifest, self.inventory, self.commits, self.trace = wiki_dir, manifest, inventory, commits, trace
         self.layout, self.files = layout, files
         self.others = commits.other_states()
+        # Our manifest loses a page if its source leaves the selection. The sync has written its texts all the same.
+        self.complete = [state for branch in commits.branches if commits.has_state(branch.commit) and (state := commits.manifest(branch.commit)) is not None
+                         and not state.page_source_mappings.keys() <= manifest.page_source_mappings.keys()][:1]
         self.claims = _prior_ownership(manifest).claims
         self._traced: dict[int, tuple[Origins, Origins]] = {}
         self._records: dict[str, _Record | None] = {}
@@ -145,7 +148,9 @@ class _Search:
     def _followed(self, manifest: SyncManifest) -> tuple[Origins, Origins]:
         """Return the recorded declarations of the current ones, and the other way round."""
         if id(manifest) not in self._traced:
-            origins = self.trace(manifest)
+            origins, source = self.trace(manifest), self.layout.source
+            if source is not None:
+                origins = {owner: origin for owner, origin in origins.items() if source.can_continue(origin, owner)}
             self._traced[id(manifest)] = origins, {origin: owner for owner, origin in origins.items()}
         return self._traced[id(manifest)]
 
@@ -197,7 +202,7 @@ class _Search:
         result: dict[str, tuple[Mapping, ...]] = {}
         current = {**self.current, **{recorded: owner for owner, recorded in origins.items()}}
         bases = dict.fromkeys(base for _, _, base in self.others if base is not None)
-        states = [*(manifest for _, manifest, _ in self.others), *(state for base in bases if (state := self.commits.manifest(base)) is not None)]
+        states = [*self.complete, *(manifest for _, manifest, _ in self.others), *(state for base in bases if (state := self.commits.manifest(base)) is not None)]
         for manifest in (self.manifest, *states) if self.others else ():
             retired, theirs = retired_entity_semantics(manifest), self._followed(manifest)[0]
             for path, owner in pages.items():
@@ -221,9 +226,15 @@ class _Search:
 
     def texts_of_others(self, current: ManifestPageSource) -> Iterator[Mapping]:
         """Yield what other branches have generated for a current class or module."""
-        for _, manifest, _ in self.others:
+        for manifest in (*self.complete, *(manifest for _, manifest, _ in self.others)):
             owner = self._followed(manifest)[0].get(current)
             if owner is not None and (texts := recorded_texts(manifest, owner)) is not None:
+                yield texts
+
+    def texts_of_sides(self, path: str) -> Iterator[Mapping]:
+        """Yield what any branch has generated for the page in a file, also if it has been about another place there."""
+        for record in self._records_of(path) if path in self.layout.origins else ():
+            if (texts := recorded_texts(record.manifest, record.owner)) is not None:
                 yield texts
 
     def order(self, found: _Found) -> int:
@@ -268,8 +279,9 @@ class _Search:
     def _records_of(self, path: str) -> list[_Record]:
         """Return what both sides of a merge have recorded about the page in a file, first the side whose version it is."""
         origin = self.layout.origins[path]
-        sides = [(self.manifest if self.commits.has_state(commit) else manifest, page) for commit, page in ((origin.commit, origin.page), *origin.others)
-                 if (manifest := self.commits.manifest(commit)) is not None]
+        known = [(self.manifest if self.commits.has_state(commit) and page in self.manifest.page_source_mappings else manifest, page)
+                 for commit, page in ((origin.commit, origin.page), *origin.others) if (manifest := self.commits.manifest(commit)) is not None]
+        sides = [(manifest, page) for manifest, page in known if page in manifest.page_source_mappings]
         # A side can also have moved the class or file before, and then the other one has only seen its earlier place go.
         gone = {declaration(manifest.page_source_mappings[page]): manifest for manifest, page in reversed(sides) if page in manifest.tombstones}
         return [_Record(manifest, page, origin.base, origin.order, True, gone.get(declaration(manifest.page_source_mappings[page])), tuple(sides))
@@ -321,10 +333,10 @@ class _Search:
     def pages(self, hashes: Mapping[str, str]) -> Iterator[_Found]:
         with StorageReadSession(self.wiki_dir).phase() as reader:
             for key, path in sorted(self.files.items()):
-                data = reader.read(path, MAX_EXPANDED_BYTES)
-                if sha256_bytes(data) == hashes.get(path):
-                    continue  # The last sync has seen it like this, and has known what to do.
-                owners = self.claims.get(key, set())
+                data, owners = reader.read(path, MAX_EXPANDED_BYTES), self.claims.get(key, set())
+                # The last sync has seen it like this, and has known what to do. But our manifest can have lost it since then.
+                if sha256_bytes(data) == hashes.get(path) and (owners or path not in self.layout.origins):
+                    continue
                 try:
                     text = normalize_markdown(decode_markdown_bytes(data))
                 except UnicodeDecodeError:
@@ -395,6 +407,7 @@ class _Records:
             seen = evidence.manifest.sources.get(source, {}) if evidence is not None else {}
             baseline = evidence.manifest.evidence_baselines.get(evidence.page) if evidence is not None and seen else None
             self.mappings[path] = ManifestPageSource("module", source)
+            self.tombstones.pop(path, None)  # A person can have had a page with this name.
             self.baselines[path] = baseline or ManifestEvidenceBaseline.unknown(EVIDENCE_NOT_RECORDED)
             self.sources[source] = {
                 "hash": seen.get("hash", _ANOTHER_CONTENT), "semantic_hash": seen.get("semantic_hash", _ANOTHER_CONTENT),
@@ -435,7 +448,8 @@ class _Records:
             tombstones=self.tombstones,
             merged=MergedPages(
                 self.files, self.origins, self.repeated, self.combined, texts=texts, refresh=refresh,
-                aside=frozenset(self.search.layout.aside), names={**self.search.layout.names, **self.former, **self.search.names()}),
+                aside=frozenset(self.search.layout.aside), names={**self.search.layout.names, **self.former, **self.search.names()},
+                of_persons=self.search.layout.keys_of_persons, given_way=frozenset(self.search.layout.given_way)),
             generation_inputs=with_entity_retirement_state(manifest.generation_inputs, self.retired, generated_semantics=self.texts),
         )
         result._validate_operational_state()
@@ -493,7 +507,7 @@ class _Decisions:
         search = self.search
         base = record.base if record is not None else None
         earlier = search.earlier(base, current, record.owner if record is not None else None, search.origins.get(current))
-        data = search.commits.read(base, earlier[0]) if base is not None and earlier is not None else None
+        data = search.commits.read_page(base, earlier[0]) if base is not None and earlier is not None else None
         return _Part(record.order if record is not None else 0, found.path, without_notice(found.text), page_text(data) if data is not None else None)
 
     def _own_record(self, path: str, owner: ManifestPageSource) -> _Record | None:
@@ -502,13 +516,13 @@ class _Decisions:
         if path not in manifest.page_source_mappings or manifest.page_source_mappings[path] != owner:
             return None
         # If only one side has changed it, the wiki has this version.
-        order = next((number for number, branch in enumerate(commits.branches) if (blob := commits.pages(branch.commit).get(path)) is not None
+        order = next((number for number, branch in enumerate(commits.branches) if (blob := commits.recorded_pages(branch.commit).get(path)) is not None
                       and commits.has_version(path, blob)), None)
         return _Record(manifest, path, commits.branches[order].base or commits.branches[1].base, order, True) if order is not None else None
 
     def _combined(self, parts: list[_Part], page: str, current: ManifestPageSource, known: Mapping) -> tuple[Combined | None, list[Dropped]]:
         """Add the texts of all branches in their order, on the given page. Return them with those that somebody has decided against."""
-        layout, commits, headings = self.search.layout, self.search.commits, TABLES[current.scope]
+        layout, headings = self.search.layout, TABLES[current.scope]
         generated, chosen = self.generate(current), next((layout.chosen[part.file] for part in parts if part.file in layout.chosen), ())
         parts = sorted(parts, key=lambda part: part.order)
         text, losses = parts[0].text, Losses(0)
@@ -521,10 +535,19 @@ class _Decisions:
             text = result.text
         dropped = []
         for number, names in losses.rows():
-            origin, order = layout.origins.get(parts[number].file), parts[number].order
-            dropped.append(Dropped(parts[number].file, names, origin.commit if origin is not None else commits.branches[order].commit,
-                                   origin.page if origin is not None else parts[number].file))
+            place = self._place_of(parts[number])
+            if place is None:
+                return Combined(text, names), []  # Nobody could read it again.
+            dropped.append(Dropped(parts[number].file, names, *place))
         return Combined(text), dropped
+
+    def _place_of(self, part: _Part) -> tuple[str, str] | None:
+        """Return a commit that has this version of a page, with its name there. Somebody can have edited the page since the merge."""
+        commits, origin, file = self.search.commits, self.search.layout.origins.get(part.file), part.file
+        places = [*([(origin.commit, origin.page)] if origin is not None else []), *([(commits.head, file)] if commits.head is not None else [])]
+        if part.order < len(commits.branches):
+            places.append((commits.branches[part.order].commit, file))
+        return next((place for place in places if (blob := commits.recorded_pages(place[0]).get(place[1])) is not None and commits.has_version(file, blob)), None)
 
     def _settle_former(self, found: _Found, record: _Record | None) -> None:
         # Our record of it can have another name. Pages of what is gone have made room there.
@@ -555,7 +578,8 @@ class _Decisions:
         before = recorded_texts(state, earlier[1]) if state is not None and earlier is not None else None
         # The state of the branch that has given a page up does not have its texts any more.
         former = search.earlier_texts(found.path) if found.former else ()
-        known = known_texts(shown_semantics(texts) for texts in (now, theirs, ours, before, *search.texts_of_others(current), *former) if texts is not None)
+        known = known_texts(shown_semantics(texts) for texts in (
+            now, theirs, ours, before, *search.texts_of_others(current), *search.texts_of_sides(found.path), *former) if texts is not None)
         fits, ours_fits = self._fit(current, now, {record.owner: theirs} if record is not None else {}, state), self._fit(
             current, now, {origin: ours} if origin is not None else {}, state)
         if earlier is None and record is not None and record.is_side and origin is not None:
@@ -646,7 +670,9 @@ def with_unrecorded_pages(
     current one. ``artifacts`` are those of the last sync. ``leaving`` are the
     keys of pages that go anyway.
     """
-    files = {key: path for key, (path, regular) in _inspected_pages(wiki_dir).items() if regular and key not in leaving}
+    # The page of another branch can have the name of one that leaves.
+    ignored = leaving - {portable_path_key(path) for path in layout.origins} | layout.keys_of_persons | {portable_path_key(path) for path in layout.given_way}
+    files = {key: path for key, (path, regular) in _inspected_pages(wiki_dir).items() if regular and key not in ignored}
     hashes, claims = _recorded_hashes(artifacts), _prior_ownership(manifest).claims
     if not commits.other_states() and not _has_unknown_pages(wiki_dir, (path for key, path in files.items() if key not in claims), hashes):
         return manifest
@@ -655,7 +681,8 @@ def with_unrecorded_pages(
     pages = sorted(search.pages(hashes), key=lambda found: (found.former, *map(str, found.declaration), search.order(found), _in_order(found.path)))
     if not pages:
         texts, refresh = search.other_texts(manifest.page_source_mappings, {}, {}, hashes)
-        return replace(manifest, merged=MergedPages(texts=texts, refresh=refresh, names={**layout.names, **search.names()}))
+        return replace(manifest, merged=MergedPages(texts=texts, refresh=refresh, names={**layout.names, **search.names()},
+                                                    of_persons=layout.keys_of_persons, given_way=frozenset(layout.given_way)))
     decisions = _Decisions(_Records(search), pages, generate)
     for found in pages:
         decisions.settle(found)

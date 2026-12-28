@@ -286,6 +286,26 @@ def test_an_unfinished_merge_stays_known_whatever_follows(branches, later):
     assert _branches(repository) == []
 
 
+def test_a_page_that_somebody_brings_back_from_a_branch_is_no_edit(branches):
+    """The first merge has dropped it, and the second one adds the lines of a third branch."""
+    repository, base, *_ = branches
+    repository.git("checkout", "-q", "left")
+    repository.commit("left again", entities__A=_page("A", "Words of the left branch."))
+    repository.git("checkout", "-q", "-b", "third", base)
+    repository.commit("third", entities__A=_page("A").replace("Does 11.", "Words of the third branch."))
+    repository.git("checkout", "-q", "right")
+    repository.attempt("merge", "--no-commit", "left")
+    repository.git("checkout", "--ours", "--", f"wiki/{MANIFEST}")
+    repository.commit(entities__A=None)
+    repository.git("checkout", "left", "--", "wiki")
+    repository.commit()
+    repository.merge("third")
+
+    page = (repository.wiki / "entities/A.md").read_bytes()
+    assert b"Words of the left branch." in page and b"Words of the third branch." in page
+    assert repository.commits.is_made_by_git("entities/A.md", page)
+
+
 def test_a_merge_can_take_an_older_state_than_the_branch_has(branches):
     repository, base, left, right = branches
     repository.git("checkout", "-q", "-b", "third", "left")
@@ -633,6 +653,18 @@ def test_a_program_can_pick_a_commit_within_one_second(branches, wiki):
     assert _merges(repository) == [(right, second, left)]
 
 
+def test_a_commit_that_removes_a_page_is_no_copy_of_one_that_adds_it(branches):
+    """Both have the same time and change the same file."""
+    repository, base, *_ = branches
+    repository.git("checkout", "-q", "-B", "left", base)
+    repository.commit("left", 2001, entities__New=_page("New"))
+    repository.git("checkout", "-q", "right")
+    repository.commit(None, 2000, entities__New=_page("New"))
+    repository.commit(None, 2001, entities__New=None)
+
+    assert repository.commits.branches == ()
+
+
 def test_two_commits_within_one_second_are_no_copies_of_each_other(branches):
     """The second one has the state of the first one, but it comes after it."""
     repository, *_ = branches
@@ -642,6 +674,45 @@ def test_two_commits_within_one_second_are_no_copies_of_each_other(branches):
     repository.commit(None, 2001)
 
     assert repository.commits.branches == ()
+
+
+@pytest.mark.parametrize("commits", [1, 2])
+@pytest.mark.parametrize("wiki", ["left", "right"])
+@pytest.mark.parametrize("number", range(3))
+def test_a_program_can_commit_rebase_and_amend_within_one_second(repository, commits, wiki, number):
+    """All three commits look like copies of each other then. The log of Git tells which one somebody has written."""
+    def change(*lines: int) -> None:
+        text = "".join(f"line{line} = {line in lines}\n" for line in range(30))
+        (repository.root / "source.py").write_text(text, encoding="utf-8", newline="\n")
+
+    later = {"GIT_COMMITTER_DATE": "2031-01-01T00:00:00Z"}
+    change()
+    base = repository.commit("base", year=2030, entities__A=_page("A"))
+    repository.git("checkout", "-q", "-b", "left")
+    change(0)
+    left = repository.commit("left", year=2030, entities__Left=_page("Left"))
+    repository.git("checkout", "-q", "-b", "right", base)
+    for n in range(commits):
+        change(*range(10, 11 + n))
+        right = repository.commit(f"right {n}", year=2030 + n if commits > 1 else 2031, entities__Right=_page("Right", f"Text {number}, {n}."))
+
+    command = ["rebase", "left"]
+    for _ in range(commits + 1):
+        with contextlib.suppress(subprocess.CalledProcessError):
+            repository.git(*command, **later)
+        if (repository.root / ".git/rebase-merge").exists():
+            repository.git("rm", "-rqf", "wiki")
+            repository.git("checkout", "left" if wiki == "left" else "ORIG_HEAD", "--", "wiki")
+            repository.git("add", "-A")
+            command = ["-c", "core.editor=true", "rebase", "--continue"]
+    (repository.root / "later.txt").write_text("Later.\n", encoding="utf-8")
+    repository.git("add", "-A")
+    repository.git("commit", "-q", "--amend", "--no-edit", **later)
+    if wiki == "right":
+        repository.git("checkout", "left", "--", f"wiki/{MANIFEST}")
+        repository.git("commit", "-q", "-m", "index", **later)
+
+    assert _merges(repository) == [(left, right, base)]
 
 
 def test_a_commit_of_somebody_else_at_the_same_time_is_no_copy(branches):
@@ -840,6 +911,138 @@ def test_a_rebase_is_unfinished_at_each_stop_and_afterwards(branches, side):
     assert _merges(repository) == [(left, right, base)]
     repository.commit("after the rebase")
     assert _merges(repository) == []
+
+
+def _rebase(repository, onto: str) -> str:
+    """Rebase the current branch, and take the whole wiki from the other one at each stop."""
+    command = ["rebase", onto]
+    for _ in range(9):
+        repository.attempt(*command)
+        if not (repository.root / ".git/rebase-merge").exists():
+            return repository.git("rev-parse", "HEAD")
+        repository.git("rm", "-rqf", "wiki")
+        repository.git("checkout", "HEAD", "--", "wiki")
+        repository.git("add", "-A")
+        command = ["-c", "core.editor=true", "rebase", "--continue" if repository.git("diff", "--cached", "--name-only", "HEAD") else "--skip"]
+    raise AssertionError("The rebase does not end.")
+
+
+def _change(repository, *lines: int) -> None:
+    """Change some lines of a source file. Git asks if two branches have changed the same one."""
+    (repository.root / "source.py").write_text("".join(f"line{line} = {line in lines}\n" for line in range(30)), encoding="utf-8", newline="\n")
+
+
+def test_a_branch_that_only_moves_forward_brings_nothing(branches):
+    """The log has a finished rebase then, although Git has copied no commit."""
+    repository, base, left, _ = branches
+    repository.write_source("right")
+    right = repository.commit()
+    repository.git("checkout", "-q", "-b", "new", base)
+    repository.git("rebase", "left")
+    assert repository.git("rev-parse", "HEAD") == left and _merges(repository) == []
+
+    repository.git("checkout", "-q", "right")
+    _rebase(repository, "left")
+
+    assert _merges(repository) == [(left, right, base)]
+
+
+@pytest.mark.parametrize("has_log", [True, False])
+def test_a_branch_that_somebody_rebases_twice_keeps_its_texts(branches, has_log):
+    """The commit in between has the wiki of the other branch. The log can be too short for both."""
+    repository, _, left, right = branches
+    repository.write_source("right")
+    first = repository.commit("right, second", 2001, entities__Right=_page("Right", "More."))
+    _rebase(repository, "left")
+    repository.git("checkout", "-q", "left")
+    repository.write_source("left")
+    repository.commit()
+    repository.git("checkout", "-q", "right")
+    _rebase(repository, "left")
+    if not has_log:
+        (repository.root / ".git/logs/HEAD").unlink()
+
+    assert [branch[0] for branch in _branches(repository)][1:] == [first]
+
+
+def test_an_amended_commit_does_not_hide_the_ones_that_a_rebase_has_skipped(repository):
+    _change(repository)
+    base = repository.commit("base", entities__A=_page("A"))
+    repository.git("checkout", "-q", "-b", "left")
+    _change(repository, 1)
+    left = repository.commit("left", entities__Left=_page("Left"))
+    repository.git("checkout", "-q", "-b", "right", base)
+    repository.commit("right", entities__Right=_page("Right"))
+    _change(repository, 20)
+    right = repository.commit()
+
+    _rebase(repository, "left")
+    (repository.root / "later.txt").write_text("Later.\n", encoding="utf-8")
+    repository.amend(2031)
+
+    assert _merges(repository) == [(left, right, base)]
+
+
+def test_each_step_of_a_rebase_knows_its_original(repository):
+    """A program has made all commits within one second, and some of them have the same title."""
+    time = {name: "2031-01-01T00:00:00Z" for name in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
+    base = repository.commit("base", 2001, entities__A=_page("A"))
+    repository.git("checkout", "-q", "-b", "left")
+    repository.commit("left", 2002, entities__Left=_page("Left"))
+    repository.git("checkout", "-q", "-b", "right", base)
+    for number, title in enumerate(("sync", "edit", "edit", "later")):
+        repository.write("right" if number == 0 else None, **{f"guides__g{number}": f"Guide {number}.\n"})
+        repository.git("add", "-A")
+        repository.git("commit", "-q", "-m", title, **time)
+    _rebase(repository, "left")
+
+    def changed(commit: str) -> str:
+        return repository.git("diff-tree", "--no-commit-id", "--name-only", "-r", commit, "--", "wiki/guides")
+
+    steps = repository.commits.merges[0].steps
+    assert [changed(step.result) for step in steps] == [f"wiki/guides/g{number}.md" for number in (3, 2, 1)]
+    assert [changed(step.theirs) for step in steps] == [changed(step.result) for step in steps]
+
+
+def test_a_page_can_switch_between_two_versions(repository):
+    """Each of the copied commits has one that the page has had before, and none of the branches has it like this."""
+    page = _page("A")
+    base = repository.commit("base", 2001, entities__A=page)
+    repository.git("checkout", "-q", "-b", "left")
+    repository.commit("left", 2002, entities__A=page.replace("Does 9.", "Does nine."))
+    repository.git("checkout", "-q", "-b", "right", base)
+    for number, text in enumerate(("One.", "Two.", "One.", "Two.")):
+        repository.commit("right" if number == 0 else None, 2003 + number, entities__A=_page("A", text))
+
+    repository.attempt("rebase", "left")
+    repository.git("checkout", "--ours", "--", f"wiki/{MANIFEST}")
+    repository.git("add", "-A")
+    repository.git("-c", "core.editor=true", "rebase", "--continue")
+
+    now = (repository.wiki / "entities/A.md").read_bytes()
+    assert b"Two." in now and b"Does nine." in now
+    assert repository.commits.is_made_by_git("entities/A.md", now) is True
+
+
+def test_a_sync_on_a_rebased_branch_counts_after_the_next_rebase(branches):
+    """It has only changed the wiki, and its copy has the same index."""
+    repository, _, left, _ = branches
+    repository.write_source("right")
+    repository.commit()
+    _rebase(repository, "left")
+    repository.commit("both", 2002, entities__Right=_page("Right", "After the sync."))
+    repository.write_source("more")
+    synced = repository.commit(None, 2003)
+    repository.git("checkout", "-q", "left")
+    repository.write_source("left")
+    later = repository.commit("left, second", 2004, entities__Left=_page("Left", "More."))
+    repository.git("checkout", "-q", "right")
+    repository.attempt("rebase", "left")
+    repository.git("checkout", "--theirs", "--", "wiki")
+    repository.git("add", "-A")
+    repository.git("-c", "core.editor=true", "rebase", "--continue")
+
+    assert _branches(repository) == [(later,), (synced, left)]
 
 
 def test_a_sync_after_a_rebase_counts_when_another_branch_comes(branches):

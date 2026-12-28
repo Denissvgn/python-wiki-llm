@@ -6,7 +6,7 @@ pages, the texts of people from both sides are kept. A sync then does the rest.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 import json
@@ -19,18 +19,20 @@ from llm_wiki_engine.knowledge_governance import GovernanceError, GovernanceLedg
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.markdown_sections import exact_section_body, index_custom_sections
 from llm_wiki_engine.source_retirement import historical_entity_semantics
+from llm_wiki_engine.source_selection import resolve_source_selection
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, ManifestPageSource, SyncManifest, generated_semantics_for_file
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind
 
 from .bootstrap_runtime import GENERATED_NOTES, build_entity_occurrence_page_map, build_module_page_map, shown_semantics
-from .described_pages import FORMER, TABLES, Declaration, described_declaration, generated_page, page_scope, page_text
+from .described_pages import FORMER, TABLES, Declaration, described_declaration, generated_page, page_declaration, page_scope, page_text, recorded_texts
 from .merge_conflicts import (
     WHOLE_PAGE, Combined, Key, Losses, Versions, combine_described, combine_index, combine_log, combine_section, combine_whole, has_open_conflict, has_own_line,
     has_stray_mark, has_text, known_texts, own_texts, versions,
 )
-from .merged_pages import FOLDERS, Dropped, Layout, Side, Sides, lay_out_pages
+from .merged_pages import FOLDERS, Dropped, Layout, Side, Sides, Source, lay_out_pages
 from .unfinished_merges import Branch
-from .wiki_commits import WikiCommits, is_same_text, state_files
+from .wiki_commits import Edit, WikiCommits, is_same_text, state_files
 from .workflow_migration import has_generated_surface_shape, has_neutral_generated_behavior
 
 _NOTED_PAGES = ("dependencies.md", "load-order.md", "api-contracts.md")  # Generated pages with a section for people.
@@ -138,9 +140,38 @@ def _is_elsewhere(text: str, path: str, commits: WikiCommits) -> bool:
     return any(text in page_text(commits.file(name) or b"") for name in files if name != path)
 
 
-def _is_in_wiki(text: str, commits: WikiCommits) -> bool:
-    """Whether any page has a whole text, for example because somebody has given it another name."""
-    return any(has_text(page_text(commits.file(file.relative_to(commits.root).as_posix()) or b""), text) for file in commits.root.rglob("*.md"))
+class _OwnFiles:
+    """The pages in the wiki that no side has recorded for a class or module.
+
+    Somebody can have given one of them another name. Git can also have put a
+    text into the file of a class, but this file gets its own page back.
+    """
+
+    def __init__(self, sides: Sides):
+        self.sides, self.commits = sides, sides.commits
+
+    @cached_property
+    def _data(self) -> list[bytes]:
+        recorded = {portable_path_key(page) for side in self.sides.all if side.state is not None for page in side.state.page_source_mappings}
+        names = (file.relative_to(self.commits.root).as_posix() for file in self.commits.root.rglob("*.md"))
+        return [data for name in names if portable_path_key(name) not in recorded and (data := self.commits.file(name)) is not None]
+
+    @cached_property
+    def _texts(self) -> frozenset[str]:
+        return frozenset(page_text(data).strip() for data in self._data)
+
+    def has(self, text: str) -> bool:
+        """Whether one of these files has exactly this text."""
+        return text.strip() in self._texts
+
+    def has_part(self, text: str) -> bool:
+        """Whether one of these files has a whole text, maybe next to others."""
+        return any(has_text(page_text(data), text) for data in self._data)
+
+    def has_result(self, path: str) -> bool:
+        """Whether one of these files has what Git has made of another one in a merge."""
+        results = frozenset().union(*(self.commits.automatic(merge).result(path) for merge in self.sides.merges))
+        return bool(results) and any(self.commits.is_stored_as(data, results) for data in self._data)
 
 
 def _has_entry_point(text: str, state: SyncManifest | None, source_root: Path) -> bool:
@@ -152,18 +183,24 @@ def _has_entry_point(text: str, state: SyncManifest | None, source_root: Path) -
         name[1].rpartition(".")[2] in file.read_text(encoding="utf-8", errors="replace") for file in files if file.is_file())
 
 
-def lay_out(commits: WikiCommits, source_root: Path) -> Layout:
+def lay_out(commits: WikiCommits, source_root: Path, source_selection: str | Path | None = None) -> Layout:
     """Give the wiki what all branches of the unfinished merges have."""
     layout = Layout()
     if commits.merges:
-        sides = Sides(commits, commits.branches, commits.merges)
+        source = layout.source = Source(source_root, resolve_source_selection(source_root, source_selection))
+        sides = Sides(commits, commits.branches, commits.merges, source)
         _take_surfaces(sides, layout)
         _lay_out_files(sides, source_root, layout)
         _lay_out_other_files(sides, layout)
         _lay_out_ledger(sides, layout)
-        lay_out_pages(sides, source_root, layout)
+        lay_out_pages(sides, source, layout)
         _name_unreadable_pages(sides, layout)
         _name_lost_edits(sides, layout)
+        # A page that a branch has brought also gets the name that its index has for it.
+        layout.contents |= {page: data for page in layout.origins.keys() - layout.contents.keys()
+                            if commits.spelled(page) != page and (data := commits.file(page)) is not None}
+        layout.renamed = {file for page, file in commits.here.items() if page in layout.contents or page in layout.leaving}
+        layout.removed |= layout.renamed if commits.is_case_sensitive else set()
     return layout
 
 
@@ -183,22 +220,41 @@ def _lay_out_files(sides: Sides, source_root: Path, layout: Layout) -> None:
     only another side has made comes back, also to a file that somebody has
     edited since then.
     """
-    commits = sides.commits
+    commits, own_files = sides.commits, _OwnFiles(sides)
     for path in sorted({path for side in sides.all for path in side.tree}):
         blobs = [side.tree.get(path) for side in sides.all]
         if path in layout.contents or len({*blobs}) == 1:
             continue
         now = commits.file(path)
-        if path.startswith(FOLDERS) and any(side.state is not None and path in side.state.page_source_mappings for side in sides.all):
+        if path.startswith(FOLDERS) and any(side.state is not None and name in side.state.page_source_mappings for name in sides.names(path) for side in sides.all):
             # A page of a person can have given way to that of a class.
-            layout.dropped += (Dropped(path, (WHOLE_PAGE,), side.commit, path) for side in sides.all if side.has_page_of_person(path)
-                               and not _is_in_wiki(page_text(commits.read(side.commit, path) or b""), commits))
+            for side in sides.all:
+                text = page_text(commits.read_page(side.commit, path) or b"") if side.has_page_of_person(path) else ""
+                if text and not has_text(page_text(now or b""), text) and not own_files.has_part(text):
+                    layout.dropped.append(Dropped(path, (WHOLE_PAGE,), side.commit, path))
             continue
+        if any(name != path and commits.is_one_file(name, path) for name in sides.names(path)):
+            # Some systems only have one file for two names, so the other page can have replaced this one.
+            for side in (side for side, blob in zip(sides.all, blobs) if blob is not None):
+                text = page_text(commits.read_page(side.commit, path) or b"")
+                if not has_text(page_text(now or b""), text) and not own_files.has_part(text) and (own := _own_texts(path, text)):
+                    layout.dropped.append(Dropped(path, tuple(own), side.commit, path))
+            continue
+        if now is None and own_files.has_result(path):
+            continue  # Somebody has given it another name.
         if now is None and commits.is_changed_later(path):
+            # Somebody has moved or removed the file since then, and has only seen one of its versions.
+            seen = next((page_text(edit.before) for edit in commits.edits(path) if edit.before is not None and edit.after is None), "")
+            for side, blob in zip(sides.all, blobs):
+                if blob is None or blob in [commits.recorded_pages(commit).get(path) for commit in side.branch.earlier or sides.all[1].branch.earlier]:
+                    continue
+                text = page_text(commits.read_page(side.commit, path) or b"")
+                if text.strip() != seen.strip() and not own_files.has(text) and (own := _own_texts(path, text)):
+                    layout.dropped.append(Dropped(path, tuple(own), side.commit, path))
             continue
         is_edited = now is not None and (commits.is_changed_later(path) or not any(
             commits.has_version(path, blob) for blob in blobs) and commits.is_made_by_git(path, now) is not True)
-        merged = _merged_file(sides, path, page_text(now) if now is not None and is_edited else None)
+        merged = _merged_file(sides, path, page_text(now) if now is not None and is_edited else None, own_files)
         layout.dropped += merged.dropped
         if merged.text is None:
             continue
@@ -216,10 +272,15 @@ def _lay_out_files(sides: Sides, source_root: Path, layout: Layout) -> None:
             own = _own_texts(path, merged.text)
             if not own or "Behavior" in own and not _has_entry_point(merged.text, merged.side.state, source_root):
                 continue
-            if now is None and sides.is_dropped(path, merged.side):
+            if now is None and own_files.has(merged.text):
+                continue  # Somebody has given it another name.
+            # Two people can have written pages whose names only differ in case. Then only one of them can come back.
+            is_crowded = (path.startswith(FOLDERS) or not commits.is_case_sensitive) and any(
+                name != path and (name in layout.contents or commits.file(name) is not None) for name in sides.names(path))
+            if now is None and (is_crowded or sides.is_dropped(path, merged.side)):
                 layout.dropped.append(Dropped(path, tuple(own), merged.side.commit, path))
                 continue
-        exact = commits.read(merged.side.commit, path) if merged.side is not None else None
+        exact = commits.read_page(merged.side.commit, path) if merged.side is not None else None
         layout.contents[path] = exact if exact is not None else merged.text.encode("utf-8")
 
 
@@ -259,10 +320,10 @@ def _name_unreadable_pages(sides: Sides, layout: Layout) -> None:
     for side in sides.all:
         for path in sorted(side.tree) if side.state is None else ():
             earlier = side.branch.earlier or sides.all[1].branch.earlier
-            if not path.startswith(FOLDERS) or side.tree[path] in [commits.pages(commit).get(path) for commit in earlier]:
+            if not path.startswith(FOLDERS) or side.tree[path] in [commits.recorded_pages(commit).get(path) for commit in earlier]:
                 continue
-            text, now = page_text(commits.read(side.commit, path) or b""), page_text(layout.contents.get(path) or commits.file(path) or b"")
-            base = next((page_text(data) for commit in earlier if (data := commits.read(commit, path)) is not None), "")
+            text, now = page_text(commits.read_page(side.commit, path) or b""), page_text(layout.contents.get(path) or commits.file(path) or b"")
+            base = next((page_text(data) for commit in earlier if (data := commits.read_page(commit, path)) is not None), "")
             known = own_texts(base, TABLES[page_scope(path)], {})
             parts = dict.fromkeys(key[0] for key, own in own_texts(text, TABLES[page_scope(path)], {}).items() if own != known.get(key) and not has_text(now, own, known.get(key)))
             if parts:
@@ -274,15 +335,17 @@ def _name_lost_edits(sides: Sides, layout: Layout) -> None:
     commits = sides.commits
 
     def content(path: str) -> bytes | None:
-        return layout.contents.get(path) or commits.file(path)
+        return layout.contents.get(path) or (commits.file(path) if path not in layout.leaving else None)
 
     for path in commits.edited_files():
         if any(part.startswith(".") for part in path.split("/")):
             continue
+        edits, own = sides.edits(path), [*commits.edits(path)]
         versions = [version for page in sides.at(path) for version in page.versions] if path.startswith(FOLDERS) else []
-        known = known_texts(row for version in versions for row in version.generated())
+        generated = [row for version in versions for row in version.generated()] or [*_generated_before(commits, path, own)]
+        known = known_texts(generated)
 
-        def texts(data: bytes | None, is_page: bool = bool(versions), known: Mapping[str, Any] = known, path: str = path) -> dict[Key, str]:
+        def texts(data: bytes | None, is_page: bool = bool(versions or generated), known: Mapping[str, Any] = known, path: str = path) -> dict[Key, str]:
             if data is None:
                 return {}
             if is_page:
@@ -294,14 +357,23 @@ def _name_lost_edits(sides: Sides, layout: Layout) -> None:
         places = dict.fromkeys((path, *(version.path for version in versions), *(
             place for place, origin in layout.origins.items() if (origin.commit, origin.page) in having)))
         here = {place: data for place in places if (data := content(place)) is not None}
-        edits, own = sides.edits(path), [*commits.edits(path)]
         rows = [(texts(edit.before), texts(edit.after)) for edit in edits]
-        replaced = {(key, text) for before, after in rows for key, text in before.items() if after.get(key) != text}
-        for edit, (before, after) in zip(own, rows):
+        for number, (edit, (before, after)) in enumerate(zip(own, rows)):
+            # Somebody can write a text again that they have taken out before, so only later edits count.
+            replaced = {(key, text) for old, new in (*rows[:number], *rows[len(own):]) for key, text in old.items() if new.get(key) != text}
             lost = dict.fromkeys(key[0] for key, text in after.items() if before.get(key) != text and (key, text) not in replaced and not any(
                 texts(data).get(key) == text or path.endswith(".md") and has_text(page_text(data), text, before.get(key)) for data in here.values()))
             if lost and edit.commit is not None:
                 layout.dropped.append(Dropped(next(iter(here), path), tuple(lost), edit.commit, path))
+
+
+def _generated_before(commits: WikiCommits, path: str, edits: Iterable[Edit]) -> Iterator[Mapping[str, Any]]:
+    """Yield what an earlier sync has written on a page that none of the branches has any more."""
+    for found in dict.fromkeys(page_declaration(path, edit.after or edit.before or b"") for edit in edits) if path.startswith(FOLDERS) else ():
+        state = commits.state_with_page(path, *found) if found is not None else None
+        texts = recorded_texts(state, state.page_source_mappings[path]) if state is not None else None
+        if texts and (shown := shown_semantics(texts)):
+            yield shown
 
 
 def _with_texts(path: str, version: str, page: str) -> str | None:
@@ -310,12 +382,12 @@ def _with_texts(path: str, version: str, page: str) -> str | None:
     return combined.text if combined is not None else None
 
 
-def _merged_file(sides: Sides, path: str, edited: str | None) -> _Merged:
+def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFiles) -> _Merged:
     """Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet."""
     commits = sides.commits
 
     def read(commit: str) -> str | None:
-        return page_text(data) if (data := commits.read(commit, path)) is not None else None
+        return page_text(data) if (data := commits.read_page(commit, path)) is not None else None
 
     def before(side: Side) -> list[str | None]:
         return [*map(read, side.branch.earlier or sides.all[1].branch.earlier)] or [None]
@@ -365,7 +437,8 @@ def _merged_file(sides: Sides, path: str, edited: str | None) -> _Merged:
     for number, names in (*rows, *losses.rows()):
         texts = _own_texts(path, read(sides.all[number].commit) or "")
         # The function of a flow can have a new name, and then its text is on another page.
-        if names := tuple(name for name in names if name not in texts or not _is_elsewhere(texts[name], path, commits)):
+        if names := tuple(name for name in names if name not in texts or not (
+                own_files.has_part(texts[name]) if name == WHOLE_PAGE else _is_elsewhere(texts[name], path, commits))):
             merged.dropped.append(Dropped(path, names, sides.all[number].commit, path))
     return merged
 
@@ -468,11 +541,11 @@ def combine_ledgers(ours: bytes, theirs: bytes, base: bytes | None) -> str | Non
 class ConflictResolver:
     """Combine the files in conflict for the current source, as far as nobody has to decide."""
 
-    def __init__(self, commits: WikiCommits, inventory: dict[str, dict], kept: SyncManifest | None):
+    def __init__(self, commits: WikiCommits, inventory: dict[str, dict], kept: SyncManifest | None, source: Source | None = None):
         self.commits, self.inventory = commits, inventory
         self.merge = commits.operation or next(iter(commits.merges), None)
         branches = (Branch(self.merge.ours), Branch(self.merge.theirs, self.merge.earlier, self.merge)) if self.merge is not None else ()
-        self.both = Sides(commits, branches, [self.merge]) if self.merge is not None else None
+        self.both = Sides(commits, branches, [self.merge], source) if self.merge is not None else None
         self.manifests = [*([kept] if kept is not None else []), *(self.both.states() if self.both is not None else [])]
         # The page of the side whose index stays fits it best.
         states = [side.state for side in self.both.all] if self.both is not None else []

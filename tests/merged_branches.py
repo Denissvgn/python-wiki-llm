@@ -144,6 +144,18 @@ class Project:
         self.git("add", "-A")
         return {}
 
+    def rebase(self, onto: str, way: str = "ours") -> None:
+        """Rebase the current branch, and resolve the conflicts at each stop. The other branch is ours then."""
+        command = ["rebase", onto]
+        for _ in range(9):
+            with contextlib.suppress(subprocess.CalledProcessError):
+                self.git("-c", "core.editor=true", *command)
+            if not (self.root / ".git/rebase-merge").exists():
+                return
+            self.resolve(way)
+            command = ["rebase", "--continue" if self.git("diff", "--cached", "--name-only", "HEAD") else "--skip"]
+        raise AssertionError("The rebase does not end.")
+
     def sync(self, *, again_later: bool = False) -> None:
         """Another sync must have nothing left to do, and neither has a later one after the commit of the merge."""
         api.sync_wiki("src", "wiki", force=True)

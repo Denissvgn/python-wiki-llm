@@ -262,7 +262,8 @@ def _existing_pages(wiki_dir: Path) -> dict[str, tuple[str, bool]]:
             key = portable_path_key(relative)
             if key in existing:
                 raise PageTransitionError(
-                    f"Portable page filename collision: {existing[key][0]!r} and {relative!r}"
+                    f"Portable page filename collision: {existing[key][0]!r} and {relative!r}. Not every system can tell "
+                    "these names apart; if you have written one of these pages yourself, move or rename it."
                 )
             existing[key] = (relative, stat.S_ISREG(path.lstat().st_mode))
     return existing
@@ -399,8 +400,10 @@ def _located_pages(wiki_dir: Path, manifest: SyncManifest) -> dict[str, tuple[st
         return files
     moved = {portable_path_key(recorded): file for recorded, path in manifest.merged.files.items()
              if (file := files.get(portable_path_key(path))) is not None}
-    for path in (*manifest.merged.files.values(), *manifest.merged.repeated):
+    for path in (*manifest.merged.files.values(), *manifest.merged.repeated, *manifest.merged.given_way):
         files.pop(portable_path_key(path), None)
+    for key in manifest.merged.of_persons & files.keys():
+        files[f"{key}\0"] = files.pop(key)  # No recorded page can have this name.
     return files | moved
 
 
@@ -434,6 +437,16 @@ def continued_owners(
         manifest, inventory, _prior_ownership(manifest), {},
         _current_pages(inventory, module_page_map, entity_occurrence_page_map), source_content_hashes,
     ).origins
+
+
+def current_page_keys(
+    inventory: Mapping[str, Mapping],
+    *,
+    module_page_map: Mapping[str, str],
+    entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
+) -> Set[str]:
+    """Return the keys of all names that the current classes and modules need."""
+    return {portable_path_key(path) for path in _current_pages(inventory, module_page_map, entity_occurrence_page_map).values()}
 
 
 def plan_page_transitions(
@@ -548,8 +561,8 @@ def plan_page_transitions(
             wiki_dir, transitions, prior, existing, deleted_source_paths, custody.retained, manifest.merged,
         ),
         retained=custody.retained,
-        repeated=tuple(sorted(manifest.merged.repeated)) if manifest.merged is not None else (),
-        aside=manifest.merged.aside if manifest.merged is not None else frozenset(),
+        repeated=tuple(sorted({*manifest.merged.repeated, *manifest.merged.given_way})) if manifest.merged is not None else (),
+        aside=manifest.merged.aside | manifest.merged.given_way if manifest.merged is not None else frozenset(),
         texts={item.final_path: text for item in transitions if manifest.merged is not None
                and (text := manifest.merged.combined.get(item.old_path or "")) is not None},
     )

@@ -94,6 +94,7 @@ from llm_wiki_engine.sync_manifest import (
     SyncManifest,
     SyncManifestError,
 )
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, WikiSurfacePage
 
 
@@ -257,6 +258,9 @@ def _build_knowledge_generation_plan(
             page.old_path: (page.final_path, page.owner) for page in page_plan.retained
             if page.moved or page.owner != page.recorded
         })
+    if previous is not None and previous.merged is not None:
+        previous = previous.without_pages({
+            path for path in previous.page_source_mappings if portable_path_key(path) in previous.merged.of_persons})
     baselines = _build_evidence_baselines(
         inventory,
         source_hashes,

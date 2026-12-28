@@ -1413,6 +1413,8 @@ def _deprecate_removed_files(
     sources = {portable_path_key(path): owner.source_path
                for path, owner in ctx.manifest.page_source_mappings.items() if path not in moved}
     sources.update((portable_path_key(page.final_path), page.recorded.source_path) for page in retained)
+    if ctx.manifest.merged is not None:
+        sources.update(dict.fromkeys(ctx.manifest.merged.of_persons, ""))  # They belong to no file.
     for filepath in diff.removed_files:
         old_info = ctx.manifest.sources.get(filepath)
         if old_info is None:
@@ -4392,13 +4394,16 @@ def _with_merged_pages(options, manifest, inventory, maps, source_content_hashes
     from llm_wiki_engine.maintenance_evidence import current_acknowledgments
     from .described_pages import generated_page
     from .page_custody import MergedPages
-    from .sync_transitions import continued_owners
+    from .sync_transitions import continued_owners, current_page_keys
     from .unrecorded_pages import with_unrecorded_pages
 
     commits = options.commits
     if commits.merges and not commits.is_unchanged(DEFAULT_LAYOUT.manifest):
         emit("Error: another sync has changed the wiki in the meantime. Run this one again.", stream="stderr")
         raise SyncAborted(2)
+    if options.layout.of_persons:
+        options.layout.give_way(current_page_keys(
+            inventory, module_page_map=maps.module_page_map, entity_occurrence_page_map=maps.entity_occurrence_page_cache))
     result = with_unrecorded_pages(
         options.wiki_dir, manifest, inventory, artifacts=committed_state.artifacts, commits=commits, layout=options.layout, leaving=leaving,
         trace=partial(
@@ -4550,6 +4555,9 @@ def _prepare_sync_run(
             source_content_hashes=source_content_hashes,
         )
     elif captured is None and options.commits is not None and not repair_only and not options.initialize_surfaces:
+        if options.layout is not None:
+            source_selection_prune = replace(source_selection_prune, deselected_page_paths=options.layout.without_other_pages(
+                source_selection_prune.deselected_page_paths, options.commits))
         manifest = baseline_manifest = _with_merged_pages(
             options, manifest, inventory, maps, source_content_hashes, committed_state,
             frozenset(map(portable_path_key, source_selection_prune.deselected_page_paths)))
@@ -6323,16 +6331,17 @@ def _finish_merge(options: _SyncRunOptions, commits: WikiCommits, conflicts: lis
     state = last_state_files(commits)
     if state and not options.dry_run:
         commits.write(state)
-    lost, layout = {**state, **lost_state_files(commits)}, lay_out(commits, Path(options.src_dir))
-    _refuse_open_conflicts(options, commits, [path for path in conflicts if path.removeprefix(commits.prefix or "") not in layout.contents])
-    if not lost and not layout.contents:
+    lost, layout = {**state, **lost_state_files(commits)}, lay_out(commits, Path(options.src_dir), options.source_selection)
+    _refuse_open_conflicts(options, commits, [
+        path for path in conflicts if path.removeprefix(commits.prefix or "") not in layout.contents.keys() | layout.leaving | layout.removed | layout.renamed])
+    if not lost and not layout.contents and not layout.removed:
         return layout, ()
     pages = [name for name in layout.contents if name not in layout.aside]
     if options.dry_run:
         emit(f"Error: a merge has mixed up {len(lost)} index file(s) and {len(layout.contents)} other file(s) of the wiki. The next sync puts "
              "them right first, but a preview must not change anything. So there is no preview for this one sync.", stream="stderr")
         raise SyncAborted(2)
-    commits.write({**layout.contents, **{name: data for name, data in lost.items() if name not in state}})
+    commits.write({**layout.contents, **dict.fromkeys(layout.removed), **{name: data for name, data in lost.items() if name not in state}})
     if lost:
         emit(f"A merge has mixed or removed {len(lost)} file(s) of the index. This sync takes them from Git again.")
     if pages:
@@ -6347,7 +6356,7 @@ def _tell_dropped_texts(options: _SyncRunOptions, commits: WikiCommits, layout: 
     lines = [f"Both branches had texts on {len({row.path for row in layout.dropped})} page(s) that the wiki does not have now, such as another version of the "
              "same text. To read them, run"]
     for row in layout.dropped:
-        command = render_shell_command(["git", "show", f"{row.commit[:12]}:{commits.prefix}{row.page}"], windows=os.name == "nt")
+        command = render_shell_command(["git", "show", f"{row.commit[:12]}:{commits.prefix}{commits.git_name(row.commit, row.page)}"], windows=os.name == "nt")
         lines.append(f"  {command}  # {row.path}: {', '.join(row.parts)}")
     emit("\n".join(lines), stream="stderr")
 

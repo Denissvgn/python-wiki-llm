@@ -7,7 +7,7 @@ from .layout import DEFAULT_LAYOUT
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -1358,6 +1358,16 @@ class SyncManifest:
                 group.pop(new, None)
                 if old in recorded:
                     group[new] = recorded[old]
+        return replace(self, page_source_mappings=mappings, evidence_baselines=baselines, tombstones=tombstones)
+
+    def without_pages(self, paths: Collection[str]) -> SyncManifest:
+        """Return this state as if no class or module had ever had these pages."""
+        if not paths:
+            return self
+        mappings, baselines, tombstones = (
+            {path: value for path, value in group.items() if path not in paths}
+            for group in (self.page_source_mappings, self.evidence_baselines, self.tombstones)
+        )
         return replace(self, page_source_mappings=mappings, evidence_baselines=baselines, tombstones=tombstones)
 
     def with_generation_state(

@@ -24,7 +24,10 @@ _IN_PROGRESS = ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD", "REBASE_HEAD")
 _SQUASHED = re.compile(rb"^Squashed commit of the following:\n\ncommit ([0-9a-f]{40,64})$", re.MULTILINE)
 _LATEST_COMMITS = 5_000  # Looked through for merges since the last sync.
 _LATEST_ACTIONS = 200  # Looked through for rebases, and the commits of one that can belong together.
+# What the log of Git says about a commit that it has copied.
+_COPIED = re.compile(r"(?:(?:rebase|pull\b[^:]*\brebase|cherry-pick)\b(?![^:]*\((?:start|finish|abort)\))[^:]*|commit \(cherry-pick\)): ")
 _LATEST_STASHES = 10
+_TAKEN_STATES = 2  # So many commits in a row can each take the wiki of another branch. The search takes longer for each of them.
 _SAMPLE = 200  # Files that have to show whether somebody has taken a branch over.
 
 
@@ -197,12 +200,12 @@ class _Search:
         self._before: dict[str, int] = {}  # and those before it are the bits of another one.
         self._waiting: set[str] = set()
         self._versions: dict[str, tuple[str | None, str | None]] = {}  # The manifest and the wiki of each commit.
-        self._seen: set[str | None] = set()  # The manifests of all commits that have been decided.
+        self._seen: dict[str | None, set[str]] = {}  # The manifests of all commits that have been decided, each with those that have brought it.
         self._copies: dict[str, Merge] = {}
         self._joined: dict[str, list[Merge]] = {}  # What a commit has brought although Git knows nothing about it.
         self._rebased: set[Merge] = set()
         self._older: dict[str, str | None] = {}
-        self._is_looking_back = False
+        self._looking_back = 0  # How many states the search has gone back behind the last one.
 
     def current(self, head: str, operation: Merge | None) -> _Found:
         """Return what the wiki has at the moment, also from an open merge."""
@@ -243,7 +246,9 @@ class _Search:
         for row in reversed(rows):
             if row.commit not in self._found:
                 self._found[row.commit] = self._decided(row, last)
-                self._seen.add(self._version(row.commit))
+                found = self._seen.setdefault(self._version(row.commit), set())
+                if self._version(row.commit) not in map(self._version, row.parents):
+                    found.add(row.commit)
 
     # What Git tells about many commits at once
 
@@ -257,18 +262,40 @@ class _Search:
         return self._versions[commit][0]
 
     @cached_property
+    def _actions(self) -> list[tuple[str, str]]:
+        """What Git has done last in this copy of the repository, the latest action first, each with the commit after it."""
+        log = self.commits.output("log", "--walk-reflogs", f"--max-count={_LATEST_ACTIONS}", "--format=%H %gs", "HEAD", "--", missing=True) or b""
+        return [(commit, action) for commit, _, action in (row.partition(" ") for row in log.decode("utf-8", "replace").splitlines())]
+
+    @cached_property
+    def _written(self) -> dict[str, bool]:
+        """Tell for the latest commits whether somebody has written them here, or Git has copied them. The log has nothing about others."""
+        found: dict[str, bool] = {}
+        for (commit, action), (before, _) in reversed([*zip(self._actions, [*self._actions[1:], ("", "")])]):
+            if commit in found:
+                continue
+            if action.startswith("commit: ") or _COPIED.match(action):
+                found[commit] = action.startswith("commit: ")
+            elif action.startswith("commit (amend): ") and before in found:
+                found[commit] = found[before]
+        return found
+
+    @cached_property
     def _rebases(self) -> list[Merge]:
         """The branches of the last finished rebases, the latest one first. Only the log of this copy of the repository names them."""
-        log = self.commits.output("log", "--walk-reflogs", f"--max-count={_LATEST_ACTIONS}", "--format=%H %gs", "HEAD", "--", missing=True) or b""
-        rows = [row.partition(" ") for row in log.decode("utf-8", "replace").splitlines()]
+        rows = self._actions
         found: list[Merge] = []
         finished: str | None = None
-        for (current, _, action), (before, _, _) in zip(rows, rows[1:]):
-            if re.search(r"\brebase\b[^:]*finish", action):
+        amended: dict[str, str] = {}  # What somebody has made of a commit later.
+        for (current, action), (before, _) in zip(rows, rows[1:]):
+            if action.startswith("commit (amend): "):
+                amended[before] = amended.get(current, current)
+            elif re.search(r"\brebase\b[^:]*finish", action):
                 finished = current
             elif re.search(r"\(start\): checkout ", action):
-                if finished is not None:  # Otherwise, somebody has given it up.
-                    found.append(Merge(current, before, result=finished))
+                # Otherwise, somebody has given it up, or the branch has only moved forward.
+                if finished is not None and finished != current:
+                    found += (Merge(current, before, result=result) for result in dict.fromkeys((finished, amended.get(finished, finished))))
                 finished = None
         return found
 
@@ -299,7 +326,7 @@ class _Search:
 
         A copy has the author and the time of the original commit, and only its
         own time is later. If a program has made both within one second, each
-        of them looks like a copy of the other one.
+        of them looks like a copy of the other one, and only the log can tell.
         """
         known = {step.theirs for step in self._copies.values()}
         copies: dict[str, list[Commit]] = {}
@@ -320,6 +347,8 @@ class _Search:
             for copy in group if len(group) <= _SAMPLE else titled.get((row.author, row.title), []):
                 if row.commit == copy.commit or row.committed > copy.committed:
                     continue
+                if row.committed == copy.committed and self._written.get(copy.commit) and not self._written.get(row.commit):
+                    continue
                 if row.parents == copy.parents:
                     forms.append((copy, row))  # Somebody has amended it.
                 elif not (before >> self._places[copy.commit] & 1 or self._bits(copy.parents) >> self._places.get(row.commit, len(self._places)) & 1):
@@ -327,7 +356,8 @@ class _Search:
                     found.setdefault(copy.commit, []).append(row)
         self._read_versions(commit for originals in (*found.values(), [row for _, row in forms]) for row in originals for commit in (row.commit, *row.parents))
         # If a commit has had the same state before somebody has amended it, it is no copy of one from somewhere else.
-        same = {copy.commit for copy, row in forms if row.committed == row.authored and self._version(row.commit) == self._version(copy.commit)}
+        same = {copy.commit for copy, row in forms if row.committed == row.authored and self._written.get(row.commit, True)
+                and self._version(row.commit) == self._version(copy.commit)}
         for copy in (row for group in copies.values() for row in group if row.commit in found and row.commit not in same):
             row = self._original(copy, [row for row in found[copy.commit] if (other := self._copies.get(row.commit)) is None or other.theirs != copy.commit])
             if row is not None:
@@ -357,10 +387,8 @@ class _Search:
         states = [row for row in rows if has_state(row)]
         if not states or rows[-1] in states or states[-1].parents == rows[-1].parents:
             return rows[-1] if rows else None
-        # The latest one has no texts. If the other one is still in a branch, this is a copy that has kept the wiki of a third
-        # branch. Otherwise, somebody has taken the wiki out of it.
-        branches = self.commits.output("for-each-ref", "--count=1", f"--contains={states[-1].commit}", "--format=%(refname)", missing=True)
-        return states[-1] if branches else rows[-1]
+        # The latest one has no texts. It can be a copy as well that has kept the wiki of another branch.
+        return self._original(rows[-1], rows[:-1])
 
     def _bits(self, parents: Iterable[str]) -> int:
         """Return some commits with everything before them, as far as it has been read. Each commit is one bit."""
@@ -387,7 +415,10 @@ class _Search:
         parents = [self.found(parent) if row.commit == last else self._found.get(parent) or _Found(older=(parent, last)) for parent in row.parents]
         # Somebody can have taken the wiki from one of several branches after their merge.
         others = {self._version(branch.commit) for parent in parents for branch in parent.branches}
-        if not parents or is_new and not (others and version in {*others, *self._seen}):
+        # A copy of this commit can have been there before.
+        is_known = version in others or version in self._seen and not any(
+            (copy := self._copies.get(commit)) is not None and copy.theirs == row.commit for commit in self._seen[version])
+        if not parents or is_new and not (others and is_known):
             return _Found(row.commit if version is not None else None, is_changed=True)
         found = self._with_copy(step, parents[0]) if step is not None else None
         if found is None:
@@ -408,12 +439,12 @@ class _Search:
 
     def _can_take_a_branch(self, row: Commit) -> bool:
         """Whether a commit has only changed the wiki. Then it can have the one of a branch that somebody has squashed or picked before."""
-        if self._is_looking_back or len(row.parents) != 1 or any(
+        if self._looking_back >= _TAKEN_STATES or len(row.parents) != 1 or any(
                 not path.startswith(self.commits.prefix or "") for path in self.commits.differences(row.parents[0], row.commit)):
             return False
-        self._is_looking_back = True  # Otherwise, this goes on through all states.
+        self._looking_back += 1  # Without a limit, this would go on through all states.
         self.found(row.parents[0])
-        self._is_looking_back = False
+        self._looking_back -= 1
         return True
 
     def _is_synced(self, commit: str, sources: Iterable[str]) -> bool:
@@ -496,16 +527,16 @@ class _Search:
         """Whether a commit has the same change as another one with the same author and time. Several people can use one name."""
         copy, original = self._rows[step.result or ""], self._rows[step.theirs]
         is_later, has_title = copy.committed > copy.authored, copy.title == original.title
-        if is_later and has_title:
+        if has_title and (is_later or self._written.get(copy.commit) is False):
             return True
         if not is_later and not has_title:
             return False
         # Somebody can have changed the message, or a program has made both within one second. The wiki of a copy can come
         # from either branch, so it only counts if there is nothing else. Every sync changes the index.
         prefix = self.commits.prefix or ""
-        changes = [{path for path in self.commits.differences(first, second) if "/.llm-wiki-" not in f"/{path}"}
+        changes = [{(path, identity is None) for path, identity in self.commits.differences(first, second).items() if "/.llm-wiki-" not in f"/{path}"}
                    for first, second in ((step.ours, copy.commit), (original.parents[0], step.theirs))]
-        source = [{path for path in paths if not path.startswith(prefix)} for paths in changes] if prefix else [set[str](), set[str]()]
+        source = [{row for row in rows if not row[0].startswith(prefix)} for rows in changes] if prefix else [set[tuple[str, bool]]() for _ in changes]
         ours, theirs = source if source[0] else changes
         return bool(ours) and ours <= theirs
 
@@ -513,12 +544,12 @@ class _Search:
         """Add the single commits that a rebase has copied. Return nothing if a sync has run in between, because it has combined some of them."""
         merge = found.merges[0]
         copied = self.commits.history(f"--max-count={_LATEST_ACTIONS}", merge.result or "", f"^{merge.ours}", "--")
-        originals = {row.author: row for row in self.commits.history(
-            f"--max-count={_LATEST_ACTIONS}", merge.theirs, *(f"^{commit}" for commit in merge.earlier), "--") if len(row.parents) == 1}
-        self._read_versions(row.commit for row in (*copied, *originals.values()))
-        if any(self._is_synced(row.commit, (*merge.sides, *(row.commit for row in originals.values()))) for row in copied):
+        originals = [row for row in self.commits.history(
+            f"--max-count={_LATEST_ACTIONS}", merge.theirs, *(f"^{commit}" for commit in merge.earlier), "--") if len(row.parents) == 1]
+        self._read_versions(row.commit for row in (*copied, *originals))
+        if any(self._is_synced(row.commit, (*merge.sides, *(row.commit for row in originals))) for row in copied):
             return None
-        steps = tuple(_copy(row, original) for row in copied if len(row.parents) == 1 and (original := originals.get(row.author)) is not None)
+        steps = tuple(_copy(row, original) for row, original in _pairs([row for row in copied if len(row.parents) == 1], originals))
         whole = replace(merge, steps=steps)
         return replace(found, merges=(whole, *found.merges[1:]), branches=tuple(
             replace(branch, merge=whole) if branch.merge == merge else branch for branch in found.branches))
@@ -540,6 +571,20 @@ class _Search:
             if whole.merges and whole.merges[0].sides == merge.sides and _is_applied(self.commits, merge):
                 return self._with_steps(whole) or found
         return found
+
+
+def _pairs(copied: Iterable[Commit], originals: Sequence[Commit]) -> Iterator[tuple[Commit, Commit]]:
+    """Yield the commits of a rebased branch with their originals. Both have the same order.
+
+    A program can make several commits within one second, also with the same
+    title. Somebody can have changed the title of a commit.
+    """
+    waiting = [*originals]
+    for copy in copied:
+        found = [row for row in waiting if row.author == copy.author and row.title == copy.title] or [row for row in waiting if row.author == copy.author]
+        if found:
+            waiting.remove(found[0])
+            yield copy, found[0]
 
 
 def _copy(copy: Commit, original: Commit) -> Merge:

@@ -1223,6 +1223,7 @@ def resolve_conflicts(
     )
     from llm_wiki_engine.sync_manifest import SyncManifest
     from .wiki_commits import WikiCommits, lost_state_files
+    from .merged_pages import Source
     from .wiki_merge import ConflictResolver, is_in_conflict, open_source_conflicts, state_to_keep
 
     wiki_path = Path(wiki_dir)
@@ -1267,10 +1268,12 @@ def resolve_conflicts(
             )
     else:
         generation_inputs = previous_manifest.generation_inputs
+    # One of the branches can have changed the selection. The next sync accepts that, so this has to do it as well.
     validate_persisted_source_selection_identity(
         generation_inputs,
         None if policy is None else policy.identity,
         operation="team resolve-conflicts",
+        allow_same_path_update=True,
     )
     selection_inputs = capture_source_selection_inputs(
         src_dir,
@@ -1281,6 +1284,7 @@ def resolve_conflicts(
         generation_inputs,
         None if policy is None else policy.identity,
         operation="team resolve-conflicts",
+        allow_same_path_update=True,
         live_selection_inputs=selection_inputs,
     )
     source_snapshot = build_source_snapshot(
@@ -1293,6 +1297,7 @@ def resolve_conflicts(
         generation_inputs,
         source_snapshot.source_selection_identity,
         operation="team resolve-conflicts",
+        allow_same_path_update=True,
         live_selection_inputs=source_snapshot.source_selection_inputs,
     )
     resolved: list[dict[str, str]] = []
@@ -1306,6 +1311,7 @@ def resolve_conflicts(
                 kept.manifest.generation_inputs,
                 source_snapshot.source_selection_identity,
                 operation="team resolve-conflicts",
+                allow_same_path_update=True,
                 live_selection_inputs=source_snapshot.source_selection_inputs,
             )
             previous_manifest, state_files = kept.manifest, kept.files
@@ -1340,7 +1346,7 @@ def resolve_conflicts(
             raise ExtractorFailureError(inventory_result)
         inventory = inventory_result.inventory
         source_snapshot = inventory_result.source_snapshot or source_snapshot
-    resolver = ConflictResolver(commits, inventory, previous_manifest)
+    resolver = ConflictResolver(commits, inventory, previous_manifest, Source(Path(src_dir), policy))
     if state_files:
         from .wiki_commits import INDEX_FILES
 

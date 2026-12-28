@@ -275,6 +275,8 @@ Some more things to know:
   merges or commits. It combines all branches that no `sync` has combined yet.
   If a later merge has dropped a text that you have written in between, `sync`
   names it as well.
+  Do not commit conflict marks, though. If you only resolve them after another
+  merge, `sync` can miss a text.
 - All of this also works for `git merge --squash`, `git cherry-pick` and
   `git rebase`, and if local changes come back with `git stash pop`. During a
   rebase, it is enough to run `sync` once at the end.
@@ -282,7 +284,7 @@ Some more things to know:
   one of these things:
   - commit a squashed branch with a message of your own
   - commit local changes that `git stash pop` has brought back, or drop the stash
-  - skip a picked commit
+  - skip a picked commit, or a commit during a rebase
   - bring a reverted merge back with `git revert`
   - push a rebased branch or a picked commit, because other copies of the
     repository lack the original commits
@@ -293,7 +295,11 @@ Some more things to know:
   the same as in the branch.
 - `sync` never changes a page that a person has created. If a class needs the
   name of such a page, `sync` stops and names it. Then give your page another
-  name.
+  name. It also has to differ in more than upper and lower case, because not
+  every system can tell such names apart.
+- If one branch has changed the [source selection](wiki-guide.md#source-selection),
+  the merged one counts. The pages of files that it leaves out go, and `sync`
+  names the texts that the other branch has written there.
 - A shallow clone, as many CI jobs use it, lacks the two branches, and so does a
   clone made with `--filter=tree:0`. `sync` then only recognizes the pages of
   classes and files that are new in the other one. Clone the complete history if

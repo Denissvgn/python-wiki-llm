@@ -7,6 +7,7 @@ there has to have exactly the content that the manifest names.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs, is_st
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
 from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME, governance_writer_lock, storage_writer_lock
 from llm_wiki_engine.sync_manifest import MANIFEST_FILENAME, ManifestPageSource, SyncManifest
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind
 from llm_wiki_engine.wiki_surface_index import SURFACE_INDEX_FILENAME
 
@@ -48,6 +50,7 @@ _EARLIER_SYNCS = 6  # Looked through for a page that no commit has. Changes in t
 _LATEST_MERGES = 32  # Looked through for a state that a commit has taken from one of their branches.
 _FILES_AT_ONCE = 500
 _PARTIAL = "git-partial-clone"
+_FOLDERS = (f"{PageKind.ENTITIES.value}/", f"{PageKind.MODULES.value}/")  # Those with the pages of classes and modules.
 _STORES = (f"{DEFAULT_LAYOUT.manifest_objects}/", f"{DEFAULT_LAYOUT.knowledge_store}/")  # The folders with the objects of the index.
 
 
@@ -111,6 +114,9 @@ class WikiCommits:
         self._manifests: dict[str, SyncManifest | None] = {}
         self._useful: dict[str, None] = {}  # Earlier commits that have known a page.
         self._listed: dict[str, dict[str, str]] = {}
+        self._names: dict[str, tuple[Mapping[str, str], Set[str]]] = {}
+        self.here: dict[str, str] = {}  # The names of files in the wiki for pages that the index calls otherwise.
+        self._spellings: dict[Path, dict[str, str]] = {}
         self._pages: dict[str, dict[str, str]] = {}
         self._texts: dict[str, bytes | None] = {}
         self._files: dict[Path, bytes | None] = {}
@@ -374,16 +380,41 @@ class WikiCommits:
 
     def file(self, name: str) -> bytes | None:
         """Return a file of the wiki as it was at the first look at it."""
-        return self._content(self.root / name)
+        return self._content(self.root / self.here.get(name, name))
 
     def is_unchanged(self, name: str) -> bool:
         """Whether a file of the wiki is still as it was at the first look at it."""
-        return _content(self.root / name) == self.file(name)
+        return _content(self.root / name) == self._content(self.root / name)
+
+    def find_recorded(self, folders: Iterable[str], pages: Set[str]) -> None:
+        """Find the files of pages that the index calls otherwise, as in a commit from a system that does not tell upper from lower case."""
+        # On such a system, only Git knows the other name.
+        files = {f"{folder}{file.name}" for folder in folders for file in (self.root / folder).glob("*.md")} if self.is_case_sensitive else {
+            name for name in self.pages("HEAD") if name.startswith((*folders,))}
+        if unknown := files - pages:
+            missing = {portable_path_key(page): page for page in pages - files}
+            self.here = {missing[key]: file for file in unknown if (key := portable_path_key(file)) in missing}
+        if not self.is_case_sensitive and self.head is not None:
+            self.here |= self._names_in("HEAD")[0]
+
+    def spelled(self, name: str) -> str:
+        """Return the name that a file of the wiki really has. On some systems, it can differ from the given one in its case."""
+        if self.is_case_sensitive:
+            return self.here.get(name, name)
+        folder = (self.root / name).parent
+        if folder not in self._spellings:
+            self._spellings[folder] = {portable_path_key(file.name): file.name for file in folder.iterdir()} if folder.is_dir() else {}
+        own = Path(name).name
+        return name.removesuffix(own) + self._spellings[folder].get(portable_path_key(own), own)
 
     def _write(self, name: str, data: bytes | None) -> None:
         path, before = self.root / name, _content(self.root / name)
         if data is not None:
             ensure_guarded_directory(path.parent)
+            if before is not None and not self.is_case_sensitive and self.spelled(name) != name:
+                unlink_guarded_bytes(path, expected=before)  # Otherwise, the file would keep its name.
+                before = None
+            self._spellings.pop(path.parent, None)
             atomic_write_guarded_bytes(path, data, mode=0o644, expected_existing=before)
         elif before is not None:
             unlink_guarded_bytes(path, expected=before)
@@ -397,7 +428,7 @@ class WikiCommits:
                     raise KnowledgeStorageError(name, "changed while this command was reading the wiki, so run it again", code="storage-mutation")
             # The index comes last, so that it never names an object that is still missing.
             for name, data in sorted(files.items(), key=lambda item: (item[0] in INDEX_FILES.values(), item[0])):
-                self._written[name] = self._written[name][0] if name in self._written else self.file(name), data
+                self._written[name] = self._written[name][0] if name in self._written else self._content(self.root / name), data
                 self._write(name, data)
 
     def undo(self) -> None:
@@ -416,6 +447,11 @@ class WikiCommits:
             return (self.root / name).samefile(self.root / other)
         except OSError:
             return False
+
+    @cached_property
+    def is_case_sensitive(self) -> bool:
+        """Whether two names that only differ in case can be two files here."""
+        return not self.is_one_file(MANIFEST_FILENAME, MANIFEST_FILENAME.upper())
 
     def read(self, commit: str, name: str) -> bytes | None:
         if commit not in self._listed and commit not in self._added:
@@ -464,6 +500,49 @@ class WikiCommits:
             self._pages[commit] = _markdown(self.files(commit))
         return self._pages[commit]
 
+    def git_name(self, commit: str, page: str) -> str:
+        """Return the name that a page of the index has in a commit.
+
+        If only the case of a name changes, Git keeps the old one on systems
+        that do not tell both apart.
+        """
+        return self._names_in(commit)[0].get(page, page)
+
+    def _names_in(self, commit: str) -> tuple[Mapping[str, str], Set[str]]:
+        """Return the names in Git of the pages that the index of a commit calls otherwise, and the files that do not count."""
+        if commit not in self._names:
+            manifest, files = self.manifest(commit), self.files(commit)
+            recorded = manifest.page_source_mappings if manifest is not None else {}
+            unknown = [name for name in files if name not in recorded and name.startswith(_FOLDERS) and name.endswith(".md")]
+            pages = {portable_path_key(page): page for page in recorded} if unknown else {}
+            names, others = dict[str, str](), set[str]()
+            for name in unknown:
+                page = pages.get(portable_path_key(name))
+                if page is not None and (page not in files or self._is_newer(commit, name, page, recorded[page])):
+                    names[page] = name
+                    others.add(page)
+            self._names[commit] = names, others
+        return self._names[commit]
+
+    def _is_newer(self, commit: str, name: str, page: str, owner: ManifestPageSource) -> bool:
+        """Whether Git has two names for one page, and has only updated the one that the index does not know."""
+        from .described_pages import declaration, page_declaration
+
+        if page_declaration(name, self.read(commit, name) or b"") != declaration(owner):
+            return False  # It is another page.
+        rows = self.output("log", "--first-parent", "-m", "--max-count=1", "--format=", "--name-only", "-z", commit, "--", self.pathspec(name), self.pathspec(page)) or b""
+        return {row.strip("\n") for row in rows.decode("utf-8", "surrogateescape").split("\0")} - {""} == {f"{self.prefix}{name}"}
+
+    def read_page(self, commit: str, page: str) -> bytes | None:
+        """Return a page by its name in the index of a commit."""
+        return self.read(commit, self.git_name(commit, page))
+
+    def recorded_pages(self, commit: str) -> dict[str, str]:
+        """Return the identities of the Markdown files in a commit by the names in its index."""
+        pages, (names, others) = self.pages(commit), self._names_in(commit)
+        known = {name: page for page, name in names.items()}
+        return {known.get(name, name): identity for name, identity in pages.items() if name not in others} if known else pages
+
     def _rows(self, output: str) -> dict[str, str]:
         rows = (row.partition("\t") for row in output.split("\0") if row)
         return {name[len(self.prefix or ""):]: head.split(" ")[2] for head, _, name in rows}
@@ -481,7 +560,7 @@ class WikiCommits:
 
     def has_version(self, name: str, identity: str | None) -> bool:
         """Whether the wiki has this version of a file. Without an identity, it must not have the file."""
-        return self.has_file(f"{self.prefix or ''}{name}", identity)
+        return self.has_file(f"{self.prefix or ''}{self.here.get(name, name)}", identity)
 
     def has_file(self, path: str, identity: str | None) -> bool:
         """Whether the working tree has this version of a file of the repository."""
@@ -576,9 +655,11 @@ class WikiCommits:
     def _changes(self) -> dict[str, list[Change]]:
         """What has happened to the files of the wiki since the first of the unfinished merges, the latest change first.
 
-        What a merge has only taken from one side is no change.
+        What a merge has only taken from one side is no change. If somebody has
+        rebased or squashed a branch again, this includes what they have
+        written on it since the merge before.
         """
-        heads = ["HEAD", *([self.operation.theirs] if self.operation is not None and not self.operation.options else [])]
+        heads = ["HEAD", *([self.operation.theirs] if self.operation is not None and not self.operation.options else []), *(merge.theirs for merge in self.merges)]
         output = self.output("log", "--full-history", "--topo-order", "-c", "--raw", "-z", "--no-abbrev", "--no-renames", "--format=%x01%H", *heads,
                              *(f"^{branch.commit}" for branch in self.branches), "--", f":(top){self.prefix or '.'}") if self.branches else None
         found: dict[str, list[Change]] = {}
@@ -595,14 +676,31 @@ class WikiCommits:
         """Return the change that a version of a file comes from, unless one of the branches has it already."""
         return next((change for change in self._changes.get(name, ()) if change.after == identity), None)
 
+    @cached_property
+    def _changing(self) -> frozenset[str]:
+        """The commits with these changes. None of the branches has them."""
+        return frozenset(change.commit for changes in self._changes.values() for change in changes)
+
+    def _original(self, commit: str) -> str | None:
+        """Return the commit that Git has copied, if none of the branches has it."""
+        step = self._step(commit)
+        return step.theirs if step is not None and step.options and step.theirs in self._changing else None
+
     def _is_edit(self, commit: str) -> bool:
         """Whether somebody has changed single files in a commit. Otherwise, it combines two branches or takes the wiki of one of them."""
         if commit not in self._edits:
+            if (original := self._original(commit)) is not None:
+                return self._edits.setdefault(commit, self._is_edit(original))
             changed = {name: change.after for name, changes in self._changes.items() for change in changes if change.commit == commit}
             self._edits[commit] = self._step(commit) is None and MANIFEST_FILENAME not in changed and not any(
                 self.files(commit) == files or files.items() <= self.files(commit).items() and all(files.get(name, "") == after for name, after in changed.items())
                 for files in (self.files(branch.commit) for branch in self.branches))
         return self._edits[commit]
+
+    def _has_edited(self, name: str, change: Change) -> bool:
+        """Whether a person has changed a file. Git can also have put the copy of their commit into another file."""
+        original = self._original(change.commit)
+        return self._is_edit(change.commit) and (original is None or any(other.commit == original for other in self._changes.get(name, ())))
 
     @cached_property
     def _is_edited_now(self) -> bool:
@@ -618,11 +716,13 @@ class WikiCommits:
 
     def edits(self, name: str) -> Iterator[Edit]:
         """Yield each change of a file that somebody has made since the first of the unfinished merges, the latest one first."""
+        name = self.here.get(name, name)
         identity = self.files("HEAD").get(name)
-        if not self.has_version(name, identity) and self._is_edited_now:
+        if not self.has_version(name, identity) and self._is_edited_now and not self._has_other_name(name):
             yield Edit(self._blob(identity), self.file(name))
         for change in self._changes.get(name, ()):
-            if self._is_edit(change.commit):
+            # The copy of a commit also shows what somebody has decided in a conflict, and only the original what they have written.
+            if self._is_edit(change.commit) and self._original(change.commit) is None:
                 yield Edit(self._blob(change.before[0]), self._blob(change.after), change.commit)
 
     def edited_files(self) -> list[str]:
@@ -631,14 +731,26 @@ class WikiCommits:
 
     def is_changed_later(self, name: str) -> bool:
         """Whether a commit after the last merge that has touched a file has changed or removed it, but not the index."""
+        name = self.here.get(name, name)
         versions = [self.files("HEAD").get(name)]
         if self.operation is not None and not self.operation.options:
             versions.append(self.files(self.operation.theirs).get(name))
         for version in versions:
             if self.has_version(name, version):
                 change = self._made(name, version)
-                return change is not None and self._is_edit(change.commit)
-        return self._is_edited_now
+                return change is not None and self._has_edited(name, change)
+        return self._is_edited_now and not self._has_other_name(name)
+
+    def _has_other_name(self, name: str) -> bool:
+        """Whether a file is unchanged under another name that Git has for it, on a system that does not tell upper from lower case."""
+        return not self.is_case_sensitive and any(other != name and self.has_version(other, self.files("HEAD")[other]) for other in self._names_here[portable_path_key(name)])
+
+    @cached_property
+    def _names_here(self) -> dict[str, list[str]]:
+        found = defaultdict[str, list[str]](list)
+        for name in self.files("HEAD"):
+            found[portable_path_key(name)].append(name)
+        return found
 
     def has_no_question(self, path: str) -> bool:
         """Whether Git has left marks in a page without two versions of it.
@@ -648,7 +760,7 @@ class WikiCommits:
         file of the other one.
         """
         name = path.removeprefix(self.prefix or "")
-        if not self.merges or not name.startswith((f"{PageKind.ENTITIES.value}/", f"{PageKind.MODULES.value}/")):
+        if not self.merges or not name.startswith(_FOLDERS):
             return False
         merge = self.merges[0]
         automatic, data = self.automatic(merge), self.file(name)
@@ -676,17 +788,21 @@ class WikiCommits:
             return self.is_stored_as(data, automatic.versions(name) | {page for page in both if page is not None}) or any(
                 is_choice(_text(data), text) for text in automatic.marked.get(name, ()))
 
-        def is_made(version: str | None) -> bool | None:
-            change = self._made(name, version)
-            if version is None or change is None:
+        def is_made(version: str | None, start: int = 0) -> bool | None:
+            # A page can get an earlier version again, so this only looks further back.
+            place, change = next(((n, change) for n, change in enumerate(self._changes.get(name, ())) if n >= start and change.after == version), (0, None))
+            if version is None or change is None or any(self.pages(branch.commit).get(name) == version for branch in self.branches):
                 return True  # The page has come with a merge, or one of the branches has it like this.
+            if self._has_edited(name, change):
+                return False
             step, data = self._step(change.commit), self._blob(version)
-            return is_known(step, data) and are_made(change.before) if step is not None and data is not None else False
+            return is_known(step, data) and are_made(change.before, place + 1) if step is not None and data is not None else False
 
-        def are_made(versions: Iterable[str | None]) -> bool | None:
-            results = [*map(is_made, versions)]
+        def are_made(versions: Iterable[str | None], start: int = 0) -> bool | None:
+            results = [is_made(version, start) for version in versions]
             return False if False in results else None if None in results else True
 
+        name = self.here.get(name, name)
         after = self.pages("HEAD").get(name)
         if self.operation is None:
             return after is not None and self.is_stored_as(now, {after}) and is_made(after)
@@ -843,7 +959,10 @@ def lost_state_files(commits: WikiCommits) -> dict[str, bytes | None]:
         if name not in needed or unknown or not commits.merges and commits.file(name) is None:
             return {}
     commit = next((commit for commit, data in commits.versions(MANIFEST_FILENAME) if is_same_text(data, commits.file(MANIFEST_FILENAME))), None)
-    return needed | (_stored_objects(commits, commit) if commit is not None else {}) | _damaged_objects(commits)
+    # If somebody has taken only the index of a branch, that commit lacks the objects. The branch has them.
+    for start in dict.fromkeys((commit, *(branch.commit for branch in commits.branches if commits.has_state(branch.commit)))):
+        needed |= _stored_objects(commits, start) if start is not None else {}
+    return needed | _damaged_objects(commits)
 
 
 def _damaged_objects(commits: WikiCommits) -> dict[str, bytes | None]:

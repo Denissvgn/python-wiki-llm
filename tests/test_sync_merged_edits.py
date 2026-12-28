@@ -218,10 +218,13 @@ def test_a_page_of_a_person_and_one_of_a_class_can_have_the_same_name(project, c
     project.put("entities/Left.md", "# Left\n\nMy own page.\n")
     right = project.finish()[:12]
 
-    for way in project.ways("ours", "theirs", "helper"):
+    for way in project.ways("ours", "theirs", "helper", "mixed"):
         assert "wiki/entities/Left.md" in project.merge()
-        result = project.resolve(way)
-        if way == "ours":
+        result = project.resolve(way if way != "mixed" else "theirs")
+        if way == "mixed":
+            # The index of the other branch says that this file belongs to the class.
+            project.git("checkout", "right", "--", "wiki/entities/Left.md")
+        if way in ("ours", "mixed"):
             with pytest.raises(api.WorkspaceStateError, match="Occupied target has no verified outgoing owner: 'entities/Left.md'"):
                 api.sync_wiki("src", "wiki")
             (project.wiki / "entities/Left.md").rename(project.wiki / "guides/left.md")
@@ -232,6 +235,33 @@ def test_a_page_of_a_person_and_one_of_a_class_can_have_the_same_name(project, c
         told = _sync(project, capsys)
 
         assert project.place("Words on the class.") == "entities/Left.md"
-        if way == "ours":
+        if way in ("ours", "mixed"):
             assert project.place("My own page.") == "guides/left.md"
-        assert (f"git show {right}:wiki/entities/Left.md  # entities/Left.md: the whole page" in told) is (way != "ours")
+        assert (f"git show {right}:wiki/entities/Left.md  # entities/Left.md: the whole page" in told) is (way in ("theirs", "helper"))
+
+
+@pytest.mark.parametrize("person", ["left", "right"])
+def test_a_page_of_a_person_can_have_a_name_that_only_differs_in_case(project, capsys, person):
+    """Then some systems only have one of the two files after the merge, and Git does not ask about it."""
+    for branch in ("left", "right"):
+        if branch == person:
+            project.branch(branch, {f"{branch}.py": class_source(branch.title())})
+            project.put("entities/URL.md", "# URL\n\nMy own page.\n")
+            commit = project.finish()[:12]
+        else:
+            project.branch(branch, {f"{branch}.py": class_source("Url")}, {"entities/Url.md": "Words on the class."})
+
+    for way in project.ways("ours", "theirs", "folder"):
+        project.merge()
+        project.resolve(way)
+        own = [file for file in (project.wiki / "entities").iterdir() if "My own page." in file.read_text(encoding="utf-8")]
+        for file in own:
+            with pytest.raises(api.WorkspaceStateError, match=f"(Occupied target has no verified outgoing owner|Portable page filename collision): 'entities/{file.name}'"):
+                api.sync_wiki("src", "wiki")
+            file.rename(project.wiki / "guides/address.md")
+        told = _sync(project, capsys)
+
+        assert project.place("Words on the class.") == "entities/Url.md"
+        if own:
+            assert project.place("My own page.") == "guides/address.md"
+        assert (f"git show {commit}:wiki/entities/URL.md  # entities/URL.md: the whole page" in told) is not bool(own)

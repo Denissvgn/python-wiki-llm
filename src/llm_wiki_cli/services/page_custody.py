@@ -89,6 +89,8 @@ class MergedPages:
     aside: frozenset[str] = frozenset()  # Pages that only this sync has written, to combine them.
     # The names that merged branches use in their links, with what these stand for now: a class or module, or a recorded page.
     names: Mapping[str, ManifestPageSource | str] = field(default_factory=dict, repr=False)
+    of_persons: frozenset[str] = frozenset()  # The keys of files with a page that a person has created, even if the index says something else.
+    given_way: frozenset[str] = frozenset()  # Such files that only this sync has written, and that go again.
 
 
 def _page_component(name: str) -> str:
@@ -709,7 +711,9 @@ def _retained_pages(
     leaving.update(portable_path_key(places[path]) for path in left
                    if portable_path_key(places[path]) in targets and path not in recorded.reserved)
     held = {portable_path_key(file) for file, _ in existing.values()}
-    taken = targets | ((held | existing.keys() | prior.claims.keys()) - leaving)
+    # After a merge, the file of a page that stays can have the recorded name of one that has moved.
+    staying = {key for path in left if (key := portable_path_key(places[path])) not in targets or path in recorded.reserved}
+    taken = targets | staying | ((held | existing.keys() | prior.claims.keys()) - leaving)
 
     def available(path: str, owner: ManifestPageSource) -> bool:
         """Names in a governance ledger have an identity, which goes along with a page to a new name.
