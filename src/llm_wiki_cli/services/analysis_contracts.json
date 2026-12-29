@@ -215,6 +215,7 @@
     "services/mcp_server.py",
     "services/merge_conflicts.py",
     "services/merged_pages.py",
+    "services/merged_surfaces.py",
     "services/metrics.py",
     "services/migrate_runtime.py",
     "services/migrate_service.py",

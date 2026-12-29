@@ -31,6 +31,7 @@ from .merge_conflicts import (
     has_stray_mark, has_text, known_texts, own_texts, versions,
 )
 from .merged_pages import FOLDERS, Dropped, Layout, Side, Sides, Source, lay_out_pages
+from .merged_surfaces import MergedSurfaces
 from .unfinished_merges import Branch
 from .wiki_commits import Edit, WikiCommits, is_same_text, state_files
 from .workflow_migration import has_generated_surface_shape, has_neutral_generated_behavior
@@ -147,12 +148,14 @@ class _OwnFiles:
     text into the file of a class, but this file gets its own page back.
     """
 
-    def __init__(self, sides: Sides):
-        self.sides, self.commits = sides, sides.commits
+    def __init__(self, sides: Sides, misplaced: Mapping[str, str]):
+        self.sides, self.commits, self.misplaced = sides, sides.commits, misplaced
+        self.moved = {*misplaced.values()}  # Git has put them into another file, so nobody has removed them.
 
     @cached_property
     def _data(self) -> list[bytes]:
         recorded = {portable_path_key(page) for side in self.sides.all if side.state is not None for page in side.state.page_source_mappings}
+        recorded |= {portable_path_key(page) for page in self.misplaced}
         names = (file.relative_to(self.commits.root).as_posix() for file in self.commits.root.rglob("*.md"))
         return [data for name in names if portable_path_key(name) not in recorded and (data := self.commits.file(name)) is not None]
 
@@ -189,13 +192,14 @@ def lay_out(commits: WikiCommits, source_root: Path, source_selection: str | Pat
     if commits.merges:
         source = layout.source = Source(source_root, resolve_source_selection(source_root, source_selection))
         sides = Sides(commits, commits.branches, commits.merges, source)
-        _take_surfaces(sides, layout)
-        _lay_out_files(sides, source_root, layout)
+        taken, misplaced = _take_surfaces(sides, layout)
+        _lay_out_files(sides, source_root, layout, misplaced)
         _lay_out_other_files(sides, layout)
         _lay_out_ledger(sides, layout)
         lay_out_pages(sides, source, layout)
         _name_unreadable_pages(sides, layout)
         _name_lost_edits(sides, layout)
+        MergedSurfaces(sides, layout, taken).find()
         # A page that a branch has brought also gets the name that its index has for it.
         layout.contents |= {page: data for page in layout.origins.keys() - layout.contents.keys()
                             if commits.spelled(page) != page and (data := commits.file(page)) is not None}
@@ -213,14 +217,15 @@ class _Merged:
     dropped: list[Dropped] = field(default_factory=list)
 
 
-def _lay_out_files(sides: Sides, source_root: Path, layout: Layout) -> None:
+def _lay_out_files(sides: Sides, source_root: Path, layout: Layout, misplaced: Mapping[str, str]) -> None:
     """Find what the merge has dropped from the files that belong to no class or module.
 
     Somebody can have taken a file, or all of them, from one side. A change that
     only another side has made comes back, also to a file that somebody has
-    edited since then.
+    edited since then. The ``misplaced`` files get their own content back, and so
+    do those that they have now.
     """
-    commits, own_files = sides.commits, _OwnFiles(sides)
+    commits, own_files = sides.commits, _OwnFiles(sides, misplaced)
     for path in sorted({path for side in sides.all for path in side.tree}):
         blobs = [side.tree.get(path) for side in sides.all]
         if path in layout.contents or len({*blobs}) == 1:
@@ -267,17 +272,17 @@ def _lay_out_files(sides: Sides, source_root: Path, layout: Layout) -> None:
                 continue
             if merged.text.strip() == page_text(now).strip():
                 continue
+        if now is None and own_files.has(merged.text):
+            continue  # Somebody has given it another name.
         if merged.side is not None:
             # Nobody has to combine anything. A sync writes a page anew if a person has written nothing on it.
             own = _own_texts(path, merged.text)
             if not own or "Behavior" in own and not _has_entry_point(merged.text, merged.side.state, source_root):
                 continue
-            if now is None and own_files.has(merged.text):
-                continue  # Somebody has given it another name.
             # Two people can have written pages whose names only differ in case. Then only one of them can come back.
             is_crowded = (path.startswith(FOLDERS) or not commits.is_case_sensitive) and any(
                 name != path and (name in layout.contents or commits.file(name) is not None) for name in sides.names(path))
-            if now is None and (is_crowded or sides.is_dropped(path, merged.side)):
+            if now is None and (is_crowded or path not in own_files.moved and sides.is_dropped(path, merged.side)):
                 layout.dropped.append(Dropped(path, tuple(own), merged.side.commit, path))
                 continue
         exact = commits.read_page(merged.side.commit, path) if merged.side is not None else None
@@ -422,7 +427,7 @@ def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFil
             losses.start(side.number)
         elif merged.text is None or text is None:
             # One of both has removed the file. Only the wiki can tell what somebody has decided.
-            is_taken = commits.has_version(path, side.tree.get(path))
+            is_taken = commits.has_version(path, side.tree.get(path)) if path not in own_files.moved else text is not None
             lost, loser = (merged.text, merged.side) if is_taken else (text, side)
             if lost is not None and loser is not None:
                 rows.append((loser.number, tuple(_own_texts(path, lost))))
@@ -443,14 +448,16 @@ def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFil
     return merged
 
 
-def _take_surfaces(sides: Sides, layout: Layout) -> None:
+def _take_surfaces(sides: Sides, layout: Layout) -> tuple[set[str], dict[str, str]]:
     """Give workflow and flow pages their right content if somebody has taken them from another name.
 
     If one branch renames a function and the other one writes about it, Git
     compares their pages. The version of the second branch still describes the
-    code under its old name. So only the text of a person stays from it.
+    code under its old name. So only the text of a person stays from it. Return
+    these pages, and those where Git has put a page that a person has created,
+    each with the name of that page.
     """
-    commits = sides.commits
+    commits, taken_pages, misplaced = sides.commits, set[str](), dict[str, str]()
     for kind in (PageKind.WORKFLOWS, PageKind.FLOWS):
         for file in sorted((commits.root / kind.value).glob("*.md")):
             path = f"{kind.value}/{file.name}"
@@ -458,10 +465,24 @@ def _take_surfaces(sides: Sides, layout: Layout) -> None:
             data = commits.file(path)
             if not owners or len(owners) == len(sides.all) or data is None:
                 continue
-            taken = {blob for side in sides.all if side not in owners for name, blob in side.tree.items() if name.startswith(f"{kind.value}/")}
-            if taken and commits.is_stored_as(data, taken) and (own := commits.read(owners[0].commit, path)) is not None:
-                text = page_text(data)
-                layout.contents[path] = combine_section(Versions(text, text), page_text(own), "Behavior", _is_neutral(kind)).text.encode("utf-8")
+            taken = {blob: name for side in sides.all if side not in owners for name, blob in side.tree.items() if name.startswith(f"{kind.value}/")}
+            if not taken or not commits.is_stored_as(data, taken.keys()) or (own := commits.read(owners[0].commit, path)) is None:
+                continue
+            former = next(name for blob, name in taken.items() if commits.is_stored_as(data, {blob}))
+            text, page = page_text(data), page_text(own)
+            if WHOLE_PAGE in _own_texts(former, text):
+                layout.contents[path] = own
+                misplaced[path] = former
+                continue
+            combined = combine_section(Versions(text, text), page, "Behavior", _is_neutral(kind)).text
+            layout.contents[path] = combined.encode("utf-8")
+            taken_pages.add(path)
+            # What the first branch has written under the new name gives way to it.
+            earlier = (commits.read_page(commit, former) for commit in owners[0].branch.earlier or sides.all[1].branch.earlier)
+            written = _own_texts(path, page).get("Behavior")
+            if written and not any(has_text(version, written) for version in (combined, *(page_text(before) for before in earlier if before is not None))):
+                layout.dropped.append(Dropped(path, ("Behavior",), owners[0].commit, path))
+    return taken_pages, misplaced
 
 
 def _lay_out_ledger(sides: Sides, layout: Layout) -> None:

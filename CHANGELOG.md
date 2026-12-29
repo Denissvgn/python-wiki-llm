@@ -89,11 +89,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a title that it does not use itself at the moment, such as
   `## Architecture`.
 
-- `sync` no longer stops after a merge of two branches that have both run it.
-  However you resolve the conflicts in the wiki, it combines the versions of both
-  branches, so every class and file has one page with the text of either branch.
-  Before, `sync` stopped after most of these merges, or text of one branch was
-  gone. See [When you merge branches](docs/automation.md#when-you-merge-branches).
+- After a merge of two branches that have both run `sync`, the next `sync` now
+  combines the versions of both, however you resolve the conflicts in the wiki.
+  So every class and file has one page with the text of either branch. Before,
+  `sync` stopped after most of these merges, or text of one branch was gone. See
+  [When you merge branches](docs/automation.md#when-you-merge-branches).
+- After such a merge, the text on a workflow page now stays with its function,
+  even if the page has another name in each branch. If `sync` cannot tell to
+  which function a page belongs, it stops and names the page. At the end, it
+  names every text of a branch that is not on the page of its function.
 - After a merge, a text no longer ends up on the page of a similar class. Git
   could put it there without a conflict.
 - `llm-wiki team resolve-conflicts --write` now combines the texts of both

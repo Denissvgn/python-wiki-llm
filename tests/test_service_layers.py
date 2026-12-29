@@ -299,6 +299,7 @@ PRODUCT_SERVICES = frozenset(
         "lint_service",
         "mcp_server",
         "merged_pages",
+        "merged_surfaces",
         "metrics",
         "migrate_runtime",
         "migrate_service",

@@ -3438,10 +3438,12 @@ def _workflow_link_updates(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[
 
 def _planned_workflow_moves(
     wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState | None,
+    merged_pages: Mapping[str, str],
 ) -> tuple[dict[str, str], frozenset[str]]:
     """Return renamed pages, and pages whose name another function takes over.
 
     Only a committed file owner and a matching generated header can move prose.
+    ``merged_pages`` have them in the index of a merged branch.
     """
     owners = {}
     candidates = set()
@@ -3499,6 +3501,23 @@ def _planned_workflow_moves(
             raise GeneratedSurfacePruneError(f"Review uncertain workflow migration: {old} to {new}")
         committed_state.require_for(wiki_dir)
         moves[old] = new
+    for old, source in merged_pages.items():
+        path = wiki_dir / old
+        if not old.startswith(f"{PageKind.WORKFLOWS.value}/") or path.is_symlink() or not path.is_file():
+            continue
+        text, name = read_md(path), path.stem
+        header = text.split("\n", 3)
+        owner = owners.get((source, header[2])) if len(header) >= 3 and _has_generated_surface_shape(PageKind.WORKFLOWS, text) else None
+        if owner is None:
+            continue
+        if owner.name != name:
+            # The merge can have changed its name. If the new one is not free, the page stays as it is.
+            if (committed_state is None or committed_state.artifacts is None or name in workflows or not owner.accepts(name, source, text)
+                    or portable_path_key(Path(owner.path).name) in occupied or owner.path in moves.values()):
+                continue
+            committed_state.require_for(wiki_dir)
+            moves[old] = owner.path
+        unverified.discard(portable_path_key(path.name))
     if unverified:
         raise GeneratedSurfacePruneError(f"Review unverified workflow page: {min(unverified)}")
     if moves:
@@ -3517,8 +3536,13 @@ def _planned_generated_surface_prune(
     defer_detector_retirement: bool = False,
     migrate_workflows: bool = False,
     committed_state: CommittedKnowledgeState | None = None,
+    merged_pages: Mapping[str, str] | None = None,
 ) -> _GeneratedSurfaceTransition:
-    """Prove managed live workflows and generated pages absent from the live set."""
+    """Prove managed live workflows and generated pages absent from the live set.
+
+    ``merged_pages`` are those that only the index of a merged branch names, each
+    with the file of its function.
+    """
 
     surface_path = wiki_dir / SURFACE_INDEX_FILENAME
     if not surface_path.is_file():
@@ -3576,7 +3600,7 @@ def _planned_generated_surface_prune(
     workflows = get_call_graph(dict(inventory))
     live_paths = {canonical_path(PageKind.WORKFLOWS, name) for name in workflows}
     workflow_moves, replaced = (
-        _planned_workflow_moves(wiki_dir, workflows, payload["pages"], committed_state)
+        _planned_workflow_moves(wiki_dir, workflows, payload["pages"], committed_state, merged_pages or {})
         if migrate_workflows and not defer_detector_retirement else ({}, frozenset())
     )
     live_paths.update(
@@ -3653,6 +3677,23 @@ def _planned_generated_surface_prune(
         if not _has_neutral_generated_behavior(page_kind, markdown):
             authored_behavior.append(canonical)
         deselected.add(canonical)
+    live_sources = {
+        **{canonical_path(PageKind.WORKFLOWS, name): row["entry_module_path"] for name, row in workflows.items()},
+        **{canonical_path(PageKind.FLOWS, str(entry["id"])): entry.get("file")
+           for entry in graph_observations.surface_flow_entries if entry.get("id")},
+    }
+    for canonical, source_path in (merged_pages or {}).items():
+        page_path = wiki_dir / canonical
+        if canonical in workflow_moves or page_path.is_symlink() or not page_path.is_file():
+            continue
+        page_kind, markdown = PageKind(canonical.partition("/")[0]), read_md(page_path)
+        if not _has_generated_surface_shape(page_kind, markdown) or not _has_only_generated_sections(page_kind, markdown):
+            continue  # Nobody has asked for a new version of what a person has added.
+        is_neutral = _has_neutral_generated_behavior(page_kind, markdown)
+        if canonical in live_paths and (is_neutral or live_sources[canonical] == source_path):
+            (managed_flows if page_kind is PageKind.FLOWS else managed_workflows).add(canonical)
+        elif canonical not in live_paths and is_neutral and not defer_detector_retirement:
+            deselected.add(canonical)  # Its function is gone. A page with a text stays until somebody decides.
     return _GeneratedSurfaceTransition(
         retired_page_paths=tuple(sorted(deselected)),
         protected_retirement_paths=tuple(sorted(authored_behavior)),
@@ -3663,6 +3704,13 @@ def _planned_generated_surface_prune(
         prior_source_overrides=tuple(sorted(prior_source_overrides.items())),
         prior_flow_entries=tuple(prior_flow_entries),
     )
+
+
+def _has_only_generated_sections(kind: PageKind, markdown: str) -> bool:
+    from llm_wiki_engine.markdown_sections import parse_markdown_document
+
+    titles = {section.title for section in parse_markdown_document(markdown, "merged-surface").sections if section.level == 2}
+    return titles <= ({"Call sequence", "Data flow", "Behavior"} if kind is PageKind.FLOWS else {"Sequence", "Touches", "Behavior"})
 
 
 def _generated_surface_pages_without_index(wiki_dir: Path) -> tuple[str, ...]:
@@ -4869,6 +4917,7 @@ def _prepare_sync_run(
             graph_observations,
             migrate_workflows=bool(evaluated_generation_options["workflows_enabled"]) and not repair_only,
             committed_state=committed_state,
+            merged_pages=options.layout.surfaces if options.layout is not None else None,
             defer_detector_retirement=bool(
                 options.initialize_surfaces and not runtime_basis_refresh
             ),
@@ -5978,7 +6027,8 @@ def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=F
     if options.layout is not None and prepared.page_transitions is not None:
         # Say everything about the pages of merged branches with the names that they get now.
         moves = {move.source_path: move.final_path for move in prepared.page_transitions.staged_moves}
-        names = {**moves, **{item.old_path: item.final_path for item in prepared.page_transitions.transitions if item.old_path is not None}}
+        names = {**moves, **{item.old_path: item.final_path for item in prepared.page_transitions.transitions if item.old_path is not None},
+                 **dict(prepared.surface_plan.workflow_moves)}
         options.layout.dropped = [replace(row, path=names.get(row.path, row.path)) for row in options.layout.dropped]
         for path, reason in options.layout.kept:
             emit(f"  KEEP {moves.get(path, path)}: {reason}. This version stays as a former page.")
@@ -6270,7 +6320,7 @@ def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) ->
         raise SyncAborted(2) from exc
     if restored:
         drop_unneeded_objects(options.wiki_dir, restored)
-    _tell_dropped_texts(options, commits, layout)
+    _tell_dropped_texts(commits, layout, options.dry_run)
     if commits.has_missing_commits:
         emit("Warning: Git cannot read all commits of this repository, so this sync has not looked for texts of picked commits. 'git fsck' shows what is missing.",
              stream="stderr")
@@ -6349,12 +6399,15 @@ def _finish_merge(options: _SyncRunOptions, commits: WikiCommits, conflicts: lis
     return layout, tuple(lost)
 
 
-def _tell_dropped_texts(options: _SyncRunOptions, commits: WikiCommits, layout: Layout) -> None:
+def _tell_dropped_texts(commits: WikiCommits, layout: Layout, is_preview: bool = False) -> None:
     """Say which texts of the branches are not in the wiki, because somebody has chosen others. Nothing else tells about them later."""
+    from .merged_surfaces import name_lost_texts
+
+    name_lost_texts(commits, layout, is_preview)
     if not layout.dropped:
         return
-    lines = [f"Both branches had texts on {len({row.path for row in layout.dropped})} page(s) that the wiki does not have now, such as another version of the "
-             "same text. To read them, run"]
+    lines = [f"Both branches had texts on {len({row.path for row in layout.dropped})} page(s) that are not there now, such as another version of the same text. "
+             "To read them, run"]
     for row in layout.dropped:
         command = render_shell_command(["git", "show", f"{row.commit[:12]}:{commits.prefix}{commits.git_name(row.commit, row.page)}"], windows=os.name == "nt")
         lines.append(f"  {command}  # {row.path}: {', '.join(row.parts)}")
