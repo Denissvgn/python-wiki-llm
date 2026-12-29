@@ -135,7 +135,7 @@ still stop the operation.
 | `.sync_generated_sections` | `plan_generated_source_repairs`, `repair_source_sections` |
 | `.sync_guards` | `SyncGuard`, `SyncGuardPlan`, `size_guards` |
 | `.sync_service` | `SYNC_PAGE_COUNTERS`, `SyncError`, `SyncOutcome`, `SyncRequest`, `SyncRequestError`, `SyncStatus`, `uses_sync_check_options` |
-| `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `source_page_custody`, `RetainedPageRepair`, `continued_owners` |
+| `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `source_page_custody`, `RetainedPageRepair`, `continued_owners`, `current_page_keys` |
 | `.unrecorded_pages` | `with_unrecorded_pages` |
 | `.wiki_commits` | `WikiCommits`, `WikiCommits`, `drop_unneeded_objects`, `last_state_files`, `lost_state_files` |
 | `.wiki_git_delivery` | `GitDelivery`, `check_proposed_delivery`, `ownership_write_refusal` |
@@ -222,16 +222,16 @@ flowchart LR
 | [SyncResult](../entities/sync_runtime_SyncResult.md) | 720 | — | — |
 | [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 761 | — | — |
 | [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 783 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1834 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1872 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1879 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1885 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1891 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1907 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1952 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1973 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1996 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 2003 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1836 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1874 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1881 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1887 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1893 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1909 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1954 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1975 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1998 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 2005 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 

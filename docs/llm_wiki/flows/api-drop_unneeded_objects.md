@@ -217,7 +217,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| drop_unneeded_objects | _absolute_path | 923 | `_absolute_path(Path(...))` |
+| drop_unneeded_objects | _absolute_path | 1042 | `_absolute_path(Path(...))` |
 | _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
 | _absolute_path | os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `os.path.abspath(path)` |
 | _absolute_path | first_unsafe_path_component | 50 | `first_unsafe_path_component(path)` |

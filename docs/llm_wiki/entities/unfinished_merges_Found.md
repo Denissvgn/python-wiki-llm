@@ -1,6 +1,6 @@
 # _Found
 
-**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:174`
+**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:177`
 **Kind:** Class
 **Bases:** —
 **Module:** [unfinished_merges](../modules/unfinished_merges.md)

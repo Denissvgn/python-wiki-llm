@@ -24,6 +24,8 @@ What a merge has done to the pages since the last sync.
 | `refresh` | `frozenset[str]` | `frozenset()` | — |
 | `aside` | `frozenset[str]` | `frozenset()` | — |
 | `names` | `Mapping[str, ManifestPageSource \| str]` | `field(default_factory=dict, repr=False)` | — |
+| `of_persons` | `frozenset[str]` | `frozenset()` | — |
+| `given_way` | `frozenset[str]` | `frozenset()` | — |
 
 ## Methods
 
@@ -54,7 +56,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [page_custody](../modules/page_custody.md) | 0 | `acknowledgments`, `aside`, `combined`, `files`, `names`, `origins`, `refresh`, `repeated`, `texts` |
+| [page_custody](../modules/page_custody.md) | 0 | `acknowledgments`, `aside`, `combined`, `files`, `given_way`, `names`, `of_persons`, `origins`, `refresh`, `repeated`, `texts` |
 
 ### References
 

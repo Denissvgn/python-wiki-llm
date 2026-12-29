@@ -75,7 +75,7 @@ flowchart LR
 | `combine_section` | type_reference | [merge_conflicts](../modules/merge_conflicts.md) | — |
 | `combine_whole` | type_reference | [merge_conflicts](../modules/merge_conflicts.md) | — |
 | `Losses.follow` | type_reference | [merge_conflicts](../modules/merge_conflicts.md) | — |
-| `_Decisions._combined` | call | [unrecorded_pages](../modules/unrecorded_pages.md) | 1 |
+| `_Decisions._combined` | call | [unrecorded_pages](../modules/unrecorded_pages.md) | 2 |
 | `_Decisions._combined` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |
 | `combine_file` | call | [wiki_merge](../modules/wiki_merge.md) | 1 |
 | `combine_file` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |

@@ -18,7 +18,7 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 982,
+      "entities": 984,
       "flows": 584,
       "guides": 11,
       "index": 1,
@@ -26,10 +26,10 @@
       "load-order": 1,
       "log": 1,
       "modules": 372,
-      "workflows": 443
+      "workflows": 446
     },
     "dependency_architecture": 2,
-    "total": 2402
+    "total": 2407
   },
   "dependency_pages": {
     "count": 2,
@@ -1103,43 +1103,43 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 278,
+              "line": 280,
               "step": "_summaries",
               "target": "text.strip().partition"
             },
             {
               "kind": "unresolved_call",
-              "line": 278,
+              "line": 280,
               "step": "_summaries",
               "target": "text.strip"
             },
             {
               "kind": "external_call",
-              "line": 279,
+              "line": 281,
               "step": "_summaries",
               "target": "frozenset"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 281,
               "step": "_summaries",
               "target": "text.partition('\\n')[0].strip"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 281,
               "step": "_summaries",
               "target": "text.partition"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 281,
               "step": "_summaries",
               "target": "' '.join"
             },
             {
               "kind": "unresolved_call",
-              "line": 279,
+              "line": 281,
               "step": "_summaries",
               "target": "text.split"
             },
@@ -4141,13 +4141,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 198,
+              "line": 199,
               "step": "build_knowledge_generation_plan",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 199,
+              "line": 200,
               "step": "build_knowledge_generation_plan",
               "target": "TypeError"
             },
@@ -4183,7 +4183,7 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 201,
+              "line": 202,
               "step": "build_knowledge_generation_plan",
               "target": "Path(inputs.wiki_dir).absolute"
             },
@@ -4254,7 +4254,7 @@
             "src/llm_wiki_engine/knowledge_kinds.py",
             "src/llm_wiki_engine/immutable.py"
           ],
-          "step_count": 4578,
+          "step_count": 4580,
           "truncated": true
         }
       },
@@ -5314,7 +5314,7 @@
             "src/llm_wiki_engine/paths.py",
             "src/llm_wiki_engine/storage_spool.py"
           ],
-          "step_count": 3633,
+          "step_count": 3635,
           "truncated": true
         }
       },
@@ -7441,7 +7441,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 98,
+              "line": 100,
               "step": "combine_file",
               "target": "path.partition"
             },
@@ -7611,7 +7611,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 431,
+              "line": 504,
               "step": "combine_ledgers",
               "target": "GovernanceLedger.from_payload(json.loads(data)).to_payload"
             },
@@ -9631,7 +9631,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 462,
+              "line": 464,
               "step": "_match",
               "step_index": 2,
               "target": "unchanged.add"
@@ -9640,43 +9640,43 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 450,
+              "line": 452,
               "step": "_match",
               "target": "item.changes"
             },
             {
               "kind": "external_call",
-              "line": 451,
+              "line": 453,
               "step": "_match",
               "target": "min"
             },
             {
               "kind": "unresolved_call",
-              "line": 452,
+              "line": 454,
               "step": "_match",
               "target": "item.is_back"
             },
             {
               "kind": "external_call",
-              "line": 455,
+              "line": 457,
               "step": "_match",
               "target": "any"
             },
             {
               "kind": "external_call",
-              "line": 458,
+              "line": 460,
               "step": "_match",
               "target": "sorted"
             },
             {
               "kind": "external_call",
-              "line": 458,
+              "line": 460,
               "step": "_match",
               "target": "product"
             },
             {
               "kind": "unresolved_call",
-              "line": 460,
+              "line": 462,
               "step": "_match",
               "target": "back.values"
             },
@@ -13660,7 +13660,7 @@
             "src/llm_wiki_engine/maintenance_evidence.py",
             "src/llm_wiki_engine/paths.py"
           ],
-          "step_count": 3080,
+          "step_count": 3082,
           "truncated": true
         }
       },
@@ -18392,7 +18392,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 793,
+              "line": 909,
               "step": "_with_plain_line_ends",
               "target": "data.replace"
             }
@@ -19059,55 +19059,55 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 889,
+              "line": 1008,
               "step": "last_state_files",
               "target": "any"
             },
             {
               "kind": "unresolved_call",
-              "line": 889,
+              "line": 1008,
               "step": "last_state_files",
               "target": "commits.has_state"
             },
             {
               "kind": "external_call",
-              "line": 891,
+              "line": 1010,
               "step": "last_state_files",
               "target": "next"
             },
             {
               "kind": "external_call",
-              "line": 891,
+              "line": 1010,
               "step": "last_state_files",
               "target": "filter"
             },
             {
               "kind": "external_call",
-              "line": 893,
+              "line": 1012,
               "step": "last_state_files",
               "target": "next"
             },
             {
               "kind": "unresolved_call",
-              "line": 893,
+              "line": 1012,
               "step": "last_state_files",
               "target": "commits.before"
             },
             {
               "kind": "unresolved_call",
-              "line": 894,
+              "line": 1013,
               "step": "last_state_files",
               "target": "commits.read"
             },
             {
               "kind": "unresolved_call",
-              "line": 910,
+              "line": 1029,
               "step": "state_files",
               "target": "INDEX_FILES.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 911,
+              "line": 1030,
               "step": "state_files",
               "target": "hashes.get"
             },
@@ -19150,40 +19150,28 @@
           "boundary_effects": [],
           "gaps": [
             {
+              "kind": "unresolved_call",
+              "line": 606,
+              "step": "resolve_source_selection",
+              "target": "Path(root).resolve"
+            },
+            {
               "kind": "external_call",
-              "line": 382,
-              "step": "_take_surfaces",
-              "target": "sorted"
+              "line": 583,
+              "step": "_override_text",
+              "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 382,
-              "step": "_take_surfaces",
-              "target": "(commits.root / kind.value).glob"
+              "line": 583,
+              "step": "_override_text",
+              "target": "override.as_posix"
             },
             {
-              "kind": "unresolved_call",
-              "line": 385,
-              "step": "_take_surfaces",
-              "target": "commits.file"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 388,
-              "step": "_take_surfaces",
-              "target": "side.tree.items"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 388,
-              "step": "_take_surfaces",
-              "target": "name.startswith"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 389,
-              "step": "_take_surfaces",
-              "target": "commits.is_stored_as"
+              "kind": "external_call",
+              "line": 583,
+              "step": "_override_text",
+              "target": "os.fspath"
             },
             {
               "kind": "step_limit",
@@ -19207,6 +19195,9 @@
           "modules_touched": [
             "src/llm_wiki_cli/services/wiki_merge.py",
             "src/llm_wiki_cli/services/merged_pages.py",
+            "src/llm_wiki_engine/source_selection.py",
+            "src/llm_wiki_engine/validation.py",
+            "src/llm_wiki_engine/path_policy.py",
             "src/llm_wiki_cli/services/described_pages.py",
             "src/llm_wiki_engine/markdown_sections.py",
             "src/llm_wiki_engine/io.py",
@@ -19215,11 +19206,12 @@
             "src/llm_wiki_cli/services/workflow_migration.py",
             "src/llm_wiki_cli/services/wiki_commits.py",
             "src/llm_wiki_engine/knowledge_governance.py",
-            "src/llm_wiki_engine/validation.py",
             "src/llm_wiki_engine/concept_identity.py",
-            "src/llm_wiki_engine/knowledge_model.py"
+            "src/llm_wiki_engine/knowledge_model.py",
+            "src/llm_wiki_engine/source_retirement.py",
+            "src/llm_wiki_cli/services/bootstrap_runtime.py"
           ],
-          "step_count": 793,
+          "step_count": 1152,
           "truncated": true
         }
       },
@@ -19236,49 +19228,74 @@
       },
       "evidence": {
         "data_flow": {
-          "boundary_effects": [],
+          "boundary_effects": [
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 542,
+              "step": "_Placement.run",
+              "step_index": 2,
+              "target": "self.crowded.add"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 555,
+              "step": "_Placement.run",
+              "step_index": 2,
+              "target": "self.missing.pop"
+            },
+            {
+              "confidence": "unknown",
+              "kind": "mutation",
+              "line": 566,
+              "step": "_Placement.run",
+              "step_index": 2,
+              "target": "self.result.removed.add"
+            }
+          ],
           "gaps": [
             {
               "kind": "external_call",
-              "line": 439,
+              "line": 535,
               "step": "_Placement.run",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 439,
+              "line": 535,
               "step": "_Placement.run",
               "target": "path.startswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 460,
-              "step": "_Placement._is_settled",
-              "target": "side.tree.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 461,
-              "step": "_Placement._is_settled",
-              "target": "tree.get"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 463,
-              "step": "_Placement._is_settled",
-              "target": "self.commits.has_version"
+              "line": 466,
+              "step": "portable_path_key",
+              "target": "unicodedata.normalize('NFC', value).casefold"
             },
             {
               "kind": "external_call",
-              "line": 463,
-              "step": "_Placement._is_settled",
-              "target": "next"
+              "line": 466,
+              "step": "portable_path_key",
+              "target": "unicodedata.normalize"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 539,
+              "step": "_Placement.run",
+              "target": "self.commits.file"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 701,
+              "step": "_Placement._is_left_out",
+              "target": "self.source.is_selected"
             },
             {
               "kind": "external_call",
-              "line": 463,
-              "step": "_Placement._is_settled",
-              "target": "iter"
+              "line": 703,
+              "step": "_Placement._is_left_out",
+              "target": "any"
             },
             {
               "kind": "step_limit",
@@ -19295,13 +19312,15 @@
         "flow": {
           "modules_touched": [
             "src/llm_wiki_cli/services/merged_pages.py",
+            "src/llm_wiki_engine/validation.py",
             "src/llm_wiki_cli/services/described_pages.py",
             "src/llm_wiki_engine/markdown_sections.py",
             "src/llm_wiki_engine/io.py",
             "src/llm_wiki_cli/services/wiki_commits.py",
-            "src/llm_wiki_engine/validation.py"
+            "src/llm_wiki_cli/services/merge_conflicts.py",
+            "src/llm_wiki_engine/wiki_media.py"
           ],
-          "step_count": 204,
+          "step_count": 337,
           "truncated": false
         }
       },
@@ -19843,7 +19862,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 62,
+              "line": 64,
               "step": "listed",
               "target": "', '.join"
             }
@@ -20786,31 +20805,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 815,
+              "line": 931,
               "step": "_recorded_hashes",
               "target": "json.loads"
             },
             {
               "kind": "external_call",
-              "line": 816,
+              "line": 932,
               "step": "_recorded_hashes",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 816,
+              "line": 932,
               "step": "_recorded_hashes",
               "target": "value.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 827,
+              "line": 943,
               "step": "lost_state_files",
               "target": "commits.file"
             },
             {
               "kind": "unresolved_call",
-              "line": 828,
+              "line": 944,
               "step": "lost_state_files",
               "target": "INDEX_FILES.items"
             },
@@ -20868,7 +20887,7 @@
             "src/llm_wiki_engine/knowledge_reuse_format.py",
             "src/llm_wiki_engine/knowledge_governance.py"
           ],
-          "step_count": 794,
+          "step_count": 796,
           "truncated": true
         }
       },
@@ -21903,7 +21922,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 329,
+              "line": 331,
               "step": "_moved_groups",
               "step_index": 2,
               "target": "moves.update"
@@ -21912,43 +21931,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 305,
+              "line": 307,
               "step": "_moved_groups",
               "target": "defaultdict"
             },
             {
               "kind": "external_call",
-              "line": 306,
+              "line": 308,
               "step": "_moved_groups",
               "target": "defaultdict"
             },
             {
               "kind": "unresolved_call",
-              "line": 307,
+              "line": 309,
               "step": "_moved_groups",
               "target": "manifest.sources.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 308,
+              "line": 310,
               "step": "_moved_groups",
               "target": "info.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 309,
+              "line": 311,
               "step": "_moved_groups",
               "target": "before[_language(info.get('language')), str(name)].add"
             },
             {
               "kind": "unresolved_call",
-              "line": 99,
+              "line": 101,
               "step": "_language",
               "target": "_SAME_LANGUAGE.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 309,
+              "line": 311,
               "step": "_moved_groups",
               "target": "info.get"
             },
@@ -23220,7 +23239,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 95,
+              "line": 98,
               "step": "open_operation",
               "step_index": 1,
               "target": "candidates.append"
@@ -23228,7 +23247,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 99,
+              "line": 102,
               "step": "open_operation",
               "step_index": 1,
               "target": "candidates.append"
@@ -23237,49 +23256,49 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 73,
+              "line": 76,
               "step": "open_operation",
               "target": "(directory / 'reftable').is_dir"
             },
             {
               "kind": "unresolved_call",
-              "line": 75,
+              "line": 78,
               "step": "open_operation",
               "target": "(directory / name).is_file"
             },
             {
               "kind": "unresolved_call",
-              "line": 77,
+              "line": 80,
               "step": "open_operation",
               "target": "commits.resolve"
             },
             {
               "kind": "unresolved_call",
-              "line": 81,
+              "line": 84,
               "step": "open_operation",
               "target": "commits.before"
             },
             {
               "kind": "unresolved_call",
-              "line": 83,
+              "line": 86,
               "step": "open_operation",
               "target": "commits.parents"
             },
             {
               "kind": "unresolved_call",
-              "line": 90,
+              "line": 93,
               "step": "open_operation",
               "target": "_SQUASHED.search"
             },
             {
               "kind": "unresolved_call",
-              "line": 90,
+              "line": 93,
               "step": "open_operation",
               "target": "(directory / 'SQUASH_MSG').read_bytes"
             },
             {
               "kind": "unresolved_call",
-              "line": 94,
+              "line": 97,
               "step": "open_operation",
               "target": "commits.resolve"
             },
@@ -23320,43 +23339,43 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 71,
+              "line": 73,
               "step": "open_source_conflicts",
               "target": "commits.top.resolve"
             },
             {
               "kind": "unresolved_call",
-              "line": 71,
+              "line": 73,
               "step": "open_source_conflicts",
               "target": "Path(src_dir).resolve"
             },
             {
               "kind": "unresolved_call",
-              "line": 72,
+              "line": 74,
               "step": "open_source_conflicts",
               "target": "commits.open_conflicts"
             },
             {
               "kind": "unresolved_call",
-              "line": 72,
+              "line": 74,
               "step": "open_source_conflicts",
               "target": "(top / path).is_relative_to"
             },
             {
               "kind": "unresolved_call",
-              "line": 72,
+              "line": 74,
               "step": "open_source_conflicts",
               "target": "path.lower().endswith"
             },
             {
               "kind": "unresolved_call",
-              "line": 72,
+              "line": 74,
               "step": "open_source_conflicts",
               "target": "path.lower"
             },
             {
               "kind": "unresolved_call",
-              "line": 62,
+              "line": 64,
               "step": "listed",
               "target": "', '.join"
             },
@@ -23878,7 +23897,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 462,
+              "line": 464,
               "step": "_match",
               "step_index": 11,
               "target": "unchanged.add"
@@ -23887,49 +23906,49 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 641,
+              "line": 862,
               "step": "page_before",
               "target": "any"
             },
             {
               "kind": "unresolved_call",
-              "line": 641,
+              "line": 862,
               "step": "page_before",
               "target": "manifest.sources.get(source, {}).get('entities', []).count"
             },
             {
               "kind": "unresolved_call",
-              "line": 641,
+              "line": 862,
               "step": "page_before",
               "target": "manifest.sources.get(source, {}).get"
             },
             {
               "kind": "unresolved_call",
-              "line": 641,
+              "line": 862,
               "step": "page_before",
               "target": "manifest.sources.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 642,
+              "line": 863,
               "step": "page_before",
               "target": "before.page_source_mappings.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 644,
+              "line": 865,
               "step": "page_before",
               "target": "before.page_source_mappings.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 646,
+              "line": 867,
               "step": "page_before",
               "target": "continued_definitions(before, state, source, name).get"
             },
             {
               "kind": "unresolved_call",
-              "line": 450,
+              "line": 452,
               "step": "_match",
               "target": "item.changes"
             },
@@ -26211,7 +26230,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 1701,
+              "line": 1711,
               "step": "prune_manifest_for_source_selection",
               "step_index": 1,
               "target": "source_paths.update"
@@ -26220,25 +26239,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1676,
+              "line": 1686,
               "step": "prune_manifest_for_source_selection",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 1702,
+              "line": 1712,
               "step": "prune_manifest_for_source_selection",
               "target": "manifest.page_source_mappings.values"
             },
             {
               "kind": "external_call",
-              "line": 1705,
+              "line": 1715,
               "step": "prune_manifest_for_source_selection",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 1705,
+              "line": 1715,
               "step": "prune_manifest_for_source_selection",
               "target": "is_selected"
             },
@@ -34806,13 +34825,13 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 910,
+              "line": 1029,
               "step": "state_files",
               "target": "INDEX_FILES.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 911,
+              "line": 1030,
               "step": "state_files",
               "target": "hashes.get"
             },
@@ -34830,19 +34849,19 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 793,
+              "line": 909,
               "step": "_with_plain_line_ends",
               "target": "data.replace"
             },
             {
               "kind": "unresolved_call",
-              "line": 912,
+              "line": 1031,
               "step": "state_files",
               "target": "commits.file"
             },
             {
               "kind": "unresolved_call",
-              "line": 914,
+              "line": 1033,
               "step": "state_files",
               "target": "commits.read"
             },
@@ -34885,19 +34904,19 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 80,
+              "line": 82,
               "step": "state_to_keep",
               "target": "commits.manifest"
             },
             {
               "kind": "unresolved_call",
-              "line": 910,
+              "line": 1029,
               "step": "state_files",
               "target": "INDEX_FILES.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 911,
+              "line": 1030,
               "step": "state_files",
               "target": "hashes.get"
             },
@@ -34915,7 +34934,7 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 793,
+              "line": 909,
               "step": "_with_plain_line_ends",
               "target": "data.replace"
             },
@@ -35533,6 +35552,7 @@
             "src/llm_wiki_engine/canonical_json.py",
             "src/llm_wiki_engine/knowledge_loader.py",
             "src/llm_wiki_cli/services/merged_pages.py",
+            "src/llm_wiki_engine/source_selection.py",
             "src/llm_wiki_cli/services/described_pages.py",
             "src/llm_wiki_engine/maintenance_protocol.py",
             "src/llm_wiki_engine/knowledge_governance.py",
@@ -35558,7 +35578,6 @@
             "src/llm_wiki_engine/manifest_storage.py",
             "src/llm_wiki_engine/sync_transition_execution.py",
             "src/llm_wiki_cli/services/wiki_lifecycle.py",
-            "src/llm_wiki_engine/source_selection.py",
             "src/llm_wiki_cli/services/source_snapshot.py",
             "src/llm_wiki_cli/extractors/common.py",
             "src/llm_wiki_cli/services/module_retirement.py",
@@ -35570,13 +35589,13 @@
             "src/llm_wiki_cli/services/knowledge_reuse.py",
             "src/llm_wiki_cli/services/analysis_capture.py",
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
+            "src/llm_wiki_cli/services/sync_transitions.py",
             "src/llm_wiki_cli/services/unrecorded_pages.py",
             "src/llm_wiki_engine/maintenance_evidence.py",
             "src/llm_wiki_cli/services/page_custody.py",
             "src/llm_wiki_cli/services/entrypoints.py",
             "src/llm_wiki_cli/services/plugins.py",
             "src/llm_wiki_cli/services/sync_analysis.py",
-            "src/llm_wiki_cli/services/sync_transitions.py",
             "src/llm_wiki_engine/historical_sources.py",
             "src/llm_wiki_cli/services/sync_generated_sections.py",
             "src/llm_wiki_cli/services/infrastructure_inventory.py",
@@ -35595,7 +35614,7 @@
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_engine/knowledge_observability.py"
           ],
-          "step_count": 3248,
+          "step_count": 3329,
           "truncated": true
         }
       },
@@ -35745,7 +35764,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 771,
+              "line": 775,
               "step": "trace_page_custody",
               "step_index": 1,
               "target": "origins.update"
@@ -35753,7 +35772,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 541,
+              "line": 543,
               "step": "_Recorded",
               "step_index": 2,
               "target": "living.update"
@@ -35761,7 +35780,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 632,
+              "line": 634,
               "step": "_entity_origins",
               "step_index": 3,
               "target": "used.add"
@@ -35769,7 +35788,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 634,
+              "line": 636,
               "step": "_entity_origins",
               "step_index": 3,
               "target": "unknown.append"
@@ -35777,7 +35796,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 638,
+              "line": 640,
               "step": "_entity_origins",
               "step_index": 3,
               "target": "origins.update"
@@ -35785,7 +35804,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 655,
+              "line": 657,
               "step": "_entity_origins",
               "step_index": 3,
               "target": "origins.update"
@@ -35794,37 +35813,37 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 614,
+              "line": 616,
               "step": "_entity_origins",
               "target": "moves.values"
             },
             {
               "kind": "external_call",
-              "line": 615,
+              "line": 617,
               "step": "_entity_origins",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 615,
+              "line": 617,
               "step": "_entity_origins",
               "target": "inventory.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 616,
+              "line": 618,
               "step": "_entity_origins",
               "target": "_records_by_name(data).items"
             },
             {
               "kind": "external_call",
-              "line": 227,
+              "line": 229,
               "step": "_records_by_name",
               "target": "defaultdict"
             },
             {
               "kind": "unresolved_call",
-              "line": 228,
+              "line": 230,
               "step": "_records_by_name",
               "target": "data.get"
             },
@@ -35855,7 +35874,7 @@
             "src/llm_wiki_engine/pack_interfaces.py",
             "src/llm_wiki_engine/wiki_surface.py"
           ],
-          "step_count": 319,
+          "step_count": 320,
           "truncated": true
         }
       },
@@ -36341,7 +36360,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 120,
+              "line": 123,
               "step": "unfinished_merges",
               "step_index": 1,
               "target": "result.append"
@@ -36350,31 +36369,31 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 251,
+              "line": 256,
               "step": "_Search._read_versions",
               "target": "dict.fromkeys"
             },
             {
               "kind": "unresolved_call",
-              "line": 252,
+              "line": 257,
               "step": "_Search._read_versions",
               "target": "self.commits.versions_of_wiki"
             },
             {
               "kind": "external_call",
-              "line": 530,
+              "line": 561,
               "step": "_Search._with_changed_rebase",
               "target": "map"
             },
             {
               "kind": "external_call",
-              "line": 531,
+              "line": 562,
               "step": "_Search._with_changed_rebase",
               "target": "all"
             },
             {
               "kind": "unresolved_call",
-              "line": 534,
+              "line": 565,
               "step": "_Search._with_changed_rebase",
               "target": "self.commits.before"
             },
@@ -36400,7 +36419,7 @@
           "modules_touched": [
             "src/llm_wiki_cli/services/unfinished_merges.py"
           ],
-          "step_count": 180,
+          "step_count": 183,
           "truncated": true
         }
       },
@@ -40561,7 +40580,19 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 649,
+              "line": 466,
+              "step": "portable_path_key",
+              "target": "unicodedata.normalize('NFC', value).casefold"
+            },
+            {
+              "kind": "external_call",
+              "line": 466,
+              "step": "portable_path_key",
+              "target": "unicodedata.normalize"
+            },
+            {
+              "kind": "unresolved_call",
+              "line": 675,
               "step": "with_unrecorded_pages",
               "target": "_inspected_pages(wiki_dir).items"
             },
@@ -40584,24 +40615,6 @@
               "target": "sorted"
             },
             {
-              "kind": "unresolved_call",
-              "line": 258,
-              "step": "_existing_pages",
-              "target": "parent.iterdir"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 259,
-              "step": "_existing_pages",
-              "target": "path.suffix.casefold"
-            },
-            {
-              "kind": "unresolved_call",
-              "line": 466,
-              "step": "portable_path_key",
-              "target": "unicodedata.normalize('NFC', value).casefold"
-            },
-            {
               "kind": "step_limit",
               "line": 0,
               "step": "with_unrecorded_pages",
@@ -40622,9 +40635,9 @@
         "flow": {
           "modules_touched": [
             "src/llm_wiki_cli/services/unrecorded_pages.py",
+            "src/llm_wiki_engine/validation.py",
             "src/llm_wiki_cli/services/sync_transitions.py",
             "src/llm_wiki_engine/sync_ownership.py",
-            "src/llm_wiki_engine/validation.py",
             "src/llm_wiki_engine/wiki_surface.py",
             "src/llm_wiki_cli/services/sync_analysis.py",
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
@@ -40641,7 +40654,7 @@
             "src/llm_wiki_cli/services/merge_conflicts.py",
             "src/llm_wiki_engine/section_ownership.py"
           ],
-          "step_count": 651,
+          "step_count": 665,
           "truncated": true
         }
       },
@@ -45701,10 +45714,11 @@
             "src/llm_wiki_engine/wiki_media.py",
             "src/llm_wiki_cli/services/described_pages.py",
             "src/llm_wiki_engine/markdown_sections.py",
+            "src/llm_wiki_cli/services/merged_pages.py",
             "src/llm_wiki_engine/knowledge_governance.py",
             "src/llm_wiki_engine/source_retirement.py"
           ],
-          "step_count": 2967,
+          "step_count": 2981,
           "truncated": true
         }
       },
@@ -49342,6 +49356,7 @@
         "entities/Owners.md",
         "entities/Ownership.md",
         "entities/OwnershipDecision.md",
+        "entities/OwnFiles.md",
         "entities/P0CalibrationAgentPacket.md",
         "entities/P0CalibrationAgentResult.md",
         "entities/P0CalibrationDispatchReceipt.md",
@@ -49532,6 +49547,7 @@
         "entities/SnapshotKnowledgeObservability.md",
         "entities/SnapshotRecord.md",
         "entities/SortedRuns.md",
+        "entities/Source.md",
         "entities/SourceClassifier.md",
         "entities/SourceCleanupOutcome.md",
         "entities/SourceFact.md",
@@ -50875,6 +50891,7 @@
         "workflows/join.md",
         "workflows/knowledge_projection.md",
         "workflows/knowledge_storage_cmd_flow.md",
+        "workflows/lay_out_files.md",
         "workflows/links.md",
         "workflows/lint_wiki.md",
         "workflows/load.md",
@@ -50925,6 +50942,7 @@
         "workflows/PageTransitionExecution__note_spelling.md",
         "workflows/PageTransitionExecution_apply.md",
         "workflows/PageTransitionExecution_write.md",
+        "workflows/Placement__find_leftovers.md",
         "workflows/Placement__lay_aside.md",
         "workflows/plan.md",
         "workflows/plan_captured_range.md",
@@ -51120,6 +51138,7 @@
         "workflows/wiki_root.md",
         "workflows/WikiWriteBasis_before_write.md",
         "workflows/with_merged_pages.md",
+        "workflows/with_unrecorded_pages.md",
         "workflows/workflow_link_updates.md",
         "workflows/workflow_move.md",
         "workflows/write__5654f4cab9a9.md",
@@ -54157,7 +54176,8 @@
       "mcp_uri": "llm-wiki://entities/Edit",
       "outgoing_internal_links": [
         "modules/merged_pages.md",
-        "modules/wiki_commits.md"
+        "modules/wiki_commits.md",
+        "modules/wiki_merge.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/wiki_commits.py",
@@ -59246,6 +59266,18 @@
       "title": "OwnershipDecision"
     },
     {
+      "canonical_path": "entities/OwnFiles.md",
+      "id": "OwnFiles",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/OwnFiles",
+      "outgoing_internal_links": [
+        "modules/wiki_merge.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/wiki_merge.py",
+      "title": "_OwnFiles"
+    },
+    {
       "canonical_path": "entities/P0CalibrationAgentPacket.md",
       "id": "P0CalibrationAgentPacket",
       "kind": "entities",
@@ -61728,6 +61760,20 @@
       "title": "SortedRuns"
     },
     {
+      "canonical_path": "entities/Source.md",
+      "id": "Source",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/Source",
+      "outgoing_internal_links": [
+        "modules/merged_pages.md",
+        "modules/team.md",
+        "modules/wiki_merge.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/merged_pages.py",
+      "title": "Source"
+    },
+    {
       "canonical_path": "entities/SourceClassifier.md",
       "id": "SourceClassifier",
       "kind": "entities",
@@ -61911,6 +61957,7 @@
         "modules/documentation_run_dependencies.md",
         "modules/extraction_service.md",
         "modules/mcp_server.md",
+        "modules/merged_pages.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md"
       ],
@@ -65052,6 +65099,7 @@
         "modules/sync_manifest.md",
         "modules/sync_runtime.md",
         "modules/unrecorded_pages.md",
+        "modules/wiki_commits.md",
         "modules/wiki_merge.md"
       ],
       "role": "semantic",
@@ -67949,19 +67997,9 @@
         "entities/Placement.md",
         "entities/Side.md",
         "entities/Sides.md",
+        "entities/Source.md",
         "entities/Version.md",
-        "modules/bootstrap_runtime.md",
-        "modules/described_pages.md",
-        "modules/merge_conflicts.md",
-        "modules/merged_pages.md",
-        "modules/page_custody.md",
-        "modules/sync_manifest.md",
-        "modules/sync_runtime.md",
-        "modules/unfinished_merges.md",
-        "modules/unrecorded_pages.md",
-        "modules/validation.md",
-        "modules/wiki_commits.md",
-        "modules/wiki_merge.md"
+        "modules/merged_pages.md"
       ],
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/merged_pages.py",
@@ -70505,6 +70543,7 @@
         "entities/ConflictResolver.md",
         "entities/KeptState.md",
         "entities/Merged.md",
+        "entities/OwnFiles.md",
         "entities/wiki_merge_Resolution.md",
         "modules/wiki_merge.md"
       ],
@@ -71341,7 +71380,8 @@
         "modules/maintenance_projection.md",
         "modules/module_retirement.md",
         "modules/source_retirement.md",
-        "modules/sync_manifest.md"
+        "modules/sync_manifest.md",
+        "modules/validation.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/knowledge_generation.py",
@@ -73871,6 +73911,21 @@
       "title": "knowledge_storage_cmd_flow"
     },
     {
+      "canonical_path": "workflows/lay_out_files.md",
+      "id": "lay_out_files",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/lay_out_files",
+      "outgoing_internal_links": [
+        "modules/described_pages.md",
+        "modules/merge_conflicts.md",
+        "modules/merged_pages.md",
+        "modules/wiki_merge.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/wiki_merge.py",
+      "title": "lay_out_files"
+    },
+    {
       "canonical_path": "workflows/links.md",
       "id": "links",
       "kind": "workflows",
@@ -74685,6 +74740,21 @@
       "role": "mixed",
       "source_path": "src/llm_wiki_engine/sync_transition_execution.py",
       "title": "PageTransitionExecution_write"
+    },
+    {
+      "canonical_path": "workflows/Placement__find_leftovers.md",
+      "id": "Placement__find_leftovers",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/Placement__find_leftovers",
+      "outgoing_internal_links": [
+        "modules/described_pages.md",
+        "modules/merge_conflicts.md",
+        "modules/merged_pages.md",
+        "modules/validation.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/merged_pages.py",
+      "title": "Placement__find_leftovers"
     },
     {
       "canonical_path": "workflows/Placement__lay_aside.md",
@@ -76155,6 +76225,7 @@
         "modules/io.md",
         "modules/knowledge_storage_io.md",
         "modules/knowledge_storage_lifecycle.md",
+        "modules/merged_pages.md",
         "modules/source_selection.md",
         "modules/source_snapshot.md",
         "modules/sync_manifest.md",
@@ -77912,11 +77983,27 @@
         "modules/maintenance_evidence.md",
         "modules/page_custody.md",
         "modules/sync_runtime.md",
+        "modules/sync_transitions.md",
         "modules/unrecorded_pages.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/sync_runtime.py",
       "title": "with_merged_pages"
+    },
+    {
+      "canonical_path": "workflows/with_unrecorded_pages.md",
+      "id": "with_unrecorded_pages",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/with_unrecorded_pages",
+      "outgoing_internal_links": [
+        "modules/page_custody.md",
+        "modules/sync_transitions.md",
+        "modules/unrecorded_pages.md",
+        "modules/validation.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/unrecorded_pages.py",
+      "title": "with_unrecorded_pages"
     },
     {
       "canonical_path": "workflows/workflow_link_updates.md",
@@ -83264,6 +83351,7 @@
       "kind": "flows",
       "mcp_uri": "llm-wiki://flows/api-lay_out",
       "outgoing_internal_links": [
+        "modules/bootstrap_runtime.md",
         "modules/concept_identity.md",
         "modules/described_pages.md",
         "modules/io.md",
@@ -83272,6 +83360,9 @@
         "modules/markdown_sections.md",
         "modules/merge_conflicts.md",
         "modules/merged_pages.md",
+        "modules/path_policy.md",
+        "modules/source_retirement.md",
+        "modules/source_selection.md",
         "modules/validation.md",
         "modules/wiki_commits.md",
         "modules/wiki_media.md",
@@ -83291,9 +83382,11 @@
         "modules/described_pages.md",
         "modules/io.md",
         "modules/markdown_sections.md",
+        "modules/merge_conflicts.md",
         "modules/merged_pages.md",
         "modules/validation.md",
-        "modules/wiki_commits.md"
+        "modules/wiki_commits.md",
+        "modules/wiki_media.md"
       ],
       "role": "mixed",
       "source_path": "src/llm_wiki_cli/services/merged_pages.py",
@@ -89818,6 +89911,7 @@
         "modules/manifest_storage.md",
         "modules/markdown_sections.md",
         "modules/merge_conflicts.md",
+        "modules/merged_pages.md",
         "modules/pack_interfaces.md",
         "modules/packages.md",
         "modules/path_policy.md",
@@ -91384,5 +91478,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:22e151ab1f5610d218f9bb09200e373e7b9cb0e022175101e44ed0c1e66c8d73"
+  "source_hash": "sha256:baa07901d842e5a483cc1dcfb484ca30fbca4d13c08b8ed31a45f9ac11972ee0"
 }

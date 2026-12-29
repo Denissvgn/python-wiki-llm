@@ -26,6 +26,7 @@ Find the pages of other branches, and the current declaration of each.
 | `_is_next_to_it` | `(record: _Record, current: ManifestPageSource) -> bool` | — | Whether a branch has the current class next to this one, which is as before there. Then both only have the same name. |
 | `other_texts` | `(pages: Mapping[str, ManifestPageSource], files: Mapping[str, str], origins: Origins, hashes: Mapping[str, str]) -> tuple[dict[str, tuple[Mapping, ...]], frozenset[str]]` | — | Collect what any side of a merge has generated for each page or its class. |
 | `texts_of_others` | `(current: ManifestPageSource) -> Iterator[Mapping]` | — | Yield what other branches have generated for a current class or module. |
+| `texts_of_sides` | `(path: str) -> Iterator[Mapping]` | — | Yield what any branch has generated for the page in a file, also if it has been about another place there. |
 | `order` | `(found: _Found) -> int` | — | — |
 | `names` | `() -> dict[str, ManifestPageSource]` | — | Return the names that other branches have given to the pages of current classes and modules. |
 | `earlier_texts` | `(path: str) -> Iterator[Mapping]` | — | Yield what the last syncs that have written a page had generated for it. |
@@ -57,7 +58,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [unrecorded_pages](../modules/unrecorded_pages.md) | 20 | — |
+| [unrecorded_pages](../modules/unrecorded_pages.md) | 21 | — |
 
 ### References
 

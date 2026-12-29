@@ -1,6 +1,6 @@
 # _Traits
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:234`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:236`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)

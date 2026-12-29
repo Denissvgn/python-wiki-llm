@@ -11,10 +11,10 @@
 1. `validation.portable_path_key`
 2. `validation.portable_path_key`
 3. `wiki_commits.is_same_text`
-4. `described_pages.page_declaration`
-5. `described_pages.page_text`
-6. `validation.portable_path_key`
-7. `validation.portable_path_key`
+4. `validation.portable_path_key`
+5. `validation.portable_path_key`
+6. `described_pages.page_declaration`
+7. `described_pages.page_text`
 8. `validation.portable_path_key`
 9. `validation.portable_path_key`
 10. `validation.portable_path_key`

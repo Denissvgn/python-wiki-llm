@@ -1,6 +1,6 @@
 # Layout
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:61`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:91`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
@@ -18,14 +18,24 @@ What a wiki needs so that it has the versions of all sides.
 | `contents` | `dict[str, bytes]` | `field(default_factory=dict)` | — |
 | `origins` | `dict[str, Origin]` | `field(default_factory=dict)` | — |
 | `aside` | `set[str]` | `field(default_factory=set)` | — |
+| `removed` | `set[str]` | `field(default_factory=set)` | — |
+| `leaving` | `frozenset[str]` | `frozenset()` | — |
+| `renamed` | `set[str]` | `field(default_factory=set)` | — |
+| `of_persons` | `dict[str, tuple[Dropped, ...]]` | `field(default_factory=dict)` | — |
+| `given_way` | `set[str]` | `field(default_factory=set)` | — |
 | `chosen` | `dict[str, tuple[str, ...]]` | `field(default_factory=dict)` | — |
 | `dropped` | `list[Dropped]` | `field(default_factory=list)` | — |
 | `kept` | `list[tuple[str, str]]` | `field(default_factory=list)` | — |
 | `names` | `dict[str, str]` | `field(default_factory=dict)` | — |
+| `source` | `Source \| None` | `None` | — |
 
 ## Methods
 
-*No declared methods.*
+| Method | Signature | Decorators | Description |
+|--------|-----------|------------|-------------|
+| `keys_of_persons` | `() -> frozenset[str]` | `@property` | — |
+| `without_other_pages` | `(paths: Iterable[str], commits: WikiCommits) -> tuple[str, ...]` | — | Return the files that still have the page that the index names, and not one of a person or of another side. |
+| `give_way` | `(needed: Set[str]) -> None` | — | Let the pages of persons go that only this sync has brought back, if a class or module needs their names. |
 
 ## Relationships
 
@@ -76,7 +86,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [merged_pages](../modules/merged_pages.md) | 0 | `aside`, `chosen`, `contents`, `dropped`, `kept`, `names`, `origins` |
+| [merged_pages](../modules/merged_pages.md) | 3 | `aside`, `chosen`, `contents`, `dropped`, `given_way`, `kept`, `leaving`, `names`, `of_persons`, `origins`, `removed`, `renamed` |
 
 ### References
 

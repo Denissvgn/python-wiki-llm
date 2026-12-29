@@ -64,9 +64,9 @@ flowchart LR
 | [RetainedPage](../entities/RetainedPage.md) | 47 | — | The page of a declaration that is gone, under the name it has from now on. |
 | [PageCustody](../entities/PageCustody.md) | 68 | — | Current owners with the recorded owners they continue, and all other pages. |
 | [MergedPages](../entities/MergedPages.md) | 77 | — | What a merge has done to the pages since the last sync. |
-| [_Definition](../entities/Definition.md) | 114 | — | What is known about one class, from the source or from the last sync. |
-| [_Traits](../entities/Traits.md) | 234 | — | What tells the classes with one name in a file, or the file itself, from others. |
-| [_Recorded](../entities/Recorded.md) | 531 | — | The definitions and pages that the previous sync left behind. |
+| [_Definition](../entities/Definition.md) | 116 | — | What is known about one class, from the source or from the last sync. |
+| [_Traits](../entities/Traits.md) | 236 | — | What tells the classes with one name in a file, or the file itself, from others. |
+| [_Recorded](../entities/Recorded.md) | 533 | — | The definitions and pages that the previous sync left behind. |
 
 ## Functions
 

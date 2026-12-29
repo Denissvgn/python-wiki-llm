@@ -24,24 +24,24 @@ sequenceDiagram
     participant p10 as _Search._with_steps
     participant p11 as _Search._latest
     participant p12 as _Search._is_synced
-    participant p13 as _Search.found
-    participant p14 as _copy
+    participant p13 as _copy
+    participant p14 as _Search.found
     participant p15 as _Search._read
     participant p16 as _Search._read_versions
     participant p17 as _Found
     participant p18 as Branch
     participant p19 as _is_applied
     participant p20 as _Search._state
-    participant p21 as Merge
-    participant p22 as _Search._is_damaged
-    participant p23 as _Search._bits
-    participant p24 as _Search._find_copies
-    participant p25 as _squashed
-    participant p26 as _Search._decided
-    participant p27 as any (src/llm_wiki_cli/services…rges.py:unfinished_merges)
-    participant p28 as commits.file
-    participant p29 as commits.is_manifest
-    participant p30 as commits.has_state
+    participant p21 as _pairs
+    participant p22 as Merge
+    participant p23 as _Search._is_damaged
+    participant p24 as _Search._bits
+    participant p25 as _Search._find_copies
+    participant p26 as _squashed
+    participant p27 as _Search._decided
+    participant p28 as any (src/llm_wiki_cli/services…rges.py:unfinished_merges)
+    participant p29 as commits.file
+    participant p30 as commits.is_manifest
     p0->>p1: _Search.current
     p0->>p2: _Search
     p0->>p3: commits_with_states
@@ -54,29 +54,29 @@ sequenceDiagram
     p5->>p10: _Search._with_steps
     p9->>p11: _Search._latest
     p10->>p12: _Search._is_synced
-    p9->>p13: _Search.found
-    p10->>p14: _copy
-    p13->>p15: _Search._read
+    p10->>p13: _copy
+    p9->>p14: _Search.found
+    p14->>p15: _Search._read
     p1->>p16: _Search._read_versions
     p6->>p17: _Found
     p6->>p18: Branch
     p5->>p19: _is_applied
     p9->>p20: _Search._state
-    p14->>p21: Merge
-    p12->>p22: _Search._is_damaged
-    p15->>p23: _Search._bits
-    p15->>p24: _Search._find_copies
-    p15->>p25: _squashed
-    p15->>p26: _Search._decided
-    p0-->>p27: any (src/llm_wiki_cli/services…rges.py:unfinished_merges)(...)
-    p0-->>p28: commits.file(MANIFEST_FILENAME)
-    p0-->>p29: commits.is_manifest(state)
-    p0-->>p30: commits.has_state(commit)
+    p10->>p21: _pairs
+    p13->>p22: Merge
+    p12->>p23: _Search._is_damaged
+    p15->>p24: _Search._bits
+    p15->>p25: _Search._find_copies
+    p15->>p26: _squashed
+    p15->>p27: _Search._decided
+    p0-->>p28: any (src/llm_wiki_cli/services…rges.py:unfinished_merges)(...)
+    p0-->>p29: commits.file(MANIFEST_FILENAME)
+    p0-->>p30: commits.is_manifest(state)
 ```
 
-> Call sequence diagram shows 30 of 179 interactions; 149 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 182 interactions; 152 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 60 (59 omitted); unresolved 3 of 66 (63 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 62 (61 omitted); unresolved 2 of 65 (63 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -90,7 +90,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/unfinished_merges.py:_Search._with_changed_rebase` | 3 | - | unresolved | 3 |
 | `src/llm_wiki_cli/services/unfinished_merges.py:_Search._without_known` | 13 | - | unresolved | 2 |
 | `src/llm_wiki_cli/services/unfinished_merges.py:_Search._without_known` | 13 | [src/llm_wiki_cli/services/unfinished_merges.py](../modules/unfinished_merges.md) | internal | 3 |
-> Omission summary shows 8 of 37 groups; 29 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 38 groups; 30 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -103,9 +103,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 54; effect analysis evaluated: 45, partial: 1, unavailable: 8. Counts include steps omitted from the displayed trace.
+Source steps: 56; effect analysis evaluated: 47, partial: 1, unavailable: 8. Counts include steps omitted from the displayed trace.
 
-Collector observations for 46 source steps with known totals: observed: 266, emitted: 261, omitted: 5. Unavailable totals are excluded.
+Collector observations for 48 source steps with known totals: observed: 275, emitted: 270, omitted: 5. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -184,33 +184,33 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| unfinished_merges | _Search.current | 111 | `_Search(commits).current(commits.head, commits.operation)` |
-| _Search.current | _Search._with_changed_rebase | 209 | `self._with_changed_rebase(head, self.found(...))` |
-| _Search._with_changed_rebase | _Search._read_versions | 528 | `self._read_versions(...)` |
-| _Search._read_versions | dict.fromkeys (src/llm_wiki_cli/services…py:_Search._read_versions) | 251 | `dict.fromkeys(commits)` |
-| _Search._read_versions | self.commits.versions_of_wiki | 252 | `self.commits.versions_of_wiki(missing)` |
-| _Search._with_changed_rebase | map (src/llm_wiki_cli/services…arch._with_changed_rebase) | 530 | `map(self._version, merge.sides)` |
-| _Search._with_changed_rebase | _Search._version | 531 | `self._version(head)` |
-| _Search._version | _Search._read_versions | 256 | `self._read_versions([...])` |
-| _Search._with_changed_rebase | all (src/llm_wiki_cli/services…arch._with_changed_rebase) | 531 | `all(...)` |
-| _Search._with_changed_rebase | self.commits.before (src/llm_wiki_cli/services…arch._with_changed_rebase) | 534 | `self.commits.before(..., head)` |
-| _Search._with_changed_rebase | self.commits.before (src/llm_wiki_cli/services…arch._with_changed_rebase) | 534 | `self.commits.before(merge.ours, head)` |
+| unfinished_merges | _Search.current | 114 | `_Search(commits).current(commits.head, commits.operation)` |
+| _Search.current | _Search._with_changed_rebase | 212 | `self._with_changed_rebase(head, self.found(...))` |
+| _Search._with_changed_rebase | _Search._read_versions | 559 | `self._read_versions(...)` |
+| _Search._read_versions | dict.fromkeys (src/llm_wiki_cli/services…py:_Search._read_versions) | 256 | `dict.fromkeys(commits)` |
+| _Search._read_versions | self.commits.versions_of_wiki | 257 | `self.commits.versions_of_wiki(missing)` |
+| _Search._with_changed_rebase | map (src/llm_wiki_cli/services…arch._with_changed_rebase) | 561 | `map(self._version, merge.sides)` |
+| _Search._with_changed_rebase | _Search._version | 562 | `self._version(head)` |
+| _Search._version | _Search._read_versions | 261 | `self._read_versions([...])` |
+| _Search._with_changed_rebase | all (src/llm_wiki_cli/services…arch._with_changed_rebase) | 562 | `all(...)` |
+| _Search._with_changed_rebase | self.commits.before (src/llm_wiki_cli/services…arch._with_changed_rebase) | 565 | `self.commits.before(..., head)` |
+| _Search._with_changed_rebase | self.commits.before (src/llm_wiki_cli/services…arch._with_changed_rebase) | 565 | `self.commits.before(merge.ours, head)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `result.append` | `unfinished_merges` | 120 |
+| mutation | `result.append` | `unfinished_merges` | 123 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_Search._read_versions` | `dict.fromkeys` | 251 |
-| unresolved_call | `_Search._read_versions` | `self.commits.versions_of_wiki` | 252 |
-| external_call | `_Search._with_changed_rebase` | `map` | 530 |
-| external_call | `_Search._with_changed_rebase` | `all` | 531 |
-| unresolved_call | `_Search._with_changed_rebase` | `self.commits.before` | 534 |
+| external_call | `_Search._read_versions` | `dict.fromkeys` | 256 |
+| unresolved_call | `_Search._read_versions` | `self.commits.versions_of_wiki` | 257 |
+| external_call | `_Search._with_changed_rebase` | `map` | 561 |
+| external_call | `_Search._with_changed_rebase` | `all` | 562 |
+| unresolved_call | `_Search._with_changed_rebase` | `self.commits.before` | 565 |
 | step_limit | `unfinished_merges` | `first 12 steps` | 0 |
 | truncated_flow | `unfinished_merges` | `depth limit` | 0 |
 

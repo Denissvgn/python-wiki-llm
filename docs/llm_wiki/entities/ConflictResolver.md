@@ -1,6 +1,6 @@
 # ConflictResolver
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:468`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:541`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)
@@ -17,7 +17,7 @@ Combine the files in conflict for the current source, as far as nobody has to de
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(commits: WikiCommits, inventory: dict[str, dict], kept: SyncManifest \| None)` | — | — |
+| `__init__` | `(commits: WikiCommits, inventory: dict[str, dict], kept: SyncManifest \| None, source: Source \| None = None)` | — | — |
 | `resolve` | `(path: str, fresh: str \| None = None) -> Resolution \| None` | — | Combine both versions of a file. Return nothing if it can only be generated anew. |
 | `_page_of` | `(path: str, text: str) -> Resolution \| None` | `@staticmethod` | Take a page as it is, if it is one of a class or module. |
 | `_is_mixed` | `(path: str, files: Versions) -> bool` | — | Whether a conflict has the pages of different classes or files. Git takes similar pages for each other. |

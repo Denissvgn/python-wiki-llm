@@ -32,11 +32,14 @@ flowchart LR
     n0["_Part (src/llm_wiki_cli/services/unrecorded_pages.py)"]
     n1["_Decisions._combined (src/llm_wiki_cli/services/unrecorded_pages.py)"]
     n2["_Decisions._part (src/llm_wiki_cli/services/unrecorded_pages.py)"]
+    n3["_Decisions._place_of (src/llm_wiki_cli/services/unrecorded_pages.py)"]
     n1 --> n0
     n2 --> n0
+    n3 --> n0
     click n0 "../modules/unrecorded_pages.md"
     click n1 "../modules/unrecorded_pages.md"
     click n2 "../modules/unrecorded_pages.md"
+    click n3 "../modules/unrecorded_pages.md"
 ```
 
 ### Summary
@@ -52,3 +55,4 @@ flowchart LR
 | `_Decisions._combined` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |
 | `_Decisions._part` | call | [unrecorded_pages](../modules/unrecorded_pages.md) | 1 |
 | `_Decisions._part` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |
+| `_Decisions._place_of` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |

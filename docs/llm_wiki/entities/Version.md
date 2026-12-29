@@ -1,6 +1,6 @@
 # Version
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:75`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:136`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
@@ -40,17 +40,17 @@ The page of a class or module as one side has it.
 flowchart LR
     n0["Version (src/llm_wiki_cli/services/merged_pages.py)"]
     n1["_Placement._best (src/llm_wiki_cli/services/merged_pages.py)"]
-    n2["_Placement._is_elsewhere (src/llm_wiki_cli/services/merged_pages.py)"]
-    n3["_Placement._is_needed (src/llm_wiki_cli/services/merged_pages.py)"]
-    n4["_Placement._miss (src/llm_wiki_cli/services/merged_pages.py)"]
-    n5["_Placement._place_on_history_page (src/llm_wiki_cli/services/merged_pages.py)"]
-    n6["Page.before (src/llm_wiki_cli/services/merged_pages.py)"]
-    n7["Page.has_dropped (src/llm_wiki_cli/services/merged_pages.py)"]
-    n8["Page.is_changed (src/llm_wiki_cli/services/merged_pages.py)"]
-    n9["Page.others (src/llm_wiki_cli/services/merged_pages.py)"]
-    n10["Page.texts (src/llm_wiki_cli/services/merged_pages.py)"]
-    n11["Page.written (src/llm_wiki_cli/services/merged_pages.py)"]
-    n12["Side.version (src/llm_wiki_cli/services/merged_pages.py)"]
+    n2["_Placement._counts (src/llm_wiki_cli/services/merged_pages.py)"]
+    n3["_Placement._is_dropped (src/llm_wiki_cli/services/merged_pages.py)"]
+    n4["_Placement._is_elsewhere (src/llm_wiki_cli/services/merged_pages.py)"]
+    n5["_Placement._is_needed (src/llm_wiki_cli/services/merged_pages.py)"]
+    n6["_Placement._miss (src/llm_wiki_cli/services/merged_pages.py)"]
+    n7["_Placement._name_missing_texts (src/llm_wiki_cli/services/merged_pages.py)"]
+    n8["_Placement._place_on_history_page (src/llm_wiki_cli/services/merged_pages.py)"]
+    n9["Page.before (src/llm_wiki_cli/services/merged_pages.py)"]
+    n10["Page.has_dropped (src/llm_wiki_cli/services/merged_pages.py)"]
+    n11["Page.has_more (src/llm_wiki_cli/services/merged_pages.py)"]
+    n12["Page.is_changed (src/llm_wiki_cli/services/merged_pages.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -89,16 +89,16 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_Placement._best` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `_Placement._counts` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `_Placement._is_dropped` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `_Placement._is_elsewhere` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `_Placement._is_needed` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `_Placement._miss` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `_Placement._name_missing_texts` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `_Placement._place_on_history_page` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Page.before` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Page.has_dropped` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `Page.has_more` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Page.is_changed` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
-| `Page.others` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
-| `Page.texts` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
-| `Page.written` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
-| `Side.version` | call | [merged_pages](../modules/merged_pages.md) | 1 |
 
-> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.
+> References: showing 12 of 25 logical references; 13 omitted by the 12-row generated summary limit.

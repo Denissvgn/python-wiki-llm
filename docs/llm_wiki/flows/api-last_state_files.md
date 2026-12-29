@@ -149,17 +149,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| last_state_files | any | 889 | `any(...)` |
-| last_state_files | commits.has_state | 889 | `commits.has_state(branch.commit)` |
-| last_state_files | next | 891 | `next(filter(...), None)` |
-| last_state_files | filter | 891 | `filter(commits.has_state, commits_with_states(...))` |
-| last_state_files | commits_with_states | 891 | `commits_with_states(commits.merges)` |
-| last_state_files | next | 893 | `next(..., None)` |
-| last_state_files | commits.before | 893 | `commits.before(commit, branch.commit)` |
-| last_state_files | commits.read (src/llm_wiki_cli/services…ommits.py:last_state_files) | 894 | `commits.read(branch.commit, MANIFEST_FILENAME)` |
-| last_state_files | state_files | 895 | `state_files(commits, branch.commit, ...)` |
-| state_files | INDEX_FILES.items | 910 | `INDEX_FILES.items(data not statically known)` |
-| state_files | hashes.get | 911 | `hashes.get(key)` |
+| last_state_files | any | 1008 | `any(...)` |
+| last_state_files | commits.has_state | 1008 | `commits.has_state(branch.commit)` |
+| last_state_files | next | 1010 | `next(filter(...), None)` |
+| last_state_files | filter | 1010 | `filter(commits.has_state, commits_with_states(...))` |
+| last_state_files | commits_with_states | 1010 | `commits_with_states(commits.merges)` |
+| last_state_files | next | 1012 | `next(..., None)` |
+| last_state_files | commits.before | 1012 | `commits.before(commit, branch.commit)` |
+| last_state_files | commits.read (src/llm_wiki_cli/services…ommits.py:last_state_files) | 1013 | `commits.read(branch.commit, MANIFEST_FILENAME)` |
+| last_state_files | state_files | 1014 | `state_files(commits, branch.commit, ...)` |
+| state_files | INDEX_FILES.items | 1029 | `INDEX_FILES.items(data not statically known)` |
+| state_files | hashes.get | 1030 | `hashes.get(key)` |
 
 ### Boundary effects
 
@@ -169,15 +169,15 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `last_state_files` | `any` | 889 |
-| unresolved_call | `last_state_files` | `commits.has_state` | 889 |
-| external_call | `last_state_files` | `next` | 891 |
-| external_call | `last_state_files` | `filter` | 891 |
-| external_call | `last_state_files` | `next` | 893 |
-| unresolved_call | `last_state_files` | `commits.before` | 893 |
-| unresolved_call | `last_state_files` | `commits.read` | 894 |
-| unresolved_call | `state_files` | `INDEX_FILES.items` | 910 |
-| unresolved_call | `state_files` | `hashes.get` | 911 |
+| external_call | `last_state_files` | `any` | 1008 |
+| unresolved_call | `last_state_files` | `commits.has_state` | 1008 |
+| external_call | `last_state_files` | `next` | 1010 |
+| external_call | `last_state_files` | `filter` | 1010 |
+| external_call | `last_state_files` | `next` | 1012 |
+| unresolved_call | `last_state_files` | `commits.before` | 1012 |
+| unresolved_call | `last_state_files` | `commits.read` | 1013 |
+| unresolved_call | `state_files` | `INDEX_FILES.items` | 1029 |
+| unresolved_call | `state_files` | `hashes.get` | 1030 |
 | step_limit | `last_state_files` | `first 12 steps` | 0 |
 
 ## Behavior

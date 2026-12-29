@@ -1,6 +1,6 @@
 # Side
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:173`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:240`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
@@ -17,8 +17,8 @@ The pages of one side.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(commits: WikiCommits, branch: Branch, number: int)` | — | — |
-| `has_page_of_person` | `(path: str) -> bool` | — | Whether a person has created a page where a sync puts those of classes and modules. |
+| `__init__` | `(commits: WikiCommits, branch: Branch, number: int, source: Source \| None = None)` | — | — |
+| `has_page_of_person` | `(path: str) -> bool` | — | Whether a person has created a page where a sync puts those of classes and modules, or has replaced all text of a former one. |
 | `version` | `(path: str) -> Version \| None` | — | Return the page of a class or module that this side has recorded with this name. |
 | `name_before` | `(path: str, base: str) -> str \| None` | — | Return the name that a page had in an earlier commit, unless it is new. |
 | `version_since` | `(name: str, base: str) -> Version \| None` | — | Return what has become of a page of an earlier commit. |
@@ -91,4 +91,4 @@ flowchart LR
 | `_merged_file` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `_name_lost_edits` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 
-> References: showing 12 of 14 logical references; 2 omitted by the 12-row generated summary limit.
+> References: showing 12 of 15 logical references; 3 omitted by the 12-row generated summary limit.

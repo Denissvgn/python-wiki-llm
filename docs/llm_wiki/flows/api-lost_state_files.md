@@ -104,9 +104,9 @@ sequenceDiagram
     p0-->>p30: commits.file (src/llm_wiki_cli/services…mmits.py:lost_state_files)(MANIFEST_FILENAME)
 ```
 
-> Call sequence diagram shows 30 of 793 interactions; 763 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 795 interactions; 765 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 226 (225 omitted); unresolved 1 of 175 (174 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 227 (226 omitted); unresolved 1 of 176 (175 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -114,7 +114,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | --- | --- | --- | --- | --- |
 | `src/llm_wiki_cli/services/wiki_commits.py:_recorded_hashes` | 2 | - | external | 3 |
 | `src/llm_wiki_cli/services/wiki_commits.py:_recorded_hashes` | 2 | - | unresolved | 2 |
-| `src/llm_wiki_cli/services/wiki_commits.py:lost_state_files` | 1 | - | unresolved | 11 |
+| `src/llm_wiki_cli/services/wiki_commits.py:lost_state_files` | 1 | - | unresolved | 12 |
 | `src/llm_wiki_cli/services/wiki_commits.py:_has_hash` | 10 | [src/llm_wiki_engine/canonical_json.py](../modules/canonical_json.md) | internal | 2 |
 | `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 11 | - | unresolved | 1 |
 | `src/llm_wiki_engine/canonical_json.py:sha256_digest` | 11 | - | external | 1 |
@@ -208,16 +208,16 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| lost_state_files | _recorded_hashes | 827 | `_recorded_hashes(commits.file(...))` |
-| _recorded_hashes | json.loads (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 815 | `json.loads(...)` |
-| _recorded_hashes | isinstance (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 816 | `isinstance(value, dict)` |
-| _recorded_hashes | isinstance (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 816 | `isinstance(value.get(...), int)` |
-| _recorded_hashes | value.get | 816 | `value.get('version')` |
-| _recorded_hashes | value.get | 816 | `value.get('artifact_hashes')` |
-| lost_state_files | commits.file (src/llm_wiki_cli/services…mmits.py:lost_state_files) | 827 | `commits.file(MANIFEST_FILENAME)` |
-| lost_state_files | INDEX_FILES.items | 828 | `INDEX_FILES.items(data not statically known)` |
-| lost_state_files | _has_hash | 828 | `_has_hash(commits.file(...), hashes[...])` |
-| _has_hash | sha256_digest | 802 | `sha256_bytes(data)` |
+| lost_state_files | _recorded_hashes | 943 | `_recorded_hashes(commits.file(...))` |
+| _recorded_hashes | json.loads (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 931 | `json.loads(...)` |
+| _recorded_hashes | isinstance (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 932 | `isinstance(value, dict)` |
+| _recorded_hashes | isinstance (src/llm_wiki_cli/services…mmits.py:_recorded_hashes) | 932 | `isinstance(value.get(...), int)` |
+| _recorded_hashes | value.get | 932 | `value.get('version')` |
+| _recorded_hashes | value.get | 932 | `value.get('artifact_hashes')` |
+| lost_state_files | commits.file (src/llm_wiki_cli/services…mmits.py:lost_state_files) | 943 | `commits.file(MANIFEST_FILENAME)` |
+| lost_state_files | INDEX_FILES.items | 944 | `INDEX_FILES.items(data not statically known)` |
+| lost_state_files | _has_hash | 944 | `_has_hash(commits.file(...), hashes[...])` |
+| _has_hash | sha256_digest | 918 | `sha256_bytes(data)` |
 | sha256_digest | hashlib.sha256(…).hexdigest (src/llm_wiki_engine/canonical_json.py:sha256_digest) | 56 | `hashlib.sha256(data).hexdigest(data not statically known)` |
 
 ### Boundary effects
@@ -228,11 +228,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_recorded_hashes` | `json.loads` | 815 |
-| external_call | `_recorded_hashes` | `isinstance` | 816 |
-| unresolved_call | `_recorded_hashes` | `value.get` | 816 |
-| unresolved_call | `lost_state_files` | `commits.file` | 827 |
-| unresolved_call | `lost_state_files` | `INDEX_FILES.items` | 828 |
+| external_call | `_recorded_hashes` | `json.loads` | 931 |
+| external_call | `_recorded_hashes` | `isinstance` | 932 |
+| unresolved_call | `_recorded_hashes` | `value.get` | 932 |
+| unresolved_call | `lost_state_files` | `commits.file` | 943 |
+| unresolved_call | `lost_state_files` | `INDEX_FILES.items` | 944 |
 | unresolved_call | `sha256_digest` | `hashlib.sha256(data).hexdigest` | 56 |
 | step_limit | `lost_state_files` | `first 12 steps` | 0 |
 | truncated_flow | `lost_state_files` | `depth limit` | 0 |

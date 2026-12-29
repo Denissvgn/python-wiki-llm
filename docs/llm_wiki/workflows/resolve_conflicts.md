@@ -1,7 +1,7 @@
 # resolve_conflicts
 
 **Entry point:** `team.resolve_conflicts`
-**Modules involved:** [extraction_service](../modules/extraction_service.md), [filesystem_guard](../modules/filesystem_guard.md), [io](../modules/io.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md), [source_selection](../modules/source_selection.md), [source_snapshot](../modules/source_snapshot.md), [sync_manifest](../modules/sync_manifest.md), [team](../modules/team.md), [wiki_commits](../modules/wiki_commits.md), [wiki_merge](../modules/wiki_merge.md)
+**Modules involved:** [extraction_service](../modules/extraction_service.md), [filesystem_guard](../modules/filesystem_guard.md), [io](../modules/io.md), [knowledge_storage_io](../modules/knowledge_storage_io.md), [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md), [merged_pages](../modules/merged_pages.md), [source_selection](../modules/source_selection.md), [source_snapshot](../modules/source_snapshot.md), [sync_manifest](../modules/sync_manifest.md), [team](../modules/team.md), [wiki_commits](../modules/wiki_commits.md), [wiki_merge](../modules/wiki_merge.md)
 
 ## Sequence
 
@@ -26,11 +26,12 @@
 18. `extraction_service.get_inventory_result`
 19. `extraction_service.ExtractorFailureError`
 20. `wiki_merge.ConflictResolver`
-21. `wiki_commits.WikiCommits.write`
-22. `knowledge_storage_lifecycle.is_storage_path`
-23. `io.decode_markdown_bytes`
-24. `filesystem_guard.atomic_write_guarded_bytes`
-25. `knowledge_storage_io._absolute_path`
+21. `merged_pages.Source`
+22. `wiki_commits.WikiCommits.write`
+23. `knowledge_storage_lifecycle.is_storage_path`
+24. `io.decode_markdown_bytes`
+25. `filesystem_guard.atomic_write_guarded_bytes`
+26. `knowledge_storage_io._absolute_path`
 
 ## Touches
 
@@ -39,6 +40,7 @@
 - [io](../modules/io.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md)
+- [merged_pages](../modules/merged_pages.md)
 - [source_selection](../modules/source_selection.md)
 - [source_snapshot](../modules/source_snapshot.md)
 - [sync_manifest](../modules/sync_manifest.md)

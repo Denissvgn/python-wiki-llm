@@ -1,6 +1,6 @@
 # Commit
 
-**Location:** `src/llm_wiki_cli/services/wiki_commits.py:81`
+**Location:** `src/llm_wiki_cli/services/wiki_commits.py:84`
 **Kind:** Class
 **Bases:** `NamedTuple`
 **Module:** [wiki_commits](../modules/wiki_commits.md)

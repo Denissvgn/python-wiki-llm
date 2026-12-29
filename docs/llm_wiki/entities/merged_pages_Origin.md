@@ -1,6 +1,6 @@
 # Origin
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:40`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:70`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)

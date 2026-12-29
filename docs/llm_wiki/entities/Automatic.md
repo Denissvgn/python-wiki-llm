@@ -1,6 +1,6 @@
 # Automatic
 
-**Location:** `src/llm_wiki_cli/services/wiki_commits.py:55`
+**Location:** `src/llm_wiki_cli/services/wiki_commits.py:58`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_commits](../modules/wiki_commits.md)

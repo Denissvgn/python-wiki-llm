@@ -18,13 +18,12 @@ flowchart TD
 
 > These additional coupling groups include deferred, `TYPE_CHECKING`, or erased TypeScript imports. Startup cycles, including any smaller cycles within these groups, are listed above.
 
-- [cli_declarations](modules/cli_declarations.md) ⇄ [go_extractor](modules/go_extractor.md) ⇄ [haskell_extractor](modules/haskell_extractor.md) ⇄ [python_extractor](modules/python_extractor.md) ⇄ [rust_extractor](modules/rust_extractor.md) ⇄ [analysis_capture](modules/analysis_capture.md) ⇄ [api_contracts](modules/api_contracts.md) ⇄ [behavior_reference](modules/behavior_reference.md) ⇄ [bootstrap_recovery](modules/bootstrap_recovery.md) ⇄ [bootstrap_runtime](modules/bootstrap_runtime.md) ⇄ [canonical_pages](modules/canonical_pages.md) ⇄ [change_selection](modules/change_selection.md) ⇄ [cli_reference](modules/cli_reference.md) ⇄ [context_budget](modules/context_budget.md) ⇄ [context_packet_builder](modules/context_packet_builder.md) ⇄ [context_service](modules/context_service.md) ⇄ [current_contracts](modules/current_contracts.md) ⇄ [services_dependencies](modules/services_dependencies.md) ⇄ [dependency_versions](modules/dependency_versions.md) ⇄ [described_pages](modules/described_pages.md) ⇄ [documentation_queries](modules/documentation_queries.md) ⇄ [documentation_query_builder](modules/documentation_query_builder.md) ⇄ [domain_pack](modules/domain_pack.md) ⇄ [entrypoints](modules/entrypoints.md) ⇄ [extraction_service](modules/extraction_service.md) ⇄ [extractor_helpers](modules/extractor_helpers.md) ⇄ [flow_followup](modules/flow_followup.md) ⇄ [flow_inspection](modules/flow_inspection.md) ⇄ [governed_names](modules/governed_names.md) ⇄ [health_details](modules/health_details.md) ⇄ [helper_cache](modules/helper_cache.md) ⇄ [helper_preparation](modules/helper_preparation.md) ⇄ [helper_runtime](modules/helper_runtime.md) ⇄ [historical_retirement](modules/historical_retirement.md) ⇄ [implementation_evidence](modules/implementation_evidence.md) ⇄ [imports](modules/imports.md) ⇄ [infrastructure_inventory](modules/infrastructure_inventory.md) ⇄ [infrastructure_sync](modules/infrastructure_sync.md) ⇄ [inventory_cache](modules/inventory_cache.md) ⇄ [knowledge_generation](modules/knowledge_generation.md) ⇄ [knowledge_orchestration](modules/knowledge_orchestration.md) ⇄ [knowledge_reuse](modules/knowledge_reuse.md) ⇄ [lint_service](modules/lint_service.md) ⇄ [maintenance_queue](modules/maintenance_queue.md) ⇄ [maintenance_service](modules/maintenance_service.md) ⇄ [merged_pages](modules/merged_pages.md) ⇄ [metrics](modules/metrics.md) ⇄ [module_coverage](modules/module_coverage.md) ⇄ [module_maps](modules/module_maps.md) ⇄ [module_retirement](modules/module_retirement.md) ⇄ [packages](modules/packages.md) ⇄ [page_custody](modules/page_custody.md) ⇄ [python_calls](modules/python_calls.md) ⇄ [python_implementation](modules/python_implementation.md) ⇄ [python_observations](modules/python_observations.md) ⇄ [reference_providers](modules/reference_providers.md) ⇄ [relationships](modules/relationships.md) ⇄ [source_path_diagnostics](modules/source_path_diagnostics.md) ⇄ [source_snapshot](modules/source_snapshot.md) ⇄ [sync_analysis](modules/sync_analysis.md) ⇄ [sync_analysis_cache](modules/sync_analysis_cache.md) ⇄ [sync_transitions](modules/sync_transitions.md) ⇄ [task_compact](modules/task_compact.md) ⇄ [task_context](modules/task_context.md) ⇄ [task_context_v2](modules/task_context_v2.md) ⇄ [task_evidence](modules/task_evidence.md) ⇄ [task_implementation](modules/task_implementation.md) ⇄ [team](modules/team.md) ⇄ [wiki_git_delivery](modules/wiki_git_delivery.md) ⇄ [wiki_lifecycle](modules/wiki_lifecycle.md) ⇄ [wiki_merge](modules/wiki_merge.md) ⇄ [workflow_migration](modules/workflow_migration.md)
+- [cli_declarations](modules/cli_declarations.md) ⇄ [go_extractor](modules/go_extractor.md) ⇄ [haskell_extractor](modules/haskell_extractor.md) ⇄ [python_extractor](modules/python_extractor.md) ⇄ [rust_extractor](modules/rust_extractor.md) ⇄ [analysis_capture](modules/analysis_capture.md) ⇄ [api_contracts](modules/api_contracts.md) ⇄ [behavior_reference](modules/behavior_reference.md) ⇄ [bootstrap_recovery](modules/bootstrap_recovery.md) ⇄ [bootstrap_runtime](modules/bootstrap_runtime.md) ⇄ [canonical_pages](modules/canonical_pages.md) ⇄ [change_selection](modules/change_selection.md) ⇄ [cli_reference](modules/cli_reference.md) ⇄ [context_budget](modules/context_budget.md) ⇄ [context_packet_builder](modules/context_packet_builder.md) ⇄ [context_service](modules/context_service.md) ⇄ [current_contracts](modules/current_contracts.md) ⇄ [services_dependencies](modules/services_dependencies.md) ⇄ [dependency_versions](modules/dependency_versions.md) ⇄ [described_pages](modules/described_pages.md) ⇄ [documentation_queries](modules/documentation_queries.md) ⇄ [documentation_query_builder](modules/documentation_query_builder.md) ⇄ [domain_pack](modules/domain_pack.md) ⇄ [entrypoints](modules/entrypoints.md) ⇄ [extraction_service](modules/extraction_service.md) ⇄ [extractor_helpers](modules/extractor_helpers.md) ⇄ [flow_followup](modules/flow_followup.md) ⇄ [flow_inspection](modules/flow_inspection.md) ⇄ [governed_names](modules/governed_names.md) ⇄ [health_details](modules/health_details.md) ⇄ [helper_cache](modules/helper_cache.md) ⇄ [helper_preparation](modules/helper_preparation.md) ⇄ [helper_runtime](modules/helper_runtime.md) ⇄ [historical_retirement](modules/historical_retirement.md) ⇄ [implementation_evidence](modules/implementation_evidence.md) ⇄ [imports](modules/imports.md) ⇄ [infrastructure_inventory](modules/infrastructure_inventory.md) ⇄ [infrastructure_sync](modules/infrastructure_sync.md) ⇄ [inventory_cache](modules/inventory_cache.md) ⇄ [knowledge_generation](modules/knowledge_generation.md) ⇄ [knowledge_orchestration](modules/knowledge_orchestration.md) ⇄ [knowledge_reuse](modules/knowledge_reuse.md) ⇄ [lint_service](modules/lint_service.md) ⇄ [maintenance_queue](modules/maintenance_queue.md) ⇄ [maintenance_service](modules/maintenance_service.md) ⇄ [merged_pages](modules/merged_pages.md) ⇄ [metrics](modules/metrics.md) ⇄ [module_coverage](modules/module_coverage.md) ⇄ [module_maps](modules/module_maps.md) ⇄ [module_retirement](modules/module_retirement.md) ⇄ [packages](modules/packages.md) ⇄ [page_custody](modules/page_custody.md) ⇄ [python_calls](modules/python_calls.md) ⇄ [python_implementation](modules/python_implementation.md) ⇄ [python_observations](modules/python_observations.md) ⇄ [reference_providers](modules/reference_providers.md) ⇄ [relationships](modules/relationships.md) ⇄ [source_path_diagnostics](modules/source_path_diagnostics.md) ⇄ [source_snapshot](modules/source_snapshot.md) ⇄ [sync_analysis](modules/sync_analysis.md) ⇄ [sync_analysis_cache](modules/sync_analysis_cache.md) ⇄ [sync_transitions](modules/sync_transitions.md) ⇄ [task_compact](modules/task_compact.md) ⇄ [task_context](modules/task_context.md) ⇄ [task_context_v2](modules/task_context_v2.md) ⇄ [task_evidence](modules/task_evidence.md) ⇄ [task_implementation](modules/task_implementation.md) ⇄ [team](modules/team.md) ⇄ [unfinished_merges](modules/unfinished_merges.md) ⇄ [wiki_commits](modules/wiki_commits.md) ⇄ [wiki_git_delivery](modules/wiki_git_delivery.md) ⇄ [wiki_lifecycle](modules/wiki_lifecycle.md) ⇄ [wiki_merge](modules/wiki_merge.md) ⇄ [workflow_migration](modules/workflow_migration.md)
 - [knowledge_cmd](modules/knowledge_cmd.md) ⇄ [knowledge_storage_cmd](modules/knowledge_storage_cmd.md)
 - [calibration___init__](modules/calibration___init__.md) ⇄ [broker](modules/broker.md) ⇄ [calibration_contracts](modules/calibration_contracts.md) ⇄ [controller](modules/controller.md) ⇄ [host_broker](modules/host_broker.md) ⇄ [documentation_run___init__](modules/documentation_run___init__.md) ⇄ [documentation_run_contracts](modules/documentation_run_contracts.md) ⇄ [documentation_run_dependencies](modules/documentation_run_dependencies.md) ⇄ [export](modules/export.md) ⇄ [integrity](modules/integrity.md) ⇄ [packet](modules/packet.md) ⇄ [documentation_run_prepare](modules/documentation_run_prepare.md) ⇄ [publication](modules/publication.md) ⇄ [record](modules/record.md) ⇄ [refresh](modules/refresh.md) ⇄ [documentation_run_schema](modules/documentation_run_schema.md) ⇄ [verify](modules/verify.md) ⇄ [workspace](modules/workspace.md)
 - [ci_report](modules/ci_report.md) ⇄ [doctor_service](modules/doctor_service.md) ⇄ [health_policy](modules/health_policy.md)
 - [publication_candidate](modules/publication_candidate.md) ⇄ [publication_delivery](modules/publication_delivery.md)
 - [publication_config](modules/publication_config.md) ⇄ [publication_targets](modules/publication_targets.md)
-- [unfinished_merges](modules/unfinished_merges.md) ⇄ [wiki_commits](modules/wiki_commits.md)
 - [historical_sources](modules/historical_sources.md) ⇄ [knowledge_artifacts](modules/knowledge_artifacts.md) ⇄ [knowledge_audit](modules/knowledge_audit.md) ⇄ [knowledge_envelope](modules/knowledge_envelope.md) ⇄ [knowledge_governance](modules/knowledge_governance.md) ⇄ [knowledge_index](modules/knowledge_index.md) ⇄ [knowledge_kinds](modules/knowledge_kinds.md) ⇄ [knowledge_links](modules/knowledge_links.md) ⇄ [knowledge_model](modules/knowledge_model.md) ⇄ [knowledge_packs](modules/knowledge_packs.md) ⇄ [knowledge_reuse_format](modules/knowledge_reuse_format.md) ⇄ [knowledge_storage](modules/knowledge_storage.md) ⇄ [knowledge_storage_io](modules/knowledge_storage_io.md) ⇄ [knowledge_validators](modules/knowledge_validators.md) ⇄ [maintenance_evidence](modules/maintenance_evidence.md) ⇄ [maintenance_projection](modules/maintenance_projection.md) ⇄ [maintenance_protocol](modules/maintenance_protocol.md) ⇄ [maintenance_recovery](modules/maintenance_recovery.md) ⇄ [maintenance_shapes](modules/maintenance_shapes.md) ⇄ [maintenance_state](modules/maintenance_state.md) ⇄ [manifest_storage](modules/manifest_storage.md) ⇄ [source_retirement](modules/source_retirement.md) ⇄ [storage_sort](modules/storage_sort.md) ⇄ [storage_spool](modules/storage_spool.md) ⇄ [sync_manifest](modules/sync_manifest.md)
 - [knowledge_consumption](modules/knowledge_consumption.md) ⇄ [knowledge_verification](modules/knowledge_verification.md)
 - [knowledge_storage_diagnostics](modules/knowledge_storage_diagnostics.md) ⇄ [knowledge_storage_lifecycle](modules/knowledge_storage_lifecycle.md)
@@ -33,7 +32,7 @@ flowchart TD
 
 | Module | Fan-in | Fan-out |
 |--------|--------|---------|
-| [validation](modules/validation.md) | 117 | 0 |
+| [validation](modules/validation.md) | 120 | 0 |
 | [knowledge_evidence](modules/knowledge_evidence.md) | 75 | 3 |
 | [knowledge_storage_io](modules/knowledge_storage_io.md) | 69 | 4 |
 | [io](modules/io.md) | 66 | 3 |
@@ -43,7 +42,7 @@ flowchart TD
 | [llm_wiki_engine_contracts](modules/llm_wiki_engine_contracts.md) | 63 | 0 |
 | [source_snapshot](modules/source_snapshot.md) | 57 | 10 |
 | [layout](modules/layout.md) | 53 | 0 |
-| [source_selection](modules/source_selection.md) | 48 | 2 |
+| [source_selection](modules/source_selection.md) | 50 | 2 |
 | [knowledge_model](modules/knowledge_model.md) | 46 | 13 |
 | [filesystem_guard](modules/filesystem_guard.md) | 45 | 1 |
 | [host](modules/host.md) | 45 | 1 |
@@ -107,7 +106,7 @@ flowchart TD
 | [helper_cache](modules/helper_cache.md) | 10 | 5 |
 | [services_schema](modules/services_schema.md) | 10 | 4 |
 | [skills](modules/skills.md) | 10 | 2 |
-| [team](modules/team.md) | 10 | 19 |
+| [team](modules/team.md) | 10 | 20 |
 | [concept_identity](modules/concept_identity.md) | 10 | 2 |
 | [maintenance_status](modules/maintenance_status.md) | 10 | 5 |
 | [manifest_storage](modules/manifest_storage.md) | 10 | 8 |
@@ -144,7 +143,7 @@ flowchart TD
 | [reference_providers](modules/reference_providers.md) | 6 | 4 |
 | [sync_analysis](modules/sync_analysis.md) | 6 | 6 |
 | [sync_analysis_cache](modules/sync_analysis_cache.md) | 6 | 20 |
-| [wiki_commits](modules/wiki_commits.md) | 6 | 15 |
+| [wiki_commits](modules/wiki_commits.md) | 6 | 17 |
 | [llm_wiki_engine___init__](modules/llm_wiki_engine___init__.md) | 6 | 1 |
 | [gitignore](modules/gitignore.md) | 6 | 1 |
 | [knowledge_index](modules/knowledge_index.md) | 6 | 16 |
@@ -156,6 +155,7 @@ flowchart TD
 | [python_extractor](modules/python_extractor.md) | 5 | 9 |
 | [bootstrap_service](modules/bootstrap_service.md) | 5 | 0 |
 | [current_contracts](modules/current_contracts.md) | 5 | 10 |
+| [described_pages](modules/described_pages.md) | 5 | 6 |
 | [doctor_service](modules/doctor_service.md) | 5 | 18 |
 | [refresh](modules/refresh.md) | 5 | 10 |
 | [drift_reachability](modules/drift_reachability.md) | 5 | 10 |
@@ -181,7 +181,6 @@ flowchart TD
 | [cli_declarations](modules/cli_declarations.md) | 4 | 9 |
 | [calibration___init__](modules/calibration___init__.md) | 4 | 4 |
 | [cli_reference](modules/cli_reference.md) | 4 | 4 |
-| [described_pages](modules/described_pages.md) | 4 | 6 |
 | [documentation_native](modules/documentation_native.md) | 4 | 25 |
 | [documentation_policy](modules/documentation_policy.md) | 4 | 3 |
 | [documentation_wiki_input](modules/documentation_wiki_input.md) | 4 | 20 |
@@ -190,6 +189,7 @@ flowchart TD
 | [governed_names](modules/governed_names.md) | 4 | 6 |
 | [helper_preparation](modules/helper_preparation.md) | 4 | 6 |
 | [maintenance_queue](modules/maintenance_queue.md) | 4 | 8 |
+| [merged_pages](modules/merged_pages.md) | 4 | 9 |
 | [publication_contracts](modules/publication_contracts.md) | 4 | 8 |
 | [python_observations](modules/python_observations.md) | 4 | 2 |
 | [python_stdlib](modules/python_stdlib.md) | 4 | 0 |
@@ -227,7 +227,6 @@ flowchart TD
 | [historical_retirement](modules/historical_retirement.md) | 3 | 13 |
 | [lint_request](modules/lint_request.md) | 3 | 1 |
 | [maintenance_service](modules/maintenance_service.md) | 3 | 24 |
-| [merged_pages](modules/merged_pages.md) | 3 | 8 |
 | [migrate_service](modules/migrate_service.md) | 3 | 1 |
 | [module_retirement](modules/module_retirement.md) | 3 | 13 |
 | [packages](modules/packages.md) | 3 | 4 |
@@ -277,7 +276,7 @@ flowchart TD
 | [go_calls](modules/go_calls.md) | 2 | 0 |
 | [health_details](modules/health_details.md) | 2 | 10 |
 | [impact](modules/impact.md) | 2 | 6 |
-| [knowledge_generation](modules/knowledge_generation.md) | 2 | 24 |
+| [knowledge_generation](modules/knowledge_generation.md) | 2 | 25 |
 | [migrate_runtime](modules/migrate_runtime.md) | 2 | 25 |
 | [module_maps](modules/module_maps.md) | 2 | 1 |
 | [publication_maintenance](modules/publication_maintenance.md) | 2 | 9 |
@@ -289,7 +288,7 @@ flowchart TD
 | [task_implementation](modules/task_implementation.md) | 2 | 5 |
 | [upgrade_service](modules/upgrade_service.md) | 2 | 1 |
 | [versioning](modules/versioning.md) | 2 | 0 |
-| [wiki_merge](modules/wiki_merge.md) | 2 | 14 |
+| [wiki_merge](modules/wiki_merge.md) | 2 | 16 |
 | [context_response_format](modules/context_response_format.md) | 2 | 4 |
 | [implementation_summary](modules/implementation_summary.md) | 2 | 2 |
 | [infrastructure_state](modules/infrastructure_state.md) | 2 | 2 |

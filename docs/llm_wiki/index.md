@@ -6,9 +6,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 982 | [Open section](#entities) |
+| Entities | 984 | [Open section](#entities) |
 | Modules | 372 | [Open section](#modules) |
-| Workflows | 443 | [Open section](#workflows) |
+| Workflows | 446 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 584 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -595,6 +595,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [OutcomeRecorder](entities/OutcomeRecorder.md)
 - [Output](entities/Output.md)
 - [OutputModal](entities/OutputModal.md)
+- [OwnFiles](entities/OwnFiles.md)
 - [OwnedPage](entities/OwnedPage.md)
 - [OwnedSection](entities/OwnedSection.md)
 - [OwnerFailure](entities/OwnerFailure.md)
@@ -787,6 +788,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [SnapshotKnowledgeObservability](entities/SnapshotKnowledgeObservability.md)
 - [SnapshotRecord](entities/SnapshotRecord.md)
 - [SortedRuns](entities/SortedRuns.md)
+- [Source](entities/Source.md)
 - [SourceClassifier](entities/SourceClassifier.md)
 - [SourceCleanupOutcome](entities/SourceCleanupOutcome.md)
 - [SourceFact](entities/SourceFact.md)
@@ -1403,6 +1405,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PageTransitionExecution_apply](workflows/PageTransitionExecution_apply.md) - entry: `sync_transition_execution.PageTransitionExecution.apply`
 - [PageTransitionExecution_write](workflows/PageTransitionExecution_write.md) - entry: `sync_transition_execution.PageTransitionExecution.write`
 - [Page_is_merged](workflows/Page_is_merged.md) - entry: `merged_pages.Page.is_merged`
+- [Placement__find_leftovers](workflows/Placement__find_leftovers.md) - entry: `merged_pages._Placement._find_leftovers`
 - [Placement__lay_aside](workflows/Placement__lay_aside.md) - entry: `merged_pages._Placement._lay_aside`
 - [ScopedRepairBoundary_validate_plan](workflows/ScopedRepairBoundary_validate_plan.md) - entry: `scoped_sync_repair.ScopedRepairBoundary.validate_plan`
 - [ScopedTaskState_revalidate](workflows/ScopedTaskState_revalidate.md) - entry: `task_context_v2.ScopedTaskState.revalidate`
@@ -1593,6 +1596,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [join](workflows/join.md) - entry: `drift_sections._join`
 - [knowledge_projection](workflows/knowledge_projection.md) - entry: `obsidian_cmd._knowledge_projection`
 - [knowledge_storage_cmd_flow](workflows/knowledge_storage_cmd_flow.md) - entry: `knowledge_storage_cmd.run`
+- [lay_out_files](workflows/lay_out_files.md) - entry: `wiki_merge._lay_out_files`
 - [links](workflows/links.md) - entry: `drift_history._links`
 - [lint_wiki](workflows/lint_wiki.md) - entry: `api.lint_wiki`
 - [load](workflows/load.md) - entry: `sync_analysis_cache.load`
@@ -1815,6 +1819,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [wiki_input_hashes](workflows/wiki_input_hashes.md) - entry: `knowledge_reuse.wiki_input_hashes`
 - [wiki_root](workflows/wiki_root.md) - entry: `drift_sections._wiki_root`
 - [with_merged_pages](workflows/with_merged_pages.md) - entry: `sync_runtime._with_merged_pages`
+- [with_unrecorded_pages](workflows/with_unrecorded_pages.md) - entry: `unrecorded_pages.with_unrecorded_pages`
 - [workflow_link_updates](workflows/workflow_link_updates.md) - entry: `sync_runtime._workflow_link_updates`
 - [workflow_move](workflows/workflow_move.md) - entry: `drift_history._workflow_move`
 - [write__5654f4cab9a9](workflows/write__5654f4cab9a9.md) - entry: `publication_cmd._write`

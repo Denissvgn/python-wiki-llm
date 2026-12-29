@@ -123,9 +123,9 @@ sequenceDiagram
     p0-->>p30: Path(…).absolute
 ```
 
-> Call sequence diagram shows 30 of 4577 interactions; 4547 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 4579 interactions; 4549 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1420 (1419 omitted); unresolved 1 of 1153 (1152 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 1420 (1419 omitted); unresolved 1 of 1154 (1153 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -139,7 +139,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/knowledge_generation.py:_validated_inventory` | 15 | [src/llm_wiki_cli/services/knowledge_generation.py](../modules/knowledge_generation.md) | internal | 6 |
 | `src/llm_wiki_cli/services/knowledge_generation.py:_validated_inventory` | 15 | - | unresolved | 3 |
 | `src/llm_wiki_cli/services/knowledge_generation.py:_validated_source_hashes` | 32 | [src/llm_wiki_cli/services/knowledge_generation.py](../modules/knowledge_generation.md) | internal | 2 |
-> Omission summary shows 8 of 1105 groups; 1097 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 1106 groups; 1098 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -152,9 +152,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 2005; effect analysis evaluated: 1304, partial: 51, unavailable: 650. Counts include steps omitted from the displayed trace.
+Source steps: 2006; effect analysis evaluated: 1305, partial: 51, unavailable: 650. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1355 source steps with known totals: observed: 7117, emitted: 6816, omitted: 301. Unavailable totals are excluded.
+Collector observations for 1356 source steps with known totals: observed: 7119, emitted: 6818, omitted: 301. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -226,9 +226,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_knowledge_generation_plan | isinstance (src/llm_wiki_cli/services…wledge_generation_plan, 1) | 198 | `isinstance(inputs, KnowledgeGenerationInputs)` |
-| build_knowledge_generation_plan | TypeError (src/llm_wiki_cli/services…knowledge_generation_plan) | 199 | `TypeError('inputs must be a KnowledgeGenerationInputs')` |
-| build_knowledge_generation_plan | _knowledge_validation_operation | 201 | `_knowledge_validation_operation(...)` |
+| build_knowledge_generation_plan | isinstance (src/llm_wiki_cli/services…wledge_generation_plan, 1) | 199 | `isinstance(inputs, KnowledgeGenerationInputs)` |
+| build_knowledge_generation_plan | TypeError (src/llm_wiki_cli/services…knowledge_generation_plan) | 200 | `TypeError('inputs must be a KnowledgeGenerationInputs')` |
+| build_knowledge_generation_plan | _knowledge_validation_operation | 202 | `_knowledge_validation_operation(...)` |
 | _knowledge_validation_operation | isinstance (src/llm_wiki_engine/knowl…edge_validation_operation) | 358 | `isinstance(wiki_root, Path)` |
 | _knowledge_validation_operation | wiki_root.is_absolute | 358 | `wiki_root.is_absolute(data not statically known)` |
 | _knowledge_validation_operation | TypeError (src/llm_wiki_engine/knowl…edge_validation_operation) | 359 | `TypeError('validation operation requires an absolute wiki root')` |
@@ -236,7 +236,7 @@ flowchart LR
 | _knowledge_validation_operation | _INDEX_VALIDATION_OPERATION.set | 361 | `_INDEX_VALIDATION_OPERATION.set(operation)` |
 | _knowledge_validation_operation | object.__setattr__ (src/llm_wiki_engine/knowl…edge_validation_operation) | 365 | `object.__setattr__(operation, '_active', False)` |
 | _knowledge_validation_operation | _INDEX_VALIDATION_OPERATION.reset | 366 | `_INDEX_VALIDATION_OPERATION.reset(token)` |
-| build_knowledge_generation_plan | Path(…).absolute | 201 | `Path(inputs.wiki_dir).absolute(data not statically known)` |
+| build_knowledge_generation_plan | Path(…).absolute | 202 | `Path(inputs.wiki_dir).absolute(data not statically known)` |
 
 ### Boundary effects
 
@@ -246,14 +246,14 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `build_knowledge_generation_plan` | `isinstance` | 198 |
-| external_call | `build_knowledge_generation_plan` | `TypeError` | 199 |
+| external_call | `build_knowledge_generation_plan` | `isinstance` | 199 |
+| external_call | `build_knowledge_generation_plan` | `TypeError` | 200 |
 | external_call | `_knowledge_validation_operation` | `isinstance` | 358 |
 | unresolved_call | `_knowledge_validation_operation` | `wiki_root.is_absolute` | 358 |
 | external_call | `_knowledge_validation_operation` | `TypeError` | 359 |
 | external_call | `_knowledge_validation_operation` | `object.__setattr__` | 365 |
 | unresolved_call | `_knowledge_validation_operation` | `_INDEX_VALIDATION_OPERATION.reset` | 366 |
-| unresolved_call | `build_knowledge_generation_plan` | `Path(inputs.wiki_dir).absolute` | 201 |
+| unresolved_call | `build_knowledge_generation_plan` | `Path(inputs.wiki_dir).absolute` | 202 |
 | step_limit | `build_knowledge_generation_plan` | `first 12 steps` | 0 |
 | truncated_flow | `build_knowledge_generation_plan` | `depth limit` | 0 |
 

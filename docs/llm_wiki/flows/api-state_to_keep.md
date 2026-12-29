@@ -170,17 +170,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| state_to_keep | commits.manifest | 80 | `commits.manifest(commit)` |
-| state_to_keep | state_files | 83 | `state_files(commits, commit, manifest.artifact_hashes.to_payload(...))` |
-| state_files | INDEX_FILES.items | 910 | `INDEX_FILES.items(data not statically known)` |
-| state_files | hashes.get (src/llm_wiki_cli/services…iki_commits.py:state_files) | 911 | `hashes.get(key)` |
-| state_files | _has_hash | 912 | `_has_hash(commits.file(...), expected)` |
-| _has_hash | sha256_digest | 802 | `sha256_bytes(data)` |
+| state_to_keep | commits.manifest | 82 | `commits.manifest(commit)` |
+| state_to_keep | state_files | 85 | `state_files(commits, commit, manifest.artifact_hashes.to_payload(...))` |
+| state_files | INDEX_FILES.items | 1029 | `INDEX_FILES.items(data not statically known)` |
+| state_files | hashes.get (src/llm_wiki_cli/services…iki_commits.py:state_files) | 1030 | `hashes.get(key)` |
+| state_files | _has_hash | 1031 | `_has_hash(commits.file(...), expected)` |
+| _has_hash | sha256_digest | 918 | `sha256_bytes(data)` |
 | sha256_digest | hashlib.sha256(…).hexdigest | 56 | `hashlib.sha256(data).hexdigest(data not statically known)` |
 | sha256_digest | hashlib.sha256 | 56 | `hashlib.sha256(data)` |
-| _has_hash | sha256_digest | 802 | `sha256_bytes(_with_plain_line_ends(...))` |
-| _has_hash | _with_plain_line_ends | 802 | `_with_plain_line_ends(data)` |
-| _with_plain_line_ends | data.replace | 793 | `data.replace(b'\r\n', b'\n')` |
+| _has_hash | sha256_digest | 918 | `sha256_bytes(_with_plain_line_ends(...))` |
+| _has_hash | _with_plain_line_ends | 918 | `_with_plain_line_ends(data)` |
+| _with_plain_line_ends | data.replace | 909 | `data.replace(b'\r\n', b'\n')` |
 
 ### Boundary effects
 
@@ -190,12 +190,12 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `state_to_keep` | `commits.manifest` | 80 |
-| unresolved_call | `state_files` | `INDEX_FILES.items` | 910 |
-| unresolved_call | `state_files` | `hashes.get` | 911 |
+| unresolved_call | `state_to_keep` | `commits.manifest` | 82 |
+| unresolved_call | `state_files` | `INDEX_FILES.items` | 1029 |
+| unresolved_call | `state_files` | `hashes.get` | 1030 |
 | unresolved_call | `sha256_digest` | `hashlib.sha256(data).hexdigest` | 56 |
 | external_call | `sha256_digest` | `hashlib.sha256` | 56 |
-| unresolved_call | `_with_plain_line_ends` | `data.replace` | 793 |
+| unresolved_call | `_with_plain_line_ends` | `data.replace` | 909 |
 | step_limit | `state_to_keep` | `first 12 steps` | 0 |
 
 ## Behavior

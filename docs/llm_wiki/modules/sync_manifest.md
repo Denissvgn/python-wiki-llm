@@ -31,7 +31,7 @@ also selects exact retention paths for future lint and live native reads.
 | `.source_retirement` | `read_entity_retirement_state`, `with_entity_retirement_state` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
-| `collections.abc` | `Iterable`, `Mapping` |
+| `collections.abc` | `Collection`, `Iterable`, `Mapping` |
 | `copy` | `deepcopy` |
 | `dataclasses` | `dataclass`, `field`, `replace` |
 | `json` | `json` |

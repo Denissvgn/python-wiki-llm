@@ -171,37 +171,37 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| open_operation | (…).is_dir | 73 | `(directory / 'reftable').is_dir(data not statically known)` |
-| open_operation | (…).is_file | 75 | `(directory / name).is_file(data not statically known)` |
-| open_operation | commits.resolve | 77 | `commits.resolve(name)` |
-| open_operation | Merge | 81 | `Merge(head, commit, commits.before(...), in_progress=True)` |
-| open_operation | commits.before | 81 | `commits.before(head, commit)` |
-| open_operation | commits.parents | 83 | `commits.parents(commit)` |
-| open_operation | len (src/llm_wiki_cli/services…d_merges.py:open_operation) | 84 | `len(parents)` |
-| open_operation | Merge | 87 | `Merge(head, theirs, (...), in_progress=True, options=(...))` |
-| open_operation | _SQUASHED.search | 90 | `_SQUASHED.search(...)` |
-| open_operation | (…).read_bytes | 90 | `(directory / 'SQUASH_MSG').read_bytes(data not statically known)` |
-| open_operation | commits.resolve | 94 | `commits.resolve(...)` |
+| open_operation | (…).is_dir | 76 | `(directory / 'reftable').is_dir(data not statically known)` |
+| open_operation | (…).is_file | 78 | `(directory / name).is_file(data not statically known)` |
+| open_operation | commits.resolve | 80 | `commits.resolve(name)` |
+| open_operation | Merge | 84 | `Merge(head, commit, commits.before(...), in_progress=True)` |
+| open_operation | commits.before | 84 | `commits.before(head, commit)` |
+| open_operation | commits.parents | 86 | `commits.parents(commit)` |
+| open_operation | len (src/llm_wiki_cli/services…d_merges.py:open_operation) | 87 | `len(parents)` |
+| open_operation | Merge | 90 | `Merge(head, theirs, (...), in_progress=True, options=(...))` |
+| open_operation | _SQUASHED.search | 93 | `_SQUASHED.search(...)` |
+| open_operation | (…).read_bytes | 93 | `(directory / 'SQUASH_MSG').read_bytes(data not statically known)` |
+| open_operation | commits.resolve | 97 | `commits.resolve(...)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `candidates.append` | `open_operation` | 95 |
-| mutation | `candidates.append` | `open_operation` | 99 |
+| mutation | `candidates.append` | `open_operation` | 98 |
+| mutation | `candidates.append` | `open_operation` | 102 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `open_operation` | `(directory / 'reftable').is_dir` | 73 |
-| unresolved_call | `open_operation` | `(directory / name).is_file` | 75 |
-| unresolved_call | `open_operation` | `commits.resolve` | 77 |
-| unresolved_call | `open_operation` | `commits.before` | 81 |
-| unresolved_call | `open_operation` | `commits.parents` | 83 |
-| unresolved_call | `open_operation` | `_SQUASHED.search` | 90 |
-| unresolved_call | `open_operation` | `(directory / 'SQUASH_MSG').read_bytes` | 90 |
-| unresolved_call | `open_operation` | `commits.resolve` | 94 |
+| unresolved_call | `open_operation` | `(directory / 'reftable').is_dir` | 76 |
+| unresolved_call | `open_operation` | `(directory / name).is_file` | 78 |
+| unresolved_call | `open_operation` | `commits.resolve` | 80 |
+| unresolved_call | `open_operation` | `commits.before` | 84 |
+| unresolved_call | `open_operation` | `commits.parents` | 86 |
+| unresolved_call | `open_operation` | `_SQUASHED.search` | 93 |
+| unresolved_call | `open_operation` | `(directory / 'SQUASH_MSG').read_bytes` | 93 |
+| unresolved_call | `open_operation` | `commits.resolve` | 97 |
 | step_limit | `open_operation` | `first 12 steps` | 0 |
 
 ## Behavior

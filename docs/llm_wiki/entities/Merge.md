@@ -1,6 +1,6 @@
 # Merge
 
-**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:32`
+**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:35`
 **Kind:** Class
 **Bases:** —
 **Module:** [unfinished_merges](../modules/unfinished_merges.md)

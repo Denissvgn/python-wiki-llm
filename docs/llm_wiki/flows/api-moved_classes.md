@@ -152,35 +152,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| moved_classes | _moved_groups | 396 | `_moved_groups(manifest, inventory, source_content_hashes)` |
-| _moved_groups | defaultdict (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 305 | `defaultdict(set)` |
-| _moved_groups | defaultdict (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 306 | `defaultdict(set)` |
-| _moved_groups | manifest.sources.items | 307 | `manifest.sources.items(data not statically known)` |
-| _moved_groups | info.get | 308 | `info.get('entities', (...))` |
-| _moved_groups | before[…].add | 309 | `before[_language(info.get('language')), str(name)].add(path)` |
-| _moved_groups | _language | 309 | `_language(info.get(...))` |
-| _language | _SAME_LANGUAGE.get | 99 | `_SAME_LANGUAGE.get(str(...), value)` |
-| _language | str (src/llm_wiki_cli/services/page_custody.py:_language) | 99 | `str(value)` |
-| _moved_groups | info.get | 309 | `info.get('language')` |
-| _moved_groups | str (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 309 | `str(name)` |
+| moved_classes | _moved_groups | 398 | `_moved_groups(manifest, inventory, source_content_hashes)` |
+| _moved_groups | defaultdict (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 307 | `defaultdict(set)` |
+| _moved_groups | defaultdict (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 308 | `defaultdict(set)` |
+| _moved_groups | manifest.sources.items | 309 | `manifest.sources.items(data not statically known)` |
+| _moved_groups | info.get | 310 | `info.get('entities', (...))` |
+| _moved_groups | before[…].add | 311 | `before[_language(info.get('language')), str(name)].add(path)` |
+| _moved_groups | _language | 311 | `_language(info.get(...))` |
+| _language | _SAME_LANGUAGE.get | 101 | `_SAME_LANGUAGE.get(str(...), value)` |
+| _language | str (src/llm_wiki_cli/services/page_custody.py:_language) | 101 | `str(value)` |
+| _moved_groups | info.get | 311 | `info.get('language')` |
+| _moved_groups | str (src/llm_wiki_cli/services…e_custody.py:_moved_groups) | 311 | `str(name)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `moves.update` | `_moved_groups` | 329 |
+| mutation | `moves.update` | `_moved_groups` | 331 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_moved_groups` | `defaultdict` | 305 |
-| external_call | `_moved_groups` | `defaultdict` | 306 |
-| unresolved_call | `_moved_groups` | `manifest.sources.items` | 307 |
-| unresolved_call | `_moved_groups` | `info.get` | 308 |
-| unresolved_call | `_moved_groups` | `before[_language(info.get('language')), str(name)].add` | 309 |
-| unresolved_call | `_language` | `_SAME_LANGUAGE.get` | 99 |
-| unresolved_call | `_moved_groups` | `info.get` | 309 |
+| external_call | `_moved_groups` | `defaultdict` | 307 |
+| external_call | `_moved_groups` | `defaultdict` | 308 |
+| unresolved_call | `_moved_groups` | `manifest.sources.items` | 309 |
+| unresolved_call | `_moved_groups` | `info.get` | 310 |
+| unresolved_call | `_moved_groups` | `before[_language(info.get('language')), str(name)].add` | 311 |
+| unresolved_call | `_language` | `_SAME_LANGUAGE.get` | 101 |
+| unresolved_call | `_moved_groups` | `info.get` | 311 |
 | step_limit | `moved_classes` | `first 12 steps` | 0 |
 
 ## Behavior

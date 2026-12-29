@@ -1,6 +1,6 @@
 # _Placement
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:417`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:514`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
@@ -17,16 +17,24 @@ _Auto-generated from `_Placement` in `src/llm_wiki_cli/services/merged_pages.py`
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(sides: Sides, source_root: Path, layout: Layout)` | — | — |
+| `__init__` | `(sides: Sides, source: Source, layout: Layout)` | — | — |
 | `content` | `(path: str) -> bytes \| None` | — | — |
-| `_definitions` | `(found: Declaration) -> int` | — | Count how often a source file seems to define a class. A sync decides about that later. |
 | `_miss` | `(*versions: Version) -> None` | — | — |
 | `run` | `() -> None` | — | — |
+| `_find_leftovers` | `(paths: list[str]) -> None` | — | Find the pages that Git has left under a name that no branch has now, for example between two picked commits. |
+| `_stray` | `(path: str, declared: Declaration \| None) -> bool` | — | Leave an edited page to the class or module that it describes, although Git has put it under a wrong name. |
+| `_files` | `() -> list[str]` | — | — |
+| `_has_page_of_person` | `(path: str) -> bool` | — | Whether the wiki has the page that a person has created with this name on any side. |
+| `_holder` | `(path: str, holders: dict[str, str]) -> str \| None` | — | Return the page of another class or module that keeps this name, because both only differ in case. |
 | `_is_settled` | `(path: str) -> bool` | — | Whether all sides have the same page, or only one side has changed it, and the wiki has this version. |
 | `_settle` | `(path: str) -> None` | — | Give a file the version that belongs there. All others need another place. |
+| `_counts` | `(version: Version, page: Page) -> bool` | — | Whether a sync still needs a version of a page. If its source is left out now, the class can only have come from there to another file. |
+| `_is_left_out` | `(path: str, found: Declaration \| None) -> bool` | — | Whether a file has a page whose source a sync does not read any more. |
+| `_name_missing_texts` | `(page: Page, version: Version, path: str, now: str \| None = None) -> None` | — | Name what an edited page lacks. Git can have asked about lines that do not belong together, or somebody has only copied a part. |
 | `_best` | `(page: Page, here: list[Version]) -> Version` | — | Return the version that stands for a file, preferably one that its side has changed. |
 | `_choose` | `(path: str, page: Page, is_shared: bool, is_edited: bool) -> None` | — | Find out what somebody has decided about the texts of a page, unless nobody has seen them side by side. |
 | `_is_elsewhere` | `(version: Version, page: Page) -> bool` | — | Whether Git has followed a page to its other name, or a person has decided about it. |
+| `_is_dropped` | `(version: Version) -> bool` | — | Whether a person has removed a page. If a sync asks somebody to move a page of their own with this name, that does not count. |
 | `_is_needed` | `(version: Version, page: Page, number: Counter) -> bool` | — | — |
 | `_is_gone` | `(page: Page) -> bool` | — | Whether nothing has the class or file of a page any more. Then one history page is enough. |
 | `_place_on_history_page` | `(version: Version, page: Page) -> bool` | — | Give the history page of another side the version that has the texts, unless both sides have written some. |
@@ -49,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [merged_pages](../modules/merged_pages.md) | 15 | — |
+| [merged_pages](../modules/merged_pages.md) | 23 | — |
 
 ### References
 

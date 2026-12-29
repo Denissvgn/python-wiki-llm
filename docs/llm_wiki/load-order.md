@@ -482,7 +482,7 @@ Topological module load / startup order and import-time side effects.
 | [sync_analysis_storage](modules/sync_analysis_storage.md) | `_CATALOG_SCHEMAS = frozenset`, `_HASH = re.compile` |
 | [sync_runtime](modules/sync_runtime.md) | `_OUTCOME = ContextVar`, `_FLOW_CATEGORY_RE = re.compile`, `_GENERATED_ENTRY_POINT_RE = re.compile` |
 | [task_context](modules/task_context.md) | `_LIVE_FACETS = frozenset`, `_NATIVE_FACETS = frozenset` |
-| [unfinished_merges](modules/unfinished_merges.md) | `_SQUASHED = re.compile` |
+| [unfinished_merges](modules/unfinished_merges.md) | `_SQUASHED = re.compile`, `_COPIED = re.compile` |
 | [unrecorded_pages](modules/unrecorded_pages.md) | `_ANOTHER_CONTENT = sha256_bytes`, `_UNKNOWN = ManifestTombstone` |
 | [versioning](modules/versioning.md) | `VERSION_RE = re.compile`, `_TABLE_RE = re.compile` |
 | [wiki_git_delivery](modules/wiki_git_delivery.md) | `_OID = re.compile` |

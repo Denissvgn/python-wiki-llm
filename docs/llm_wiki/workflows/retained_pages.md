@@ -20,11 +20,12 @@
 12. `validation.portable_path_key`
 13. `validation.portable_path_key`
 14. `validation.portable_path_key`
-15. `sync_manifest.ManifestPageSource`
-16. `validation.portable_path_key`
-17. `sync_manifest.ManifestPageSource`
-18. `validation.portable_path_key`
+15. `validation.portable_path_key`
+16. `sync_manifest.ManifestPageSource`
+17. `validation.portable_path_key`
+18. `sync_manifest.ManifestPageSource`
 19. `validation.portable_path_key`
+20. `validation.portable_path_key`
 
 ## Touches
 

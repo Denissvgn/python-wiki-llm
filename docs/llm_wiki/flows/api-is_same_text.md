@@ -63,9 +63,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_same_text | _with_plain_line_ends | 798 | `_with_plain_line_ends(left)` |
-| _with_plain_line_ends | data.replace | 793 | `data.replace(b'\r\n', b'\n')` |
-| is_same_text | _with_plain_line_ends | 798 | `_with_plain_line_ends(right)` |
+| is_same_text | _with_plain_line_ends | 914 | `_with_plain_line_ends(left)` |
+| _with_plain_line_ends | data.replace | 909 | `data.replace(b'\r\n', b'\n')` |
+| is_same_text | _with_plain_line_ends | 914 | `_with_plain_line_ends(right)` |
 
 ### Boundary effects
 
@@ -75,7 +75,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_with_plain_line_ends` | `data.replace` | 793 |
+| unresolved_call | `_with_plain_line_ends` | `data.replace` | 909 |
 
 ## Behavior
 

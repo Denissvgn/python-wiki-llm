@@ -71,8 +71,8 @@ flowchart LR
 | [_Record](../entities/Record.md) | 68 | — | What a merged branch has recorded about a page. |
 | [_Part](../entities/Part.md) | 96 | — | What one branch has on the page of a class or module. |
 | [_Search](../entities/unrecorded_pages_Search.md) | 121 | — | Find the pages of other branches, and the current declaration of each. |
-| [_Records](../entities/Records.md) | 353 | — | The manifest with the pages of other branches. |
-| [_Decisions](../entities/Decisions.md) | 445 | — | Give every page of another branch a place. |
+| [_Records](../entities/Records.md) | 365 | — | The manifest with the pages of other branches. |
+| [_Decisions](../entities/Decisions.md) | 459 | — | Give every page of another branch a place. |
 
 ## Functions
 

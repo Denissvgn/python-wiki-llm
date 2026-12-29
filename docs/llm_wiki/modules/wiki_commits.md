@@ -14,10 +14,12 @@ there has to have exactly the content that the manifest names.
 
 | Source | Symbols |
 |--------|---------|
+| `.described_pages` | `declaration`, `page_declaration` |
 | `.merge_conflicts` | `has_open_conflict`, `is_choice` |
 | `.unfinished_merges` | `Branch`, `Merge`, `commits_with_states`, `open_operation`, `unfinished_merges` |
 | `.wiki_git_policy` | `_git_environment` |
 | `__future__` | `annotations` |
+| `collections` | `defaultdict` |
 | `collections.abc` | `Iterable`, `Iterator`, `Mapping`, `Sequence`, `Set` |
 | `contextlib` | `suppress` |
 | `dataclasses` | `dataclass`, `field` |
@@ -35,6 +37,7 @@ there has to have exactly the content that the manifest names.
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.maintenance_protocol` | `ADOPTION_FILENAME`, `governance_writer_lock`, `storage_writer_lock` |
 | `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `ManifestPageSource`, `SyncManifest` |
+| `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 | `llm_wiki_engine.wiki_surface_index` | `SURFACE_INDEX_FILENAME` |
 | `pathlib` | `Path` |
@@ -61,19 +64,19 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (6) |
-| Outbound | `src` (15) |
+| Outbound | `src` (17) |
 
-> All 20 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 22 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [Automatic](../entities/Automatic.md) | 55 | — | What Git makes of the wiki in a merge, before anybody has edited it. All versions are identities of Git. |
-| [Commit](../entities/Commit.md) | 81 | `NamedTuple` | — |
-| [Edit](../entities/Edit.md) | 90 | `NamedTuple` | What somebody has made of a file after a merge. |
-| [Change](../entities/wiki_commits_Change.md) | 98 | `NamedTuple` | What a commit has made of a file. |
-| [WikiCommits](../entities/WikiCommits.md) | 106 | — | Read files of a wiki as the commits of its repository have them. |
+| [Automatic](../entities/Automatic.md) | 58 | — | What Git makes of the wiki in a merge, before anybody has edited it. All versions are identities of Git. |
+| [Commit](../entities/Commit.md) | 84 | `NamedTuple` | — |
+| [Edit](../entities/Edit.md) | 93 | `NamedTuple` | What somebody has made of a file after a merge. |
+| [Change](../entities/wiki_commits_Change.md) | 101 | `NamedTuple` | What a commit has made of a file. |
+| [WikiCommits](../entities/WikiCommits.md) | 109 | — | Read files of a wiki as the commits of its repository have them. |
 
 ## Functions
 

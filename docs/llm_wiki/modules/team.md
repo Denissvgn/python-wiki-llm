@@ -18,6 +18,7 @@ Text-conflict discovery skips immutable content-addressed storage objects, inclu
 | `.canonical_pages` | `canonical_generated_pages` |
 | `.extraction_service` | `get_docker_inventory`, `get_docker_inventory`, `ExtractorFailureError`, `get_inventory_result` |
 | `.infrastructure_inventory` | `get_yaml_infrastructure_inventory` |
+| `.merged_pages` | `Source` |
 | `.plugins` | `PluginError`, `iter_components` |
 | `.source_snapshot` | `SourceSnapshot`, `build_source_snapshot`, `capture_source_selection_inputs` |
 | `.wiki_commits` | `WikiCommits`, `lost_state_files`, `INDEX_FILES` |
@@ -63,9 +64,9 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (10) |
-| Outbound | `src` (19) |
+| Outbound | `src` (20) |
 
-> All 29 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 30 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 

@@ -147,35 +147,35 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| continued_definitions | _match | 528 | `_match(definitions(...), definitions(...), [...])` |
-| _match | item.changes | 450 | `item.changes(known)` |
-| _match | min | 451 | `min(..., default=None)` |
-| _match | item.is_back | 452 | `item.is_back(known)` |
-| _match | bool | 455 | `bool(back)` |
-| _match | any | 455 | `any(...)` |
-| _match | set | 457 | `set(data not statically known)` |
-| _match | sorted | 458 | `sorted(product(...), key=...)` |
-| _match | product | 458 | `product(current, recorded)` |
-| _match | back.values | 460 | `back.values(data not statically known)` |
-| _match | unchanged.add | 462 | `unchanged.add(item.owner)` |
+| continued_definitions | _match | 530 | `_match(definitions(...), definitions(...), [...])` |
+| _match | item.changes | 452 | `item.changes(known)` |
+| _match | min | 453 | `min(..., default=None)` |
+| _match | item.is_back | 454 | `item.is_back(known)` |
+| _match | bool | 457 | `bool(back)` |
+| _match | any | 457 | `any(...)` |
+| _match | set | 459 | `set(data not statically known)` |
+| _match | sorted | 460 | `sorted(product(...), key=...)` |
+| _match | product | 460 | `product(current, recorded)` |
+| _match | back.values | 462 | `back.values(data not statically known)` |
+| _match | unchanged.add | 464 | `unchanged.add(item.owner)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `unchanged.add` | `_match` | 462 |
+| mutation | `unchanged.add` | `_match` | 464 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_match` | `item.changes` | 450 |
-| external_call | `_match` | `min` | 451 |
-| unresolved_call | `_match` | `item.is_back` | 452 |
-| external_call | `_match` | `any` | 455 |
-| external_call | `_match` | `sorted` | 458 |
-| external_call | `_match` | `product` | 458 |
-| unresolved_call | `_match` | `back.values` | 460 |
+| unresolved_call | `_match` | `item.changes` | 452 |
+| external_call | `_match` | `min` | 453 |
+| unresolved_call | `_match` | `item.is_back` | 454 |
+| external_call | `_match` | `any` | 457 |
+| external_call | `_match` | `sorted` | 460 |
+| external_call | `_match` | `product` | 460 |
+| unresolved_call | `_match` | `back.values` | 462 |
 | step_limit | `continued_definitions` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -1,6 +1,6 @@
 # WikiCommits
 
-**Location:** `src/llm_wiki_cli/services/wiki_commits.py:106`
+**Location:** `src/llm_wiki_cli/services/wiki_commits.py:109`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_commits](../modules/wiki_commits.md)
@@ -53,10 +53,13 @@ Read files of a wiki as the commits of its repository have them.
 | `_content` | `(path: Path) -> bytes \| None` | — | Read each file only once, so that all decisions fit together. |
 | `file` | `(name: str) -> bytes \| None` | — | Return a file of the wiki as it was at the first look at it. |
 | `is_unchanged` | `(name: str) -> bool` | — | Whether a file of the wiki is still as it was at the first look at it. |
+| `find_recorded` | `(folders: Iterable[str], pages: Set[str]) -> None` | — | Find the files of pages that the index calls otherwise, as in a commit from a system that does not tell upper from lower case. |
+| `spelled` | `(name: str) -> str` | — | Return the name that a file of the wiki really has. On some systems, it can differ from the given one in its case. |
 | `_write` | `(name: str, data: bytes \| None) -> None` | — | — |
 | `write` | `(files: Mapping[str, bytes \| None]) -> None` | — | Write files of the wiki, or remove those without a content, unless somebody has changed one of them or the manifest since the decision about them. |
 | `undo` | `() -> None` | — | Give the wiki the files back that it had before ``write``, as far as nobody has changed them since. |
 | `is_one_file` | `(name: str, other: str) -> bool` | — | Whether two names stand for the same file here. |
+| `is_case_sensitive` | `() -> bool` | `@cached_property` | Whether two names that only differ in case can be two files here. |
 | `read` | `(commit: str, name: str) -> bytes \| None` | — | — |
 | `_object` | `(name: str) -> bytes \| None` | — | — |
 | `_blob` | `(identity: str \| None) -> bytes \| None` | — | Return a text that a commit has. |
@@ -64,6 +67,11 @@ Read files of a wiki as the commits of its repository have them.
 | `version` | `(name: str, stage: int) -> bytes \| None` | — | Return a file as it was before an open merge (1), or as one of both sides has it (2 and 3). |
 | `files` | `(commit: str) -> dict[str, str]` | — | Return the identities of all files that the wiki has in a commit. |
 | `pages` | `(commit: str) -> dict[str, str]` | — | Return the identities of the Markdown files that the wiki has in a commit. |
+| `git_name` | `(commit: str, page: str) -> str` | — | Return the name that a page of the index has in a commit. |
+| `_names_in` | `(commit: str) -> tuple[Mapping[str, str], Set[str]]` | — | Return the names in Git of the pages that the index of a commit calls otherwise, and the files that do not count. |
+| `_is_newer` | `(commit: str, name: str, page: str, owner: ManifestPageSource) -> bool` | — | Whether Git has two names for one page, and has only updated the one that the index does not know. |
+| `read_page` | `(commit: str, page: str) -> bytes \| None` | — | Return a page by its name in the index of a commit. |
+| `recorded_pages` | `(commit: str) -> dict[str, str]` | — | Return the identities of the Markdown files in a commit by the names in its index. |
 | `_rows` | `(output: str) -> dict[str, str]` | — | — |
 | `tree` | `(commit: str) -> dict[str, str]` | — | Return the identities of all files in a commit. |
 | `differences` | `(first: str, second: str) -> dict[str, str \| None]` | — | Return the files of the repository that differ between two commits, with their identity in the second one. |
@@ -79,11 +87,16 @@ Read files of a wiki as the commits of its repository have them.
 | `_step` | `(commit: str) -> Merge \| None` | — | Return what Git has combined in a commit, unless a person has made it. |
 | `_changes` | `() -> dict[str, list[Change]]` | `@cached_property` | What has happened to the files of the wiki since the first of the unfinished merges, the latest change first. |
 | `_made` | `(name: str, identity: str \| None) -> Change \| None` | — | Return the change that a version of a file comes from, unless one of the branches has it already. |
+| `_changing` | `() -> frozenset[str]` | `@cached_property` | The commits with these changes. None of the branches has them. |
+| `_original` | `(commit: str) -> str \| None` | — | Return the commit that Git has copied, if none of the branches has it. |
 | `_is_edit` | `(commit: str) -> bool` | — | Whether somebody has changed single files in a commit. Otherwise, it combines two branches or takes the wiki of one of them. |
+| `_has_edited` | `(name: str, change: Change) -> bool` | — | Whether a person has changed a file. Git can also have put the copy of their commit into another file. |
 | `_is_edited_now` | `() -> bool` | `@cached_property` | Whether changes that nobody has committed yet are edits as well. In an open merge, Git or the person who resolves it has made them. |
 | `edits` | `(name: str) -> Iterator[Edit]` | — | Yield each change of a file that somebody has made since the first of the unfinished merges, the latest one first. |
 | `edited_files` | `() -> list[str]` | — | Return the files that somebody has changed in a commit since the first of the unfinished merges. |
 | `is_changed_later` | `(name: str) -> bool` | — | Whether a commit after the last merge that has touched a file has changed or removed it, but not the index. |
+| `_has_other_name` | `(name: str) -> bool` | — | Whether a file is unchanged under another name that Git has for it, on a system that does not tell upper from lower case. |
+| `_names_here` | `() -> dict[str, list[str]]` | `@cached_property` | — |
 | `has_no_question` | `(path: str) -> bool` | — | Whether Git has left marks in a page without two versions of it. |
 | `is_made_by_git` | `(name: str, now: bytes) -> bool \| None` | — | Whether only Git has changed a page since the first of the unfinished merges, and nobody has edited what it has made. |
 | `is_manifest` | `(data: bytes \| None) -> bool` | `@staticmethod` | Whether a manifest has no conflict marks or other damage. |
@@ -99,18 +112,18 @@ Read files of a wiki as the commits of its repository have them.
 ```mermaid
 flowchart LR
     n0["WikiCommits (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n1["Side.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
-    n2["Sides.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
-    n3["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n4["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
-    n5["src/llm_wiki_cli/services/unfinished_merges.py"]
-    n6["_Search.__init__ (src/llm_wiki_cli/services/unrecorded_pages.py)"]
-    n7["with_unrecorded_pages (src/llm_wiki_cli/services/unrecorded_pages.py)"]
-    n8["_damaged_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n9["_removed_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n10["_stored_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n11["last_state_files (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n12["lost_state_files (src/llm_wiki_cli/services/wiki_commits.py)"]
+    n1["Layout.without_other_pages (src/llm_wiki_cli/services/merged_pages.py)"]
+    n2["Side.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
+    n3["Sides.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
+    n4["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n5["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
+    n6["src/llm_wiki_cli/services/unfinished_merges.py"]
+    n7["_Search.__init__ (src/llm_wiki_cli/services/unrecorded_pages.py)"]
+    n8["with_unrecorded_pages (src/llm_wiki_cli/services/unrecorded_pages.py)"]
+    n9["_damaged_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
+    n10["_removed_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
+    n11["_stored_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
+    n12["last_state_files (src/llm_wiki_cli/services/wiki_commits.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -126,12 +139,12 @@ flowchart LR
     click n0 "../modules/wiki_commits.md"
     click n1 "../modules/merged_pages.md"
     click n2 "../modules/merged_pages.md"
-    click n3 "../modules/sync_runtime.md"
-    click n4 "../modules/team.md"
-    click n5 "../modules/unfinished_merges.md"
-    click n6 "../modules/unrecorded_pages.md"
+    click n3 "../modules/merged_pages.md"
+    click n4 "../modules/sync_runtime.md"
+    click n5 "../modules/team.md"
+    click n6 "../modules/unfinished_merges.md"
     click n7 "../modules/unrecorded_pages.md"
-    click n8 "../modules/wiki_commits.md"
+    click n8 "../modules/unrecorded_pages.md"
     click n9 "../modules/wiki_commits.md"
     click n10 "../modules/wiki_commits.md"
     click n11 "../modules/wiki_commits.md"
@@ -142,12 +155,13 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [wiki_commits](../modules/wiki_commits.md) | 75 | — |
+| [wiki_commits](../modules/wiki_commits.md) | 88 | — |
 
 ### References
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `Layout.without_other_pages` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Side.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Sides.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
@@ -159,6 +173,5 @@ flowchart LR
 | `_removed_objects` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
 | `_stored_objects` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
 | `last_state_files` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
-| `lost_state_files` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
 
-> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.
+> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.

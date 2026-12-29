@@ -1,6 +1,6 @@
 # _Search
 
-**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:184`
+**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:187`
 **Kind:** Class
 **Bases:** —
 **Module:** [unfinished_merges](../modules/unfinished_merges.md)
@@ -27,6 +27,8 @@ new state or something from another branch.
 | `_read` | `(commit: str, last: str) -> None` | — | — |
 | `_read_versions` | `(commits: Iterable[str]) -> None` | — | — |
 | `_version` | `(commit: str) -> str \| None` | — | — |
+| `_actions` | `() -> list[tuple[str, str]]` | `@cached_property` | What Git has done last in this copy of the repository, the latest action first, each with the commit after it. |
+| `_written` | `() -> dict[str, bool]` | `@cached_property` | Tell for the latest commits whether somebody has written them here, or Git has copied them. The log has nothing about others. |
 | `_rebases` | `() -> list[Merge]` | `@cached_property` | The branches of the last finished rebases, the latest one first. Only the log of this copy of the repository names them. |
 | `_without_known` | `(merge: Merge) -> Merge \| None` | — | Leave out what the new base of a rebased branch has already, for example after a pull request with the same commits. Git has skipped them. |
 | `_find_copies` | `(rows: Sequence[Commit]) -> None` | — | Find what somebody has picked from other branches, or has rebased. |
@@ -60,7 +62,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [unfinished_merges](../modules/unfinished_merges.md) | 22 | — |
+| [unfinished_merges](../modules/unfinished_merges.md) | 24 | — |
 
 ### References
 

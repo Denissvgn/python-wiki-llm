@@ -1,6 +1,6 @@
 # Branch
 
-**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:54`
+**Location:** `src/llm_wiki_cli/services/unfinished_merges.py:57`
 **Kind:** Class
 **Bases:** —
 **Module:** [unfinished_merges](../modules/unfinished_merges.md)

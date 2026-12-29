@@ -74,10 +74,10 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [Merge](../entities/Merge.md) | 32 | — | Two branches that Git combines, or has combined. |
-| [Branch](../entities/Branch.md) | 54 | — | One of the branches that a sync has to combine. |
-| [_Found](../entities/unfinished_merges_Found.md) | 174 | — | What the history of a commit has: one state of the wiki, or several ones that nobody has combined yet. |
-| [_Search](../entities/unfinished_merges_Search.md) | 184 | — | Follow the history back to the last states that nobody has combined yet. |
+| [Merge](../entities/Merge.md) | 35 | — | Two branches that Git combines, or has combined. |
+| [Branch](../entities/Branch.md) | 57 | — | One of the branches that a sync has to combine. |
+| [_Found](../entities/unfinished_merges_Found.md) | 177 | — | What the history of a commit has: one state of the wiki, or several ones that nobody has combined yet. |
+| [_Search](../entities/unfinished_merges_Search.md) | 187 | — | Follow the history back to the last states that nobody has combined yet. |
 
 ## Functions
 
@@ -88,5 +88,6 @@ flowchart LR
 | `commits_with_states` | `(merges: Iterable[Merge]) -> Iterator[str]` | — | Yield the commits from which the index can come after some merges. In several steps, it can also be one in between. |
 | `_is_taken_back` | `(commits: WikiCommits, first: str, branch: Branch) -> bool` | — | Whether somebody has reverted the merge of a branch, so that nothing of it is left. |
 | `_is_applied` | `(commits: WikiCommits, merge: Merge) -> bool` | — | Whether somebody has taken over what only the other side has changed. |
+| `_pairs` | `(copied: Iterable[Commit], originals: Sequence[Commit]) -> Iterator[tuple[Commit, Commit]]` | — | Yield the commits of a rebased branch with their originals. Both have the same order. |
 | `_copy` | `(copy: Commit, original: Commit) -> Merge` | — | Return what Git has combined to copy a commit. |
 | `_squashed` | `(commits: WikiCommits, since: Sequence[str]) -> Iterator[Merge]` | — | Yield the squashed branches, if somebody has kept the message of Git. |

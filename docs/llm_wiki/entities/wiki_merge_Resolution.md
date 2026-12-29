@@ -1,6 +1,6 @@
 # Resolution
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:53`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:55`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)

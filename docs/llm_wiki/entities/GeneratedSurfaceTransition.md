@@ -1,6 +1,6 @@
 # _GeneratedSurfaceTransition
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:2003`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:2005`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

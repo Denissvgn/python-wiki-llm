@@ -93,4 +93,4 @@ flowchart LR
 | `_declared` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_place` | type_reference | [governed_names](../modules/governed_names.md) | — |
 
-> References: showing 12 of 90 logical references; 78 omitted by the 12-row generated summary limit.
+> References: showing 12 of 92 logical references; 80 omitted by the 12-row generated summary limit.
