@@ -887,7 +887,7 @@ def test_the_name_with_the_later_text_counts_if_git_has_two_for_one_page(project
     commits = WikiCommits(project.wiki)
 
     assert commits.git_name("HEAD", "modules/Net.md") == later
-    assert b"Later words." in commits.read_page("HEAD", "modules/Net.md")
+    assert b"Later words." in (commits.read_page("HEAD", "modules/Net.md") or b"")
     assert commits.recorded_pages("HEAD")["modules/Net.md"] == identity
 
 
