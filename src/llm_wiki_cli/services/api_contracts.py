@@ -69,6 +69,7 @@ _PATH_PARAMETER_RE = re.compile(r"\{([^}:]+)(?::[^}]+)?\}")
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 _NONE_ANNOTATION_RE = re.compile(r"(?:^|\W)None(?:$|\W)")
 _UNKNOWN = object()
+API_NOTES = "_Record reviewed runtime-only contract details and reconciliation decisions here._"
 
 
 class ApiContractError(ValueError):
@@ -2235,7 +2236,7 @@ def render_api_contracts_markdown(
             "",
             "## Notes",
             "",
-            "_Record reviewed runtime-only contract details and reconciliation decisions here._",
+            API_NOTES,
             "",
         ]
     )

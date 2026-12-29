@@ -208,8 +208,9 @@ approval. Stored checker names are inert and cannot select executable code.
 
 ## Loss and recovery
 
-Resolve ledger conflicts manually while preserving every allocation and every
-non-conflicting event. Give each UID, current coordinate, and alias exactly one
+After a merge, `team resolve-conflicts --write` joins the ledgers of both
+branches unless they contradict each other. Resolve a contradiction manually
+while preserving every allocation and every non-conflicting event. Give each UID, current coordinate, and alias exactly one
 owner, and resolve lifecycle forks explicitly. Then run the owning sync and
 `knowledge status`.
 

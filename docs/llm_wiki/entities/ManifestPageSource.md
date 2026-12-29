@@ -34,17 +34,17 @@ Last observed source coordinate for one module or entity page.
 ```mermaid
 flowchart LR
     n0["ManifestPageSource (src/llm_wiki_engine/sync_manifest.py)"]
-    n1["_former_owner (src/llm_wiki_cli/services/drift_content.py)"]
-    n2["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n3["_recorded_page (src/llm_wiki_cli/services/drift_content.py)"]
-    n4["_recorded_texts (src/llm_wiki_cli/services/drift_content.py)"]
-    n5["_retired_content (src/llm_wiki_cli/services/drift_content.py)"]
-    n6["_declared (src/llm_wiki_cli/services/drift_mapping.py)"]
-    n7["_place (src/llm_wiki_cli/services/governed_names.py)"]
-    n8["_original_owners (src/llm_wiki_cli/services/historical_retirement.py)"]
-    n9["_lint_retired_entity_mappings (src/llm_wiki_cli/services/lint_service.py)"]
-    n10["_current_definitions (src/llm_wiki_cli/services/page_custody.py)"]
-    n11["_entity_origins (src/llm_wiki_cli/services/page_custody.py)"]
+    n1["current_texts (src/llm_wiki_cli/services/described_pages.py)"]
+    n2["declaration (src/llm_wiki_cli/services/described_pages.py)"]
+    n3["generated_page (src/llm_wiki_cli/services/described_pages.py)"]
+    n4["recorded_texts (src/llm_wiki_cli/services/described_pages.py)"]
+    n5["_former_owner (src/llm_wiki_cli/services/drift_content.py)"]
+    n6["_inspect_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n7["_recorded_page (src/llm_wiki_cli/services/drift_content.py)"]
+    n8["_recorded_texts (src/llm_wiki_cli/services/drift_content.py)"]
+    n9["_retired_content (src/llm_wiki_cli/services/drift_content.py)"]
+    n10["_declared (src/llm_wiki_cli/services/drift_mapping.py)"]
+    n11["_place (src/llm_wiki_cli/services/governed_names.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -57,17 +57,17 @@ flowchart LR
     n10 --> n0
     n11 --> n0
     click n0 "../modules/sync_manifest.md"
-    click n1 "../modules/drift_content.md"
-    click n2 "../modules/drift_content.md"
-    click n3 "../modules/drift_content.md"
-    click n4 "../modules/drift_content.md"
+    click n1 "../modules/described_pages.md"
+    click n2 "../modules/described_pages.md"
+    click n3 "../modules/described_pages.md"
+    click n4 "../modules/described_pages.md"
     click n5 "../modules/drift_content.md"
-    click n6 "../modules/drift_mapping.md"
-    click n7 "../modules/governed_names.md"
-    click n8 "../modules/historical_retirement.md"
-    click n9 "../modules/lint_service.md"
-    click n10 "../modules/page_custody.md"
-    click n11 "../modules/page_custody.md"
+    click n6 "../modules/drift_content.md"
+    click n7 "../modules/drift_content.md"
+    click n8 "../modules/drift_content.md"
+    click n9 "../modules/drift_content.md"
+    click n10 "../modules/drift_mapping.md"
+    click n11 "../modules/governed_names.md"
 ```
 
 ### Summary
@@ -80,6 +80,10 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
+| `current_texts` | type_reference | [described_pages](../modules/described_pages.md) | — |
+| `declaration` | type_reference | [described_pages](../modules/described_pages.md) | — |
+| `generated_page` | type_reference | [described_pages](../modules/described_pages.md) | — |
+| `recorded_texts` | type_reference | [described_pages](../modules/described_pages.md) | — |
 | `_former_owner` | type_reference | [drift_content](../modules/drift_content.md) | — |
 | `_inspect_content` | call | [drift_content](../modules/drift_content.md) | 1 |
 | `_recorded_page` | type_reference | [drift_content](../modules/drift_content.md) | — |
@@ -88,9 +92,5 @@ flowchart LR
 | `_declared` | call | [drift_mapping](../modules/drift_mapping.md) | 1 |
 | `_declared` | type_reference | [drift_mapping](../modules/drift_mapping.md) | — |
 | `_place` | type_reference | [governed_names](../modules/governed_names.md) | — |
-| `_original_owners` | call | [historical_retirement](../modules/historical_retirement.md) | 2 |
-| `_lint_retired_entity_mappings` | type_reference | [lint_service](../modules/lint_service.md) | — |
-| `_current_definitions` | call | [page_custody](../modules/page_custody.md) | 1 |
-| `_entity_origins` | call | [page_custody](../modules/page_custody.md) | 1 |
 
-> References: showing 12 of 57 logical references; 45 omitted by the 12-row generated summary limit.
+> References: showing 12 of 92 logical references; 80 omitted by the 12-row generated summary limit.

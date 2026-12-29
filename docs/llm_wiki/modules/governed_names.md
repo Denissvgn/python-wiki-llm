@@ -56,6 +56,7 @@ flowchart LR
     n2 --> n8
     n2 --> n9
     n3 --> n1
+    n3 --> n2
     n3 --> n4
     n3 --> n5
     n3 --> n6
@@ -103,7 +104,7 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_Page](../entities/Page.md) | 46 | — | A page after the sync, with what it describes now and before. |
+| [_Page](../entities/governed_names_Page.md) | 46 | — | A page after the sync, with what it describes now and before. |
 
 ## Functions
 

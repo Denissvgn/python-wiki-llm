@@ -2,7 +2,7 @@
 
 **Entry point:** `run` (`cli`)
 **Source:** [team_cmd](../modules/team_cmd.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [canonical_pages](../modules/canonical_pages.md), and 48 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [canonical_pages](../modules/canonical_pages.md), and 58 more
 
 **Complete modules touched:**
 
@@ -12,6 +12,7 @@
 - [canonical_pages](../modules/canonical_pages.md)
 - [common](../modules/common.md)
 - [data_flow](../modules/data_flow.md)
+- [described_pages](../modules/described_pages.md)
 - [dockerfile_parser](../modules/dockerfile_parser.md)
 - [domain_pack](../modules/domain_pack.md)
 - [extraction_jobs](../modules/extraction_jobs.md)
@@ -33,11 +34,17 @@
 - [io](../modules/io.md)
 - [knowledge_artifacts](../modules/knowledge_artifacts.md)
 - [knowledge_evidence](../modules/knowledge_evidence.md)
+- [knowledge_governance](../modules/knowledge_governance.md)
+- [knowledge_loader](../modules/knowledge_loader.md)
 - [knowledge_storage](../modules/knowledge_storage.md)
 - [knowledge_storage_io](../modules/knowledge_storage_io.md)
 - [knowledge_storage_lifecycle](../modules/knowledge_storage_lifecycle.md)
+- [maintenance_protocol](../modules/maintenance_protocol.md)
 - [maintenance_state](../modules/maintenance_state.md)
 - [manifest_storage](../modules/manifest_storage.md)
+- [markdown_sections](../modules/markdown_sections.md)
+- [merge_conflicts](../modules/merge_conflicts.md)
+- [merged_pages](../modules/merged_pages.md)
 - [pack_interfaces](../modules/pack_interfaces.md)
 - [packages](../modules/packages.md)
 - [path_policy](../modules/path_policy.md)
@@ -55,6 +62,9 @@
 - [team](../modules/team.md)
 - [team_cmd](../modules/team_cmd.md)
 - [validation](../modules/validation.md)
+- [wiki_commits](../modules/wiki_commits.md)
+- [wiki_media](../modules/wiki_media.md)
+- [wiki_merge](../modules/wiki_merge.md)
 - [wiki_write_basis](../modules/wiki_write_basis.md)
 - [yaml_formats](../modules/yaml_formats.md)
 - [yaml_syntax](../modules/yaml_syntax.md)
@@ -92,9 +102,9 @@ sequenceDiagram
     participant p23 as _coerce_inventory_request
     participant p24 as load_team_config
     participant p25 as write_json_atomic
-    participant p26 as parse_github_actions_workflow
-    participant p27 as check_plugin_requirements
-    participant p28 as _parse_dockerfile
+    participant p26 as open_source_conflicts
+    participant p27 as parse_github_actions_workflow
+    participant p28 as check_plugin_requirements
     participant p29 as getattr (src/llm_wiki_cli/commands/team_cmd.py:run)
     participant p30 as path.exists (src/llm_wiki_cli/commands/team_cmd.py:_run_init)
     p0->>p1: _run_init
@@ -122,16 +132,16 @@ sequenceDiagram
     p12->>p23: _coerce_inventory_request
     p6->>p24: load_team_config
     p7->>p25: write_json_atomic
-    p15->>p26: parse_github_actions_workflow
-    p16->>p27: check_plugin_requirements
-    p14->>p28: _parse_dockerfile
+    p10->>p26: open_source_conflicts
+    p15->>p27: parse_github_actions_workflow
+    p16->>p28: check_plugin_requirements
     p0-->>p29: getattr (src/llm_wiki_cli/commands/team_cmd.py:run)(args, 'team_action', None)
     p1-->>p30: path.exists (src/llm_wiki_cli/commands/team_cmd.py:_run_init)
 ```
 
-> Call sequence diagram shows 30 of 2618 interactions; 2588 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2980 interactions; 2950 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 784 (783 omitted); unresolved 1 of 853 (852 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 877 (876 omitted); unresolved 1 of 991 (990 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -145,7 +155,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/commands/team_cmd.py:_run_init` | 3 | [src/llm_wiki_cli/services/team.py](../modules/team.md) | internal | 1 |
 | `src/llm_wiki_cli/services/team.py:team_config_path` | 16 | - | external | 1 |
 | `src/llm_wiki_cli/services/team.py:write_default_team_config` | 24 | [src/llm_wiki_cli/services/team.py](../modules/team.md) | internal | 2 |
-> Omission summary shows 8 of 709 groups; 701 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 823 groups; 815 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -158,9 +168,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 982; effect analysis evaluated: 716, partial: 36, unavailable: 230. Counts include steps omitted from the displayed trace.
+Source steps: 1113; effect analysis evaluated: 824, partial: 41, unavailable: 248. Counts include steps omitted from the displayed trace.
 
-Collector observations for 752 source steps with known totals: observed: 4127, emitted: 4010, omitted: 117. Unavailable totals are excluded.
+Collector observations for 865 source steps with known totals: observed: 4815, emitted: 4626, omitted: 189. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -247,10 +257,10 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| run | getattr (src/llm_wiki_cli/commands/team_cmd.py:run) | 273 | `getattr(args, 'team_action', None)` |
-| run | _run_init | 275 | `_run_init(args)` |
-| _run_init | getattr (src/llm_wiki_cli/commands/team_cmd.py:_run_init) | 61 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
-| _run_init | validate_path | 62 | `validate_path(wiki_dir, '--wiki-dir')` |
+| run | getattr (src/llm_wiki_cli/commands/team_cmd.py:run) | 279 | `getattr(args, 'team_action', None)` |
+| run | _run_init | 281 | `_run_init(args)` |
+| _run_init | getattr (src/llm_wiki_cli/commands/team_cmd.py:_run_init) | 63 | `getattr(args, 'wiki_dir', DEFAULT_WIKI_DIR)` |
+| _run_init | validate_path | 64 | `validate_path(wiki_dir, '--wiki-dir')` |
 | validate_path | PathValidationError | 102 | `PathValidationError(...)` |
 | validate_path | (…).resolve (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `(current_host().cwd() / path).resolve(data not statically known)` |
 | validate_path | current_host().cwd (src/llm_wiki_engine/path_policy.py:validate_path) | 103 | `current_host().cwd(data not statically known)` |
@@ -263,17 +273,17 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| output | `print` | `run` | 281 |
-| output | `print` | `_run_init` | 65 |
-| output | `print` | `_run_init` | 77 |
+| output | `print` | `run` | 287 |
+| output | `print` | `_run_init` | 67 |
 | output | `print` | `_run_init` | 79 |
+| output | `print` | `_run_init` | 81 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `run` | `getattr` | 273 |
-| external_call | `_run_init` | `getattr` | 61 |
+| external_call | `run` | `getattr` | 279 |
+| external_call | `_run_init` | `getattr` | 63 |
 | unresolved_call | `validate_path` | `(current_host().cwd() / path).resolve` | 103 |
 | unresolved_call | `validate_path` | `current_host().cwd` | 103 |
 | unresolved_call | `current_host` | `_ACTIVE.get` | 167 |

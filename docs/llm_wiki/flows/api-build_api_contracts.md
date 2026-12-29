@@ -193,34 +193,34 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_api_contracts | load_openapi_document | 1854 | `load_openapi_document(openapi_file, source_root=source_root, source_snapshot=source_snapshot)` |
-| load_openapi_document | _resolve_openapi_path | 1286 | `_resolve_openapi_path(path, source_root, source_snapshot=source_snapshot)` |
-| _resolve_openapi_path | Path(…).resolve (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1214 | `Path(source_root).resolve(data not statically known)` |
-| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1214 | `Path(source_root)` |
-| _resolve_openapi_path | Path(…).expanduser | 1215 | `Path(path).expanduser(data not statically known)` |
-| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1215 | `Path(path)` |
-| _resolve_openapi_path | candidate.is_absolute | 1216 | `candidate.is_absolute(data not statically known)` |
-| _resolve_openapi_path | Path(…).relative_to(…).as_posix | 1219 | `Path(os.path.abspath(candidate)).relative_to(root).as_posix(data not statically known)` |
-| _resolve_openapi_path | Path(…).relative_to | 1219 | `Path(os.path.abspath(candidate)).relative_to(root)` |
-| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1219 | `Path(os.path.abspath(...))` |
-| _resolve_openapi_path | os.path.abspath | 1219 | `os.path.abspath(candidate)` |
+| build_api_contracts | load_openapi_document | 1855 | `load_openapi_document(openapi_file, source_root=source_root, source_snapshot=source_snapshot)` |
+| load_openapi_document | _resolve_openapi_path | 1287 | `_resolve_openapi_path(path, source_root, source_snapshot=source_snapshot)` |
+| _resolve_openapi_path | Path(…).resolve (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1215 | `Path(source_root).resolve(data not statically known)` |
+| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1215 | `Path(source_root)` |
+| _resolve_openapi_path | Path(…).expanduser | 1216 | `Path(path).expanduser(data not statically known)` |
+| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1216 | `Path(path)` |
+| _resolve_openapi_path | candidate.is_absolute | 1217 | `candidate.is_absolute(data not statically known)` |
+| _resolve_openapi_path | Path(…).relative_to(…).as_posix | 1220 | `Path(os.path.abspath(candidate)).relative_to(root).as_posix(data not statically known)` |
+| _resolve_openapi_path | Path(…).relative_to | 1220 | `Path(os.path.abspath(candidate)).relative_to(root)` |
+| _resolve_openapi_path | Path (src/llm_wiki_cli/services….py:_resolve_openapi_path) | 1220 | `Path(os.path.abspath(...))` |
+| _resolve_openapi_path | os.path.abspath | 1220 | `os.path.abspath(candidate)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| filesystem_read | `resolved.read_bytes` | `load_openapi_document` | 1293 |
+| filesystem_read | `resolved.read_bytes` | `load_openapi_document` | 1294 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_resolve_openapi_path` | `Path(source_root).resolve` | 1214 |
-| unresolved_call | `_resolve_openapi_path` | `Path(path).expanduser` | 1215 |
-| unresolved_call | `_resolve_openapi_path` | `candidate.is_absolute` | 1216 |
-| unresolved_call | `_resolve_openapi_path` | `Path(os.path.abspath(candidate)).relative_to(root).as_posix` | 1219 |
-| unresolved_call | `_resolve_openapi_path` | `Path(os.path.abspath(candidate)).relative_to` | 1219 |
-| external_call | `_resolve_openapi_path` | `os.path.abspath` | 1219 |
+| unresolved_call | `_resolve_openapi_path` | `Path(source_root).resolve` | 1215 |
+| unresolved_call | `_resolve_openapi_path` | `Path(path).expanduser` | 1216 |
+| unresolved_call | `_resolve_openapi_path` | `candidate.is_absolute` | 1217 |
+| unresolved_call | `_resolve_openapi_path` | `Path(os.path.abspath(candidate)).relative_to(root).as_posix` | 1220 |
+| unresolved_call | `_resolve_openapi_path` | `Path(os.path.abspath(candidate)).relative_to` | 1220 |
+| external_call | `_resolve_openapi_path` | `os.path.abspath` | 1220 |
 | step_limit | `build_api_contracts` | `first 12 steps` | 0 |
 | truncated_flow | `build_api_contracts` | `depth limit` | 0 |
 

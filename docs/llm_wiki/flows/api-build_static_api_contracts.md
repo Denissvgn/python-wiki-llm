@@ -213,13 +213,13 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_static_api_contracts | _framework_records | 743 | `_framework_records(inventory)` |
-| _framework_records | inventory.items (src/llm_wiki_cli/services…cts.py:_framework_records) | 220 | `inventory.items(data not statically known)` |
-| _framework_records | file_data.get (src/llm_wiki_cli/services…cts.py:_framework_records) | 221 | `file_data.get('frameworks')` |
-| _framework_records | isinstance (src/llm_wiki_cli/services…cts.py:_framework_records) | 222 | `isinstance(frameworks, Mapping)` |
-| _framework_records | frameworks.get | 222 | `frameworks.get('fastapi')` |
-| _framework_records | isinstance (src/llm_wiki_cli/services…cts.py:_framework_records) | 223 | `isinstance(fastapi, Mapping)` |
-| build_static_api_contracts | is_test_source_path | 744 | `is_test_source_path(filepath)` |
+| build_static_api_contracts | _framework_records | 744 | `_framework_records(inventory)` |
+| _framework_records | inventory.items (src/llm_wiki_cli/services…cts.py:_framework_records) | 221 | `inventory.items(data not statically known)` |
+| _framework_records | file_data.get (src/llm_wiki_cli/services…cts.py:_framework_records) | 222 | `file_data.get('frameworks')` |
+| _framework_records | isinstance (src/llm_wiki_cli/services…cts.py:_framework_records) | 223 | `isinstance(frameworks, Mapping)` |
+| _framework_records | frameworks.get | 223 | `frameworks.get('fastapi')` |
+| _framework_records | isinstance (src/llm_wiki_cli/services…cts.py:_framework_records) | 224 | `isinstance(fastapi, Mapping)` |
+| build_static_api_contracts | is_test_source_path | 745 | `is_test_source_path(filepath)` |
 | is_test_source_path | str(…).replace(…).strip | 43 | `str(value).replace('\\', '/').strip('/')` |
 | is_test_source_path | str(…).replace (src/llm_wiki_engine/paths.py:is_test_source_path) | 43 | `str(value).replace('\\', '/')` |
 | is_test_source_path | str (src/llm_wiki_engine/paths.py:is_test_source_path) | 43 | `str(value)` |
@@ -229,24 +229,24 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `diagnostics.append` | `build_static_api_contracts` | 755 |
-| mutation | `diagnostics.append` | `build_static_api_contracts` | 783 |
-| mutation | `diagnostics.append` | `build_static_api_contracts` | 820 |
-| mutation | `unknowns.append` | `build_static_api_contracts` | 837 |
-| mutation | `unknowns.append` | `build_static_api_contracts` | 846 |
-| mutation | `applications.append` | `build_static_api_contracts` | 855 |
-| mutation | `diagnostics.append` | `build_static_api_contracts` | 1164 |
-| mutation | `assembled.sort` | `build_static_api_contracts` | 1182 |
+| mutation | `diagnostics.append` | `build_static_api_contracts` | 756 |
+| mutation | `diagnostics.append` | `build_static_api_contracts` | 784 |
+| mutation | `diagnostics.append` | `build_static_api_contracts` | 821 |
+| mutation | `unknowns.append` | `build_static_api_contracts` | 838 |
+| mutation | `unknowns.append` | `build_static_api_contracts` | 847 |
+| mutation | `applications.append` | `build_static_api_contracts` | 856 |
+| mutation | `diagnostics.append` | `build_static_api_contracts` | 1165 |
+| mutation | `assembled.sort` | `build_static_api_contracts` | 1183 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_framework_records` | `inventory.items` | 220 |
-| unresolved_call | `_framework_records` | `file_data.get` | 221 |
-| external_call | `_framework_records` | `isinstance` | 222 |
-| unresolved_call | `_framework_records` | `frameworks.get` | 222 |
+| unresolved_call | `_framework_records` | `inventory.items` | 221 |
+| unresolved_call | `_framework_records` | `file_data.get` | 222 |
 | external_call | `_framework_records` | `isinstance` | 223 |
+| unresolved_call | `_framework_records` | `frameworks.get` | 223 |
+| external_call | `_framework_records` | `isinstance` | 224 |
 | unresolved_call | `is_test_source_path` | `str(value).replace('\\', '/').strip` | 43 |
 | unresolved_call | `is_test_source_path` | `str(value).replace` | 43 |
 | external_call | `is_test_source_path` | `PurePosixPath` | 46 |

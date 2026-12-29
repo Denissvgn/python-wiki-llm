@@ -23,7 +23,7 @@ from llm_wiki_engine import historical_sources
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME, load_governance
 from llm_wiki_engine.source_retirement import retired_entity_mappings
 from .governed_names import governed_names
-from .page_custody import PageCustody, RetainedPage, trace_page_custody
+from .page_custody import MergedPages, PageCustody, RetainedPage, trace_page_custody
 
 
 @dataclass(frozen=True)
@@ -90,6 +90,9 @@ class PageTransitionPlan:
     retained_page_repairs: tuple[RetainedPageRepair, ...] = ()
     released_inputs: ReleasedPageInputs | None = field(default=None, repr=False, compare=False)
     retained: tuple[RetainedPage, ...] = ()  # Pages without a current declaration.
+    repeated: tuple[str, ...] = ()  # Pages of a merged branch that go, because another page says the same.
+    aside: frozenset[str] = frozenset()  # Those of them that only this sync has written.
+    texts: Mapping[str, str] = field(default_factory=dict)  # What to continue with on pages that two branches have, by final path.
 
     @property
     def retained_moves(self) -> dict[str, str]:
@@ -102,6 +105,7 @@ class PageTransitionPlan:
         paths = {path for repair in self.retained_page_repairs for path in (repair.path, repair.target)}
         paths.update(path for page in self.retained if page.moved
                      for path in (page.old_path, page.source_path, page.final_path))
+        paths.update(self.repeated)
         for item in self.transitions:
             if item.action != "retain":
                 paths.update(path for path in (item.old_path, item.source_path, item.final_path) if path)
@@ -115,6 +119,7 @@ def _retained_page_repairs(
     existing: Mapping[str, tuple[str, bool]],
     deleted_source_paths: frozenset[str],
     retained: tuple[RetainedPage, ...],
+    merged: MergedPages | None,
 ) -> tuple[RetainedPageRepair, ...]:
     moves = {
         portable_path_key(old): item.final_path
@@ -122,14 +127,25 @@ def _retained_page_repairs(
         for old in (item.old_path, item.source_path)
         if old is not None and old != item.final_path
     }
+    current = {item.owner: item.final_path for item in transitions}
+    repeated = {path: current[owner] for path, owner in merged.repeated.items() if owner in current} if merged is not None else {}
+    moves.update({key: target for path, target in repeated.items() if (key := portable_path_key(path)) not in moves and path != target})
     rooms = {portable_path_key(page.old_path): page.final_path for page in retained if page.moved}
     moves.update(rooms)
-    if not moves:
-        return ()
     # Live pages are regenerated from their current owners. Never remap links
     # in newly rendered output, especially when old names are reused in a cycle.
     live = {portable_path_key(item.final_path) for item in transitions}
-    outgoing = {portable_path_key(item.source_path) for item in transitions if item.source_path}
+    # A history page of another branch can link to a name that nothing has here.
+    known = live | {portable_path_key(page.final_path) for page in retained}
+    for name, meaning in merged.names.items() if merged is not None else ():
+        target = current.get(meaning) if isinstance(meaning, ManifestPageSource) else moves.get(portable_path_key(meaning), meaning)
+        key = portable_path_key(name)
+        if key not in known and key not in moves and target is not None and portable_path_key(target) in known:
+            moves[key] = target
+    if not moves:
+        return ()
+    # A page of a merged branch can have another recorded name than its file.
+    outgoing = {portable_path_key(path) for item in transitions if item.source_path for path in (item.source_path, item.old_path) if path}
     repairs = []
     try:
         reader = StorageReadSession(wiki_dir)
@@ -246,7 +262,8 @@ def _existing_pages(wiki_dir: Path) -> dict[str, tuple[str, bool]]:
             key = portable_path_key(relative)
             if key in existing:
                 raise PageTransitionError(
-                    f"Portable page filename collision: {existing[key][0]!r} and {relative!r}"
+                    f"Portable page filename collision: {existing[key][0]!r} and {relative!r}. Not every system can tell "
+                    "these names apart; if you have written one of these pages yourself, move or rename it."
                 )
             existing[key] = (relative, stat.S_ISREG(path.lstat().st_mode))
     return existing
@@ -372,6 +389,24 @@ def _inspected_pages(wiki_dir: Path) -> dict[str, tuple[str, bool]]:
         raise PageTransitionError(f"Cannot inspect entity/module page paths: {exc}") from exc
 
 
+def _located_pages(wiki_dir: Path, manifest: SyncManifest) -> dict[str, tuple[str, bool]]:
+    """Return the files of the wiki by the recorded names of their pages.
+
+    A merge can bring the page of another sync, and one of ours can have another
+    name by now.
+    """
+    files = _inspected_pages(wiki_dir)
+    if manifest.merged is None:
+        return files
+    moved = {portable_path_key(recorded): file for recorded, path in manifest.merged.files.items()
+             if (file := files.get(portable_path_key(path))) is not None}
+    for path in (*manifest.merged.files.values(), *manifest.merged.repeated, *manifest.merged.given_way):
+        files.pop(portable_path_key(path), None)
+    for key in manifest.merged.of_persons & files.keys():
+        files[f"{key}\0"] = files.pop(key)  # No recorded page can have this name.
+    return files | moved
+
+
 def source_page_custody(
     wiki_dir: Path,
     manifest: SyncManifest,
@@ -383,7 +418,7 @@ def source_page_custody(
 ) -> PageCustody:
     """Return which recorded pages continue, and the place of all others."""
     return _trace_custody(
-        manifest, inventory, _prior_ownership(manifest), _inspected_pages(wiki_dir),
+        manifest, inventory, _prior_ownership(manifest), _located_pages(wiki_dir, manifest),
         _current_pages(inventory, module_page_map, entity_occurrence_page_map), source_content_hashes,
         _governed_names(wiki_dir),
     )
@@ -402,6 +437,16 @@ def continued_owners(
         manifest, inventory, _prior_ownership(manifest), {},
         _current_pages(inventory, module_page_map, entity_occurrence_page_map), source_content_hashes,
     ).origins
+
+
+def current_page_keys(
+    inventory: Mapping[str, Mapping],
+    *,
+    module_page_map: Mapping[str, str],
+    entity_occurrence_page_map: Mapping[tuple[str, str, int], str],
+) -> Set[str]:
+    """Return the keys of all names that the current classes and modules need."""
+    return {portable_path_key(path) for path in _current_pages(inventory, module_page_map, entity_occurrence_page_map).values()}
 
 
 def plan_page_transitions(
@@ -424,7 +469,8 @@ def plan_page_transitions(
     when an unchanged source has not yet been scheduled by sync for refresh.
     """
     prior = _prior_ownership(manifest)
-    existing = _inspected_pages(wiki_dir)
+    existing = _located_pages(wiki_dir, manifest)
+    holders = {portable_path_key(path): key for key, (path, _) in existing.items()}
     # Retired owners are not in the live transition list, but sync can still
     # deprecate or remove their pages after staging. Validate those paths too.
     for key, (path, regular) in existing.items():
@@ -460,6 +506,8 @@ def plan_page_transitions(
             source_path, regular = existing[portable_path_key(old_path)]
             if not regular:
                 raise PageTransitionError(f"Rename source is not a regular file: {source_path!r}")
+        elif manifest.merged is not None and (previous, old_path) != (owner, target):
+            previous = old_path = None  # The merge has removed the page, so the class or module starts with a new one.
         item = PageTransition(
             owner=owner,
             previous_owner=previous,
@@ -479,13 +527,14 @@ def plan_page_transitions(
     rooms = {portable_path_key(page.old_path) for page in custody.retained if page.moved}
     for item in transitions:
         key = portable_path_key(item.final_path)
-        if key not in existing or key in rooms:
+        holder = holders.get(key)  # The recorded name of the page that is there now.
+        if holder is None or holder in rooms:
             continue
-        occupant, regular = existing[key]
+        occupant, regular = existing[holder]
         if not regular:
             raise PageTransitionError(f"Write target is not a regular file: {occupant!r}")
-        outgoing = origins.get(key)
-        if outgoing is None or prior.claims.get(key) != {outgoing.previous_owner}:
+        outgoing = origins.get(holder)
+        if outgoing is None or prior.claims.get(holder) != {outgoing.previous_owner}:
             if any(portable_path_key(path) == key for path in historical.values()):
                 raise PageTransitionError(f"Occupied historical page {occupant!r}; preview --release-historical-page {occupant!r}")
             raise PageTransitionError(
@@ -501,7 +550,7 @@ def plan_page_transitions(
         if item.source_path is not None and item.action == "rename"
     ) + tuple(
         StagedPageMove(page.source_path, f"page-{index:06d}", page.final_path, retained=True)
-        for index, page in enumerate(custody.retained, len(transitions)) if page.moved
+        for index, page in enumerate(custody.retained, len(transitions)) if page.moved and page.source_path != page.final_path
     )
     return PageTransitionPlan(
         released_inputs=released_inputs,
@@ -509,9 +558,13 @@ def plan_page_transitions(
         staged_moves=staged,
         reserved_path_keys=tuple(sorted(prior.claims)),
         retained_page_repairs=_retained_page_repairs(
-            wiki_dir, transitions, prior, existing, deleted_source_paths, custody.retained,
+            wiki_dir, transitions, prior, existing, deleted_source_paths, custody.retained, manifest.merged,
         ),
         retained=custody.retained,
+        repeated=tuple(sorted({*manifest.merged.repeated, *manifest.merged.given_way})) if manifest.merged is not None else (),
+        aside=manifest.merged.aside | manifest.merged.given_way if manifest.merged is not None else frozenset(),
+        texts={item.final_path: text for item in transitions if manifest.merged is not None
+               and (text := manifest.merged.combined.get(item.old_path or "")) is not None},
     )
 
 
@@ -542,7 +595,7 @@ def find_missing_source_pages(
     }
     if not candidates:
         return {}
-    existing = _inspected_pages(wiki_dir)
+    existing = _located_pages(wiki_dir, manifest)
     absent = set()
     for path in sorted(candidates):
         current = existing.get(portable_path_key(path))

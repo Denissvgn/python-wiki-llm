@@ -47,10 +47,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (26) |
+| Inbound | `src` (30) |
 | Outbound | `src` (2) |
 
-> All 28 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 32 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -115,6 +115,9 @@ flowchart LR
 | `preserve_level_two_section_exact` | `(existing: str, generated: str, heading: str) -> str` | — | Splice the first matching human-owned level-two section verbatim. |
 | `_index_sections` | `(lines: list[str], generated: Collection[str] = ()) -> tuple[list[str], list[_IndexSection]]` | — | Return the text above the first section of an index, and its sections. |
 | `is_generated_index_section` | `(title: str, body: Iterable[str]) -> bool` | — | Return whether a section only lists pages that a sync lists below a title. |
+| `_index_custom_sections` | `(old_markdown: str, new_markdown: str) -> list[_IndexSection]` | — | Return the introduction and sections that people have added to the index. |
+| `index_custom_sections` | `(markdown: str, generated: str) -> dict[str, str]` | — | Return what people have added to an index, by heading. ``generated`` is an index that a sync has written. |
+| `with_index_custom_sections` | `(markdown: str, sections: Mapping[str, str]) -> str` | — | Return an index with exactly these additions of people, by heading. |
 | `preserve_index_custom_sections` | `(old_markdown: str, new_markdown: str) -> str` | — | Preserve the introduction and sections that people add to the index. |
 | `_description_table` | `(lines: list[str], start: int, end: int) -> tuple[list[str], dict[str, str]] \| None` | — | Return the columns and descriptions of the first table that has any. |
 | `table_description_cells` | `(markdown: str, heading: str, old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None = None) -> dict[str, str]` | — | Return the descriptions in the first table below a heading. |

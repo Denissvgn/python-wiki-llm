@@ -10,12 +10,17 @@
 2. `validation.portable_path_key`
 3. `validation.portable_path_key`
 4. `validation.portable_path_key`
-5. `knowledge_storage_io.StorageReadSession`
-6. `sync_ownership.PageTransitionError`
-7. `knowledge_storage_io.StorageReadSession.read`
-8. `markdown_sections.normalize_markdown`
-9. `sync_retained_links.repair_retained_page_links`
-10. `sync_ownership.PageTransitionError`
+5. `validation.portable_path_key`
+6. `validation.portable_path_key`
+7. `validation.portable_path_key`
+8. `validation.portable_path_key`
+9. `validation.portable_path_key`
+10. `knowledge_storage_io.StorageReadSession`
+11. `sync_ownership.PageTransitionError`
+12. `knowledge_storage_io.StorageReadSession.read`
+13. `markdown_sections.normalize_markdown`
+14. `sync_retained_links.repair_retained_page_links`
+15. `sync_ownership.PageTransitionError`
 
 ## Touches
 

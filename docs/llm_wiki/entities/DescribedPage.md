@@ -37,21 +37,24 @@ A module or entity page, divided at its Description.
 flowchart LR
     n0["DescribedPage (src/llm_wiki_engine/markdown_sections.py)"]
     n1["_Description.of (src/llm_wiki_cli/services/drift_comparison.py)"]
-    n2["_describe (src/llm_wiki_engine/markdown_sections.py)"]
-    n3["describe_new_page (src/llm_wiki_engine/markdown_sections.py)"]
-    n4["describe_page (src/llm_wiki_engine/markdown_sections.py)"]
-    n5["_merge_description (src/llm_wiki_engine/section_ownership.py)"]
+    n2["src/llm_wiki_cli/services/merge_conflicts.py"]
+    n3["_describe (src/llm_wiki_engine/markdown_sections.py)"]
+    n4["describe_new_page (src/llm_wiki_engine/markdown_sections.py)"]
+    n5["describe_page (src/llm_wiki_engine/markdown_sections.py)"]
+    n6["_merge_description (src/llm_wiki_engine/section_ownership.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
     n4 --> n0
     n5 --> n0
+    n6 --> n0
     click n0 "../modules/markdown_sections.md"
     click n1 "../modules/drift_comparison.md"
-    click n2 "../modules/markdown_sections.md"
+    click n2 "../modules/merge_conflicts.md"
     click n3 "../modules/markdown_sections.md"
     click n4 "../modules/markdown_sections.md"
-    click n5 "../modules/section_ownership.md"
+    click n5 "../modules/markdown_sections.md"
+    click n6 "../modules/section_ownership.md"
 ```
 
 ### Summary
@@ -65,6 +68,7 @@ flowchart LR
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
 | `_Description.of` | type_reference | [drift_comparison](../modules/drift_comparison.md) | — |
+| `merge_conflicts` | import | [merge_conflicts](../modules/merge_conflicts.md) | — |
 | `_describe` | call | [markdown_sections](../modules/markdown_sections.md) | 1 |
 | `_describe` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |
 | `describe_new_page` | type_reference | [markdown_sections](../modules/markdown_sections.md) | — |

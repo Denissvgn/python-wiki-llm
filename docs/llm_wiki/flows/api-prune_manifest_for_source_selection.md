@@ -182,32 +182,32 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| prune_manifest_for_source_selection | isinstance (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1674 | `isinstance(manifest, SyncManifest)` |
-| prune_manifest_for_source_selection | SyncManifestError | 1675 | `SyncManifestError('manifest', 'must be a SyncManifest')` |
-| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1677 | `SourceSelectionPruneResult(manifest, (...), (...))` |
-| prune_manifest_for_source_selection | SyncManifestError | 1686 | `SyncManifestError('source_selection', 'source snapshot must match the pruning selection policy')` |
-| prune_manifest_for_source_selection | set (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1698 | `set(manifest.sources)` |
-| prune_manifest_for_source_selection | source_paths.update | 1699 | `source_paths.update(...)` |
-| prune_manifest_for_source_selection | manifest.page_source_mappings.values | 1700 | `manifest.page_source_mappings.values(data not statically known)` |
-| prune_manifest_for_source_selection | tuple (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1702 | `tuple(sorted(...))` |
-| prune_manifest_for_source_selection | sorted (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1703 | `sorted(...)` |
-| prune_manifest_for_source_selection | is_selected | 1703 | `is_selected(path)` |
-| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1706 | `SourceSelectionPruneResult(manifest, (...), (...))` |
+| prune_manifest_for_source_selection | isinstance (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1686 | `isinstance(manifest, SyncManifest)` |
+| prune_manifest_for_source_selection | SyncManifestError | 1687 | `SyncManifestError('manifest', 'must be a SyncManifest')` |
+| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1689 | `SourceSelectionPruneResult(manifest, (...), (...))` |
+| prune_manifest_for_source_selection | SyncManifestError | 1698 | `SyncManifestError('source_selection', 'source snapshot must match the pruning selection policy')` |
+| prune_manifest_for_source_selection | set (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1710 | `set(manifest.sources)` |
+| prune_manifest_for_source_selection | source_paths.update | 1711 | `source_paths.update(...)` |
+| prune_manifest_for_source_selection | manifest.page_source_mappings.values | 1712 | `manifest.page_source_mappings.values(data not statically known)` |
+| prune_manifest_for_source_selection | tuple (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1714 | `tuple(sorted(...))` |
+| prune_manifest_for_source_selection | sorted (src/llm_wiki_engine/sync_…fest_for_source_selection) | 1715 | `sorted(...)` |
+| prune_manifest_for_source_selection | is_selected | 1715 | `is_selected(path)` |
+| prune_manifest_for_source_selection | SourceSelectionPruneResult | 1718 | `SourceSelectionPruneResult(manifest, (...), (...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `source_paths.update` | `prune_manifest_for_source_selection` | 1699 |
+| mutation | `source_paths.update` | `prune_manifest_for_source_selection` | 1711 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `prune_manifest_for_source_selection` | `isinstance` | 1674 |
-| unresolved_call | `prune_manifest_for_source_selection` | `manifest.page_source_mappings.values` | 1700 |
-| external_call | `prune_manifest_for_source_selection` | `sorted` | 1703 |
-| unresolved_call | `prune_manifest_for_source_selection` | `is_selected` | 1703 |
+| external_call | `prune_manifest_for_source_selection` | `isinstance` | 1686 |
+| unresolved_call | `prune_manifest_for_source_selection` | `manifest.page_source_mappings.values` | 1712 |
+| external_call | `prune_manifest_for_source_selection` | `sorted` | 1715 |
+| unresolved_call | `prune_manifest_for_source_selection` | `is_selected` | 1715 |
 | step_limit | `prune_manifest_for_source_selection` | `first 12 steps` | 0 |
 | truncated_flow | `prune_manifest_for_source_selection` | `depth limit` | 0 |
 

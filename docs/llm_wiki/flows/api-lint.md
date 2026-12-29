@@ -221,7 +221,7 @@ flowchart LR
 | _roots | source.is_dir | 129 | `source.is_dir(data not statically known)` |
 | _roots | WikiOperationError | 130 | `WikiOperationError(...)` |
 | lint | SyncManifest.load | 409 | `SyncManifest.load(wiki)` |
-| SyncManifest.load | manifest_path.exists | 1066 | `manifest_path.exists(data not statically known)` |
+| SyncManifest.load | manifest_path.exists | 1068 | `manifest_path.exists(data not statically known)` |
 
 ### Boundary effects
 
@@ -230,7 +230,7 @@ flowchart LR
 | mutation | `issues.append` | `lint` | 424 |
 | mutation | `issues.append` | `lint` | 426 |
 | mutation | `issues.append` | `lint` | 430 |
-| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1087 |
+| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1089 |
 
 ### Static analysis gaps
 
@@ -238,7 +238,7 @@ flowchart LR
 |---|---|---|---:|
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
 | unresolved_call | `_roots` | `source.is_dir` | 129 |
-| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1066 |
+| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1068 |
 | step_limit | `lint` | `first 12 steps` | 0 |
 | truncated_flow | `lint` | `depth limit` | 0 |
 

@@ -24,6 +24,7 @@ subsequent sync refuses to guess ownership from that partial state.
 | `__init__` | `(wiki_dir: Path, plan: Any, *, preview: bool = False)` | — | — |
 | `__enter__` | `()` | — | — |
 | `__exit__` | `(exc_type, exc, traceback)` | — | — |
+| `_repeated_slots` | `() -> list[tuple[str, str]]` | `@property` | — |
 | `_journal` | `(state: str) -> None` | — | — |
 | `_verified_recovery_manifest` | `()` | — | — |
 | `_cleanup` | `() -> None` | — | — |
@@ -61,7 +62,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_transition_execution](../modules/sync_transition_execution.md) | 11 | — |
+| [sync_transition_execution](../modules/sync_transition_execution.md) | 12 | — |
 
 ### References
 

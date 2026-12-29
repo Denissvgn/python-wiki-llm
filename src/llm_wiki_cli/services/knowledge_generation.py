@@ -94,6 +94,7 @@ from llm_wiki_engine.sync_manifest import (
     SyncManifest,
     SyncManifestError,
 )
+from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine.wiki_surface import PageKind, WikiSurfacePage
 
 
@@ -257,6 +258,9 @@ def _build_knowledge_generation_plan(
             page.old_path: (page.final_path, page.owner) for page in page_plan.retained
             if page.moved or page.owner != page.recorded
         })
+    if previous is not None and previous.merged is not None:
+        previous = previous.without_pages({
+            path for path in previous.page_source_mappings if portable_path_key(path) in previous.merged.of_persons})
     baselines = _build_evidence_baselines(
         inventory,
         source_hashes,
@@ -504,7 +508,7 @@ def _build_knowledge_generation_plan(
         )
     if manifest.maintenance_state is not None:
         from llm_wiki_engine.maintenance_evidence import (
-            captured_observations_from_knowledge, follow_retained_pages, reconcile_pending_maintenance,
+            captured_observations_from_knowledge, follow_retained_pages, reconcile_pending_maintenance, repeat_acknowledgments,
         )
         from llm_wiki_engine.maintenance_projection import project_maintenance_knowledge
         from .implementation_evidence import analysis_hash_from_producer
@@ -538,6 +542,9 @@ def _build_knowledge_generation_plan(
         state = reconcile_pending_maintenance(previous_state, inputs.maintenance_adoption, capture,
             planned_record_ids=inputs.planned_record_ids,
             confirmed_transfers=transfers.confirmed, ambiguous_transfers=transfers.ambiguous)
+        merged = inputs.previous_manifest.merged if inputs.previous_manifest is not None else None
+        if merged is not None:
+            state = repeat_acknowledgments(state, merged.acknowledgments)
         manifest = manifest.with_maintenance_state(state)
         knowledge = project_maintenance_knowledge(knowledge, state, inputs.maintenance_adoption)
         prior = inputs.prior_artifacts

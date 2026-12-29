@@ -580,6 +580,38 @@ def reconcile_pending_maintenance(
         )
 
 
+def current_acknowledgments(state) -> list[dict]:
+    """Return the acknowledgments that are in effect."""
+    return [acknowledgment for record in state["records"].values() for acknowledgment in record["acknowledgment_history"]
+            if record["status"] == "acknowledged" and acknowledgment["acknowledgment_id"] == record["current_acknowledgment_id"]]
+
+
+def repeat_acknowledgments(state, acknowledgments) -> dict:
+    """Acknowledge what somebody has acknowledged on a merged branch.
+
+    An acknowledgment names the exact source and text. It only counts here if
+    both are the same, down to the last byte.
+    """
+    pending = {}
+    if acknowledgments:
+        for record_id, record in state["records"].items():
+            current = state["observations"][record_id]
+            if (record["status"] == "pending" and current["presence"] == current["target_presence"] == "present"
+                    and current["implementation"]["status"] == "available"):
+                pending[canonical_hash(current["basis"])] = record_id
+    known = {record_id: acknowledgment for acknowledgment in acknowledgments
+             if (record_id := pending.get(acknowledgment["basis_hash"])) is not None}
+    if not known:
+        return state
+    with _reconciling(state, maintenance_core()) as operation:
+        current = operation._state
+        for record_id, acknowledgment in sorted(known.items()):
+            basis = deepcopy(acknowledgment["basis"])
+            current = operation._apply_owned(current, operation._event_owned(
+                current, record_id, "acknowledge", actor=deepcopy(acknowledgment["actor"]), basis=basis), basis)
+        return operation.finish()
+
+
 @contextmanager
 def _reconciling(previous_state, core):
     if _has_reconciliation_owner():
@@ -1103,8 +1135,8 @@ def maintenance_transfers_from_page_plan(
             raise MaintenanceError("move-unconfirmed", "one durable owner has multiple page-transition claims")
         selected.update(record_ids)
         raw = (
-            previous_raw_content_by_page.get(transition.old_path)
-            if previous_raw_content_by_page is not None and transition.old_path is not None
+            previous_raw_content_by_page.get(transition.source_path)  # The file, which can have another name than the page.
+            if previous_raw_content_by_page is not None and transition.source_path is not None
             else None
         )
         if raw is None or transition.source_path is None or transition.old_path is None:

@@ -25,6 +25,7 @@ Operational state; maintenance is present only after explicit adoption.
 | `storage_version` | `int` | `field(default=5, repr=False, compare=False)` | — |
 | `storage_objects` | `dict[str, bytes]` | `field(default_factory=dict, repr=False, compare=False)` | — |
 | `maintenance_state` | `dict[str, Any] \| None` | `field(default=None, repr=False)` | — |
+| `merged` | `Any` | `field(default=None, repr=False, compare=False)` | — |
 
 ## Methods
 
@@ -41,6 +42,7 @@ Operational state; maintenance is present only after explicit adoption.
 | `without_artifact_hashes` | `() -> SyncManifest` | — | Return a copy with no artifact-set commitment. |
 | `with_maintenance_state` | `(value: Mapping[str, Any]) -> SyncManifest` | — | Replace explicit authority, invalidating projections until publication. |
 | `with_retained_pages` | `(pages: Mapping[str, tuple[str, ManifestPageSource]]) -> SyncManifest` | — | Return this state with pages of former declarations at another place. |
+| `without_pages` | `(paths: Collection[str]) -> SyncManifest` | — | Return this state as if no class or module had ever had these pages. |
 | `with_generation_state` | `(*, surfaces: Mapping[str, Mapping], generation_inputs: Mapping[str, object]) -> SyncManifest` | — | Replace generation policy while invalidating any prior commitment. |
 | `build_from_inventory` | `(inventory: dict, src_dir: str, entity_page_cache: dict[tuple[str, str], str], module_page_map: dict[str, str], *, entity_occurrence_page_cache: dict[tuple[str, str, int], str] \| None = None, surfaces: Mapping[str, Mapping] \| None = None, generation_inputs: Mapping[str, object] \| None = None, previous_manifest: SyncManifest \| None = None, evidence_baselines: Mapping[str, ConceptObservationBasis \| ManifestEvidenceBaseline] \| None = None, source_content_hashes: Mapping[str, str] \| None = None, retained_page_paths: Iterable[str] \| None = None, unknown_evidence_reason: str = EVIDENCE_NOT_RECORDED) -> SyncManifest` | `@classmethod` | Build current state and reconcile retained prior page evidence. |
 
@@ -61,7 +63,7 @@ flowchart LR
     n9["canonical_generated_pages (src/llm_wiki_cli/services/canonical_pages.py)"]
     n10["src/llm_wiki_cli/services/ci_installer.py"]
     n11["src/llm_wiki_cli/services/context_service.py"]
-    n12["src/llm_wiki_cli/services/doctor_service.py"]
+    n12["recorded_texts (src/llm_wiki_cli/services/described_pages.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -86,14 +88,14 @@ flowchart LR
     click n9 "../modules/canonical_pages.md"
     click n10 "../modules/ci_installer.md"
     click n11 "../modules/context_service.md"
-    click n12 "../modules/doctor_service.md"
+    click n12 "../modules/described_pages.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [sync_manifest](../modules/sync_manifest.md) | 13 | `artifact_hashes`, `evidence_baselines`, `generation_inputs`, `maintenance_state`, `page_source_mappings`, `sources`, `storage_objects`, `storage_version`, `surfaces`, `tombstones` |
+| [sync_manifest](../modules/sync_manifest.md) | 14 | `artifact_hashes`, `evidence_baselines`, `generation_inputs`, `maintenance_state`, `merged`, `page_source_mappings`, `sources`, `storage_objects`, `storage_version`, `surfaces`, `tombstones` |
 
 ### References
 
@@ -110,6 +112,6 @@ flowchart LR
 | `canonical_generated_pages` | type_reference | [canonical_pages](../modules/canonical_pages.md) | — |
 | `ci_installer` | import | [ci_installer](../modules/ci_installer.md) | — |
 | `context_service` | import | [context_service](../modules/context_service.md) | — |
-| `doctor_service` | import | [doctor_service](../modules/doctor_service.md) | — |
+| `recorded_texts` | type_reference | [described_pages](../modules/described_pages.md) | — |
 
-> References: showing 12 of 146 logical references; 134 omitted by the 12-row generated summary limit.
+> References: showing 12 of 164 logical references; 152 omitted by the 12-row generated summary limit.

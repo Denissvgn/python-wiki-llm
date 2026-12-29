@@ -97,4 +97,4 @@ flowchart LR
 | `names_by_identity` | type_reference | [governed_names](../modules/governed_names.md) | — |
 | `knowledge_generation` | import | [knowledge_generation](../modules/knowledge_generation.md) | — |
 
-> References: showing 12 of 37 logical references; 25 omitted by the 12-row generated summary limit.
+> References: showing 12 of 38 logical references; 26 omitted by the 12-row generated summary limit.

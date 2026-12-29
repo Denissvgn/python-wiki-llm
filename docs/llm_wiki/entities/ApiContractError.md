@@ -1,6 +1,6 @@
 # ApiContractError
 
-**Location:** `src/llm_wiki_cli/services/api_contracts.py:74`
+**Location:** `src/llm_wiki_cli/services/api_contracts.py:75`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [api_contracts](../modules/api_contracts.md)

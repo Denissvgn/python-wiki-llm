@@ -111,6 +111,7 @@ still stop the operation.
 | `.bootstrap_runtime` | `_build_entity_relationship_summary_map`, `_build_relationships`, `_generate_api_contracts_md`, `_generate_dependencies_md`, `_generate_entity_md`, `_generate_flow_md`, `_generate_index_md`, `_generate_load_order_md`, `_generate_module_md`, `_generate_workflow_md`, `_generate_infrastructure_md`, `_generated_diagram_style`, `_module_name_from_path`, `_page_name_for_module`, `_source_snapshot_log_lines`, `build_entity_occurrence_page_map`, `build_entity_page_map`, `build_module_page_map`, `shown_docstring`, `shown_semantics` |
 | `.data_flow` | `analyze_data_flow`, `analyze_data_flow_detailed`, `build_data_flow_context` |
 | `.dependencies` | `analyze_dependencies`, `build_dependency_observations`, `build_external_dependency_observations` |
+| `.described_pages` | `generated_page` |
 | `.drift_check` | `run_check_cli` |
 | `.drift_projection` | `SyncProjection`, `SyncProjection`, `project_inventory`, `staged_source_pages` |
 | `.entrypoints` | `build_flow`, `build_flow_context`, `build_flow_detailed`, `entry_points_from_detailed_observations`, `get_detailed_entry_points`, `read_console_scripts` |
@@ -123,7 +124,10 @@ still stop the operation.
 | `.inventory_cache` | `InventoryCacheOptions`, `cache_options_for`, `cache_options_from_args`, `prepare_cache_options`, `InventoryCacheStats`, `format_cache_stats` |
 | `.knowledge_orchestration` | `RUNTIME_GENERATION_OPTION_DEFAULTS`, `RuntimeKnowledgeInputs`, `CommittedKnowledgeState`, `capture_committed_knowledge`, `collect_runtime_repository_evidence`, `retain_recorded_repository_identity`, `committed_governance_bundle_id`, `committed_runtime_provenance`, `finalize_runtime_knowledge`, `runtime_generation_options`, `runtime_graph_analyzer_limitations`, `runtime_generation_options_hash`, `runtime_source_snapshot_hash` |
 | `.lint_service` | `build_report`, `render_text` |
+| `.merge_conflicts` | `known_texts` |
+| `.merged_pages` | `Layout` |
 | `.module_maps` | `build_module_dependency_maps` |
+| `.page_custody` | `MergedPages` |
 | `.plugins` | `runtime_plugin_fallback_root`, `runtime_project_plugins_enabled` |
 | `.scoped_sync_repair` | `ScopedRepairBoundary`, `ScopedRepairError`, `prepare_boundary`, `repair_paths` |
 | `.source_snapshot` | `SourceSnapshot`, `build_source_snapshot`, `source_snapshot_matches_current_files`, `format_unsupported_source_summary`, `unsupported_source_summary` |
@@ -131,16 +135,20 @@ still stop the operation.
 | `.sync_generated_sections` | `plan_generated_source_repairs`, `repair_source_sections` |
 | `.sync_guards` | `SyncGuard`, `SyncGuardPlan`, `size_guards` |
 | `.sync_service` | `SYNC_PAGE_COUNTERS`, `SyncError`, `SyncOutcome`, `SyncRequest`, `SyncRequestError`, `SyncStatus`, `uses_sync_check_options` |
-| `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `source_page_custody`, `RetainedPageRepair` |
+| `.sync_transitions` | `PageTransitionPlan`, `ReleasedPageInputs`, `find_missing_source_pages`, `plan_page_transitions`, `source_page_custody`, `RetainedPageRepair`, `continued_owners`, `current_page_keys` |
+| `.unrecorded_pages` | `with_unrecorded_pages` |
+| `.wiki_commits` | `WikiCommits`, `WikiCommits`, `drop_unneeded_objects`, `last_state_files`, `lost_state_files` |
 | `.wiki_git_delivery` | `GitDelivery`, `check_proposed_delivery`, `ownership_write_refusal` |
 | `.wiki_lifecycle` | `WikiLifecycleState`, `bootstrap_guidance`, `classify_wiki_lifecycle`, `migration_guidance` |
+| `.wiki_merge` | `listed`, `open_source_conflicts`, `lay_out`, `listed` |
 | `.workflow_migration` | `WorkflowDestination`, `continues_workflow`, `has_generated_surface_shape`, `has_neutral_generated_behavior`, `rendered_workflow_targets`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
-| `contextlib` | `contextmanager`, `nullcontext` |
+| `contextlib` | `contextmanager`, `nullcontext`, `suppress` |
 | `contextvars` | `ContextVar` |
 | `copy` | `deepcopy` |
 | `dataclasses` | `dataclass`, `field`, `replace`, `asdict` |
+| `functools` | `partial` |
 | `json` | `json` |
 | `llm_wiki_engine` | `historical_sources` |
 | `llm_wiki_engine.contracts` | `INITIALIZABLE_SURFACES` |
@@ -156,9 +164,10 @@ still stop the operation.
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession`, `_absolute_path`, `StorageReadSession`, `_absolute_path` |
 | `llm_wiki_engine.knowledge_storage_lifecycle` | `_committed_inputs`, `_outside_tree`, `finalize_knowledge_storage` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.maintenance_evidence` | `current_acknowledgments` |
 | `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `WikiWriteBasis`, `captured_wiki_files`, `MaintenanceProtocolError`, `maintenance_write_operation`, `MaintenanceProtocolError` |
 | `llm_wiki_engine.markdown_sections` | `format_table_row`, `is_placeholder_description`, `is_table_separator`, `normalize_markdown`, `preserve_index_custom_sections`, `preserve_level_two_section_exact`, `preserve_table_description_cells`, `replace_section_body`, `section_body`, `section_bounds`, `semantic_table_key`, `should_preserve_semantic_value`, `split_table_row`, `table_description_cells`, `trim_blank_lines`, `description_parts`, `is_generated_section`, `parse_markdown_document` |
-| `llm_wiki_engine.paths` | `render_shell_command`, `is_test_source_path`, `portable_source_root_label` |
+| `llm_wiki_engine.paths` | `display_project_path`, `render_shell_command`, `is_test_source_path`, `portable_source_root_label` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.section_ownership` | `SemanticMergeResult`, `merge_entity_semantics`, `merge_module_semantics`, `merge_semantic_markdown`, `replace_generated_section` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `SourceRetirementError`, `discover_retired_entities`, `read_entity_retirement_state`, `historical_entity_semantics`, `retired_entity_semantics`, `with_entity_retirement_state` |
@@ -196,33 +205,33 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (5) |
-| Outbound | `src` (62) |
+| Outbound | `src` (70) |
 
-> All 67 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 75 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 296 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 306 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 310 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 315 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 359 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 363 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 700 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 741 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 763 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1802 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1838 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1845 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1851 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1857 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1873 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1918 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1939 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 1962 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 1969 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 300 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 310 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 314 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 319 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 363 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 367 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 720 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 761 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 783 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1836 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1874 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1881 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1887 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1893 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1909 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1954 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1975 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 1998 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 2005 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
@@ -250,8 +259,9 @@ flowchart LR
 | `_table_description_cells` | `(markdown: str, heading: str) -> dict[str, str]` | — | — |
 | `_preserve_table_description_cells` | `(markdown: str, heading: str, descriptions: dict[str, str], old_descriptions: Mapping[str, str \| tuple[str, ...]] \| None = None) -> tuple[str, int]` | — | — |
 | `_merge_semantic_markdown` | `(existing: str, generated: str, table_headings: tuple[str, ...], *, old_description: str \| None = None, old_table_descriptions: dict[str, dict[str, str]] \| None = None) -> SemanticMergeResult` | — | Preserve human-written semantic fields in regenerated wiki markdown. |
-| `_merge_entity_semantics` | `(existing: str, generated: str, old_semantics: Mapping \| None = None, *, docstring: str \| None = None) -> SemanticMergeResult` | — | Keep what a person has written on an entity page. |
-| `_merge_module_semantics` | `(existing: str, generated: str, old_semantics: Mapping \| None = None, *, docstring: str \| None = None) -> SemanticMergeResult` | — | Keep what a person has written on a module page. |
+| `_written_by_syncs` | `(existing: str, old_semantics: Mapping \| None, others: Iterable[Mapping]) -> Mapping \| None` | — | Return all texts that a sync can have written on a page, first those that it shows. |
+| `_merge_entity_semantics` | `(existing: str, generated: str, old_semantics: Mapping \| None = None, *, docstring: str \| None = None, others: Iterable[Mapping] = ()) -> SemanticMergeResult` | — | Keep what a person has written on an entity page. |
+| `_merge_module_semantics` | `(existing: str, generated: str, old_semantics: Mapping \| None = None, *, docstring: str \| None = None, others: Iterable[Mapping] = ()) -> SemanticMergeResult` | — | Keep what a person has written on a module page. |
 | `_governance_moves_for_sync` | `(diff: SyncDiff, manifest: SyncManifest, *, entity_page_cache: Mapping[tuple[str, str], str], page_transitions: PageTransitionPlan \| None = None, ledger: GovernanceLedger \| None = None) -> dict[str, str]` | — | Carry identity from the executed plan, or a compatibility diff. |
 | `_affected_source_files` | `(diff: SyncDiff) -> set[str]` | — | — |
 | `_source_guards` | `(diff: SyncDiff, manifest: SyncManifest, *, applicable: bool = True)` | — | — |
@@ -273,11 +283,12 @@ flowchart LR
 | `_write_transition_page` | `(ctx: _ApplyDiffContext, path: Path, text: str) -> str` | — | — |
 | `_returned_unchanged` | `(ctx: _ApplyDiffContext, owner: ManifestPageSource, path: str \| None) -> bool` | — | Whether the file of a former page is back with the content that the page describes. |
 | `_previous_file_semantics` | `(ctx: _ApplyDiffContext, owner: ManifestPageSource, path: str \| None) -> Mapping` | — | Return the texts that the last sync of a file has generated. |
+| `_texts_of_merged_branches` | `(ctx: _ApplyDiffContext, path: Path) -> Iterable[Mapping]` | — | Return what merged branches have generated for the class or module of a page. |
 | `_previous_module_semantics` | `(ctx: _ApplyDiffContext, path: Path) -> Mapping \| None` | — | — |
 | `_previous_entity_semantics` | `(ctx: _ApplyDiffContext, path: Path) -> dict \| None` | — | — |
 | `_record_page_write` | `(result: SyncResult, page_kind: str, page_name: str, write_state: str, *, metadata_only: bool) -> None` | — | — |
 | `_merge_revived_source_page` | `(ctx, path, existing, generated, kind, docstring)` | — | — |
-| `_keep_own_sections` | `(existing: str, merge_result: SemanticMergeResult, previous: Mapping \| None) -> SemanticMergeResult` | — | Keep the sections that somebody has added to the page of a class or module that was gone. |
+| `_keep_own_sections` | `(ctx: _ApplyDiffContext, existing: str, merge_result: SemanticMergeResult, *recorded: Mapping \| None) -> SemanticMergeResult` | — | Keep the sections that somebody has added to the page of a class or module that was gone. |
 | `_merge_entity_page` | `(ctx: _ApplyDiffContext, entity_path: Path, generated: str, result: SyncResult, docstring: str \| None) -> SemanticMergeResult` | — | — |
 | `_merge_module_page` | `(ctx: _ApplyDiffContext, module_path: Path, generated: str, result: SyncResult, docstring: str \| None) -> SemanticMergeResult` | — | — |
 | `_apply_entity_page` | `(ctx: _ApplyDiffContext, diff: SyncDiff, result: SyncResult, filepath: str, cls: dict, mod_page_name: str, entity_page_name: str) -> None` | — | — |
@@ -360,6 +371,7 @@ flowchart LR
 | `_try_sync_knowledge_reuse` | `(options: _SyncRunOptions, manifest: SyncManifest, inventory_result: InventoryResult, source_snapshot: SourceSnapshot, surface_plan: _SurfaceInitializationPlan, repository_evidence: RepositoryEvidence, committed_state: CommittedKnowledgeState, observation_inputs_hash: str \| None = None) -> _ReusedSync \| None` | `@observed_phase('knowledge_reuse')` | — |
 | `_preflight_page_transition_governance` | `(wiki_dir: Path, plan: PageTransitionPlan) -> None` | — | — |
 | `_plan_source_page_transitions` | `(wiki_dir: Path, manifest: SyncManifest, inventory: dict, diff: SyncDiff, module_page_map: Mapping[str, str], entity_occurrence_page_map: Mapping[tuple[str, str, int], str], *, source_selection_policy: SourceSelectionPolicy \| None = None, released_inputs: ReleasedPageInputs \| None = None, source_content_hashes: Mapping[str, str] \| None = None) -> PageTransitionPlan` | — | — |
+| `_with_merged_pages` | `(options, manifest, inventory, maps, source_content_hashes, committed_state, leaving) -> SyncManifest` | — | Know the pages that a merged branch has brought. This sync removes the ``leaving`` ones. |
 | `_prepare_sync_run` | `(options: _SyncRunOptions, *, captured: InventoryResult \| None = None) -> _PreparedSyncRun \| _ReusedSync \| None` | — | — |
 | `_preflight_sync_governance` | `(wiki_dir: Path, manifest: SyncManifest, *, committed_state: CommittedKnowledgeState \| None = None) -> None` | — | Reject corrupt or missing committed governance before page mutation. |
 | `_infrastructure_page_path` | `(wiki_dir: Path, record: Mapping[str, object]) -> Path` | — | — |
@@ -390,6 +402,9 @@ flowchart LR
 | `execute_sync` | `(request: SyncRequest, *, delivery: GitDelivery \| None = None) -> SyncOutcome` | — | Run one sync without argparse or process exits. |
 | `_exit_code` | `(exc: SystemExit) -> int` | — | — |
 | `run_request` | `(request: SyncRequest, *, delivery: GitDelivery \| None = None) -> None` | — | Run one sync for a command: output goes to the host, stops raise SyncAborted. |
+| `_refuse_open_conflicts` | `(options: _SyncRunOptions, commits: WikiCommits, wiki: list[str]) -> None` | — | Say what to do first if a merge is not finished. ``wiki`` are pages of the wiki with conflict marks. |
+| `_finish_merge` | `(options: _SyncRunOptions, commits: WikiCommits, conflicts: list[str]) -> tuple[Layout, tuple[str, ...]]` | — | Give the wiki what both sides of a merge have, so that this sync can combine it. |
+| `_tell_dropped_texts` | `(options: _SyncRunOptions, commits: WikiCommits, layout: Layout) -> None` | — | Say which texts of the branches are not in the wiki, because somebody has chosen others. Nothing else tells about them later. |
 | `_verify_written_wiki` | `(request: SyncRequest, options: _SyncRunOptions) -> None` | — | Run the strict checks once on the wiki this sync just wrote. |
 | `_run_sync_options` | `(options, write_basis = None) -> None` | — | — |
 | `_preserve_index_custom_sections` | `(old_md: str, new_md: str) -> str` | — | — |

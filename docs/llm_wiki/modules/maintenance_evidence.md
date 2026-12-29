@@ -50,19 +50,19 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (6) |
+| Inbound | `src` (7) |
 | Outbound | `src` (9) |
 
-> All 15 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 16 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [MaintenanceCapture](../entities/MaintenanceCapture.md) | 124 | — | — |
-| [_StrictMaintenanceReconciliation](../entities/StrictMaintenanceReconciliation.md) | 595 | — | — |
-| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 787 | — | — |
-| [_FreeNumbers](../entities/FreeNumbers.md) | 916 | — | Numbers that no page and no record of a class has. |
+| [_StrictMaintenanceReconciliation](../entities/StrictMaintenanceReconciliation.md) | 627 | — | — |
+| [MaintenanceTransfers](../entities/MaintenanceTransfers.md) | 819 | — | — |
+| [_FreeNumbers](../entities/FreeNumbers.md) | 948 | — | Numbers that no page and no record of a class has. |
 
 ## Functions
 
@@ -80,6 +80,8 @@ flowchart LR
 | `captured_observations_from_knowledge` | `(knowledge, *, content_by_page, page_source_mappings, captures = None, source_content_hashes = None, captured_paths = None, missing_source_paths = (), analysis_compatibility_hash = None, section_ownership = None, previous_state = None, known_absent_pages = (), raw_content_by_page = None, former_pages = ()) -> MaintenanceCapture` | — | Join actual current captures; unavailable old owners retain honest gaps. |
 | `_event` | `(state, record_id, kind, **fields)` | — | — |
 | `reconcile_pending_maintenance` | `(previous_state, marker, capture: MaintenanceCapture, *, confirmed_transfers = (), ambiguous_transfers = (), allocate_id: Callable[[], str] = new_identity, planned_record_ids: dict[str, str] \| None = None) -> dict` | — | Preserve history, apply explicit transfer proofs, and reopen captured work. |
+| `current_acknowledgments` | `(state) -> list[dict]` | — | Return the acknowledgments that are in effect. |
+| `repeat_acknowledgments` | `(state, acknowledgments) -> dict` | — | Acknowledge what somebody has acknowledged on a merged branch. |
 | `_reconciling` | `(previous_state, core)` | `@contextmanager` | — |
 | `_confirm_transfers` | `(operation, current, transfers)` | — | — |
 | `_leave_unresolved` | `(operation, current, transfer)` | — | — |

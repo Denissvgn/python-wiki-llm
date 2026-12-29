@@ -339,9 +339,11 @@ def _proposal_index(repository: Path, head: str | None, *, staged: bool) -> _Ind
         if code or not (repository / raw.removesuffix(b"\n").decode("utf-8")).is_file():
             raise KnowledgeStorageError("git", "active index is unavailable")
     before, entries = _index(repository, staged=staged)
-    _check_limit("unresolved index paths", sum(
-        len(rows) != 1 or rows[0][2] != b"0" for rows in entries.values()
-    ))
+    if staged:
+        # An ordinary sync finishes a merge before anything is staged.
+        _check_limit("unresolved index paths", sum(
+            len(rows) != 1 or rows[0][2] != b"0" for rows in entries.values()
+        ))
     return before, entries
 
 
@@ -450,7 +452,7 @@ def _check_proposal(
     else:
         _check_limit("ignored required files", len(ignored))
         _check_limit("ineligible index paths", sum(
-            rows[0][0] not in {b"100644", b"100755"}
+            any(mode not in {b"100644", b"100755"} for mode, _, _ in rows)
             for path in paths if (rows := entries.get(path.encode("utf-8")))
         ))
         snapshot = _required_snapshot(prefix, state, session)

@@ -2172,15 +2172,21 @@ names, supported infrastructure YAML, and validated retained removal records;
 unmapped pages still produce naming issues. Team check also accepts `--jobs`,
 `--helper-cache-dir`, `--include-tests`, and `--no-plugins` extraction controls.
 
-`resolve-conflicts` only applies conservative resolutions for generated pages.
-Manual workflow conflicts are left for humans to resolve.
+`resolve-conflicts` resolves conflicts in the wiki after a merge. It takes the
+index files of the branch whose last `sync` fits the merged source best, and
+combines the texts that people have written in both branches. Without `--write`,
+it only lists what it would do. If both branches have changed the same text, the
+conflict marks stay around it, and the exit status is 1. Resolve the conflicts in
+the source first, and pass its root with `--src-dir`. See
+[When you merge branches](automation.md#when-you-merge-branches).
 
 ### Wiki ownership
 
 The default `branch` mode lets each branch sync its own generated wiki. Two branches
 that both sync change the same index and manifest files, so the second one to
-merge conflicts and has to sync again. A team with several open pull requests
-can avoid this by giving the wiki one writer:
+merge conflicts and has to sync again. See
+[When you merge branches](automation.md#when-you-merge-branches). A team with
+several open pull requests can avoid this by giving the wiki one writer:
 
 ```bash
 llm-wiki team init --wiki-dir docs/llm_wiki --ownership trunk --writer-branch llm-wiki/refresh

@@ -79,9 +79,9 @@ flowchart LR
 |-------|------|------|----------------|-------------|
 | [KnowledgeModelError](../entities/KnowledgeModelError.md) | Class | 80 | `ValueError` | Raised when a knowledge payload violates the v1 contract. |
 | [ConceptKind](../entities/ConceptKind.md) | Enum | 120 | `str`, `Enum` | Versioned domain taxonomy independent of the current page layout. |
-| [Origin](../entities/Origin.md) | Enum | 142 | `str`, `Enum` | — |
+| [Origin](../entities/knowledge_model_Origin.md) | Enum | 142 | `str`, `Enum` | — |
 | [EvidenceState](../entities/EvidenceState.md) | Enum | 152 | `str`, `Enum` | — |
-| [Resolution](../entities/Resolution.md) | Enum | 160 | `str`, `Enum` | — |
+| [Resolution](../entities/knowledge_model_Resolution.md) | Enum | 160 | `str`, `Enum` | — |
 | [TargetClass](../entities/TargetClass.md) | Enum | 167 | `str`, `Enum` | Classification of a relationship target, separate from resolution. |
 | [Verification](../entities/Verification.md) | Enum | 180 | `str`, `Enum` | — |
 | [Lifecycle](../entities/Lifecycle.md) | Enum | 189 | `str`, `Enum` | — |

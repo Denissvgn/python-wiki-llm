@@ -43,6 +43,8 @@ def _render_conflicts_text(result: dict) -> str:
         lines.append(f"- {verb} {item['path']}: {item['action']}")
     for item in result["unresolved"]:
         lines.append(f"- UNRESOLVED {item['path']}: {item['reason']}")
+    if result["write"]:
+        lines.append(f"Next: {'edit the unresolved files, ' if result['unresolved'] else ''}run llm-wiki sync, then stage {result['wiki_dir']} with git add.")
     return "\n".join(lines) + "\n"
 
 
@@ -254,16 +256,20 @@ def _run_resolve_conflicts(args) -> None:
 
     write = bool(getattr(args, "write", False))
     source_selection = getattr(args, "source_selection", None)
-    result = (
-        team.resolve_conflicts(wiki_dir, src_dir, write=write)
-        if source_selection is None
-        else team.resolve_conflicts(
-            wiki_dir,
-            src_dir,
-            write=write,
-            source_selection=source_selection,
+    try:
+        result = (
+            team.resolve_conflicts(wiki_dir, src_dir, write=write)
+            if source_selection is None
+            else team.resolve_conflicts(
+                wiki_dir,
+                src_dir,
+                write=write,
+                source_selection=source_selection,
+            )
         )
-    )
+    except team.TeamConflictError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(2)
     _print_payload(result, output_format, conflict=True)
     if result["unresolved"]:
         sys.exit(1)

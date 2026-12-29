@@ -291,10 +291,10 @@ flowchart LR
 | run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 66 | `getattr(args, 'storage', False)` |
 | run | _report_storage | 67 | `_report_storage(args)` |
 | _report_storage | storage_report | 40 | `storage_report(_wiki_root(...), full=True)` |
-| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 178 | `type(full)` |
-| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 179 | `type(require_referenced)` |
-| storage_report | KnowledgeStorageError | 182 | `KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')` |
-| storage_report | _absolute_path | 185 | `_absolute_path(Path(...))` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 179 | `type(full)` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 180 | `type(require_referenced)` |
+| storage_report | KnowledgeStorageError | 183 | `KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')` |
+| storage_report | _absolute_path | 186 | `_absolute_path(Path(...))` |
 | _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
 | _absolute_path | os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `os.path.abspath(path)` |
 | _absolute_path | first_unsafe_path_component | 50 | `first_unsafe_path_component(path)` |
@@ -318,8 +318,8 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `run` | `getattr` | 65 |
 | external_call | `run` | `getattr` | 66 |
-| external_call | `storage_report` | `type` | 178 |
 | external_call | `storage_report` | `type` | 179 |
+| external_call | `storage_report` | `type` | 180 |
 | external_call | `_absolute_path` | `os.path.abspath` | 49 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |

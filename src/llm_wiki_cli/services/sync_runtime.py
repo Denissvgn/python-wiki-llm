@@ -27,7 +27,7 @@ from .workflow_migration import (
     rewrite_workflow_links,
 )
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from contextvars import ContextVar
 
 from llm_wiki_engine.progress import observed_phase, record_counts
@@ -40,6 +40,7 @@ import tempfile
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Optional
 
@@ -85,6 +86,7 @@ from .inventory_cache import (
     InventoryCacheStats,
     format_cache_stats,
 )
+from .merge_conflicts import known_texts
 from .infrastructure_inventory import (
     get_yaml_infrastructure_inventory,
     infrastructure_display_label,
@@ -98,7 +100,7 @@ from .infrastructure_sync import (
     with_infrastructure_generation_input,
 )
 from llm_wiki_engine.io import MarkdownEncodingError, read_md, write_md
-from llm_wiki_engine.paths import render_shell_command
+from llm_wiki_engine.paths import display_project_path, render_shell_command
 from .scoped_sync_repair import ScopedRepairBoundary, ScopedRepairError, prepare_boundary, repair_paths
 from llm_wiki_engine.validation import portable_path_key
 from llm_wiki_engine import historical_sources as historical
@@ -285,6 +287,8 @@ from .sync_service import (
 
 if TYPE_CHECKING:
     from .drift_projection import SyncProjection
+    from .merged_pages import Layout
+    from .wiki_commits import WikiCommits
     from .wiki_git_delivery import GitDelivery
 
 # Historical private aliases are imported by downstream integrations.
@@ -536,20 +540,35 @@ def _merge_semantic_markdown(
     )
 
 
+def _written_by_syncs(existing: str, old_semantics: Mapping | None, others: Iterable[Mapping]) -> Mapping | None:
+    """Return all texts that a sync can have written on a page, first those that it shows."""
+    shown = [texts for recorded in (old_semantics, *others) if (texts := shown_semantics(recorded)) is not None]
+    if len(shown) < 2:
+        return shown[0] if shown else None
+
+    def is_there(texts: Mapping) -> bool:
+        text = str(next(iter(texts.get("description", ())), ""))
+        return bool(text) and text in existing
+
+    shown.sort(key=lambda texts: not is_there(texts))
+    return known_texts(shown)
+
+
 def _merge_entity_semantics(
     existing: str,
     generated: str,
     old_semantics: Mapping | None = None,
     *,
     docstring: str | None = None,
+    others: Iterable[Mapping] = (),
 ) -> SemanticMergeResult:
     """Keep what a person has written on an entity page.
 
     The recorded semantics belong to the existing page and the docstring to the
-    generated one.
+    generated one. ``others`` are those of merged branches.
     """
     return _service_merge_entity_semantics(
-        existing, generated, shown_semantics(old_semantics), description=shown_docstring(docstring),
+        existing, generated, _written_by_syncs(existing, old_semantics, others), description=shown_docstring(docstring),
     )
 
 
@@ -559,10 +578,11 @@ def _merge_module_semantics(
     old_semantics: Mapping | None = None,
     *,
     docstring: str | None = None,
+    others: Iterable[Mapping] = (),
 ) -> SemanticMergeResult:
     """Keep what a person has written on a module page."""
     return _service_merge_module_semantics(
-        existing, generated, shown_semantics(old_semantics), description=shown_docstring(docstring),
+        existing, generated, _written_by_syncs(existing, old_semantics, others), description=shown_docstring(docstring),
     )
 
 
@@ -945,6 +965,13 @@ def _previous_file_semantics(ctx: _ApplyDiffContext, owner: ManifestPageSource, 
     return generated_semantics_for_file(owner.source_path, ctx.inventory[owner.source_path])
 
 
+def _texts_of_merged_branches(ctx: _ApplyDiffContext, path: Path) -> Iterable[Mapping]:
+    """Return what merged branches have generated for the class or module of a page."""
+    assert ctx.transition_execution is not None
+    old_path = ctx.transition_execution.by_path[path.relative_to(ctx.wiki_dir).as_posix()].old_path
+    return ctx.manifest.merged.texts.get(old_path, ()) if ctx.manifest.merged is not None else ()
+
+
 def _previous_module_semantics(ctx: _ApplyDiffContext, path: Path) -> Mapping | None:
     assert ctx.transition_execution is not None
     item = ctx.transition_execution.by_path[path.relative_to(ctx.wiki_dir).as_posix()]
@@ -1032,22 +1059,25 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
 
 
 def _keep_own_sections(
-    existing: str, merge_result: SemanticMergeResult, previous: Mapping | None,
+    ctx: _ApplyDiffContext, existing: str, merge_result: SemanticMergeResult, *recorded: Mapping | None,
 ) -> SemanticMergeResult:
     """Keep the sections that somebody has added to the page of a class or module that was gone.
 
-    They are retained authored context. Generated sections still come from the new source.
+    They are retained authored context. Generated sections still come from the
+    new source. ``recorded`` is what syncs have generated for the page before.
+    After a merge, a sync also writes pages of unchanged classes again.
     """
     from llm_wiki_engine.markdown_sections import description_parts, is_generated_section, parse_markdown_document
 
-    if not existing.startswith(_FORMER_PAGE_HEADERS):
+    if not existing.startswith(_FORMER_PAGE_HEADERS) and ctx.manifest.merged is None:
         return merge_result
     generated_doc = parse_markdown_document(merge_result.text, "revived-generated")
     old_doc = parse_markdown_document(existing, "revived-retained")
     known = {section.title.casefold() for section in generated_doc.sections if section.level == 2}
     # A heading of the old docstring is no section of somebody's own.
-    written = shown_docstring((previous or {}).get("description"))
-    known.update(title.casefold() for level, title, _ in description_parts(written or "") if level == 2)
+    for texts in recorded:
+        written = shown_docstring((texts or {}).get("description"))
+        known.update(title.casefold() for level, title, _ in description_parts(written or "") if level == 2)
     extra = [text for section in old_doc.sections if section.level == 2 and section.title.casefold() not in known
              and not is_generated_section(section.title, text := old_doc.normalized_markdown[section.start:section.end])]
     if not extra:
@@ -1075,8 +1105,9 @@ def _merge_entity_page(
             generated,
             previous,
             docstring=docstring,
+            others=_texts_of_merged_branches(ctx, entity_path),
         )
-        merge_result = _keep_own_sections(existing, merge_result, previous)
+        merge_result = _keep_own_sections(ctx, existing, merge_result, previous, *_texts_of_merged_branches(ctx, entity_path))
         result.preserved_semantic += merge_result.preserved
     return merge_result
 
@@ -1100,8 +1131,9 @@ def _merge_module_page(
             generated,
             previous,
             docstring=docstring,
+            others=_texts_of_merged_branches(ctx, module_path),
         )
-        merge_result = _keep_own_sections(existing, merge_result, previous)
+        merge_result = _keep_own_sections(ctx, existing, merge_result, previous, *_texts_of_merged_branches(ctx, module_path))
         result.preserved_semantic += merge_result.preserved
     return merge_result
 
@@ -1381,6 +1413,8 @@ def _deprecate_removed_files(
     sources = {portable_path_key(path): owner.source_path
                for path, owner in ctx.manifest.page_source_mappings.items() if path not in moved}
     sources.update((portable_path_key(page.final_path), page.recorded.source_path) for page in retained)
+    if ctx.manifest.merged is not None:
+        sources.update(dict.fromkeys(ctx.manifest.merged.of_persons, ""))  # They belong to no file.
     for filepath in diff.removed_files:
         old_info = ctx.manifest.sources.get(filepath)
         if old_info is None:
@@ -1832,6 +1866,8 @@ class _SyncRunOptions:
     expected_historical_release: str | None = None
     log_date: str = field(default_factory=lambda: current_host().today().isoformat())
     delivery: GitDelivery | None = None
+    commits: WikiCommits | None = None
+    layout: Layout | None = None  # What the wiki has from both sides of a merge.
 
 
 @dataclass(frozen=True)
@@ -2908,6 +2944,9 @@ def _compute_sync_diff(
         source_content_hashes=source_content_hashes,
     )
     _mark_pending_repair_sources_changed(manifest, inventory, diff)
+    if manifest.merged is not None and manifest.merged.refresh:
+        diff.metadata_only_files += [path for path in diff.unchanged_files if path in manifest.merged.refresh]
+        diff.unchanged_files = [path for path in diff.unchanged_files if path not in manifest.merged.refresh]
     return diff
 
 
@@ -4322,7 +4361,11 @@ def _plan_source_page_transitions(
     from llm_wiki_engine.knowledge_storage_io import StorageReadSession
     with StorageReadSession(wiki_dir).phase() as reader:
         for number, page in enumerate(plan.retained):
-            if not page.retired:
+            # A merge can bring a second page of a module that is still there. It is a former one, too. And it can
+            # bring the version of a former page from before its file was gone.
+            merged = manifest.merged is not None and (
+                page.old_path in manifest.tombstones or page.owner.scope == "module" and page.owner.source_path in inventory)
+            if not page.retired and not merged:
                 continue
             path = page.source_path
             content = reader.read(path, MAX_EXPANDED_BYTES)
@@ -4334,9 +4377,9 @@ def _plan_source_page_transitions(
                 except UnicodeDecodeError as exc:
                     raise SourceRetirementError(f"Retained page encoding is unavailable: {path!r}") from exc
             text = repairs[path].text if path in repairs else original
-            if not text.startswith(SOURCE_MEMBER_REMOVED_HEADER):
+            if not text.startswith(SOURCE_MEMBER_REMOVED_HEADER if page.retired else _FORMER_PAGE_HEADERS):
                 # Its file can have come back without the declaration.
-                text = SOURCE_MEMBER_REMOVED_HEADER + text.removeprefix(_DEPRECATION_HEADER)
+                text = (SOURCE_MEMBER_REMOVED_HEADER if page.retired else _DEPRECATION_HEADER) + text.removeprefix(_DEPRECATION_HEADER)
                 repairs[path] = RetainedPageRepair(
                     path, content, text, f"retirement-{number:06d}", "source member retirement",
                     final_path=page.final_path if page.moved else None,
@@ -4344,6 +4387,38 @@ def _plan_source_page_transitions(
     plan = replace(plan, retained_page_repairs=tuple(repairs.values()))
     _preflight_page_transition_governance(wiki_dir, plan)
     return plan
+
+
+def _with_merged_pages(options, manifest, inventory, maps, source_content_hashes, committed_state, leaving) -> SyncManifest:
+    """Know the pages that a merged branch has brought. This sync removes the ``leaving`` ones."""
+    from llm_wiki_engine.maintenance_evidence import current_acknowledgments
+    from .described_pages import generated_page
+    from .page_custody import MergedPages
+    from .sync_transitions import continued_owners, current_page_keys
+    from .unrecorded_pages import with_unrecorded_pages
+
+    commits = options.commits
+    if commits.merges and not commits.is_unchanged(DEFAULT_LAYOUT.manifest):
+        emit("Error: another sync has changed the wiki in the meantime. Run this one again.", stream="stderr")
+        raise SyncAborted(2)
+    if options.layout.of_persons:
+        options.layout.give_way(current_page_keys(
+            inventory, module_page_map=maps.module_page_map, entity_occurrence_page_map=maps.entity_occurrence_page_cache))
+    result = with_unrecorded_pages(
+        options.wiki_dir, manifest, inventory, artifacts=committed_state.artifacts, commits=commits, layout=options.layout, leaving=leaving,
+        trace=partial(
+            continued_owners, inventory=inventory, module_page_map=maps.module_page_map,
+            entity_occurrence_page_map=maps.entity_occurrence_page_cache, source_content_hashes=source_content_hashes,
+        ),
+        generate=partial(
+            generated_page, inventory=inventory, modules=maps.module_page_map, entities=maps.entity_occurrence_page_cache),
+    )
+    if manifest.maintenance_state is None:
+        return result
+    ours = {acknowledgment["basis_hash"] for acknowledgment in current_acknowledgments(manifest.maintenance_state)}
+    others = tuple(acknowledgment for _, state, _ in commits.other_states() if state.maintenance_state is not None
+                   for acknowledgment in current_acknowledgments(state.maintenance_state) if acknowledgment["basis_hash"] not in ours)
+    return replace(result, merged=replace(result.merged or MergedPages(), acknowledgments=others)) if others else result
 
 
 def _prepare_sync_run(
@@ -4479,6 +4554,13 @@ def _prepare_sync_run(
             unknown_evidence_reason=MANIFEST_STATE_UNAVAILABLE,
             source_content_hashes=source_content_hashes,
         )
+    elif captured is None and options.commits is not None and not repair_only and not options.initialize_surfaces:
+        if options.layout is not None:
+            source_selection_prune = replace(source_selection_prune, deselected_page_paths=options.layout.without_other_pages(
+                source_selection_prune.deselected_page_paths, options.commits))
+        manifest = baseline_manifest = _with_merged_pages(
+            options, manifest, inventory, maps, source_content_hashes, committed_state,
+            frozenset(map(portable_path_key, source_selection_prune.deselected_page_paths)))
     contracts = build_api_contracts(
         inventory,
         openapi_file=selected_openapi,
@@ -4701,6 +4783,7 @@ def _prepare_sync_run(
         and not infrastructure_plan.has_changes
         and not source_selection_prune.deselected_source_paths
         and not source_selection_prune.deselected_page_paths
+        and manifest.merged is None
     ):
         reused = _try_sync_knowledge_reuse(
             options,
@@ -5892,6 +5975,13 @@ def _enforce_sync_write_safety(
 def _execute_prepared_sync(options, prepared, *, target_wiki_dir=None, dry_run=False, capture_artifacts=None) -> SyncResult:
     if dry_run and target_wiki_dir is None:
         raise ValueError("A staged preview requires its original wiki directory")
+    if options.layout is not None and prepared.page_transitions is not None:
+        # Say everything about the pages of merged branches with the names that they get now.
+        moves = {move.source_path: move.final_path for move in prepared.page_transitions.staged_moves}
+        names = {**moves, **{item.old_path: item.final_path for item in prepared.page_transitions.transitions if item.old_path is not None}}
+        options.layout.dropped = [replace(row, path=names.get(row.path, row.path)) for row in options.layout.dropped]
+        for path, reason in options.layout.kept:
+            emit(f"  KEEP {moves.get(path, path)}: {reason}. This version stays as a former page.")
     file_history = historical.read_records(prepared.surface_plan.generation_inputs)
     historical_plan.confirm_absence(prepared.source_snapshot, {row["owner"]["source_path"] for row in file_history.values()})
     boundary = (
@@ -6138,6 +6228,21 @@ def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) ->
         _record_guard_plan(options, SyncGuardPlan(()))
         emit("Dry-run only, write blocked by team ownership. Check the team policy and current branch.")
     release = None
+    from .wiki_commits import WikiCommits, drop_unneeded_objects
+
+    commits = WikiCommits(options.wiki_dir)
+    try:
+        wiki, _ = commits.open_conflicts()
+        _refuse_open_conflicts(options, commits, [path for path in wiki if not commits.has_no_question(path)])
+        layout, restored = _finish_merge(options, commits, wiki)
+    except BaseException as exc:
+        with suppress(OSError, ValueError):
+            commits.undo()
+        if not isinstance(exc, (OSError, ValueError)):
+            raise
+        emit(f"Error: {exc}", stream="stderr")
+        raise SyncAborted(2) from exc
+    options = replace(options, commits=commits, layout=layout)
     try:
         with maintenance_write_operation(options.wiki_dir, dry_run=options.dry_run) as basis:
             if options.release_historical_pages:
@@ -6155,9 +6260,20 @@ def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) ->
                     raise SyncAborted(2) from exc
             else:
                 _run_sync_options(options, basis)
-    except MaintenanceProtocolError as exc:
+    except BaseException as exc:
+        # A sync that stops leaves the wiki as it was. If it stops here as well, the next one knows these files.
+        with suppress(OSError, ValueError):
+            commits.undo()
+        if not isinstance(exc, MaintenanceProtocolError):
+            raise
         emit(f"Error: {exc}", stream="stderr")
         raise SyncAborted(2) from exc
+    if restored:
+        drop_unneeded_objects(options.wiki_dir, restored)
+    _tell_dropped_texts(options, commits, layout)
+    if commits.has_missing_commits:
+        emit("Warning: Git cannot read all commits of this repository, so this sync has not looked for texts of picked commits. 'git fsck' shows what is missing.",
+             stream="stderr")
     if release is not None:
         emit(f"Historical release digest: {release['digest']}")
         emit(f"Historical release {'preview' if options.dry_run else 'applied'} for {len(release['pages'])} page(s).")
@@ -6180,6 +6296,69 @@ def run_request(request: SyncRequest, *, delivery: GitDelivery | None = None) ->
             emit("Removed objects are committed at Git HEAD; no separate recovery copy was written.")
     if request.verify:
         _verify_written_wiki(request, options)
+
+
+def _refuse_open_conflicts(options: _SyncRunOptions, commits: WikiCommits, wiki: list[str]) -> None:
+    """Say what to do first if a merge is not finished. ``wiki`` are pages of the wiki with conflict marks."""
+    from .wiki_merge import listed, open_source_conflicts
+
+    if (sources := open_source_conflicts(commits, options.src_dir)) is not None:
+        emit(f"Error: {sources}", stream="stderr")
+    if wiki:
+        command = render_shell_command(["llm-wiki", "team", "resolve-conflicts", "--write", "--src-dir", str(options.src_dir),
+                                        "--wiki-dir", display_project_path(options.wiki_dir)], windows=os.name == "nt")
+        emit(f"Error: {len(wiki)} file(s) of the wiki still have merge conflicts: {listed(wiki)}. "
+             f"Run {command}, decide about the texts that it leaves to you, and sync again.", stream="stderr")
+    if sources is not None or wiki:
+        raise SyncAborted(2)
+
+
+def _finish_merge(options: _SyncRunOptions, commits: WikiCommits, conflicts: list[str]) -> tuple[Layout, tuple[str, ...]]:
+    """Give the wiki what both sides of a merge have, so that this sync can combine it.
+
+    Return this with the names of files that have come back for the index. A
+    page in ``conflicts`` has to get another content. If something fails, the
+    caller has to undo what is written.
+    """
+    from .wiki_commits import last_state_files, lost_state_files
+    from .wiki_merge import lay_out, listed
+
+    if commits.merges and (options.initialize_surfaces or options.repair_paths or options.retire_missing_sources
+                           or options.retire_missing_pages or options.release_historical_pages):
+        emit("Error: two branches have each run a sync, and no sync has combined them since their merge. Run llm-wiki sync without "
+             "this option first.", stream="stderr")
+        raise SyncAborted(2)
+    state = last_state_files(commits)
+    if state and not options.dry_run:
+        commits.write(state)
+    lost, layout = {**state, **lost_state_files(commits)}, lay_out(commits, Path(options.src_dir), options.source_selection)
+    _refuse_open_conflicts(options, commits, [
+        path for path in conflicts if path.removeprefix(commits.prefix or "") not in layout.contents.keys() | layout.leaving | layout.removed | layout.renamed])
+    if not lost and not layout.contents and not layout.removed:
+        return layout, ()
+    pages = [name for name in layout.contents if name not in layout.aside]
+    if options.dry_run:
+        emit(f"Error: a merge has mixed up {len(lost)} index file(s) and {len(layout.contents)} other file(s) of the wiki. The next sync puts "
+             "them right first, but a preview must not change anything. So there is no preview for this one sync.", stream="stderr")
+        raise SyncAborted(2)
+    commits.write({**layout.contents, **dict.fromkeys(layout.removed), **{name: data for name, data in lost.items() if name not in state}})
+    if lost:
+        emit(f"A merge has mixed or removed {len(lost)} file(s) of the index. This sync takes them from Git again.")
+    if pages:
+        emit(f"A merge has left out or mixed up {len(pages)} file(s). This sync takes them from the commits of both branches: {listed(pages, 10)}.")
+    return layout, tuple(lost)
+
+
+def _tell_dropped_texts(options: _SyncRunOptions, commits: WikiCommits, layout: Layout) -> None:
+    """Say which texts of the branches are not in the wiki, because somebody has chosen others. Nothing else tells about them later."""
+    if not layout.dropped:
+        return
+    lines = [f"Both branches had texts on {len({row.path for row in layout.dropped})} page(s) that the wiki does not have now, such as another version of the "
+             "same text. To read them, run"]
+    for row in layout.dropped:
+        command = render_shell_command(["git", "show", f"{row.commit[:12]}:{commits.prefix}{commits.git_name(row.commit, row.page)}"], windows=os.name == "nt")
+        lines.append(f"  {command}  # {row.path}: {', '.join(row.parts)}")
+    emit("\n".join(lines), stream="stderr")
 
 
 def _verify_written_wiki(request: SyncRequest, options: _SyncRunOptions) -> None:

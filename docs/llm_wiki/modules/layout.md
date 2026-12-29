@@ -35,12 +35,12 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (50) |
+| Inbound | `src` (53) |
 
-> All 50 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 53 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [Layout](../entities/Layout.md) | 15 | — | Where a wiki keeps its pages and machine state. |
+| [Layout](../entities/layout_Layout.md) | 15 | — | Where a wiki keeps its pages and machine state. |

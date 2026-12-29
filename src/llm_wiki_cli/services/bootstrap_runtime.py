@@ -25,6 +25,7 @@ from ..config import (
 )
 from . import knowledge_reuse
 from .api_contracts import (
+    API_NOTES,
     ApiContractError,
     attach_routes_to_entry_points,
     build_api_contracts,
@@ -245,6 +246,23 @@ def _sanitize_source_doc_markdown(value: object) -> str:
 
 def _source_doc_first_line(value: object) -> str:
     return _sanitize_source_doc_markdown(value).split("\n")[0] if value else ""
+
+
+_DEPENDENCIES_NOTES = (
+    "This page reflects statically observed imports and declared dependencies. "
+    "Dynamic or conditional imports and runtime-loaded integrations may not "
+    "appear in the generated sections."
+)
+_LOAD_ORDER_NOTES = (
+    "This page presents a static dependency projection. Lazy imports, "
+    "conditional initialization, and runtime side effects can change the "
+    "effective order."
+)
+_INFRASTRUCTURE_NOTES = (
+    "_Add reviewed operational context here; generated sections are replaced from source observations._"
+)
+# What a new page says where people can write notes.
+GENERATED_NOTES = frozenset({_DEPENDENCIES_NOTES, _LOAD_ORDER_NOTES, _INFRASTRUCTURE_NOTES, API_NOTES})
 
 
 def shown_docstring(value: object) -> str | None:
@@ -3786,11 +3804,7 @@ def _builtin_dependencies_md(
 
     lines.append("## Notes")
     lines.append("")
-    lines.append(
-        "This page reflects statically observed imports and declared dependencies. "
-        "Dynamic or conditional imports and runtime-loaded integrations may not "
-        "appear in the generated sections."
-    )
+    lines.append(_DEPENDENCIES_NOTES)
     lines.append("")
     return "\n".join(lines)
 
@@ -3895,11 +3909,7 @@ def _builtin_load_order_md(
 
     lines.append("## Notes")
     lines.append("")
-    lines.append(
-        "This page presents a static dependency projection. Lazy imports, "
-        "conditional initialization, and runtime side effects can change the "
-        "effective order."
-    )
+    lines.append(_LOAD_ORDER_NOTES)
     lines.append("")
     return "\n".join(lines)
 
@@ -4119,9 +4129,7 @@ def _with_infrastructure_notes_placeholder(markdown: str) -> str:
 
     return (
         markdown.rstrip()
-        + "\n\n## Notes\n\n"
-        + "_Add reviewed operational context here; generated sections are replaced "
-        + "from source observations._\n"
+        + f"\n\n## Notes\n\n{_INFRASTRUCTURE_NOTES}\n"
     )
 
 

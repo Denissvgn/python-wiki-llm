@@ -166,14 +166,14 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| table_description_cells | _markdown_lines | 1448 | `_markdown_lines(markdown)` |
+| table_description_cells | _markdown_lines | 1477 | `_markdown_lines(markdown)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| table_description_cells | _generated_bounds | 1451 | `_generated_bounds(lines, heading)` |
+| table_description_cells | _generated_bounds | 1480 | `_generated_bounds(lines, heading)` |
 | _generated_bounds | _level_two_bounds | 960 | `_level_two_bounds(lines, heading)` |
 | _level_two_bounds | heading.casefold | 938 | `heading.casefold(data not statically known)` |
 | _level_two_bounds | _headings | 941 | `_headings(lines, lacking=...)` |
