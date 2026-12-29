@@ -37,8 +37,8 @@ flowchart LR
     n6["versions (src/llm_wiki_cli/services/merge_conflicts.py)"]
     n7["_lines (src/llm_wiki_cli/services/merged_pages.py)"]
     n8["Page.texts (src/llm_wiki_cli/services/merged_pages.py)"]
-    n9["_Decisions._combined (src/llm_wiki_cli/services/unrecorded_pages.py)"]
-    n10["_merged_file (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n9["MergedSurfaces._bring_texts (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n10["_Decisions._combined (src/llm_wiki_cli/services/unrecorded_pages.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -58,8 +58,8 @@ flowchart LR
     click n6 "../modules/merge_conflicts.md"
     click n7 "../modules/merged_pages.md"
     click n8 "../modules/merged_pages.md"
-    click n9 "../modules/unrecorded_pages.md"
-    click n10 "../modules/wiki_merge.md"
+    click n9 "../modules/merged_surfaces.md"
+    click n10 "../modules/unrecorded_pages.md"
 ```
 
 ### Summary
@@ -82,7 +82,7 @@ flowchart LR
 | `_lines` | call | [merged_pages](../modules/merged_pages.md) | 1 |
 | `Page.texts` | call | [merged_pages](../modules/merged_pages.md) | 1 |
 | `Page.texts` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `MergedSurfaces._bring_texts` | call | [merged_surfaces](../modules/merged_surfaces.md) | 1 |
 | `_Decisions._combined` | call | [unrecorded_pages](../modules/unrecorded_pages.md) | 1 |
-| `_merged_file` | call | [wiki_merge](../modules/wiki_merge.md) | 1 |
 
-> References: showing 12 of 18 logical references; 6 omitted by the 12-row generated summary limit.
+> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.

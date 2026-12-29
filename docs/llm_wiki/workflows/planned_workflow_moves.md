@@ -6,6 +6,7 @@
 > Return renamed pages, and pages whose name another function takes over.
 
 Only a committed file owner and a matching generated header can move prose.
+``merged_pages`` have them in the index of a merged branch.
 
 ## Sequence
 
@@ -24,6 +25,10 @@ Only a committed file owner and a matching generated header can move prose.
 12. `workflow_migration.has_generated_surface_shape`
 13. `validation.portable_path_key`
 14. `validation.portable_path_key`
+15. `io.read_md`
+16. `workflow_migration.has_generated_surface_shape`
+17. `validation.portable_path_key`
+18. `validation.portable_path_key`
 
 ## Touches
 

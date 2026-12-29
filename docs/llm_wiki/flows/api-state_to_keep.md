@@ -170,8 +170,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| state_to_keep | commits.manifest | 82 | `commits.manifest(commit)` |
-| state_to_keep | state_files | 85 | `state_files(commits, commit, manifest.artifact_hashes.to_payload(...))` |
+| state_to_keep | commits.manifest | 83 | `commits.manifest(commit)` |
+| state_to_keep | state_files | 86 | `state_files(commits, commit, manifest.artifact_hashes.to_payload(...))` |
 | state_files | INDEX_FILES.items | 1029 | `INDEX_FILES.items(data not statically known)` |
 | state_files | hashes.get (src/llm_wiki_cli/services…iki_commits.py:state_files) | 1030 | `hashes.get(key)` |
 | state_files | _has_hash | 1031 | `_has_hash(commits.file(...), expected)` |
@@ -190,7 +190,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `state_to_keep` | `commits.manifest` | 82 |
+| unresolved_call | `state_to_keep` | `commits.manifest` | 83 |
 | unresolved_call | `state_files` | `INDEX_FILES.items` | 1029 |
 | unresolved_call | `state_files` | `hashes.get` | 1030 |
 | unresolved_call | `sha256_digest` | `hashlib.sha256(data).hexdigest` | 56 |

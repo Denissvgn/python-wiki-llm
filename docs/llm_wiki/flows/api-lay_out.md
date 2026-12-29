@@ -2,7 +2,7 @@
 
 **Entry point:** `lay_out` (`api`)
 **Source:** [wiki_merge](../modules/wiki_merge.md)
-**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [concept_identity](../modules/concept_identity.md), [described_pages](../modules/described_pages.md), [io](../modules/io.md), and 13 more
+**Modules touched:** [bootstrap_runtime](../modules/bootstrap_runtime.md), [concept_identity](../modules/concept_identity.md), [described_pages](../modules/described_pages.md), [io](../modules/io.md), and 15 more
 
 **Complete modules touched:**
 
@@ -15,6 +15,7 @@
 - [markdown_sections](../modules/markdown_sections.md)
 - [merge_conflicts](../modules/merge_conflicts.md)
 - [merged_pages](../modules/merged_pages.md)
+- [merged_surfaces](../modules/merged_surfaces.md)
 - [path_policy](../modules/path_policy.md)
 - [source_retirement](../modules/source_retirement.md)
 - [source_selection](../modules/source_selection.md)
@@ -22,6 +23,7 @@
 - [wiki_commits](../modules/wiki_commits.md)
 - [wiki_media](../modules/wiki_media.md)
 - [wiki_merge](../modules/wiki_merge.md)
+- [wiki_surface](../modules/wiki_surface.md)
 - [workflow_migration](../modules/workflow_migration.md)
 
 ## Call sequence
@@ -40,26 +42,26 @@ sequenceDiagram
     participant p6 as lay_out_pages
     participant p7 as _name_unreadable_pages
     participant p8 as _name_lost_edits
-    participant p9 as Layout
-    participant p10 as Source
-    participant p11 as Sides
-    participant p12 as _Placement.run
-    participant p13 as _override_text
-    participant p14 as _locate_exact_path
-    participant p15 as is_same_text
-    participant p16 as _read_config
-    participant p17 as _policy_from_content
-    participant p18 as page_text
-    participant p19 as _generated_before
-    participant p20 as _validate_policy_filesystem
-    participant p21 as combine_ledgers
-    participant p22 as combine_section
-    participant p23 as has_text
+    participant p9 as MergedSurfaces.find
+    participant p10 as Layout
+    participant p11 as Source
+    participant p12 as Sides
+    participant p13 as MergedSurfaces
+    participant p14 as _Placement.run
+    participant p15 as MergedSurfaces._separate_texts
+    participant p16 as _override_text
+    participant p17 as _locate_exact_path
+    participant p18 as is_same_text
+    participant p19 as _read_config
+    participant p20 as _policy_from_content
+    participant p21 as _generated_before
+    participant p22 as _validate_policy_filesystem
+    participant p23 as combine_ledgers
     participant p24 as own_texts
-    participant p25 as _is_neutral
-    participant p26 as _own_texts
-    participant p27 as _merged_file
-    participant p28 as _with_texts
+    participant p25 as MergedSurfaces._source
+    participant p26 as MergedSurfaces._bring_texts
+    participant p27 as page_text
+    participant p28 as _own_texts
     participant p29 as set (src/llm_wiki_cli/services/wiki_merge.py:lay_out)
     participant p30 as layout.origins.keys
     p0->>p1: resolve_source_selection
@@ -70,33 +72,33 @@ sequenceDiagram
     p0->>p6: lay_out_pages
     p0->>p7: _name_unreadable_pages
     p0->>p8: _name_lost_edits
-    p0->>p9: Layout
-    p0->>p10: Source
-    p0->>p11: Sides
-    p6->>p12: _Placement.run
-    p1->>p13: _override_text
-    p1->>p14: _locate_exact_path
-    p5->>p15: is_same_text
-    p1->>p16: _read_config
-    p1->>p17: _policy_from_content
-    p2->>p18: page_text
-    p8->>p19: _generated_before
-    p1->>p20: _validate_policy_filesystem
-    p5->>p21: combine_ledgers
-    p2->>p22: combine_section
-    p3->>p23: has_text
+    p0->>p9: MergedSurfaces.find
+    p0->>p10: Layout
+    p0->>p11: Source
+    p0->>p12: Sides
+    p0->>p13: MergedSurfaces
+    p6->>p14: _Placement.run
+    p9->>p15: MergedSurfaces._separate_texts
+    p1->>p16: _override_text
+    p1->>p17: _locate_exact_path
+    p5->>p18: is_same_text
+    p1->>p19: _read_config
+    p1->>p20: _policy_from_content
+    p8->>p21: _generated_before
+    p1->>p22: _validate_policy_filesystem
+    p5->>p23: combine_ledgers
     p7->>p24: own_texts
-    p2->>p25: _is_neutral
-    p3->>p26: _own_texts
-    p3->>p27: _merged_file
-    p3->>p28: _with_texts
+    p9->>p25: MergedSurfaces._source
+    p9->>p26: MergedSurfaces._bring_texts
+    p2->>p27: page_text
+    p2->>p28: _own_texts
     p0-->>p29: set (src/llm_wiki_cli/services/wiki_merge.py:lay_out)
     p0-->>p30: layout.origins.keys
 ```
 
-> Call sequence diagram shows 30 of 1151 interactions; 1121 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 1283 interactions; 1253 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 227 (226 omitted); unresolved 1 of 483 (482 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 245 (244 omitted); unresolved 1 of 532 (531 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -110,7 +112,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/source_selection.py:_override_text` | 8 | [src/llm_wiki_engine/source_selection.py](../modules/source_selection.md) | internal | 3 |
 | `src/llm_wiki_engine/source_selection.py:_selection_path` | 15 | [src/llm_wiki_engine/source_selection.py](../modules/source_selection.md) | internal | 4 |
 | `src/llm_wiki_engine/source_selection.py:_require_selection_path` | 16 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
-> Omission summary shows 8 of 317 groups; 309 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 354 groups; 346 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -123,9 +125,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 442; effect analysis evaluated: 332, partial: 9, unavailable: 101. Counts include steps omitted from the displayed trace.
+Source steps: 507; effect analysis evaluated: 388, partial: 11, unavailable: 108. Counts include steps omitted from the displayed trace.
 
-Collector observations for 341 source steps with known totals: observed: 1607, emitted: 1562, omitted: 45. Unavailable totals are excluded.
+Collector observations for 399 source steps with known totals: observed: 1859, emitted: 1808, omitted: 51. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -201,9 +203,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| lay_out | Layout | 188 | `Layout(data not statically known)` |
-| lay_out | Source | 190 | `Source(source_root, resolve_source_selection(...))` |
-| lay_out | resolve_source_selection | 190 | `resolve_source_selection(source_root, source_selection)` |
+| lay_out | Layout | 191 | `Layout(data not statically known)` |
+| lay_out | Source | 193 | `Source(source_root, resolve_source_selection(...))` |
+| lay_out | resolve_source_selection | 193 | `resolve_source_selection(source_root, source_selection)` |
 | resolve_source_selection | Path(…).resolve | 606 | `Path(root).resolve(data not statically known)` |
 | resolve_source_selection | Path (src/llm_wiki_engine/sourc…:resolve_source_selection) | 606 | `Path(root)` |
 | resolve_source_selection | SourceSelectionError | 608 | `SourceSelectionError('source_root', 'must resolve to a repository path')` |

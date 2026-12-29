@@ -1,6 +1,6 @@
 # Sides
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:292`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:296`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
@@ -50,16 +50,16 @@ flowchart LR
     n0["Sides (src/llm_wiki_cli/services/merged_pages.py)"]
     n1["_Placement.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
     n2["lay_out_pages (src/llm_wiki_cli/services/merged_pages.py)"]
-    n3["_lay_out_files (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n4["_lay_out_ledger (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n5["_lay_out_other_files (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n6["_merged_file (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n7["_name_lost_edits (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n8["_name_unreadable_pages (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n9["_OwnFiles.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n10["_take_surfaces (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n11["ConflictResolver.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n12["lay_out (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n3["MergedSurfaces.__init__ (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n4["_lay_out_files (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n5["_lay_out_ledger (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n6["_lay_out_other_files (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n7["_merged_file (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n8["_name_lost_edits (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n9["_name_unreadable_pages (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n10["_OwnFiles.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n11["_take_surfaces (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n12["ConflictResolver.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -75,7 +75,7 @@ flowchart LR
     click n0 "../modules/merged_pages.md"
     click n1 "../modules/merged_pages.md"
     click n2 "../modules/merged_pages.md"
-    click n3 "../modules/wiki_merge.md"
+    click n3 "../modules/merged_surfaces.md"
     click n4 "../modules/wiki_merge.md"
     click n5 "../modules/wiki_merge.md"
     click n6 "../modules/wiki_merge.md"
@@ -99,6 +99,7 @@ flowchart LR
 |---|---|---|---:|
 | `_Placement.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `lay_out_pages` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `MergedSurfaces.__init__` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
 | `_lay_out_files` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `_lay_out_ledger` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `_lay_out_other_files` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
@@ -108,4 +109,5 @@ flowchart LR
 | `_OwnFiles.__init__` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `_take_surfaces` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `ConflictResolver.__init__` | call | [wiki_merge](../modules/wiki_merge.md) | 1 |
-| `lay_out` | call | [wiki_merge](../modules/wiki_merge.md) | 1 |
+
+> References: showing 12 of 13 logical references; 1 omitted by the 12-row generated summary limit.

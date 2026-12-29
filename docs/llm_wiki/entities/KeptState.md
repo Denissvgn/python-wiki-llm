@@ -1,6 +1,6 @@
 # KeptState
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:45`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:46`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)

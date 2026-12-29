@@ -1,6 +1,6 @@
 # _Merged
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:208`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:212`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)

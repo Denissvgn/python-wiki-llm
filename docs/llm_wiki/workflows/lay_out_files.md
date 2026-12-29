@@ -7,7 +7,8 @@
 
 Somebody can have taken a file, or all of them, from one side. A change that
 only another side has made comes back, also to a file that somebody has
-edited since then.
+edited since then. The ``misplaced`` files get their own content back, and so
+do those that they have now.
 
 ## Sequence
 

@@ -5,6 +5,9 @@
 
 > Prove managed live workflows and generated pages absent from the live set.
 
+``merged_pages`` are those that only the index of a merged branch names, each
+with the file of its function.
+
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
@@ -17,6 +20,12 @@
 7. `wiki_surface.PageKind`
 8. `workflow_migration.has_generated_surface_shape`
 9. `workflow_migration.has_neutral_generated_behavior`
+10. `wiki_surface.canonical_path`
+11. `wiki_surface.canonical_path`
+12. `wiki_surface.PageKind`
+13. `io.read_md`
+14. `workflow_migration.has_generated_surface_shape`
+15. `workflow_migration.has_neutral_generated_behavior`
 
 ## Touches
 

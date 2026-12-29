@@ -61,9 +61,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| listed | ', '.join | 64 | `', '.join(...)` |
-| listed | len | 64 | `len(paths)` |
-| listed | len | 64 | `len(paths)` |
+| listed | ', '.join | 65 | `', '.join(...)` |
+| listed | len | 65 | `len(paths)` |
+| listed | len | 65 | `len(paths)` |
 
 ### Boundary effects
 
@@ -73,7 +73,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `listed` | `', '.join` | 64 |
+| unresolved_call | `listed` | `', '.join` | 65 |
 
 ## Behavior
 

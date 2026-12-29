@@ -198,37 +198,37 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| lay_out_pages | _Placement.run | 511 | `_Placement(sides, source, layout).run(data not statically known)` |
-| _Placement.run | sorted (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 535 | `sorted(..., key=...)` |
-| _Placement.run | path.startswith (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 535 | `path.startswith(FOLDERS)` |
-| _Placement.run | portable_path_key | 536 | `portable_path_key(path)` |
+| lay_out_pages | _Placement.run | 515 | `_Placement(sides, source, layout).run(data not statically known)` |
+| _Placement.run | sorted (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 539 | `sorted(..., key=...)` |
+| _Placement.run | path.startswith (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 539 | `path.startswith(FOLDERS)` |
+| _Placement.run | portable_path_key | 540 | `portable_path_key(path)` |
 | portable_path_key | unicodedata.normalize(…).casefold | 466 | `unicodedata.normalize('NFC', value).casefold(data not statically known)` |
 | portable_path_key | unicodedata.normalize | 466 | `unicodedata.normalize('NFC', value)` |
-| _Placement.run | self.commits.file (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 539 | `self.commits.file(path)` |
-| _Placement.run | _Placement._is_left_out | 539 | `self._is_left_out(path, page_declaration(...))` |
-| _Placement._is_left_out | self.source.is_selected (src/llm_wiki_cli/services…y:_Placement._is_left_out) | 701 | `self.source.is_selected(found)` |
-| _Placement._is_left_out | any (src/llm_wiki_cli/services…y:_Placement._is_left_out) | 703 | `any(...)` |
-| _Placement._is_left_out | _Placement._counts | 703 | `self._counts(version, page)` |
+| _Placement.run | self.commits.file (src/llm_wiki_cli/services…d_pages.py:_Placement.run) | 543 | `self.commits.file(path)` |
+| _Placement.run | _Placement._is_left_out | 543 | `self._is_left_out(path, page_declaration(...))` |
+| _Placement._is_left_out | self.source.is_selected (src/llm_wiki_cli/services…y:_Placement._is_left_out) | 705 | `self.source.is_selected(found)` |
+| _Placement._is_left_out | any (src/llm_wiki_cli/services…y:_Placement._is_left_out) | 707 | `any(...)` |
+| _Placement._is_left_out | _Placement._counts | 707 | `self._counts(version, page)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `self.crowded.add` | `_Placement.run` | 542 |
-| mutation | `self.missing.pop` | `_Placement.run` | 555 |
-| mutation | `self.result.removed.add` | `_Placement.run` | 566 |
+| mutation | `self.crowded.add` | `_Placement.run` | 546 |
+| mutation | `self.missing.pop` | `_Placement.run` | 559 |
+| mutation | `self.result.removed.add` | `_Placement.run` | 570 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_Placement.run` | `sorted` | 535 |
-| unresolved_call | `_Placement.run` | `path.startswith` | 535 |
+| external_call | `_Placement.run` | `sorted` | 539 |
+| unresolved_call | `_Placement.run` | `path.startswith` | 539 |
 | unresolved_call | `portable_path_key` | `unicodedata.normalize('NFC', value).casefold` | 466 |
 | external_call | `portable_path_key` | `unicodedata.normalize` | 466 |
-| unresolved_call | `_Placement.run` | `self.commits.file` | 539 |
-| unresolved_call | `_Placement._is_left_out` | `self.source.is_selected` | 701 |
-| external_call | `_Placement._is_left_out` | `any` | 703 |
+| unresolved_call | `_Placement.run` | `self.commits.file` | 543 |
+| unresolved_call | `_Placement._is_left_out` | `self.source.is_selected` | 705 |
+| external_call | `_Placement._is_left_out` | `any` | 707 |
 | step_limit | `lay_out_pages` | `first 12 steps` | 0 |
 
 ## Behavior

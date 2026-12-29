@@ -1,6 +1,6 @@
 # _OwnFiles
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:143`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:144`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)
@@ -20,7 +20,7 @@ text into the file of a class, but this file gets its own page back.
 
 | Method | Signature | Decorators | Description |
 |--------|-----------|------------|-------------|
-| `__init__` | `(sides: Sides)` | — | — |
+| `__init__` | `(sides: Sides, misplaced: Mapping[str, str])` | — | — |
 | `_data` | `() -> list[bytes]` | `@cached_property` | — |
 | `_texts` | `() -> frozenset[str]` | `@cached_property` | — |
 | `has` | `(text: str) -> bool` | — | Whether one of these files has exactly this text. |

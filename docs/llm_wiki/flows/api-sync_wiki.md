@@ -2,7 +2,7 @@
 
 **Entry point:** `sync_wiki` (`api`)
 **Source:** [api](../modules/api.md)
-**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 92 more
+**Modules touched:** [analysis_capture](../modules/analysis_capture.md), [analysis_compatibility](../modules/analysis_compatibility.md), [api](../modules/api.md), [api_contracts](../modules/api_contracts.md), and 93 more
 
 **Complete modules touched:**
 
@@ -62,6 +62,7 @@
 - [markdown_sections](../modules/markdown_sections.md)
 - [merge_conflicts](../modules/merge_conflicts.md)
 - [merged_pages](../modules/merged_pages.md)
+- [merged_surfaces](../modules/merged_surfaces.md)
 - [module_retirement](../modules/module_retirement.md)
 - [page_custody](../modules/page_custody.md)
 - [path_policy](../modules/path_policy.md)
@@ -173,9 +174,9 @@ sequenceDiagram
     p1-->>p30: current_host().with_output(stdout=_Discard(...), stderr=_Discard(...))
 ```
 
-> Call sequence diagram shows 30 of 3328 interactions; 3298 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3448 interactions; 3418 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 842 (841 omitted); unresolved 1 of 962 (961 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 860 (859 omitted); unresolved 1 of 1017 (1016 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -189,7 +190,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | [src/llm_wiki_cli/services/sync_runtime.py](../modules/sync_runtime.md) | internal | 6 |
 | `src/llm_wiki_cli/services/sync_runtime.py:execute_sync` | 14 | - | unresolved | 4 |
 | `src/llm_wiki_engine/host.py:recording_errors` | 19 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 3 |
-> Omission summary shows 8 of 907 groups; 899 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 932 groups; 924 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -202,9 +203,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1525; effect analysis evaluated: 1083, partial: 92, unavailable: 350. Counts include steps omitted from the displayed trace.
+Source steps: 1572; effect analysis evaluated: 1123, partial: 94, unavailable: 355. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1175 source steps with known totals: observed: 7845, emitted: 7333, omitted: 512. Unavailable totals are excluded.
+Collector observations for 1217 source steps with known totals: observed: 8099, emitted: 7576, omitted: 523. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
