@@ -180,16 +180,16 @@ flowchart LR
 | From | To | Line | Call |
 |---|---|---:|---|
 | combine_described | describe_page | 370 | `describe_page(generated)` |
-| describe_page | normalize_markdown | 1140 | `normalize_markdown(markdown)` |
+| describe_page | normalize_markdown | 1220 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
-| describe_page | _markdown_lines | 1141 | `_markdown_lines(text)` |
+| describe_page | _markdown_lines | 1221 | `_markdown_lines(text)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| describe_page | _description_line | 1146 | `_description_line(_headings(...))` |
-| _description_line | next (src/llm_wiki_engine/markd…ions.py:_description_line) | 1080 | `next(..., None)` |
+| describe_page | _description_line | 1226 | `_description_line(_headings(...))` |
+| _description_line | next (src/llm_wiki_engine/markd…ions.py:_description_line) | 1160 | `next(..., None)` |
 
 ### Boundary effects
 
@@ -203,7 +203,7 @@ flowchart LR
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | external_call | `_markdown_lines` | `re.findall` | 286 |
 | unresolved_call | `_line_content` | `line.endswith` | 280 |
-| external_call | `_description_line` | `next` | 1080 |
+| external_call | `_description_line` | `next` | 1160 |
 | step_limit | `combine_described` | `first 12 steps` | 0 |
 
 ## Behavior

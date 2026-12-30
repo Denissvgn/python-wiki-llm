@@ -16,7 +16,7 @@ class or module, unless this has a page already.
 | Source | Symbols |
 |--------|---------|
 | `.bootstrap_runtime` | `shown_semantics` |
-| `.described_pages` | `FORMER`, `TABLES`, `Declaration`, `current_texts`, `declaration`, `described_declaration`, `page_scope`, `page_text`, `recorded_texts`, `without_notice` |
+| `.described_pages` | `FORMER`, `TABLES`, `Declaration`, `current_texts`, `declaration`, `described_declaration`, `page_scope`, `page_text`, `recorded_rows`, `recorded_texts`, `without_notice` |
 | `.merge_conflicts` | `Combined`, `Losses`, `Versions`, `combine_described`, `has_own_text`, `known_texts` |
 | `.merged_pages` | `Dropped`, `Layout`, `page_before` |
 | `.page_custody` | `MergedPages`, `are_unrelated` |
@@ -33,7 +33,7 @@ class or module, unless this has a page already.
 | `llm_wiki_engine.knowledge_evidence` | `sha256_bytes` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
-| `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
+| `llm_wiki_engine.markdown_sections` | `WrittenTexts`, `normalize_markdown` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `retired_entity_mappings`, `retired_entity_semantics`, `with_entity_retirement_state` |
 | `llm_wiki_engine.sync_manifest` | `EVIDENCE_NOT_RECORDED`, `TOMBSTONE_SOURCE_MISSING`, `TOMBSTONE_UNKNOWN_PROVENANCE`, `ManifestEvidenceBaseline`, `ManifestPageSource`, `ManifestTombstone`, `SyncManifest`, `_infer_language_from_path` |
 | `llm_wiki_engine.validation` | `portable_path_key` |
@@ -67,12 +67,12 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_Found](../entities/unrecorded_pages_Found.md) | 50 | — | A page that the manifest does not know, or that belongs to something else than it says. |
-| [_Record](../entities/Record.md) | 68 | — | What a merged branch has recorded about a page. |
-| [_Part](../entities/Part.md) | 96 | — | What one branch has on the page of a class or module. |
-| [_Search](../entities/unrecorded_pages_Search.md) | 121 | — | Find the pages of other branches, and the current declaration of each. |
-| [_Records](../entities/Records.md) | 365 | — | The manifest with the pages of other branches. |
-| [_Decisions](../entities/Decisions.md) | 459 | — | Give every page of another branch a place. |
+| [_Found](../entities/unrecorded_pages_Found.md) | 51 | — | A page that the manifest does not know, or that belongs to something else than it says. |
+| [_Record](../entities/Record.md) | 69 | — | What a merged branch has recorded about a page. |
+| [_Part](../entities/Part.md) | 97 | — | What one branch has on the page of a class or module. |
+| [_Search](../entities/unrecorded_pages_Search.md) | 122 | — | Find the pages of other branches, and the current declaration of each. |
+| [_Records](../entities/Records.md) | 369 | — | The manifest with the pages of other branches. |
+| [_Decisions](../entities/Decisions.md) | 463 | — | Give every page of another branch a place. |
 
 ## Functions
 

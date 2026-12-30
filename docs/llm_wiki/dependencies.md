@@ -33,7 +33,7 @@ flowchart TD
 | Module | Fan-in | Fan-out |
 |--------|--------|---------|
 | [validation](modules/validation.md) | 121 | 0 |
-| [knowledge_evidence](modules/knowledge_evidence.md) | 75 | 3 |
+| [knowledge_evidence](modules/knowledge_evidence.md) | 76 | 3 |
 | [knowledge_storage_io](modules/knowledge_storage_io.md) | 69 | 4 |
 | [io](modules/io.md) | 66 | 3 |
 | [wiki_surface](modules/wiki_surface.md) | 66 | 1 |
@@ -50,16 +50,16 @@ flowchart TD
 | [canonical_json](modules/canonical_json.md) | 41 | 0 |
 | [knowledge_artifacts](modules/knowledge_artifacts.md) | 39 | 32 |
 | [knowledge_governance](modules/knowledge_governance.md) | 36 | 13 |
+| [markdown_sections](modules/markdown_sections.md) | 33 | 2 |
 | [extraction_service](modules/extraction_service.md) | 32 | 42 |
 | [knowledge_envelope](modules/knowledge_envelope.md) | 31 | 6 |
-| [markdown_sections](modules/markdown_sections.md) | 31 | 2 |
 | [wiki_surface_index](modules/wiki_surface_index.md) | 30 | 6 |
 | [path_policy](modules/path_policy.md) | 29 | 4 |
 | [bootstrap_runtime](modules/bootstrap_runtime.md) | 28 | 43 |
 | [maintenance_protocol](modules/maintenance_protocol.md) | 26 | 16 |
 | [knowledge_consumption](modules/knowledge_consumption.md) | 25 | 10 |
 | [analysis_compatibility](modules/analysis_compatibility.md) | 24 | 0 |
-| [source_retirement](modules/source_retirement.md) | 23 | 6 |
+| [source_retirement](modules/source_retirement.md) | 24 | 6 |
 | [wiki_media](modules/wiki_media.md) | 22 | 0 |
 | [common](modules/common.md) | 21 | 2 |
 | [change_selection](modules/change_selection.md) | 21 | 6 |
@@ -125,6 +125,7 @@ flowchart TD
 | [maintenance_projection](modules/maintenance_projection.md) | 9 | 3 |
 | [workflow_profile](modules/workflow_profile.md) | 9 | 2 |
 | [api_contracts](modules/api_contracts.md) | 8 | 5 |
+| [described_pages](modules/described_pages.md) | 8 | 6 |
 | [drift_owners](modules/drift_owners.md) | 8 | 11 |
 | [implementation_evidence](modules/implementation_evidence.md) | 8 | 4 |
 | [infrastructure_inventory](modules/infrastructure_inventory.md) | 8 | 3 |
@@ -140,7 +141,6 @@ flowchart TD
 | [maintenance_evidence](modules/maintenance_evidence.md) | 7 | 9 |
 | [storage_spool](modules/storage_spool.md) | 7 | 1 |
 | [task_contract](modules/task_contract.md) | 7 | 3 |
-| [described_pages](modules/described_pages.md) | 6 | 6 |
 | [drift_admission](modules/drift_admission.md) | 6 | 9 |
 | [merge_conflicts](modules/merge_conflicts.md) | 6 | 3 |
 | [reference_providers](modules/reference_providers.md) | 6 | 4 |
@@ -166,7 +166,7 @@ flowchart TD
 | [legacy_hooks](modules/legacy_hooks.md) | 5 | 4 |
 | [merged_pages](modules/merged_pages.md) | 5 | 9 |
 | [metrics](modules/metrics.md) | 5 | 9 |
-| [page_custody](modules/page_custody.md) | 5 | 8 |
+| [page_custody](modules/page_custody.md) | 5 | 9 |
 | [publication_targets](modules/publication_targets.md) | 5 | 2 |
 | [sync_guards](modules/sync_guards.md) | 5 | 0 |
 | [sync_runtime](modules/sync_runtime.md) | 5 | 71 |
@@ -216,7 +216,7 @@ flowchart TD
 | [documentation_run___init__](modules/documentation_run___init__.md) | 3 | 11 |
 | [record](modules/record.md) | 3 | 8 |
 | [documentation_worklist](modules/documentation_worklist.md) | 3 | 6 |
-| [drift_content](modules/drift_content.md) | 3 | 30 |
+| [drift_content](modules/drift_content.md) | 3 | 32 |
 | [drift_dependencies](modules/drift_dependencies.md) | 3 | 14 |
 | [drift_mapping](modules/drift_mapping.md) | 3 | 21 |
 | [drift_ownership](modules/drift_ownership.md) | 3 | 18 |
@@ -364,7 +364,7 @@ flowchart TD
 | [source_path_diagnostics](modules/source_path_diagnostics.md) | 1 | 5 |
 | [storage_usage](modules/storage_usage.md) | 1 | 5 |
 | [sync_analysis_storage](modules/sync_analysis_storage.md) | 1 | 5 |
-| [sync_generated_sections](modules/sync_generated_sections.md) | 1 | 8 |
+| [sync_generated_sections](modules/sync_generated_sections.md) | 1 | 11 |
 | [task_compact_delivery](modules/task_compact_delivery.md) | 1 | 4 |
 | [typescript_helper_identity](modules/typescript_helper_identity.md) | 1 | 4 |
 | [unrecorded_pages](modules/unrecorded_pages.md) | 1 | 17 |

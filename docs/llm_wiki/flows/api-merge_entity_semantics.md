@@ -186,10 +186,10 @@ flowchart LR
 | _texts | tuple (src/llm_wiki_engine/section_ownership.py:_texts) | 1257 | `tuple(...)` |
 | _texts | isinstance (src/llm_wiki_engine/section_ownership.py:_texts) | 1257 | `isinstance(text, str)` |
 | _merge_page | describe_new_page | 1293 | `describe_new_page(generated, docstring)` |
-| describe_new_page | normalize_markdown | 1115 | `normalize_markdown(markdown)` |
+| describe_new_page | normalize_markdown | 1195 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
-| describe_new_page | _markdown_lines | 1116 | `_markdown_lines(text)` |
+| describe_new_page | _markdown_lines | 1196 | `_markdown_lines(text)` |
 
 ### Boundary effects
 

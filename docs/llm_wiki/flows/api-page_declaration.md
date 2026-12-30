@@ -149,17 +149,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| page_declaration | described_declaration | 53 | `described_declaration(page_text(...), page_scope(...))` |
-| described_declaration | without_notice | 40 | `without_notice(text)` |
-| without_notice | text.removeprefix | 34 | `text.removeprefix(mark)` |
-| described_declaration | line.strip | 41 | `line.strip(data not statically known)` |
-| described_declaration | text.partition(…)[…].split | 41 | `text.partition('\n## ')[0].split('\n')` |
-| described_declaration | text.partition | 41 | `text.partition('\n## ')` |
-| described_declaration | line.strip | 41 | `line.strip(data not statically known)` |
-| described_declaration | line[…].strip | 42 | `line[2:].strip(data not statically known)` |
-| described_declaration | line.startswith | 42 | `line.startswith('# ')` |
-| described_declaration | pattern.fullmatch | 44 | `pattern.fullmatch(line)` |
-| described_declaration | len | 45 | `len(paths)` |
+| page_declaration | described_declaration | 54 | `described_declaration(page_text(...), page_scope(...))` |
+| described_declaration | without_notice | 41 | `without_notice(text)` |
+| without_notice | text.removeprefix | 35 | `text.removeprefix(mark)` |
+| described_declaration | line.strip | 42 | `line.strip(data not statically known)` |
+| described_declaration | text.partition(…)[…].split | 42 | `text.partition('\n## ')[0].split('\n')` |
+| described_declaration | text.partition | 42 | `text.partition('\n## ')` |
+| described_declaration | line.strip | 42 | `line.strip(data not statically known)` |
+| described_declaration | line[…].strip | 43 | `line[2:].strip(data not statically known)` |
+| described_declaration | line.startswith | 43 | `line.startswith('# ')` |
+| described_declaration | pattern.fullmatch | 45 | `pattern.fullmatch(line)` |
+| described_declaration | len | 46 | `len(paths)` |
 
 ### Boundary effects
 
@@ -169,13 +169,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `without_notice` | `text.removeprefix` | 34 |
-| unresolved_call | `described_declaration` | `line.strip` | 41 |
-| unresolved_call | `described_declaration` | `text.partition('\n## ')[0].split` | 41 |
-| unresolved_call | `described_declaration` | `text.partition` | 41 |
-| unresolved_call | `described_declaration` | `line[2:].strip` | 42 |
-| unresolved_call | `described_declaration` | `line.startswith` | 42 |
-| unresolved_call | `described_declaration` | `pattern.fullmatch` | 44 |
+| unresolved_call | `without_notice` | `text.removeprefix` | 35 |
+| unresolved_call | `described_declaration` | `line.strip` | 42 |
+| unresolved_call | `described_declaration` | `text.partition('\n## ')[0].split` | 42 |
+| unresolved_call | `described_declaration` | `text.partition` | 42 |
+| unresolved_call | `described_declaration` | `line[2:].strip` | 43 |
+| unresolved_call | `described_declaration` | `line.startswith` | 43 |
+| unresolved_call | `described_declaration` | `pattern.fullmatch` | 45 |
 | step_limit | `page_declaration` | `first 12 steps` | 0 |
 
 ## Behavior

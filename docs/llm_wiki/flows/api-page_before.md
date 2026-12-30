@@ -201,14 +201,14 @@ flowchart LR
 | page_before | before.page_source_mappings.items | 869 | `before.page_source_mappings.items(data not statically known)` |
 | page_before | continued_definitions(…).get | 871 | `continued_definitions(before, state, source, name).get(owner)` |
 | page_before | continued_definitions | 871 | `continued_definitions(before, state, source, name)` |
-| continued_definitions | _match | 530 | `_match(definitions(...), definitions(...), [...])` |
-| _match | item.changes | 452 | `item.changes(known)` |
+| continued_definitions | _match | 532 | `_match(definitions(...), definitions(...), [...])` |
+| _match | item.changes | 454 | `item.changes(known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `unchanged.add` | `_match` | 464 |
+| mutation | `unchanged.add` | `_match` | 466 |
 
 ### Static analysis gaps
 
@@ -221,7 +221,7 @@ flowchart LR
 | unresolved_call | `page_before` | `before.page_source_mappings.get` | 867 |
 | unresolved_call | `page_before` | `before.page_source_mappings.items` | 869 |
 | unresolved_call | `page_before` | `continued_definitions(before, state, source, name).get` | 871 |
-| unresolved_call | `_match` | `item.changes` | 452 |
+| unresolved_call | `_match` | `item.changes` | 454 |
 | step_limit | `page_before` | `first 12 steps` | 0 |
 | truncated_flow | `page_before` | `depth limit` | 0 |
 

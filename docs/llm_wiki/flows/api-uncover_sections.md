@@ -167,25 +167,25 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| uncover_sections | _markdown_lines | 899 | `_markdown_lines(markdown)` |
+| uncover_sections | _markdown_lines | 979 | `_markdown_lines(markdown)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| uncover_sections | _headings | 900 | `_headings(lines, is_section)` |
-| _headings | line.rstrip | 922 | `line.rstrip('\r\n')` |
-| _headings | _block_lines | 923 | `_block_lines(plain, is_section, lacking)` |
-| _block_lines | heading[…].casefold | 787 | `heading[1].casefold(data not statically known)` |
+| uncover_sections | _headings | 980 | `_headings(lines, is_section)` |
+| _headings | line.rstrip | 1002 | `line.rstrip('\r\n')` |
+| _headings | _block_lines | 1003 | `_block_lines(plain, is_section, lacking)` |
+| _block_lines | heading[…].casefold | 867 | `heading[1].casefold(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `marks.append` | `_block_lines` | 801 |
-| mutation | `marks.append` | `_block_lines` | 804 |
-| mutation | `hidden.update` | `_block_lines` | 846 |
+| mutation | `marks.append` | `_block_lines` | 881 |
+| mutation | `marks.append` | `_block_lines` | 884 |
+| mutation | `hidden.update` | `_block_lines` | 926 |
 
 ### Static analysis gaps
 
@@ -195,8 +195,8 @@ flowchart LR
 | unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | unresolved_call | `_line_content` | `line.endswith` | 280 |
-| unresolved_call | `_headings` | `line.rstrip` | 922 |
-| unresolved_call | `_block_lines` | `heading[1].casefold` | 787 |
+| unresolved_call | `_headings` | `line.rstrip` | 1002 |
+| unresolved_call | `_block_lines` | `heading[1].casefold` | 867 |
 | step_limit | `uncover_sections` | `first 12 steps` | 0 |
 
 ## Behavior

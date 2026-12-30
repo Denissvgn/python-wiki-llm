@@ -151,10 +151,10 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| generated_page | inventory.get | 93 | `inventory.get(owner.source_path)` |
-| generated_page | entities.items | 98 | `entities.items(data not statically known)` |
-| generated_page | pages.setdefault | 100 | `pages.setdefault(name, page)` |
-| generated_page | _generate_module_md | 101 | `_generate_module_md(source, data, pages, module_page_map=modules, entity_occurrence_page_map=entities)` |
+| generated_page | inventory.get | 135 | `inventory.get(owner.source_path)` |
+| generated_page | entities.items | 140 | `entities.items(data not statically known)` |
+| generated_page | pages.setdefault | 142 | `pages.setdefault(name, page)` |
+| generated_page | _generate_module_md | 143 | `_generate_module_md(source, data, pages, module_page_map=modules, entity_occurrence_page_map=entities)` |
 | _generate_module_md | render_with_pack | 2234 | `render_with_pack(ModulePageRequest(...))` |
 | render_with_pack | current_pack | 102 | `current_pack(data not statically known)` |
 | current_pack | active_pack | 324 | `active_pack(data not statically known)` |
@@ -171,9 +171,9 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `generated_page` | `inventory.get` | 93 |
-| unresolved_call | `generated_page` | `entities.items` | 98 |
-| unresolved_call | `generated_page` | `pages.setdefault` | 100 |
+| unresolved_call | `generated_page` | `inventory.get` | 135 |
+| unresolved_call | `generated_page` | `entities.items` | 140 |
+| unresolved_call | `generated_page` | `pages.setdefault` | 142 |
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
 | external_call | `render_with_pack` | `isinstance` | 103 |
 | unresolved_call | `render_with_pack` | `renderer.render_module` | 104 |

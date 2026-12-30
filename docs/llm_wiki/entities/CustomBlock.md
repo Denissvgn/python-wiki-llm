@@ -1,6 +1,6 @@
 # _CustomBlock
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:91`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:95`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)

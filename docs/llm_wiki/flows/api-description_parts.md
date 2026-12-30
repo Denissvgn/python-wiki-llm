@@ -164,23 +164,23 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| description_parts | _markdown_lines | 1051 | `_markdown_lines(text)` |
+| description_parts | _markdown_lines | 1131 | `_markdown_lines(text)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| description_parts | _part_texts | 1052 | `_part_texts(lines, _part_names(...))` |
-| _part_texts | names.items | 1036 | `names.items(data not statically known)` |
-| _part_texts | close_open_block | 1038 | `close_open_block(...)` |
-| close_open_block | _scan_blocks | 886 | `_scan_blocks(_markdown_lines(...))` |
+| description_parts | _part_texts | 1132 | `_part_texts(lines, _part_names(...))` |
+| _part_texts | names.items | 1116 | `names.items(data not statically known)` |
+| _part_texts | close_open_block | 1118 | `close_open_block(...)` |
+| close_open_block | _scan_blocks | 966 | `_scan_blocks(_markdown_lines(...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `comments.append` | `_scan_blocks` | 863 |
+| mutation | `comments.append` | `_scan_blocks` | 943 |
 
 ### Static analysis gaps
 
@@ -190,7 +190,7 @@ flowchart LR
 | unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | unresolved_call | `_line_content` | `line.endswith` | 280 |
-| unresolved_call | `_part_texts` | `names.items` | 1036 |
+| unresolved_call | `_part_texts` | `names.items` | 1116 |
 | step_limit | `description_parts` | `first 12 steps` | 0 |
 
 ## Behavior

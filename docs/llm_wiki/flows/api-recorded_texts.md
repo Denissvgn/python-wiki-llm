@@ -190,7 +190,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| recorded_texts | historical_entity_semantics | 72 | `historical_entity_semantics(manifest, owner, retired=retired)` |
+| recorded_texts | historical_entity_semantics | 73 | `historical_entity_semantics(manifest, owner, retired=retired)` |
 | historical_entity_semantics | (…).get (src/llm_wiki_engine/sourc…istorical_entity_semantics) | 221 | `(retired_entity_semantics(manifest) if retired is None else retired).get(owner)` |
 | historical_entity_semantics | retired_entity_semantics | 221 | `retired_entity_semantics(manifest)` |
 | retired_entity_semantics | read_entity_retirement_state | 207 | `read_entity_retirement_state(manifest.generation_inputs)` |

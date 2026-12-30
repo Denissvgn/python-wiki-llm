@@ -28,15 +28,18 @@ checked before a repair can become output work.
 | Source | Symbols |
 |--------|---------|
 | `.bootstrap_runtime` | `_generate_entity_md`, `_generate_module_md`, `shown_docstring` |
+| `.described_pages` | `recorded_rows`, `rows_of_all_sides` |
 | `.sync_transitions` | `PageTransitionError`, `PageTransitionPlan`, `RetainedPageRepair` |
 | `__future__` | `annotations` |
-| `collections` | `Counter`, `defaultdict` |
+| `collections` | `defaultdict` |
 | `dataclasses` | `replace` |
+| `llm_wiki_engine.knowledge_evidence` | `semantic_hash_for_file` |
 | `llm_wiki_engine.knowledge_storage` | `MAX_EXPANDED_BYTES`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
-| `llm_wiki_engine.markdown_sections` | `MarkdownSection`, `close_open_block`, `describe_new_page`, `describe_page`, `description_table_cells`, `format_table_row`, `is_generated_section`, `is_placeholder_description`, `mixed_table_projection`, `normalize_markdown`, `parse_markdown_document`, `uncover_sections` |
+| `llm_wiki_engine.markdown_sections` | `MarkdownSection`, `WrittenRow`, `WrittenTexts`, `close_open_block`, `describe_new_page`, `describe_page`, `description_table_cells`, `format_table_row`, `is_generated_section`, `is_placeholder_description`, `mixed_table_projection`, `normalize_markdown`, `pair_table_rows`, `parse_markdown_document`, `rows_by_name`, `uncover_sections`, `written_rows` |
 | `llm_wiki_engine.section_ownership` | `SectionOwnership`, `classify_section_ownership`, `repair_source_page_header` |
-| `llm_wiki_engine.sync_manifest` | `ManifestPageSource` |
+| `llm_wiki_engine.source_retirement` | `retired_entity_semantics` |
+| `llm_wiki_engine.sync_manifest` | `ManifestPageSource`, `SyncManifest` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 | `pathlib` | `Path` |
 | `typing` | `Mapping` |
@@ -46,73 +49,23 @@ checked before a repair can become output work.
 <!-- Auto-generated local dependency summary. Do not edit by hand. -->
 ```mermaid
 flowchart LR
-    n0["src/llm_wiki_cli/services/bootstrap_runtime.py"]
+    n0["src"]
     n1["src/llm_wiki_cli/services/sync_generated_sections.py"]
-    n2["src/llm_wiki_cli/services/sync_runtime.py"]
-    n3["src/llm_wiki_cli/services/sync_transitions.py"]
-    n4["src/llm_wiki_engine/knowledge_storage.py"]
-    n5["src/llm_wiki_engine/knowledge_storage_io.py"]
-    n6["src/llm_wiki_engine/markdown_sections.py"]
-    n7["src/llm_wiki_engine/section_ownership.py"]
-    n8["src/llm_wiki_engine/sync_manifest.py"]
-    n9["src/llm_wiki_engine/wiki_surface.py"]
-    n0 --> n6
-    n0 --> n8
-    n0 --> n9
+    n0 --> n1
     n1 --> n0
-    n1 --> n3
-    n1 --> n4
-    n1 --> n5
-    n1 --> n6
-    n1 --> n7
-    n1 --> n8
-    n1 --> n9
-    n2 --> n0
-    n2 --> n1
-    n2 --> n3
-    n2 --> n4
-    n2 --> n5
-    n2 --> n6
-    n2 --> n7
-    n2 --> n8
-    n2 --> n9
-    n3 --> n0
-    n3 --> n4
-    n3 --> n5
-    n3 --> n6
-    n3 --> n8
-    n3 --> n9
-    n4 --> n7
-    n5 --> n4
-    n7 --> n6
-    n7 --> n9
-    n8 --> n4
-    n8 --> n5
-    click n0 "../modules/bootstrap_runtime.md"
     click n1 "../modules/sync_generated_sections.md"
-    click n2 "../modules/sync_runtime.md"
-    click n3 "../modules/sync_transitions.md"
-    click n4 "../modules/knowledge_storage.md"
-    click n5 "../modules/knowledge_storage_io.md"
-    click n6 "../modules/markdown_sections.md"
-    click n7 "../modules/section_ownership.md"
-    click n8 "../modules/sync_manifest.md"
-    click n9 "../modules/wiki_surface.md"
 ```
+
+> Module-level dependencies exceed the generated-diagram limits, so the diagram and table below group them by top-level package. Counts report the number of module neighbors in each package.
 
 ### Internal neighbors
 
 | Direction | Module |
 |---|---|
-| Inbound | [sync_runtime](../modules/sync_runtime.md) |
-| Outbound | [bootstrap_runtime](../modules/bootstrap_runtime.md) |
-| Outbound | [sync_transitions](../modules/sync_transitions.md) |
-| Outbound | [knowledge_storage](../modules/knowledge_storage.md) |
-| Outbound | [knowledge_storage_io](../modules/knowledge_storage_io.md) |
-| Outbound | [markdown_sections](../modules/markdown_sections.md) |
-| Outbound | [section_ownership](../modules/section_ownership.md) |
-| Outbound | [sync_manifest](../modules/sync_manifest.md) |
-| Outbound | [wiki_surface](../modules/wiki_surface.md) |
+| Inbound | `src` (1) |
+| Outbound | `src` (11) |
+
+> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 
@@ -120,9 +73,12 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `_sections` | `(markdown, kind)` | — | Return each generated section with its ownership and all of its copies. |
 | `_structural` | `(section, ownership)` | — | — |
-| `_preserve_cells` | `(current, generated, path)` | — | Reject ambiguous attribution instead of using last-duplicate-wins. |
+| `_rows` | `(text: str) -> dict[str, list]` | — | — |
+| `_says_nothing` | `(cells) -> bool` | — | — |
+| `_preserve_cells` | `(title, current, generated, path, written: WrittenTexts \| None)` | — | Reject ambiguous attribution instead of using last-duplicate-wins. |
+| `_descriptions` | `(text: str) -> list[str]` | — | — |
 | `_level_two` | `(markdown: str) -> list[tuple[str, MarkdownSection]]` | — | Return the level-two sections with their titles in lower case. |
 | `_divide` | `(existing: str, generated: str, docstring: str \| None) -> tuple[str, str, str]` | — | Return a page up to its generated sections, and the rest of both pages. |
-| `repair_source_sections` | `(existing: str, generated: str, kind: PageKind, path: str, docstring: str \| None = None) -> str` | — | Replace only source-derived generated projections, retaining other text. |
+| `repair_source_sections` | `(existing: str, generated: str, kind: PageKind, path: str, docstring: str \| None = None, written: WrittenTexts \| None = None) -> str` | — | Replace only source-derived generated projections, retaining other text. |
 | `_source_markdown` | `(owner, inventory, module_pages, entity_pages, module_renderer, entity_renderer)` | — | Return the generated page of one owner and its docstring. |
-| `plan_generated_source_repairs` | `(wiki_dir: Path, plan: PageTransitionPlan, inventory: Mapping, module_pages: Mapping, entity_pages: Mapping, *, module_renderer = _generate_module_md, entity_renderer = _generate_entity_md) -> tuple[PageTransitionPlan, dict[str, ManifestPageSource]]` | — | Preflight all retained owners and semantic attribution before any write. |
+| `plan_generated_source_repairs` | `(wiki_dir: Path, plan: PageTransitionPlan, manifest: SyncManifest, inventory: Mapping, module_pages: Mapping, entity_pages: Mapping, *, module_renderer = _generate_module_md, entity_renderer = _generate_entity_md) -> tuple[PageTransitionPlan, dict[str, ManifestPageSource]]` | — | Preflight all retained owners and semantic attribution before any write. |

@@ -170,38 +170,38 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| section_bounds | next (src/llm_wiki_engine/markd…sections.py:section_bounds) | 974 | `next(iter(...), None)` |
-| section_bounds | iter | 974 | `iter(_level_two_bounds(...))` |
-| section_bounds | _level_two_bounds | 974 | `_level_two_bounds(lines, heading, sections)` |
-| _level_two_bounds | heading.casefold | 938 | `heading.casefold(data not statically known)` |
-| _level_two_bounds | _headings | 941 | `_headings(lines, lacking=...)` |
-| _headings | line.rstrip | 922 | `line.rstrip('\r\n')` |
-| _headings | _block_lines | 923 | `_block_lines(plain, is_section, lacking)` |
-| _block_lines | heading[…].casefold | 787 | `heading[1].casefold(data not statically known)` |
-| _block_lines | enumerate (src/llm_wiki_engine/markd…n_sections.py:_block_lines) | 788 | `enumerate(lines)` |
-| _block_lines | _atx_heading | 791 | `_atx_heading(line)` |
+| section_bounds | next (src/llm_wiki_engine/markd…sections.py:section_bounds) | 1054 | `next(iter(...), None)` |
+| section_bounds | iter | 1054 | `iter(_level_two_bounds(...))` |
+| section_bounds | _level_two_bounds | 1054 | `_level_two_bounds(lines, heading, sections)` |
+| _level_two_bounds | heading.casefold | 1018 | `heading.casefold(data not statically known)` |
+| _level_two_bounds | _headings | 1021 | `_headings(lines, lacking=...)` |
+| _headings | line.rstrip | 1002 | `line.rstrip('\r\n')` |
+| _headings | _block_lines | 1003 | `_block_lines(plain, is_section, lacking)` |
+| _block_lines | heading[…].casefold | 867 | `heading[1].casefold(data not statically known)` |
+| _block_lines | enumerate (src/llm_wiki_engine/markd…n_sections.py:_block_lines) | 868 | `enumerate(lines)` |
+| _block_lines | _atx_heading | 871 | `_atx_heading(line)` |
 | _atx_heading | _ATX_HEADING_RE.fullmatch | 309 | `_ATX_HEADING_RE.fullmatch(line)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `found.append` | `_level_two_bounds` | 947 |
-| mutation | `found.append` | `_level_two_bounds` | 950 |
-| mutation | `marks.append` | `_block_lines` | 801 |
-| mutation | `marks.append` | `_block_lines` | 804 |
-| mutation | `hidden.update` | `_block_lines` | 846 |
+| mutation | `found.append` | `_level_two_bounds` | 1027 |
+| mutation | `found.append` | `_level_two_bounds` | 1030 |
+| mutation | `marks.append` | `_block_lines` | 881 |
+| mutation | `marks.append` | `_block_lines` | 884 |
+| mutation | `hidden.update` | `_block_lines` | 926 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `section_bounds` | `next` | 974 |
-| external_call | `section_bounds` | `iter` | 974 |
-| unresolved_call | `_level_two_bounds` | `heading.casefold` | 938 |
-| unresolved_call | `_headings` | `line.rstrip` | 922 |
-| unresolved_call | `_block_lines` | `heading[1].casefold` | 787 |
-| external_call | `_block_lines` | `enumerate` | 788 |
+| external_call | `section_bounds` | `next` | 1054 |
+| external_call | `section_bounds` | `iter` | 1054 |
+| unresolved_call | `_level_two_bounds` | `heading.casefold` | 1018 |
+| unresolved_call | `_headings` | `line.rstrip` | 1002 |
+| unresolved_call | `_block_lines` | `heading[1].casefold` | 867 |
+| external_call | `_block_lines` | `enumerate` | 868 |
 | unresolved_call | `_atx_heading` | `_ATX_HEADING_RE.fullmatch` | 309 |
 | step_limit | `section_bounds` | `first 12 steps` | 0 |
 

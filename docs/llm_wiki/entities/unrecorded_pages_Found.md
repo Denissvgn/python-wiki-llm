@@ -1,6 +1,6 @@
 # _Found
 
-**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:50`
+**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:51`
 **Kind:** Class
 **Bases:** —
 **Module:** [unrecorded_pages](../modules/unrecorded_pages.md)

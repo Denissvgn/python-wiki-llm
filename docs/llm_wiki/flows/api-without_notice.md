@@ -52,7 +52,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| without_notice | text.removeprefix | 34 | `text.removeprefix(mark)` |
+| without_notice | text.removeprefix | 35 | `text.removeprefix(mark)` |
 
 ### Boundary effects
 
@@ -62,7 +62,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `without_notice` | `text.removeprefix` | 34 |
+| unresolved_call | `without_notice` | `text.removeprefix` | 35 |
 
 ## Behavior
 
