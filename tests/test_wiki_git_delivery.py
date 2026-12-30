@@ -182,6 +182,30 @@ def test_markdown_git_newline_normalization_preserves_delivery(tmp_path, monkeyp
     assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["ok"]
 
 
+@pytest.mark.parametrize("path, delivered", [("wiki/entities/User.md", True), ("wiki/.llm-wiki-knowledge.json", False)])
+def test_only_a_page_can_have_other_line_endings_in_git(tmp_path, monkeypatch, path, delivered):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    content = (root / path).read_bytes()
+    assert b"\n" in content and b"\r" not in content
+    identity = git(root, "hash-object", "-w", "--stdin", data=content.replace(b"\n", b"\r\n"))
+    git(root, "update-index", "--cacheinfo", "100644", identity.decode().strip(), path)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["ok"] is delivered
+    assert result["staged"]["mismatched_samples"] == ([] if delivered else [path])
+
+
+def test_file_that_a_filter_changed_on_its_way_into_git_is_found(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch)
+    asset = "wiki/" + min(one_module_two_entities_fixture().assets)
+    (root / ".gitattributes").write_text(f"{asset} filter=probe\n")
+    git(root, "config", "filter.probe.clean", "echo changed")
+    git(root, "add", "--", "wiki")
+    assert git(root, "cat-file", "blob", ":" + asset) == b"changed\n"
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert not result["ok"] and result["staged"]["mismatched_samples"] == [asset]
+
+
 def test_effective_global_excludes_are_honored_and_git_redirection_is_discarded(
     tmp_path, monkeypatch
 ):
