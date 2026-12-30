@@ -1,6 +1,6 @@
 # RetainedPage
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:47`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:48`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)

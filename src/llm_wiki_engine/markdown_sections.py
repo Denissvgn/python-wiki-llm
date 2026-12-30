@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable
 from urllib.parse import quote
@@ -666,6 +666,86 @@ def description_table_cells(markdown: str) -> tuple[TableDescriptionCell, ...]:
             )
         return tuple(cells)
     return ()
+
+
+def rows_by_name(cells: Iterable[TableDescriptionCell]) -> dict[str, list[TableDescriptionCell]]:
+    """Group the rows of a table by their name."""
+
+    groups: defaultdict[str, list[TableDescriptionCell]] = defaultdict(list)
+    for cell in cells:
+        groups[cell.key].append(cell)
+    return groups
+
+
+# Returns what a sync has written into each row of a table with this name, in one or more forms. Pass the number of rows
+# that the page has. The result has another length if somebody has added or removed one, or if nobody knows the texts.
+WrittenTexts = Callable[[str, str, int], Sequence[tuple[str, ...]]]
+
+
+@dataclass(frozen=True)
+class WrittenRow:
+    """A table row together with the forms of the text that a sync has written into it.
+
+    Without any form, nobody knows the text. Then the row can show an edited one.
+    """
+
+    cell: TableDescriptionCell
+    forms: tuple[str, ...] = ()
+
+    @property
+    def is_edited(self) -> bool:
+        return should_preserve_semantic_value(self.cell.description, None, self.forms)
+
+
+def written_rows(cells: Sequence[TableDescriptionCell], texts: Sequence[tuple[str, ...]]) -> list[WrittenRow] | None:
+    """Return the rows with one name, or ``None`` if a sync has not written exactly these."""
+
+    return [WrittenRow(*row) for row in zip(cells, texts)] if len(cells) == len(texts) else None
+
+
+def pair_table_rows(
+    old: Iterable[WrittenRow], new: Iterable[TableDescriptionCell]
+) -> list[tuple[WrittenRow, TableDescriptionCell]] | None:
+    """Return the rows with one name together with those that continue them in a new table.
+
+    Several rows can have one name, such as two ``from`` methods in Rust. The
+    text of the sync and the other cells tell them apart, or else their order. A
+    row without a continuation has gone. Return ``None`` if it is not certain
+    which row continues an edited one.
+    """
+
+    def beside(cell: TableDescriptionCell) -> tuple[str, ...]:
+        return cell.cells[: cell.description_index] + cell.cells[cell.description_index + 1 :]
+
+    identities: tuple[Callable[[TableDescriptionCell, str | None], object], ...] = (
+        lambda cell, text: (text, beside(cell)),
+        # A missing text alone is no sign that two rows are the same.
+        lambda cell, text: None if is_placeholder_description(text) else text,
+        lambda cell, text: beside(cell),
+        lambda cell, text: cell.key,
+    )
+    pairs: list[tuple[WrittenRow, TableDescriptionCell]] = []
+    rows, places = list(old), list(new)
+    shown = {cell.description for cell in places}
+    texts = {row: next((form for form in row.forms or (row.cell.description,) if form in shown), None) for row in rows}
+    for identity in identities:
+        groups: defaultdict[object, tuple[list[WrittenRow], list[TableDescriptionCell]]] = defaultdict(lambda: ([], []))
+        for row in rows:
+            groups[identity(row.cell, texts[row])][0].append(row)
+        for cell in places:
+            groups[identity(cell, cell.description)][1].append(cell)
+        rows, places = groups.pop(None, ([], []))
+        for before, after in groups.values():
+            if before and after and len(before) != len(after) and any(
+                row.is_edited and row.cell.description != cell.description for row in before for cell in after
+            ):
+                return None
+            pairs += zip(before, after)
+            rows += before[len(after) :]
+            places += after[len(before) :]
+        rows.sort(key=lambda row: row.cell.row_index)
+        places.sort(key=lambda cell: cell.row_index)
+    return pairs
 
 
 def mixed_table_projection(section_markdown: str) -> MixedTableProjection:
@@ -1566,6 +1646,8 @@ __all__ = [
     "MarkdownSectionDocument",
     "MixedTableProjection",
     "TableDescriptionCell",
+    "WrittenRow",
+    "WrittenTexts",
     "close_open_block",
     "collect_markdown_sections",
     "describe_page",
@@ -1580,12 +1662,14 @@ __all__ = [
     "is_table_separator",
     "mixed_table_projection",
     "normalize_markdown",
+    "pair_table_rows",
     "parse_markdown_document",
     "parse_markdown_sections",
     "preserve_level_two_section_exact",
     "preserve_table_description_cells",
     "replace_generated_body",
     "replace_section_body",
+    "rows_by_name",
     "section_body",
     "section_bounds",
     "section_locator",
@@ -1595,4 +1679,5 @@ __all__ = [
     "table_description_cells",
     "trim_blank_lines",
     "uncover_sections",
+    "written_rows",
 ]

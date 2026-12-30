@@ -10,12 +10,13 @@ What the page of a class or module says about itself, and what a sync generates 
 
 | Source | Symbols |
 |--------|---------|
-| `.bootstrap_runtime` | `_generate_entity_md`, `_generate_module_md` |
+| `.bootstrap_runtime` | `_generate_entity_md`, `_generate_module_md`, `shown_semantics` |
 | `__future__` | `annotations` |
-| `collections.abc` | `Mapping` |
+| `collections.abc` | `Iterator`, `Mapping`, `Sequence` |
+| `functools` | `cache` |
 | `llm_wiki_engine.historical_sources` | `STALE_HEADER` |
 | `llm_wiki_engine.io` | `decode_markdown_bytes` |
-| `llm_wiki_engine.markdown_sections` | `normalize_markdown` |
+| `llm_wiki_engine.markdown_sections` | `WrittenTexts`, `normalize_markdown`, `semantic_table_key` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `historical_entity_semantics` |
 | `llm_wiki_engine.sync_manifest` | `ManifestPageSource`, `SyncManifest`, `generated_semantics_for_file` |
 | `re` | `re` |
@@ -38,10 +39,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (6) |
+| Inbound | `src` (8) |
 | Outbound | `src` (6) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 
@@ -54,5 +55,9 @@ flowchart LR
 | `declaration` | `(owner: ManifestPageSource) -> Declaration` | — | — |
 | `page_scope` | `(path: str) -> str` | — | — |
 | `recorded_texts` | `(manifest: SyncManifest, owner: ManifestPageSource, retired: Mapping[ManifestPageSource, Mapping] \| None = None) -> Mapping \| None` | — | Return what the last sync has generated for a class or module. |
+| `repeated_rows` | `(semantics: Mapping, entity: str \| None, occurrence: int \| None) -> Iterator[tuple[str, str, list[tuple[str, ...]]]]` | — | Yield the table, the name and the texts of all rows that share a name on the page of a class or module. |
+| `recorded_rows` | `(manifest: SyncManifest, owner: ManifestPageSource, retired: Mapping[ManifestPageSource, Mapping] \| None = None) -> WrittenTexts` | — | Return what the last sync has written into the tables of a class or module. |
+| `rows_of_all_sides` | `(*records: WrittenTexts) -> WrittenTexts` | — | Combine what several syncs have written into a page that a merge has put together. |
+| `rows_of_former_page` | `(table: str, name: str, count: int) -> Sequence[tuple[str, ...]]` | — | Take all rows for those of a sync. When a file goes away, its texts are forgotten. |
 | `current_texts` | `(inventory: Mapping[str, Mapping], owner: ManifestPageSource) -> Mapping \| None` | — | Return what a sync generates for a class or module now. |
 | `generated_page` | `(owner: ManifestPageSource, *, inventory: Mapping[str, dict], modules: Mapping[str, str], entities: Mapping[tuple[str, str, int], str]) -> str \| None` | — | Return the page that the current source generates for a class or module, but without the relationships of a class. |

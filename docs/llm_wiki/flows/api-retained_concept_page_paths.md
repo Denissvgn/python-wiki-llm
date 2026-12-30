@@ -81,27 +81,27 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| retained_concept_page_paths | root.is_dir | 611 | `root.is_dir(data not statically known)` |
-| retained_concept_page_paths | paths.extend | 613 | `paths.extend(...)` |
-| retained_concept_page_paths | root.glob | 614 | `root.glob('*.md')` |
-| retained_concept_page_paths | path.is_file | 614 | `path.is_file(data not statically known)` |
-| retained_concept_page_paths | tuple | 616 | `tuple(sorted(...))` |
-| retained_concept_page_paths | sorted | 616 | `sorted(paths)` |
+| retained_concept_page_paths | root.is_dir | 634 | `root.is_dir(data not statically known)` |
+| retained_concept_page_paths | paths.extend | 636 | `paths.extend(...)` |
+| retained_concept_page_paths | root.glob | 637 | `root.glob('*.md')` |
+| retained_concept_page_paths | path.is_file | 637 | `path.is_file(data not statically known)` |
+| retained_concept_page_paths | tuple | 639 | `tuple(sorted(...))` |
+| retained_concept_page_paths | sorted | 639 | `sorted(paths)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `paths.extend` | `retained_concept_page_paths` | 613 |
+| mutation | `paths.extend` | `retained_concept_page_paths` | 636 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `retained_concept_page_paths` | `root.is_dir` | 611 |
-| unresolved_call | `retained_concept_page_paths` | `root.glob` | 614 |
-| unresolved_call | `retained_concept_page_paths` | `path.is_file` | 614 |
-| external_call | `retained_concept_page_paths` | `sorted` | 616 |
+| unresolved_call | `retained_concept_page_paths` | `root.is_dir` | 634 |
+| unresolved_call | `retained_concept_page_paths` | `root.glob` | 637 |
+| unresolved_call | `retained_concept_page_paths` | `path.is_file` | 637 |
+| external_call | `retained_concept_page_paths` | `sorted` | 639 |
 
 ## Behavior
 

@@ -1,6 +1,6 @@
 # PageCustody
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:68`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:69`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)

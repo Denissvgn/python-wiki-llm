@@ -8,14 +8,17 @@ import pytest
 
 from llm_wiki_cli.commands import bootstrap_cmd, sync_cmd
 from llm_wiki_cli.services.bootstrap_runtime import _generate_entity_md, _generate_module_md
+from llm_wiki_cli.services.described_pages import recorded_rows, rows_of_former_page
 from llm_wiki_cli.services.drift_comparison import compare_page
 from llm_wiki_cli.services.sync_generated_sections import repair_source_sections
 from llm_wiki_cli.services.sync_transitions import PageTransitionError
-from llm_wiki_engine.markdown_sections import normalize_markdown, section_body
-from llm_wiki_engine.sync_manifest import SyncManifest
+from llm_wiki_engine.markdown_sections import description_table_cells, normalize_markdown, section_body
+from llm_wiki_engine.sync_manifest import ManifestPageSource, SyncManifest, generated_semantics_for_file
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
 from llm_wiki_engine.wiki_surface import PageKind
 from llm_wiki_cli.services.lint_service import build_report
+
+from tests.linked_methods import functions_source, link_methods, method_texts
 
 SOURCE = """import math
 
@@ -509,3 +512,174 @@ def test_repeated_table_with_an_edited_cell_is_never_removed():
     with pytest.raises(PageTransitionError, match="ambiguous repeated heading"):
         old = page.replace("`()`", "`(old)`")
         repair_source_sections(f"{old}\n{old[old.index('## Functions'):]}", generated, PageKind.MODULES, "modules/app.md")
+
+
+def _type(*methods):
+    return {"name": "Foo", "line": 3, "bases": [], "docstring": "A box.", "attributes": [], "methods": [
+        {"name": name, "params": [{"name": "x", "type": kind}], "docstring": text} for name, kind, text in methods]}
+
+
+def _type_page(*methods):
+    return normalize_markdown(_generate_entity_md(_type(*methods), "a.go", {}, "a"))
+
+
+def _written(*methods):
+    """Return what the last sync has recorded about the rows of a type."""
+    semantics = generated_semantics_for_file("a.go", {"classes": [_type(*methods)]})
+    manifest = SyncManifest(sources={"a.go": {"entities": ["Foo"], "generated_semantics": semantics}})
+    return recorded_rows(manifest, ManifestPageSource("entity", "a.go", "Foo", 1))
+
+
+def _repaired(before, after, edits=None, written=None):
+    """Return the methods on the page of a type, after other files have changed them. ``edits`` has new texts by row."""
+    rows = [(name, kind, (edits or {}).get(number, text)) for number, (name, kind, text) in enumerate(before)]
+    page = repair_source_sections(
+        _type_page(*rows), _type_page(*after), PageKind.ENTITIES, "entities/Foo.md", "A box.", written or _written(*before))
+    return [(cell.key, cell.cells[1][5:-2], cell.description) for cell in description_table_cells(section_body(page, "Methods") or "")]
+
+
+_ONE, _TWO = ("one", "A", "Returns one."), ("two", "A", "Returns two.")
+_BYTE, _WORD = ("from", "u8", "From a byte."), ("from", "u16", "From a word.")
+_UNIX, _LINUX, _WINDOWS = (("open", "A", f"Opens on {system}.") for system in ("Unix", "Linux", "Windows"))
+_CLOSE = ("close", "A", "Closes it.")
+
+
+@pytest.mark.parametrize("before, after", [
+    ([_ONE, _TWO], [_TWO]),
+    ([_ONE, _TWO], [("first", *_ONE[1:]), _TWO]),
+    ([_ONE, _TWO], [("one", "A", "Returns the first."), _TWO]),
+    ([_ONE, _TWO], [("one", "B", "Returns the first."), _TWO]),
+    ([_ONE, _TWO], [("one", "A", ""), _TWO]),
+    ([_ONE], []),
+    # Several methods can have one name, and even the same signature.
+    ([_BYTE, _WORD], [_BYTE]),
+    ([_BYTE, _WORD], [_WORD]),
+    ([_BYTE], [_BYTE, _WORD]),
+    ([_BYTE, _WORD], [_WORD, _BYTE]),
+    ([_BYTE, _WORD], [("from", "u32", "From a word.")]),
+    ([_UNIX, _WINDOWS], [_UNIX]),
+    ([_UNIX, _WINDOWS], [_WINDOWS]),
+    ([_UNIX, _WINDOWS], [("open", "A", "Opens on macOS."), _UNIX, _WINDOWS]),
+    ([_UNIX, _WINDOWS], [("open", "A", "Opens a file."), _WINDOWS]),
+    ([_UNIX, _LINUX, _WINDOWS], [("open", "A", "Opens a file.")]),
+    ([_UNIX, ("open", "A", ""), _WINDOWS], [("open", "A", ""), _WINDOWS]),
+    ([_CLOSE, _CLOSE], [_CLOSE]),
+])
+def test_type_shows_what_other_files_say_about_its_methods(before, after):
+    assert _repaired(before, after) == [(name, kind, text or "—") for name, kind, text in after]
+
+
+@pytest.mark.parametrize("before, edits, after, expected", [
+    ([_ONE, _TWO], {1: "Mine."}, [_TWO], ["Mine."]),
+    ([_ONE, _TWO], {0: "Mine."}, [("one", "B", "Returns the first."), _TWO], ["Mine.", "Returns two."]),
+    # It goes with its row, like in a file that has changed itself.
+    ([_ONE, _TWO], {0: "Mine."}, [("first", *_ONE[1:]), _TWO], ["Returns one.", "Returns two."]),
+    ([_BYTE, _WORD], {0: "Mine."}, [_BYTE], ["Mine."]),
+    ([_BYTE, _WORD], {0: "Mine."}, [_WORD], ["From a word."]),
+    ([_BYTE, _WORD], {0: "Mine."}, [_WORD, _BYTE], ["From a word.", "Mine."]),
+    ([_BYTE, _WORD], {0: "Mine.", 1: "Yours."}, [_WORD, _BYTE], ["Yours.", "Mine."]),
+    ([_BYTE, _WORD], {1: "Mine."}, [("from", "u16", _BYTE[2]), _WORD], ["From a byte.", "Mine."]),
+    # The same signature: only the text of the sync tells the rows apart.
+    ([_UNIX, _LINUX, _WINDOWS], {0: "Mine."}, [_UNIX, _WINDOWS], ["Mine.", "Opens on Windows."]),
+    ([_UNIX, _LINUX, _WINDOWS], {1: "Mine."}, [_UNIX, _WINDOWS], ["Opens on Unix.", "Opens on Windows."]),
+    ([_UNIX, _WINDOWS], {0: "Mine."}, [("open", "A", "Opens on AIX."), _UNIX, _WINDOWS], ["Opens on AIX.", "Mine.", "Opens on Windows."]),
+    ([_UNIX, _WINDOWS], {1: "Mine."}, [_WINDOWS, _UNIX], ["Mine.", "Opens on Unix."]),
+    ([("open", "A", ""), _WINDOWS], {0: "Mine."}, [("open", "A", "")], ["Mine."]),
+    ([("from", "u8", ""), _WORD], {1: "Mine."}, [("from", "u16", "")], ["Mine."]),
+    # Not even that. But their number is the same.
+    ([_CLOSE, _CLOSE, _ONE], {0: "Mine."}, [_CLOSE, _CLOSE, _TWO], ["Mine.", "Closes it.", "Returns two."]),
+])
+def test_edited_description_stays_with_its_method_in_another_file(before, edits, after, expected):
+    assert [text for _, _, text in _repaired(before, after, edits)] == expected
+
+
+@pytest.mark.parametrize("before, edits, after", [
+    ([_CLOSE, _CLOSE], {0: "Mine."}, [_CLOSE]),
+    ([_CLOSE], {0: "Mine."}, [_CLOSE, _CLOSE]),
+    ([_UNIX, _WINDOWS], {0: "Mine."}, [("open", "A", "Opens a file.")]),
+    ([_BYTE, _WORD], {1: "Mine."}, [("from", "u32", "From a number.")]),
+])
+def test_edited_description_that_could_belong_to_several_methods_stops_the_repair(before, edits, after):
+    with pytest.raises(PageTransitionError, match="ambiguous Description cell for"):
+        _repaired(before, after, edits)
+    # Clearing the cell helps, as the guide says.
+    assert _repaired(before, after, dict.fromkeys(edits, "")) == _repaired(before, after) == after
+
+
+@pytest.mark.parametrize("row", ["mine", "two"])
+@pytest.mark.parametrize("after", [[_TWO], []])
+def test_row_of_a_person_still_stops_the_repair(after, row):
+    page = _type_page(_ONE, _TWO).replace("| `two` |", f"| `{row}` | x | — | By hand. |\n| `two` |")
+    with pytest.raises(PageTransitionError, match=f"ambiguous Description cell for '{row}'|cannot attribute retained content"):
+        repair_source_sections(page, _type_page(*after), PageKind.ENTITIES, "entities/Foo.md", "A box.", _written(_ONE, _TWO))
+    # Without a change in other files, nothing else can explain a missing row either.
+    with pytest.raises(PageTransitionError, match="ambiguous Description cell for 'one'|cannot attribute retained content"):
+        repair_source_sections(_type_page(_ONE, _TWO), _type_page(*after), PageKind.ENTITIES, "entities/Foo.md", "A box.")
+
+
+def test_record_of_an_earlier_version_does_not_tell_rows_with_one_name_apart():
+    semantics = generated_semantics_for_file("a.go", {"classes": [_type(_BYTE, _WORD, _ONE)]})
+    assert [row["texts"] for row in semantics.pop("repeated_rows")] == [["From a byte.", "From a word."]]
+    manifest = SyncManifest(sources={"a.go": {"entities": ["Foo"], "generated_semantics": semantics}})
+    written = recorded_rows(manifest, ManifestPageSource("entity", "a.go", "Foo", 1))
+    assert _repaired([_BYTE, _WORD, _ONE], [_BYTE, _WORD], {0: "Mine."}, written) == [("from", "u8", "Mine."), _WORD]
+    with pytest.raises(PageTransitionError, match="ambiguous Description cell for 'from'"):
+        _repaired([_BYTE, _WORD, _ONE], [_BYTE, _ONE], None, written)
+
+
+def test_former_page_keeps_every_text_that_still_has_a_row():
+    after = [("from", "u8", "From an octet."), _TWO]
+    assert _repaired([_ONE, _BYTE, _WORD, _TWO], after, {3: "Mine."}, rows_of_former_page) == [_BYTE, ("two", "A", "Mine.")]
+
+
+@pytest.fixture
+def box(tmp_path, monkeypatch):
+    """The page of a class whose methods are in another file."""
+    link_methods(monkeypatch, "box.py", "work.py")
+    monkeypatch.chdir(tmp_path)
+    Path("src").mkdir()
+    Path("src/box.py").write_text('class Box:\n    """A box."""\n')
+    Path("src/work.py").write_text(functions_source(one="Returns one.", two="Returns two."))
+    bootstrap_cmd.run(NS(src_dir="src", wiki_dir="wiki", depth="full", overwrite=False, source_adapter=True))
+    return Path("wiki/entities/Box.md")
+
+
+@pytest.mark.parametrize("now, expected", [
+    ({"two": "Returns two."}, {"two": "Mine."}),
+    ({"first": "Returns one.", "two": "Returns two."}, {"first": "Returns one.", "two": "Mine."}),
+    ({"one": "Returns the first.", "two": "Returns a second."}, {"one": "Returns the first.", "two": "Mine."}),
+    ({}, {}),
+])
+def test_sync_follows_methods_in_another_file(box, now, expected):
+    box.write_text(box.read_text().replace("Returns two.", "Mine.").replace("## Methods", "## Notes\n\nBy hand.\n\n## Methods"))
+    Path("src/work.py").write_text(functions_source(**now))
+    sync()
+    assert method_texts(box.read_text()) == expected
+    assert "## Notes\n\nBy hand.\n" in box.read_text()
+
+
+def test_sync_follows_one_change_in_another_file_after_the_other(box):
+    for text in ("Returns the first.", "Returns 1."):
+        Path("src/work.py").write_text(functions_source(one=text))
+        sync()
+        assert method_texts(box.read_text()) == {"one": text}
+    stable = snapshots()
+    sync()
+    assert snapshots() == stable
+
+
+@pytest.mark.parametrize("left", [{"one": "Returns one.", "two": "Returns two."}, {"two": "Returns two."}])
+def test_sync_continues_when_a_type_is_back(box, left):
+    before = Path("wiki/modules/work.md").read_text()
+    box.write_text(box.read_text().replace("## Methods", "## Notes\n\nBy hand.\n\n## Methods"))
+    source = Path("src/box.py").read_text()
+    Path("src/box.py").unlink()
+    sync()
+    assert box.read_text().startswith("> ")
+    assert "| `one` |" in Path("wiki/modules/work.md").read_text()
+    Path("src/box.py").write_text(source)
+    Path("src/work.py").write_text(functions_source(**left))
+    sync()
+    assert box.read_text().startswith("# Box\n") and "## Notes\n\nBy hand.\n\n## Methods" in box.read_text()
+    assert method_texts(box.read_text()) == left
+    assert Path("wiki/modules/work.md").read_text() == before

@@ -52,7 +52,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| page_scope | path.startswith | 61 | `path.startswith('entities/')` |
+| page_scope | path.startswith | 62 | `path.startswith('entities/')` |
 
 ### Boundary effects
 
@@ -62,7 +62,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `page_scope` | `path.startswith` | 61 |
+| unresolved_call | `page_scope` | `path.startswith` | 62 |
 
 ## Behavior
 

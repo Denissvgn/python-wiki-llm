@@ -42,13 +42,13 @@ sequenceDiagram
     participant p19 as _descriptions
     participant p20 as _validate_page_id
     participant p21 as _safe_page_component
-    participant p22 as portable_page_component.<locals>.sanitize
-    participant p23 as is_safe_page_id
-    participant p24 as portable_path_key
-    participant p25 as _language
-    participant p26 as _records_by_name
-    participant p27 as SourceRetirementError
-    participant p28 as ManifestPageSource
+    participant p22 as _repeated_rows
+    participant p23 as portable_page_component.<locals>.sanitize
+    participant p24 as is_safe_page_id
+    participant p25 as portable_path_key
+    participant p26 as _language
+    participant p27 as _records_by_name
+    participant p28 as SourceRetirementError
     participant p29 as set (src/llm_wiki_cli/services…ustody.py:_entity_origins)
     participant p30 as pages.items
     p0->>p1: _entity_origins
@@ -72,20 +72,20 @@ sequenceDiagram
     p14->>p19: _descriptions
     p13->>p20: _validate_page_id
     p11->>p21: _safe_page_component
-    p17->>p22: portable_page_component.<locals>.sanitize
-    p20->>p23: is_safe_page_id
-    p3->>p24: portable_path_key
-    p2->>p25: _language
-    p1->>p26: _records_by_name
-    p3->>p27: SourceRetirementError
-    p1->>p28: ManifestPageSource
+    p14->>p22: _repeated_rows
+    p17->>p23: portable_page_component.<locals>.sanitize
+    p20->>p24: is_safe_page_id
+    p3->>p25: portable_path_key
+    p2->>p26: _language
+    p1->>p27: _records_by_name
+    p3->>p28: SourceRetirementError
     p1-->>p29: set (src/llm_wiki_cli/services…ustody.py:_entity_origins)
     p0-->>p30: pages.items
 ```
 
-> Call sequence diagram shows 30 of 319 interactions; 289 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 331 interactions; 301 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 81 (80 omitted); unresolved 1 of 150 (149 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 83 (82 omitted); unresolved 1 of 157 (156 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -95,11 +95,11 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/page_custody.py:_entity_origins` | 3 | - | unresolved | 18 |
 | `src/llm_wiki_cli/services/page_custody.py:_records_by_name` | 10 | - | external | 2 |
 | `src/llm_wiki_cli/services/page_custody.py:_records_by_name` | 10 | - | unresolved | 2 |
+| `src/llm_wiki_cli/services/page_custody.py:_entity_origins` | 3 | [src/llm_wiki_engine/sync_manifest.py](../modules/sync_manifest.md) | internal | 1 |
 | `src/llm_wiki_cli/services/page_custody.py:_entity_origins` | 3 | [src/llm_wiki_cli/services/page_custody.py](../modules/page_custody.md) | internal | 5 |
 | `src/llm_wiki_cli/services/page_custody.py:_same_page_claimant` | 17 | - | unresolved | 5 |
 | `src/llm_wiki_cli/services/page_custody.py:_same_page_claimant` | 17 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
-| `src/llm_wiki_engine/validation.py:portable_path_key` | 19 | - | unresolved | 1 |
-> Omission summary shows 8 of 73 groups; 65 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 77 groups; 69 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -112,9 +112,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 89; effect analysis evaluated: 73, partial: 2, unavailable: 14. Counts include steps omitted from the displayed trace.
+Source steps: 92; effect analysis evaluated: 76, partial: 2, unavailable: 14. Counts include steps omitted from the displayed trace.
 
-Collector observations for 75 source steps with known totals: observed: 265, emitted: 262, omitted: 3. Unavailable totals are excluded.
+Collector observations for 78 source steps with known totals: observed: 277, emitted: 274, omitted: 3. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -206,39 +206,39 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| trace_page_custody | _Recorded | 761 | `_Recorded(manifest, prior, reserved, ...)` |
-| trace_page_custody | _entity_origins | 762 | `_entity_origins(recorded, prior, inventory, pages, _moved_groups(...))` |
-| _entity_origins | set (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 615 | `set(data not statically known)` |
-| _entity_origins | set (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 616 | `set(moves.values(...))` |
-| _entity_origins | moves.values | 616 | `moves.values(data not statically known)` |
-| _entity_origins | sorted (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 617 | `sorted(inventory.items(...))` |
-| _entity_origins | inventory.items (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 617 | `inventory.items(data not statically known)` |
-| _entity_origins | _records_by_name(…).items | 618 | `_records_by_name(data).items(data not statically known)` |
-| _entity_origins | _records_by_name | 618 | `_records_by_name(data)` |
-| _records_by_name | defaultdict (src/llm_wiki_cli/services…stody.py:_records_by_name) | 229 | `defaultdict(list)` |
-| _records_by_name | data.get (src/llm_wiki_cli/services…stody.py:_records_by_name) | 230 | `data.get('classes', (...))` |
+| trace_page_custody | _Recorded | 763 | `_Recorded(manifest, prior, reserved, ...)` |
+| trace_page_custody | _entity_origins | 764 | `_entity_origins(recorded, prior, inventory, pages, _moved_groups(...))` |
+| _entity_origins | set (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 617 | `set(data not statically known)` |
+| _entity_origins | set (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 618 | `set(moves.values(...))` |
+| _entity_origins | moves.values | 618 | `moves.values(data not statically known)` |
+| _entity_origins | sorted (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 619 | `sorted(inventory.items(...))` |
+| _entity_origins | inventory.items (src/llm_wiki_cli/services…ustody.py:_entity_origins) | 619 | `inventory.items(data not statically known)` |
+| _entity_origins | _records_by_name(…).items | 620 | `_records_by_name(data).items(data not statically known)` |
+| _entity_origins | _records_by_name | 620 | `_records_by_name(data)` |
+| _records_by_name | defaultdict (src/llm_wiki_cli/services…stody.py:_records_by_name) | 231 | `defaultdict(list)` |
+| _records_by_name | data.get (src/llm_wiki_cli/services…stody.py:_records_by_name) | 232 | `data.get('classes', (...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `origins.update` | `trace_page_custody` | 775 |
-| mutation | `living.update` | `_Recorded` | 543 |
-| mutation | `used.add` | `_entity_origins` | 634 |
-| mutation | `unknown.append` | `_entity_origins` | 636 |
-| mutation | `origins.update` | `_entity_origins` | 640 |
-| mutation | `origins.update` | `_entity_origins` | 657 |
+| mutation | `origins.update` | `trace_page_custody` | 777 |
+| mutation | `living.update` | `_Recorded` | 545 |
+| mutation | `used.add` | `_entity_origins` | 636 |
+| mutation | `unknown.append` | `_entity_origins` | 638 |
+| mutation | `origins.update` | `_entity_origins` | 642 |
+| mutation | `origins.update` | `_entity_origins` | 659 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_entity_origins` | `moves.values` | 616 |
-| external_call | `_entity_origins` | `sorted` | 617 |
-| unresolved_call | `_entity_origins` | `inventory.items` | 617 |
-| unresolved_call | `_entity_origins` | `_records_by_name(data).items` | 618 |
-| external_call | `_records_by_name` | `defaultdict` | 229 |
-| unresolved_call | `_records_by_name` | `data.get` | 230 |
+| unresolved_call | `_entity_origins` | `moves.values` | 618 |
+| external_call | `_entity_origins` | `sorted` | 619 |
+| unresolved_call | `_entity_origins` | `inventory.items` | 619 |
+| unresolved_call | `_entity_origins` | `_records_by_name(data).items` | 620 |
+| external_call | `_records_by_name` | `defaultdict` | 231 |
+| unresolved_call | `_records_by_name` | `data.get` | 232 |
 | step_limit | `trace_page_custody` | `first 12 steps` | 0 |
 | truncated_flow | `trace_page_custody` | `depth limit` | 0 |
 

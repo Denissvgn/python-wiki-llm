@@ -60,8 +60,8 @@ sequenceDiagram
     participant p24 as _Search.record
     participant p25 as _Search._is_from_hidden_merge
     participant p26 as page_text
-    participant p27 as _Search.earlier_texts
-    participant p28 as retired_entity_mappings
+    participant p27 as retired_entity_mappings
+    participant p28 as _Search.earlier_texts
     participant p29 as sorted (src/llm_wiki_cli/services….py:with_unrecorded_pages)
     participant p30 as _inspected_pages(…).items
     p0->>p1: _inspected_pages
@@ -90,15 +90,15 @@ sequenceDiagram
     p4->>p24: _Search.record
     p4->>p25: _Search._is_from_hidden_merge
     p5->>p26: page_text
-    p5->>p27: _Search.earlier_texts
-    p2->>p28: retired_entity_mappings
+    p2->>p27: retired_entity_mappings
+    p5->>p28: _Search.earlier_texts
     p0-->>p29: sorted (src/llm_wiki_cli/services….py:with_unrecorded_pages)(search.pages(...), key=...)
     p0-->>p30: _inspected_pages(…).items
 ```
 
-> Call sequence diagram shows 30 of 664 interactions; 634 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 680 interactions; 650 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 135 (134 omitted); unresolved 1 of 278 (277 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 137 (136 omitted); unresolved 1 of 288 (287 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -112,7 +112,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/sync_transitions.py:_existing_pages` | 8 | [src/llm_wiki_engine/sync_ownership.py](../modules/sync_ownership.md) | internal | 2 |
 | `src/llm_wiki_cli/services/sync_transitions.py:_existing_pages` | 8 | [src/llm_wiki_engine/validation.py](../modules/validation.md) | internal | 1 |
 | `src/llm_wiki_cli/services/sync_transitions.py:_inspected_pages` | 7 | [src/llm_wiki_engine/sync_ownership.py](../modules/sync_ownership.md) | internal | 1 |
-> Omission summary shows 8 of 218 groups; 210 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 222 groups; 214 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -125,9 +125,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 252; effect analysis evaluated: 184, partial: 15, unavailable: 53. Counts include steps omitted from the displayed trace.
+Source steps: 256; effect analysis evaluated: 188, partial: 15, unavailable: 53. Counts include steps omitted from the displayed trace.
 
-Collector observations for 199 source steps with known totals: observed: 976, emitted: 929, omitted: 47. Unavailable totals are excluded.
+Collector observations for 203 source steps with known totals: observed: 995, emitted: 948, omitted: 47. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -202,12 +202,12 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| with_unrecorded_pages | portable_path_key | 674 | `portable_path_key(path)` |
+| with_unrecorded_pages | portable_path_key | 678 | `portable_path_key(path)` |
 | portable_path_key | unicodedata.normalize(…).casefold | 466 | `unicodedata.normalize('NFC', value).casefold(data not statically known)` |
 | portable_path_key | unicodedata.normalize | 466 | `unicodedata.normalize('NFC', value)` |
-| with_unrecorded_pages | portable_path_key | 674 | `portable_path_key(path)` |
-| with_unrecorded_pages | _inspected_pages(…).items | 675 | `_inspected_pages(wiki_dir).items(data not statically known)` |
-| with_unrecorded_pages | _inspected_pages | 675 | `_inspected_pages(wiki_dir)` |
+| with_unrecorded_pages | portable_path_key | 678 | `portable_path_key(path)` |
+| with_unrecorded_pages | _inspected_pages(…).items | 679 | `_inspected_pages(wiki_dir).items(data not statically known)` |
+| with_unrecorded_pages | _inspected_pages | 679 | `_inspected_pages(wiki_dir)` |
 | _inspected_pages | _existing_pages | 387 | `_existing_pages(wiki_dir)` |
 | _existing_pages | parent.lstat | 250 | `parent.lstat(data not statically known)` |
 | _existing_pages | stat.S_ISDIR | 253 | `stat.S_ISDIR(mode)` |
@@ -224,7 +224,7 @@ flowchart LR
 |---|---|---|---:|
 | unresolved_call | `portable_path_key` | `unicodedata.normalize('NFC', value).casefold` | 466 |
 | external_call | `portable_path_key` | `unicodedata.normalize` | 466 |
-| unresolved_call | `with_unrecorded_pages` | `_inspected_pages(wiki_dir).items` | 675 |
+| unresolved_call | `with_unrecorded_pages` | `_inspected_pages(wiki_dir).items` | 679 |
 | unresolved_call | `_existing_pages` | `parent.lstat` | 250 |
 | external_call | `_existing_pages` | `stat.S_ISDIR` | 253 |
 | external_call | `_existing_pages` | `sorted` | 258 |

@@ -1,6 +1,6 @@
 # _ApplyDiffContext
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:761`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:765`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)
@@ -103,4 +103,4 @@ flowchart LR
 | `_previous_entity_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 | `_previous_file_semantics` | type_reference | [sync_runtime](../modules/sync_runtime.md) | — |
 
-> References: showing 12 of 21 logical references; 9 omitted by the 12-row generated summary limit.
+> References: showing 12 of 22 logical references; 10 omitted by the 12-row generated summary limit.

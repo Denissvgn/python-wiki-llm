@@ -1,6 +1,6 @@
 # _Expected
 
-**Location:** `src/llm_wiki_cli/services/drift_content.py:200`
+**Location:** `src/llm_wiki_cli/services/drift_content.py:202`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_content](../modules/drift_content.md)

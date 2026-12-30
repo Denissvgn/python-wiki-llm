@@ -190,8 +190,8 @@ flowchart LR
 | combine_index | page.partition | 242 | `page.partition('\n')` |
 | combine_index | _Choice | 242 | `_Choice(data not statically known)` |
 | combine_index | index_custom_sections | 243 | `index_custom_sections(text, known)` |
-| index_custom_sections | _index_custom_sections | 1402 | `_index_custom_sections(markdown, generated)` |
-| _index_custom_sections | _markdown_lines | 1373 | `_markdown_lines(new_markdown)` |
+| index_custom_sections | _index_custom_sections | 1482 | `_index_custom_sections(markdown, generated)` |
+| _index_custom_sections | _markdown_lines | 1453 | `_markdown_lines(new_markdown)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
@@ -203,8 +203,8 @@ flowchart LR
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `sections.pop` | `_index_custom_sections` | 1379 |
-| mutation | `preserved.insert` | `_index_custom_sections` | 1391 |
+| mutation | `sections.pop` | `_index_custom_sections` | 1459 |
+| mutation | `preserved.insert` | `_index_custom_sections` | 1471 |
 
 ### Static analysis gaps
 

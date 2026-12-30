@@ -2,7 +2,7 @@
 
 **Entry point:** `main` (`process`)
 **Source:** [drift_action](../modules/drift_action.md)
-**Modules touched:** [api_contracts](../modules/api_contracts.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), and 56 more
+**Modules touched:** [api_contracts](../modules/api_contracts.md), [bootstrap_runtime](../modules/bootstrap_runtime.md), [canonical_json](../modules/canonical_json.md), [change_selection](../modules/change_selection.md), and 57 more
 
 **Complete modules touched:**
 
@@ -11,6 +11,7 @@
 - [canonical_json](../modules/canonical_json.md)
 - [change_selection](../modules/change_selection.md)
 - [common](../modules/common.md)
+- [described_pages](../modules/described_pages.md)
 - [domain_pack](../modules/domain_pack.md)
 - [drift_action](../modules/drift_action.md)
 - [drift_admission](../modules/drift_admission.md)
@@ -149,9 +150,9 @@ sequenceDiagram
     p0-->>p30: parser.add_argument('--repo', type=Path, required=True)
 ```
 
-> Call sequence diagram shows 30 of 2459 interactions; 2429 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 2468 interactions; 2438 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 728 (727 omitted); unresolved 1 of 879 (878 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 730 (729 omitted); unresolved 1 of 880 (879 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -165,7 +166,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | - | external | 3 |
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | - | unresolved | 4 |
 | `src/llm_wiki_cli/services/change_selection.py:_safe_diff_path` | 32 | [src/llm_wiki_cli/services/change_selection.py](../modules/change_selection.md) | internal | 1 |
-> Omission summary shows 8 of 569 groups; 561 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 573 groups; 565 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -178,9 +179,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 853; effect analysis evaluated: 635, partial: 46, unavailable: 172. Counts include steps omitted from the displayed trace.
+Source steps: 859; effect analysis evaluated: 640, partial: 46, unavailable: 173. Counts include steps omitted from the displayed trace.
 
-Collector observations for 681 source steps with known totals: observed: 3835, emitted: 3585, omitted: 250. Unavailable totals are excluded.
+Collector observations for 686 source steps with known totals: observed: 3858, emitted: 3608, omitted: 250. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

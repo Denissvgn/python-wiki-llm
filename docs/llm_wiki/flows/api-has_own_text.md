@@ -181,7 +181,7 @@ flowchart LR
 | own_texts | known.get | 326 | `known.get('description', (...))` |
 | own_texts | description_parts(…).get | 327 | `description_parts(form).get(name, '')` |
 | own_texts | description_parts | 327 | `description_parts(form)` |
-| description_parts | _markdown_lines | 1051 | `_markdown_lines(text)` |
+| description_parts | _markdown_lines | 1131 | `_markdown_lines(text)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |

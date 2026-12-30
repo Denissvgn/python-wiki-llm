@@ -1,6 +1,6 @@
 # SyncManifest
 
-**Location:** `src/llm_wiki_engine/sync_manifest.py:899`
+**Location:** `src/llm_wiki_engine/sync_manifest.py:922`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_manifest](../modules/sync_manifest.md)
@@ -63,7 +63,7 @@ flowchart LR
     n9["canonical_generated_pages (src/llm_wiki_cli/services/canonical_pages.py)"]
     n10["src/llm_wiki_cli/services/ci_installer.py"]
     n11["src/llm_wiki_cli/services/context_service.py"]
-    n12["recorded_texts (src/llm_wiki_cli/services/described_pages.py)"]
+    n12["recorded_rows (src/llm_wiki_cli/services/described_pages.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -112,6 +112,6 @@ flowchart LR
 | `canonical_generated_pages` | type_reference | [canonical_pages](../modules/canonical_pages.md) | — |
 | `ci_installer` | import | [ci_installer](../modules/ci_installer.md) | — |
 | `context_service` | import | [context_service](../modules/context_service.md) | — |
-| `recorded_texts` | type_reference | [described_pages](../modules/described_pages.md) | — |
+| `recorded_rows` | type_reference | [described_pages](../modules/described_pages.md) | — |
 
-> References: showing 12 of 164 logical references; 152 omitted by the 12-row generated summary limit.
+> References: showing 12 of 167 logical references; 155 omitted by the 12-row generated summary limit.

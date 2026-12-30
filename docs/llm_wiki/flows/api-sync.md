@@ -94,9 +94,9 @@ sequenceDiagram
     p0-->>p30: pages.items
 ```
 
-> Call sequence diagram shows 30 of 835 interactions; 805 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 847 interactions; 817 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 223 (222 omitted); unresolved 1 of 264 (263 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 225 (224 omitted); unresolved 1 of 271 (270 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -110,7 +110,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/wiki_operations.py:_roots` | 6 | [src/llm_wiki_engine/wiki_operations.py](../modules/wiki_operations.md) | internal | 1 |
 | `src/llm_wiki_engine/sync_manifest.py:SyncManifest.load` | 11 | - | unresolved | 3 |
 | `src/llm_wiki_engine/sync_manifest.py:SyncManifest.load` | 11 | - | external | 3 |
-> Omission summary shows 8 of 254 groups; 246 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 257 groups; 249 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -123,9 +123,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 349; effect analysis evaluated: 227, partial: 11, unavailable: 111. Counts include steps omitted from the displayed trace.
+Source steps: 352; effect analysis evaluated: 230, partial: 11, unavailable: 111. Counts include steps omitted from the displayed trace.
 
-Collector observations for 238 source steps with known totals: observed: 1088, emitted: 1029, omitted: 59. Unavailable totals are excluded.
+Collector observations for 241 source steps with known totals: observed: 1100, emitted: 1041, omitted: 59. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -224,7 +224,7 @@ flowchart LR
 | _roots | source.is_dir | 129 | `source.is_dir(data not statically known)` |
 | _roots | WikiOperationError | 130 | `WikiOperationError(...)` |
 | sync | SyncManifest.load | 371 | `SyncManifest.load(wiki)` |
-| SyncManifest.load | manifest_path.exists | 1068 | `manifest_path.exists(data not statically known)` |
+| SyncManifest.load | manifest_path.exists | 1091 | `manifest_path.exists(data not statically known)` |
 
 ### Boundary effects
 
@@ -233,7 +233,7 @@ flowchart LR
 | filesystem_read | `path.read_text` | `sync` | 381 |
 | mutation | `written.append` | `sync` | 385 |
 | filesystem_read | `index_path.read_text` | `sync` | 391 |
-| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1089 |
+| filesystem_read | `manifest_path.read_text` | `SyncManifest.load` | 1112 |
 
 ### Static analysis gaps
 
@@ -241,7 +241,7 @@ flowchart LR
 |---|---|---|---:|
 | unresolved_call | `active_pack` | `_ACTIVE_PACK.get` | 643 |
 | unresolved_call | `_roots` | `source.is_dir` | 129 |
-| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1068 |
+| unresolved_call | `SyncManifest.load` | `manifest_path.exists` | 1091 |
 | step_limit | `sync` | `first 12 steps` | 0 |
 | truncated_flow | `sync` | `depth limit` | 0 |
 

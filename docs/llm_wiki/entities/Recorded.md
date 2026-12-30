@@ -1,6 +1,6 @@
 # _Recorded
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:533`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:535`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)

@@ -23,7 +23,7 @@ historical first-match and duplicate-table-row behavior.
 | `__future__` | `annotations` |
 | `bisect` | `bisect_right` |
 | `collections` | `Counter`, `defaultdict` |
-| `collections.abc` | `Collection`, `Mapping` |
+| `collections.abc` | `Collection`, `Mapping`, `Sequence` |
 | `dataclasses` | `dataclass`, `replace` |
 | `re` | `re` |
 | `typing` | `Callable`, `Iterable` |
@@ -47,22 +47,24 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (31) |
+| Inbound | `src` (33) |
 | Outbound | `src` (2) |
 
-> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 35 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
-| Class | Line | Bases | Description |
-|-------|------|-------|-------------|
-| [MarkdownSection](../entities/MarkdownSection.md) | 154 | — | One ATX heading and its exact normalized section extent. |
-| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | 224 | — | Normalized Markdown plus its ordered hierarchy commitment. |
-| [TableDescriptionCell](../entities/TableDescriptionCell.md) | 245 | — | One table Description cell without lossy duplicate-key collapse. |
-| [MixedTableProjection](../entities/MixedTableProjection.md) | 257 | — | Separate structural and semantic commitments for one mixed section. |
-| [_HeadingCandidate](../entities/HeadingCandidate.md) | 268 | — | — |
-| [DescribedPage](../entities/DescribedPage.md) | 978 | — | A module or entity page, divided at its Description. |
-| [_IndexSection](../entities/IndexSection.md) | 1300 | — | — |
+| Class | Kind | Line | Bases / Target | Description |
+|-------|------|------|----------------|-------------|
+| [MarkdownSection](../entities/MarkdownSection.md) | Class | 154 | — | One ATX heading and its exact normalized section extent. |
+| [MarkdownSectionDocument](../entities/MarkdownSectionDocument.md) | Class | 224 | — | Normalized Markdown plus its ordered hierarchy commitment. |
+| [TableDescriptionCell](../entities/TableDescriptionCell.md) | Class | 245 | — | One table Description cell without lossy duplicate-key collapse. |
+| [MixedTableProjection](../entities/MixedTableProjection.md) | Class | 257 | — | Separate structural and semantic commitments for one mixed section. |
+| [_HeadingCandidate](../entities/HeadingCandidate.md) | Class | 268 | — | — |
+| [WrittenTexts](../entities/WrittenTexts.md) | Type alias | 682 | `Callable[[str, str, int], Sequence[tuple[str, ...]]]` | — |
+| [WrittenRow](../entities/WrittenRow.md) | Class | 686 | — | A table row together with the forms of the text that a sync has written into it. |
+| [DescribedPage](../entities/DescribedPage.md) | Class | 1058 | — | A module or entity page, divided at its Description. |
+| [_IndexSection](../entities/IndexSection.md) | Class | 1380 | — | — |
 
 ## Functions
 
@@ -84,6 +86,9 @@ flowchart LR
 | `is_placeholder_description` | `(value: str \| None) -> bool` | — | Return whether a Description cell/body is not human semantic content. |
 | `should_preserve_semantic_value` | `(existing: str \| None, generated: str \| None, old_generated: str \| tuple[str, ...] \| None) -> bool` | — | Decide whether a person has written ``existing``. |
 | `description_table_cells` | `(markdown: str) -> tuple[TableDescriptionCell, ...]` | — | Return first-table Description cells with duplicate occurrences intact. |
+| `rows_by_name` | `(cells: Iterable[TableDescriptionCell]) -> dict[str, list[TableDescriptionCell]]` | — | Group the rows of a table by their name. |
+| `written_rows` | `(cells: Sequence[TableDescriptionCell], texts: Sequence[tuple[str, ...]]) -> list[WrittenRow] \| None` | — | Return the rows with one name, or ``None`` if a sync has not written exactly these. |
+| `pair_table_rows` | `(old: Iterable[WrittenRow], new: Iterable[TableDescriptionCell]) -> list[tuple[WrittenRow, TableDescriptionCell]] \| None` | — | Return the rows with one name together with those that continue them in a new table. |
 | `mixed_table_projection` | `(section_markdown: str) -> MixedTableProjection` | — | Build structural/semantic projections for the first Description table. |
 | `_plain_line` | `(line: str) -> str` | — | Return a line without the changes of a formatter. |
 | `_is_generated` | `(title: str, lines: Iterable[str], start: str = '') -> bool` | — | Return whether a sync has written a section of a module or entity page. |

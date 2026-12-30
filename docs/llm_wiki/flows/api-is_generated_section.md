@@ -109,13 +109,13 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_generated_section | _is_generated | 760 | `_is_generated(title, _markdown_lines(...))` |
-| _is_generated | title.casefold | 747 | `title.casefold(data not statically known)` |
-| _is_generated | _GENERATED_STARTS.get | 748 | `_GENERATED_STARTS.get(title, (...))` |
-| _is_generated | any | 749 | `any(...)` |
-| _is_generated | _RELATIONSHIP_RE.match | 752 | `_RELATIONSHIP_RE.match(line)` |
-| _is_generated | map | 753 | `map(_plain_line, lines)` |
-| is_generated_section | _markdown_lines | 760 | `_markdown_lines(body)` |
+| is_generated_section | _is_generated | 840 | `_is_generated(title, _markdown_lines(...))` |
+| _is_generated | title.casefold | 827 | `title.casefold(data not statically known)` |
+| _is_generated | _GENERATED_STARTS.get | 828 | `_GENERATED_STARTS.get(title, (...))` |
+| _is_generated | any | 829 | `any(...)` |
+| _is_generated | _RELATIONSHIP_RE.match | 832 | `_RELATIONSHIP_RE.match(line)` |
+| _is_generated | map | 833 | `map(_plain_line, lines)` |
+| is_generated_section | _markdown_lines | 840 | `_markdown_lines(body)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
@@ -129,11 +129,11 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_is_generated` | `title.casefold` | 747 |
-| unresolved_call | `_is_generated` | `_GENERATED_STARTS.get` | 748 |
-| external_call | `_is_generated` | `any` | 749 |
-| unresolved_call | `_is_generated` | `_RELATIONSHIP_RE.match` | 752 |
-| external_call | `_is_generated` | `map` | 753 |
+| unresolved_call | `_is_generated` | `title.casefold` | 827 |
+| unresolved_call | `_is_generated` | `_GENERATED_STARTS.get` | 828 |
+| external_call | `_is_generated` | `any` | 829 |
+| unresolved_call | `_is_generated` | `_RELATIONSHIP_RE.match` | 832 |
+| external_call | `_is_generated` | `map` | 833 |
 | external_call | `_markdown_lines` | `re.findall` | 286 |
 | unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |

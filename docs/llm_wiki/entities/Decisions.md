@@ -1,6 +1,6 @@
 # _Decisions
 
-**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:459`
+**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:463`
 **Kind:** Class
 **Bases:** —
 **Module:** [unrecorded_pages](../modules/unrecorded_pages.md)

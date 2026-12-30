@@ -124,7 +124,9 @@ from . import knowledge_reuse
 from . import sync_analysis_cache
 from llm_wiki_engine.knowledge_evidence import hash_file
 from llm_wiki_engine.knowledge_evidence import (
+    entity_observation_hash,
     is_valid_sha256,
+    module_observation_hash,
 )
 from llm_wiki_engine.knowledge_evidence import semantic_hash_for_file
 from llm_wiki_engine.knowledge_governance import (
@@ -151,6 +153,7 @@ from .knowledge_orchestration import (
     runtime_source_snapshot_hash,
 )
 from llm_wiki_engine.markdown_sections import (
+    WrittenTexts,
     format_table_row as _service_format_table_row,
     is_placeholder_description as _service_is_placeholder_description,
     is_table_separator as _service_is_table_separator,
@@ -207,8 +210,9 @@ from .sync_analysis import (
     compute_sync_diff as _compute_diff,
 )
 from .sync_generated_sections import plan_generated_source_repairs, repair_source_sections
+from .described_pages import rows_of_former_page
 from .sync_transitions import (
-    PageTransitionPlan, ReleasedPageInputs, find_missing_source_pages,
+    PageTransition, PageTransitionPlan, ReleasedPageInputs, find_missing_source_pages,
     plan_page_transitions,
     source_page_custody,
 )
@@ -950,6 +954,22 @@ def _returned_unchanged(ctx: _ApplyDiffContext, owner: ManifestPageSource, path:
             and hash_file(Path(ctx.src_dir) / owner.source_path) == basis.source_content_hash)
 
 
+def _rows_of_returned_page(ctx: _ApplyDiffContext, item: PageTransition | None) -> WrittenTexts | None:
+    """Tell which rows of a former page can go when its file is back.
+
+    Other files can have changed them in the meantime, such as the methods of a
+    type in Go. Without such a change, somebody has edited the table.
+    """
+    tombstone = ctx.manifest.tombstones.get(item.old_path or "") if item is not None else None
+    basis = tombstone.last_valid_basis if tombstone is not None else None
+    if item is None or basis is None:
+        return None
+    owner, data = item.owner, ctx.inventory[item.owner.source_path]
+    facts = (module_observation_hash(data, inventory_complete=True) if owner.entity_name is None else
+             entity_observation_hash(data, owner.entity_name, owner.occurrence or 1, inventory_complete=True))
+    return rows_of_former_page if facts != basis.concept_observation_hash else None
+
+
 def _previous_file_semantics(ctx: _ApplyDiffContext, owner: ManifestPageSource, path: str | None) -> Mapping:
     """Return the texts that the last sync of a file has generated.
 
@@ -1047,7 +1067,7 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
         if existing is None or header is None or item is None or not _returned_unchanged(ctx, item.owner, item.old_path):
             return None
         return SemanticMergeResult(repair_source_sections(
-            existing.removeprefix(header), generated, kind, relative, docstring,
+            existing.removeprefix(header), generated, kind, relative, docstring, _rows_of_returned_page(ctx, item),
         ))
     from llm_wiki_engine.knowledge_evidence import sha256_bytes
     if existing is None or not historical.page_matches(existing.encode("utf-8"), body_hash):
@@ -1055,7 +1075,9 @@ def _merge_revived_source_page(ctx, path, existing, generated, kind, docstring):
     # Begin from the original body. Replace only recognized generated structures;
     # all authored, mixed-table descriptions, nested and unknown sections stay in place.
     original = existing if sha256_bytes(existing.encode("utf-8")) == body_hash else existing.removeprefix(_DEPRECATION_HEADER)
-    return SemanticMergeResult(repair_source_sections(original, generated, kind, relative, docstring))
+    return SemanticMergeResult(repair_source_sections(
+        original, generated, kind, relative, docstring, _rows_of_returned_page(ctx, item),
+    ))
 
 
 def _keep_own_sections(
@@ -1659,7 +1681,7 @@ def _build_apply_diff_context(
     )
     if diff.generated_page_repairs:
         transitions, _ = plan_generated_source_repairs(
-            wiki_dir, transitions, inventory, module_page_map, entity_occurrence_page_cache,
+            wiki_dir, transitions, manifest, inventory, module_page_map, entity_occurrence_page_cache,
             module_renderer=_generate_module_md, entity_renderer=_generate_entity_md,
         )
     return _ApplyDiffContext(
@@ -2851,7 +2873,6 @@ def _extract_current_inventory(
 def _qualify_surviving_module_inventory(options, snapshot, manifest, result, *, observations=None):
     """Resolve prior-owned sparse paths through attributable parser observations."""
     from ..config import EXTRACTOR_REGISTRY
-    from llm_wiki_engine.knowledge_evidence import module_observation_hash
 
     captured = snapshot.hashes_for()
     prior = set(manifest.sources) & set(captured)
@@ -3013,9 +3034,7 @@ def _recoverable_evidence_refresh_sources(
     manifest: SyncManifest, inventory: Mapping[str, Mapping], diff: SyncDiff,
 ) -> tuple[str, ...]:
     """Select unchanged sources whose captured invalid basis now normalizes."""
-    from llm_wiki_engine.knowledge_evidence import (
-        UNKNOWN_INVALID_INVENTORY, entity_observation_hash, module_observation_hash,
-    )
+    from llm_wiki_engine.knowledge_evidence import UNKNOWN_INVALID_INVENTORY
 
     sources = set()
     for path, baseline in manifest.evidence_baselines.items():
@@ -4683,7 +4702,7 @@ def _prepare_sync_run(
             source_content_hashes=source_content_hashes,
         )
         generated_plan, diff.generated_page_repairs = plan_generated_source_repairs(
-            options.wiki_dir, generated_plan, inventory,
+            options.wiki_dir, generated_plan, manifest, inventory,
             maps.module_page_map, maps.entity_occurrence_page_cache,
             module_renderer=_generate_module_md, entity_renderer=_generate_entity_md,
         )

@@ -1,6 +1,6 @@
 # MergedPages
 
-**Location:** `src/llm_wiki_cli/services/page_custody.py:77`
+**Location:** `src/llm_wiki_cli/services/page_custody.py:78`
 **Kind:** Class
 **Bases:** —
 **Module:** [page_custody](../modules/page_custody.md)
@@ -21,6 +21,7 @@ What a merge has done to the pages since the last sync.
 | `combined` | `Mapping[str, str]` | `field(default_factory=dict)` | — |
 | `acknowledgments` | `tuple[Mapping, ...]` | `field(default=(), repr=False)` | — |
 | `texts` | `Mapping[str, tuple[Mapping, ...]]` | `field(default_factory=dict, repr=False)` | — |
+| `rows` | `Mapping[str, tuple[WrittenTexts, ...]]` | `field(default_factory=dict, repr=False)` | — |
 | `refresh` | `frozenset[str]` | `frozenset()` | — |
 | `aside` | `frozenset[str]` | `frozenset()` | — |
 | `names` | `Mapping[str, ManifestPageSource \| str]` | `field(default_factory=dict, repr=False)` | — |
@@ -56,7 +57,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [page_custody](../modules/page_custody.md) | 0 | `acknowledgments`, `aside`, `combined`, `files`, `given_way`, `names`, `of_persons`, `origins`, `refresh`, `repeated`, `texts` |
+| [page_custody](../modules/page_custody.md) | 0 | `acknowledgments`, `aside`, `combined`, `files`, `given_way`, `names`, `of_persons`, `origins`, `refresh`, `repeated`, `rows`, `texts` |
 
 ### References
 

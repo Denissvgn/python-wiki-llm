@@ -12,41 +12,65 @@
 ```mermaid
 sequenceDiagram
     participant p0 as generated_semantics_for_file
-    participant p1 as file_data.get
-    participant p2 as _descriptions
-    participant p3 as cls.get
-    participant p4 as attr.get
-    participant p5 as Counter
-    participant p6 as duplicate_semantics.setdefault(…).append
-    participant p7 as duplicate_semantics.setdefault
-    participant p8 as _first_doc_line
-    participant p9 as info.get
-    participant p10 as docstring.split
-    p0-->>p1: file_data.get('module_docstring', '')
-    p0->>p2: _descriptions
-    p0-->>p1: file_data.get('classes', [...])
-    p0->>p2: _descriptions
-    p0-->>p1: file_data.get('functions', [...])
-    p0-->>p3: cls.get('docstring', '')
-    p0-->>p4: attr.get('description')
-    p0-->>p3: cls.get('attributes', [...])
-    p0->>p2: _descriptions
-    p0-->>p3: cls.get('methods', [...])
-    p0-->>p1: file_data.get('classes', [...])
-    p0-->>p5: Counter(...)
-    p0-->>p1: file_data.get('classes', [...])
-    p0-->>p1: file_data.get('classes', [...])
+    participant p1 as _descriptions
+    participant p2 as _repeated_rows
+    participant p3 as _first_doc_line
+    participant p4 as Counter
+    participant p5 as file_data.get
+    participant p6 as cls.get
+    participant p7 as attr.get
+    participant p8 as duplicate_semantics.setdefault(…).append
+    participant p9 as duplicate_semantics.setdefault
+    participant p10 as tables.items
+    participant p11 as texts.setdefault(…).append
+    participant p12 as texts.setdefault
+    participant p13 as record.get
+    participant p14 as texts.items
+    participant p15 as len
+    participant p16 as info.get
+    participant p17 as docstring.split
+    p0->>p1: _descriptions
+    p0->>p2: _repeated_rows
     p0->>p0: generated_semantics_for_file
-    p0-->>p6: duplicate_semantics.setdefault(…).append(...)
-    p0-->>p7: duplicate_semantics.setdefault(name, [...])
-    p2->>p8: _first_doc_line
-    p8-->>p9: info.get('docstring', '')
-    p8-->>p10: docstring.split('\n')
+    p1->>p3: _first_doc_line
+    p0-->>p4: Counter(...)
+    p0-->>p5: file_data.get('module_docstring', '')
+    p0-->>p5: file_data.get('classes', [...])
+    p0-->>p5: file_data.get('functions', [...])
+    p0-->>p6: cls.get('docstring', '')
+    p0-->>p7: attr.get('description')
+    p0-->>p6: cls.get('attributes', [...])
+    p0-->>p6: cls.get('methods', [...])
+    p0-->>p5: file_data.get('classes', [...])
+    p0-->>p5: file_data.get('classes', [...])
+    p0-->>p5: file_data.get(table, [...])
+    p0-->>p4: Counter
+    p0-->>p5: file_data.get('classes', [...])
+    p0-->>p6: cls.get(table, [...])
+    p0-->>p8: duplicate_semantics.setdefault(…).append(...)
+    p0-->>p9: duplicate_semantics.setdefault(name, [...])
+    p2-->>p10: tables.items
+    p2-->>p11: texts.setdefault(…).append(...)
+    p2-->>p12: texts.setdefault(record[...], [...])
+    p2-->>p13: record.get('description')
+    p2-->>p14: texts.items
+    p2-->>p15: len(rows)
+    p3-->>p16: info.get('docstring', '')
+    p3-->>p17: docstring.split('\n')
+    p0->>p1: _descriptions
+    p0->>p1: _descriptions
 ```
 
-> Call sequence diagram shows 20 of 20 interactions; 0 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 32 interactions; 2 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 1 (0 omitted); unresolved 14 of 14 (0 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 3 of 3 (0 omitted); unresolved 21 of 21 (0 omitted). These counts cover the captured static trace.
+
+Omitted captured detail, grouped by actual caller occurrence and target module:
+
+| Caller | Parent step | Target module | Kind | Omitted interactions |
+| --- | --- | --- | --- | --- |
+| `src/llm_wiki_engine/sync_manifest.py:_repeated_rows` | 18 | [src/llm_wiki_engine/sync_manifest.py](../modules/sync_manifest.md) | internal | 1 |
+| `src/llm_wiki_engine/sync_manifest.py:generated_semantics_for_file` | 1 | [src/llm_wiki_engine/sync_manifest.py](../modules/sync_manifest.md) | internal | 1 |
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 ## Data flow
@@ -57,9 +81,9 @@ sequenceDiagram
 
 **Effect analysis evaluated.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 6; effect analysis evaluated: 6, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
+Source steps: 9; effect analysis evaluated: 9, partial: 0, unavailable: 0. Counts include steps omitted from the displayed trace.
 
-Collector observations for 6 source steps with known totals: observed: 16, emitted: 16, omitted: 0. Unavailable totals are excluded.
+Collector observations for 9 source steps with known totals: observed: 28, emitted: 28, omitted: 0. Unavailable totals are excluded.
 
 ```mermaid
 flowchart LR
@@ -96,7 +120,7 @@ flowchart LR
 
 | Step | Inputs | Reads | Writes | Returns |
 |---|---|---|---|---|
-| `generated_semantics_for_file` | `filepath: str`, `file_data: Mapping[str, Any]` | - | `result[...]` | `result` |
+| `generated_semantics_for_file` | `filepath: str`, `file_data: Mapping[str, Any]` | - | `seen[...]`, `result[...]`, `result[...]` | `result` |
 | `file_data.get` | - | - | - | - |
 | `_descriptions` | `records: Iterable[Mapping[str, Any]]` | - | - | `result` |
 | `_first_doc_line` | `info: Mapping[str, Any]` | - | - | `...` |
@@ -113,17 +137,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| generated_semantics_for_file | file_data.get | 570 | `file_data.get('module_docstring', '')` |
-| generated_semantics_for_file | _descriptions | 575 | `_descriptions(file_data.get(...))` |
+| generated_semantics_for_file | file_data.get | 586 | `file_data.get('module_docstring', '')` |
+| generated_semantics_for_file | _descriptions | 591 | `_descriptions(file_data.get(...))` |
 | _descriptions | _first_doc_line | 542 | `_first_doc_line(record)` |
 | _first_doc_line | info.get | 530 | `info.get('docstring', '')` |
 | _first_doc_line | docstring.split | 531 | `docstring.split('\n')` |
-| generated_semantics_for_file | file_data.get | 575 | `file_data.get('classes', [...])` |
-| generated_semantics_for_file | _descriptions | 576 | `_descriptions(file_data.get(...))` |
-| generated_semantics_for_file | file_data.get | 576 | `file_data.get('functions', [...])` |
-| generated_semantics_for_file | cls.get | 580 | `cls.get('docstring', '')` |
-| generated_semantics_for_file | attr.get | 583 | `attr.get('description')` |
-| generated_semantics_for_file | cls.get | 584 | `cls.get('attributes', [...])` |
+| generated_semantics_for_file | file_data.get | 591 | `file_data.get('classes', [...])` |
+| generated_semantics_for_file | _descriptions | 592 | `_descriptions(file_data.get(...))` |
+| generated_semantics_for_file | file_data.get | 592 | `file_data.get('functions', [...])` |
+| generated_semantics_for_file | cls.get | 596 | `cls.get('docstring', '')` |
+| generated_semantics_for_file | attr.get | 599 | `attr.get('description')` |
+| generated_semantics_for_file | cls.get | 600 | `cls.get('attributes', [...])` |
 
 ### Boundary effects
 
@@ -133,14 +157,14 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 570 |
+| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 586 |
 | unresolved_call | `_first_doc_line` | `info.get` | 530 |
 | unresolved_call | `_first_doc_line` | `docstring.split` | 531 |
-| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 575 |
-| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 576 |
-| unresolved_call | `generated_semantics_for_file` | `cls.get` | 580 |
-| unresolved_call | `generated_semantics_for_file` | `attr.get` | 583 |
-| unresolved_call | `generated_semantics_for_file` | `cls.get` | 584 |
+| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 591 |
+| unresolved_call | `generated_semantics_for_file` | `file_data.get` | 592 |
+| unresolved_call | `generated_semantics_for_file` | `cls.get` | 596 |
+| unresolved_call | `generated_semantics_for_file` | `attr.get` | 599 |
+| unresolved_call | `generated_semantics_for_file` | `cls.get` | 600 |
 | step_limit | `generated_semantics_for_file` | `first 12 steps` | 0 |
 
 ## Behavior

@@ -177,17 +177,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| describe_new_page | normalize_markdown | 1115 | `normalize_markdown(markdown)` |
+| describe_new_page | normalize_markdown | 1195 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
-| describe_new_page | _markdown_lines | 1116 | `_markdown_lines(text)` |
+| describe_new_page | _markdown_lines | 1196 | `_markdown_lines(text)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| describe_new_page | _description_line | 1117 | `_description_line(_headings(...))` |
-| _description_line | next (src/llm_wiki_engine/markd…ions.py:_description_line) | 1080 | `next(..., None)` |
-| _description_line | title.casefold (src/llm_wiki_engine/markd…ions.py:_description_line) | 1084 | `title.casefold(data not statically known)` |
+| describe_new_page | _description_line | 1197 | `_description_line(_headings(...))` |
+| _description_line | next (src/llm_wiki_engine/markd…ions.py:_description_line) | 1160 | `next(..., None)` |
+| _description_line | title.casefold (src/llm_wiki_engine/markd…ions.py:_description_line) | 1164 | `title.casefold(data not statically known)` |
 
 ### Boundary effects
 
@@ -201,8 +201,8 @@ flowchart LR
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | external_call | `_markdown_lines` | `re.findall` | 286 |
 | unresolved_call | `_line_content` | `line.endswith` | 280 |
-| external_call | `_description_line` | `next` | 1080 |
-| unresolved_call | `_description_line` | `title.casefold` | 1084 |
+| external_call | `_description_line` | `next` | 1160 |
+| unresolved_call | `_description_line` | `title.casefold` | 1164 |
 | step_limit | `describe_new_page` | `first 12 steps` | 0 |
 
 ## Behavior

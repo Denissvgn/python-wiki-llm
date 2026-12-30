@@ -1,6 +1,6 @@
 # _Search
 
-**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:121`
+**Location:** `src/llm_wiki_cli/services/unrecorded_pages.py:122`
 **Kind:** Class
 **Bases:** —
 **Module:** [unrecorded_pages](../modules/unrecorded_pages.md)
@@ -24,7 +24,7 @@ Find the pages of other branches, and the current declaration of each.
 | `own_record` | `(path: str) -> _Record \| None` | — | Return what our manifest has recorded about the page in a file, if a merge has brought another version of it. |
 | `continued` | `(record: _Record) -> ManifestPageSource \| None` | — | Return the current declaration that continues a page of another branch. |
 | `_is_next_to_it` | `(record: _Record, current: ManifestPageSource) -> bool` | — | Whether a branch has the current class next to this one, which is as before there. Then both only have the same name. |
-| `other_texts` | `(pages: Mapping[str, ManifestPageSource], files: Mapping[str, str], origins: Origins, hashes: Mapping[str, str]) -> tuple[dict[str, tuple[Mapping, ...]], frozenset[str]]` | — | Collect what any side of a merge has generated for each page or its class. |
+| `other_texts` | `(pages: Mapping[str, ManifestPageSource], files: Mapping[str, str], origins: Origins, hashes: Mapping[str, str]) -> tuple[dict[str, tuple[Mapping, ...]], dict[str, tuple[WrittenTexts, ...]], frozenset[str]]` | — | Collect what any side of a merge has generated for each page or its class, also for each row of its tables. |
 | `texts_of_others` | `(current: ManifestPageSource) -> Iterator[Mapping]` | — | Yield what other branches have generated for a current class or module. |
 | `texts_of_sides` | `(path: str) -> Iterator[Mapping]` | — | Yield what any branch has generated for the page in a file, also if it has been about another place there. |
 | `order` | `(found: _Found) -> int` | — | — |

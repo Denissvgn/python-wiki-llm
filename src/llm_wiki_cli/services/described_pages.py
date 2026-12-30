@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping, Sequence
+from functools import cache
 import re
 
 from llm_wiki_engine.historical_sources import STALE_HEADER
 from llm_wiki_engine.io import decode_markdown_bytes
-from llm_wiki_engine.markdown_sections import normalize_markdown
+from llm_wiki_engine.markdown_sections import WrittenTexts, normalize_markdown, semantic_table_key
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER, historical_entity_semantics
 from llm_wiki_engine.sync_manifest import ManifestPageSource, SyncManifest, generated_semantics_for_file
 
-from .bootstrap_runtime import _generate_entity_md, _generate_module_md
+from .bootstrap_runtime import _generate_entity_md, _generate_module_md, shown_semantics
 
 _LOCATION = re.compile(r"\*\*Location:\*\* `(.+):[0-9]+`")
 _PATH = re.compile(r"\*\*Path:\*\* `(.+)`")
@@ -73,6 +74,47 @@ def recorded_texts(
     return (manifest.sources.get(owner.source_path, {}).get("generated_semantics") or {}).get("module")
 
 
+def repeated_rows(
+    semantics: Mapping, entity: str | None, occurrence: int | None,
+) -> Iterator[tuple[str, str, list[tuple[str, ...]]]]:
+    """Yield the table, the name and the texts of all rows that share a name on the page of a class or module."""
+    for row in semantics.get("repeated_rows", ()):
+        if (row.get("entity"), row.get("occurrence")) == (entity, occurrence):
+            table, name = row["table"], row["name"]
+            yield table, name, [(shown_semantics({table: {name: text}}) or {})[table][name] for text in row["texts"]]
+
+
+def recorded_rows(
+    manifest: SyncManifest, owner: ManifestPageSource, retired: Mapping[ManifestPageSource, Mapping] | None = None,
+) -> WrittenTexts:
+    """Return what the last sync has written into the tables of a class or module."""
+    @cache
+    def rows() -> dict[tuple[str, str], list[tuple[str, ...]]]:
+        result: dict[tuple[str, str], list[tuple[str, ...]]] = {}
+        for table, texts in (shown_semantics(recorded_texts(manifest, owner, retired)) or {}).items():
+            for name, forms in texts.items() if isinstance(texts, Mapping) else ():
+                result.setdefault((table, semantic_table_key(name)), []).append(forms)
+        semantics = manifest.sources.get(owner.source_path, {}).get("generated_semantics") or {}
+        for table, name, forms in repeated_rows(semantics, owner.entity_name, owner.occurrence):
+            result[table, semantic_table_key(name)] = forms
+        return result
+
+    return lambda table, name, count: rows().get((table, name), ())
+
+
+def rows_of_all_sides(*records: WrittenTexts) -> WrittenTexts:
+    """Combine what several syncs have written into a page that a merge has put together."""
+    def texts(table: str, name: str, count: int) -> Sequence[tuple[str, ...]]:
+        fitting = [rows for record in records if len(rows := record(table, name, count)) == count]
+        return [tuple(form for forms in row for form in forms) for row in zip(*fitting)]
+    return texts
+
+
+def rows_of_former_page(table: str, name: str, count: int) -> Sequence[tuple[str, ...]]:
+    """Take all rows for those of a sync. When a file goes away, its texts are forgotten."""
+    return [()] * count
+
+
 def current_texts(inventory: Mapping[str, Mapping], owner: ManifestPageSource) -> Mapping | None:
     """Return what a sync generates for a class or module now."""
     data = inventory.get(owner.source_path)
@@ -104,4 +146,8 @@ def generated_page(
     return _generate_entity_md(records[number - 1], source, {}, modules[source], module_page_map=modules) if number <= len(records) else None
 
 
-__all__ = ["Declaration", "FORMER", "TABLES", "current_texts", "declaration", "described_declaration", "generated_page", "page_declaration", "page_scope", "page_text", "recorded_texts", "without_notice"]
+__all__ = [
+    "Declaration", "FORMER", "TABLES", "current_texts", "declaration", "described_declaration", "generated_page",
+    "page_declaration", "page_scope", "page_text", "recorded_rows", "recorded_texts", "repeated_rows", "rows_of_all_sides",
+    "rows_of_former_page", "without_notice",
+]

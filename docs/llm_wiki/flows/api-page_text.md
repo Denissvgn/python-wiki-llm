@@ -122,17 +122,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| page_text | normalize_markdown | 27 | `normalize_markdown(decode_markdown_bytes(...))` |
+| page_text | normalize_markdown | 28 | `normalize_markdown(decode_markdown_bytes(...))` |
 | normalize_markdown | text.replace(…).replace (src/llm_wiki_engine/markd…ions.py:normalize_markdown) | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace (src/llm_wiki_engine/markd…ions.py:normalize_markdown) | 150 | `text.replace('\r\n', '\n')` |
-| page_text | decode_markdown_bytes | 27 | `decode_markdown_bytes(data)` |
+| page_text | decode_markdown_bytes | 28 | `decode_markdown_bytes(data)` |
 | decode_markdown_bytes | data.decode (src/llm_wiki_engine/io.py:decode_markdown_bytes) | 173 | `data.decode('utf-8')` |
 | decode_markdown_bytes | data.decode (src/llm_wiki_engine/io.py:decode_markdown_bytes) | 176 | `data.decode('cp1252')` |
 | decode_markdown_bytes | MarkdownEncodingError | 178 | `MarkdownEncodingError(page, exc)` |
 | decode_markdown_bytes | text.replace(…).replace (src/llm_wiki_engine/io.py:decode_markdown_bytes) | 179 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | decode_markdown_bytes | text.replace (src/llm_wiki_engine/io.py:decode_markdown_bytes) | 179 | `text.replace('\r\n', '\n')` |
-| page_text | normalize_markdown | 29 | `normalize_markdown(data.decode(...))` |
-| page_text | data.decode (src/llm_wiki_cli/services…scribed_pages.py:page_text) | 29 | `data.decode('utf-8', 'replace')` |
+| page_text | normalize_markdown | 30 | `normalize_markdown(data.decode(...))` |
+| page_text | data.decode (src/llm_wiki_cli/services…scribed_pages.py:page_text) | 30 | `data.decode('utf-8', 'replace')` |
 
 ### Boundary effects
 
@@ -148,7 +148,7 @@ flowchart LR
 | unresolved_call | `decode_markdown_bytes` | `data.decode` | 176 |
 | unresolved_call | `decode_markdown_bytes` | `text.replace('\r\n', '\n').replace` | 179 |
 | unresolved_call | `decode_markdown_bytes` | `text.replace` | 179 |
-| unresolved_call | `page_text` | `data.decode` | 29 |
+| unresolved_call | `page_text` | `data.decode` | 30 |
 
 ## Behavior
 

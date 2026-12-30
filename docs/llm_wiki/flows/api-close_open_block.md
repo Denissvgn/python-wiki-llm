@@ -119,33 +119,33 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| close_open_block | _scan_blocks | 886 | `_scan_blocks(_markdown_lines(...))` |
-| _scan_blocks | enumerate | 860 | `enumerate(lines)` |
-| _scan_blocks | comments.append | 863 | `comments.append((...))` |
-| _scan_blocks | _FENCE_OPEN_RE.fullmatch | 866 | `_FENCE_OPEN_RE.fullmatch(line)` |
-| _scan_blocks | match.groups | 868 | `match.groups(data not statically known)` |
-| _scan_blocks | len | 872 | `len(run)` |
-| _scan_blocks | len | 872 | `len(opened)` |
-| _scan_blocks | info.strip | 872 | `info.strip(data not statically known)` |
-| _scan_blocks | _COMMENT_OPEN_RE.match | 874 | `_COMMENT_OPEN_RE.match(line)` |
-| close_open_block | _markdown_lines | 886 | `_markdown_lines(text)` |
+| close_open_block | _scan_blocks | 966 | `_scan_blocks(_markdown_lines(...))` |
+| _scan_blocks | enumerate | 940 | `enumerate(lines)` |
+| _scan_blocks | comments.append | 943 | `comments.append((...))` |
+| _scan_blocks | _FENCE_OPEN_RE.fullmatch | 946 | `_FENCE_OPEN_RE.fullmatch(line)` |
+| _scan_blocks | match.groups | 948 | `match.groups(data not statically known)` |
+| _scan_blocks | len | 952 | `len(run)` |
+| _scan_blocks | len | 952 | `len(opened)` |
+| _scan_blocks | info.strip | 952 | `info.strip(data not statically known)` |
+| _scan_blocks | _COMMENT_OPEN_RE.match | 954 | `_COMMENT_OPEN_RE.match(line)` |
+| close_open_block | _markdown_lines | 966 | `_markdown_lines(text)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `comments.append` | `_scan_blocks` | 863 |
+| mutation | `comments.append` | `_scan_blocks` | 943 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_scan_blocks` | `enumerate` | 860 |
-| unresolved_call | `_scan_blocks` | `_FENCE_OPEN_RE.fullmatch` | 866 |
-| unresolved_call | `_scan_blocks` | `match.groups` | 868 |
-| unresolved_call | `_scan_blocks` | `info.strip` | 872 |
-| unresolved_call | `_scan_blocks` | `_COMMENT_OPEN_RE.match` | 874 |
+| external_call | `_scan_blocks` | `enumerate` | 940 |
+| unresolved_call | `_scan_blocks` | `_FENCE_OPEN_RE.fullmatch` | 946 |
+| unresolved_call | `_scan_blocks` | `match.groups` | 948 |
+| unresolved_call | `_scan_blocks` | `info.strip` | 952 |
+| unresolved_call | `_scan_blocks` | `_COMMENT_OPEN_RE.match` | 954 |
 | external_call | `_markdown_lines` | `re.findall` | 286 |
 | step_limit | `close_open_block` | `first 12 steps` | 0 |
 

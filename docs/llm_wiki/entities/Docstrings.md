@@ -1,6 +1,6 @@
 # Docstrings
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:98`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:102`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)
@@ -19,6 +19,7 @@ What the Description of a source page can show, apart from hand-written text.
 | `previous` | `str \| None` | `None` | — |
 | `recorded` | `tuple[str, ...]` | `()` | — |
 | `semantics` | `Mapping[str, object] \| None` | `None` | — |
+| `rows` | `WrittenTexts \| None` | `None` | — |
 
 ## Methods
 
@@ -48,7 +49,7 @@ flowchart LR
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [drift_comparison](../modules/drift_comparison.md) | 1 | `expected`, `previous`, `recorded`, `semantics` |
+| [drift_comparison](../modules/drift_comparison.md) | 1 | `expected`, `previous`, `recorded`, `rows`, `semantics` |
 
 ### References
 

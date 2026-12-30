@@ -145,17 +145,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| are_unrelated | _Traits | 286 | `_Traits(_summaries(...), ...)` |
-| are_unrelated | _summaries | 286 | `_summaries([...])` |
-| _summaries | text.strip().partition | 280 | `text.strip().partition('\n\n')` |
-| _summaries | text.strip | 280 | `text.strip(data not statically known)` |
-| _summaries | text.strip | 280 | `text.strip(data not statically known)` |
-| _summaries | frozenset (src/llm_wiki_cli/services/page_custody.py:_summaries) | 281 | `frozenset(...)` |
-| _summaries | text.partition(…)[…].strip | 281 | `text.partition('\n')[0].strip(data not statically known)` |
-| _summaries | text.partition | 281 | `text.partition('\n')` |
-| _summaries | ' '.join | 281 | `' '.join(text.split(...))` |
-| _summaries | text.split | 281 | `text.split(data not statically known)` |
-| are_unrelated | _described | 286 | `_described(texts)` |
+| are_unrelated | _Traits | 288 | `_Traits(_summaries(...), ...)` |
+| are_unrelated | _summaries | 288 | `_summaries([...])` |
+| _summaries | text.strip().partition | 282 | `text.strip().partition('\n\n')` |
+| _summaries | text.strip | 282 | `text.strip(data not statically known)` |
+| _summaries | text.strip | 282 | `text.strip(data not statically known)` |
+| _summaries | frozenset (src/llm_wiki_cli/services/page_custody.py:_summaries) | 283 | `frozenset(...)` |
+| _summaries | text.partition(…)[…].strip | 283 | `text.partition('\n')[0].strip(data not statically known)` |
+| _summaries | text.partition | 283 | `text.partition('\n')` |
+| _summaries | ' '.join | 283 | `' '.join(text.split(...))` |
+| _summaries | text.split | 283 | `text.split(data not statically known)` |
+| are_unrelated | _described | 288 | `_described(texts)` |
 
 ### Boundary effects
 
@@ -165,13 +165,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `_summaries` | `text.strip().partition` | 280 |
-| unresolved_call | `_summaries` | `text.strip` | 280 |
-| external_call | `_summaries` | `frozenset` | 281 |
-| unresolved_call | `_summaries` | `text.partition('\n')[0].strip` | 281 |
-| unresolved_call | `_summaries` | `text.partition` | 281 |
-| unresolved_call | `_summaries` | `' '.join` | 281 |
-| unresolved_call | `_summaries` | `text.split` | 281 |
+| unresolved_call | `_summaries` | `text.strip().partition` | 282 |
+| unresolved_call | `_summaries` | `text.strip` | 282 |
+| external_call | `_summaries` | `frozenset` | 283 |
+| unresolved_call | `_summaries` | `text.partition('\n')[0].strip` | 283 |
+| unresolved_call | `_summaries` | `text.partition` | 283 |
+| unresolved_call | `_summaries` | `' '.join` | 283 |
+| unresolved_call | `_summaries` | `text.split` | 283 |
 | step_limit | `are_unrelated` | `first 12 steps` | 0 |
 
 ## Behavior

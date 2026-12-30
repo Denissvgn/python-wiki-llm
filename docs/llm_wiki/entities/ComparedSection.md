@@ -1,6 +1,6 @@
 # _ComparedSection
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:82`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:86`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)

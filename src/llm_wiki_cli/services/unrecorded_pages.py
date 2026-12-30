@@ -20,7 +20,7 @@ from llm_wiki_engine.io import decode_markdown_bytes
 from llm_wiki_engine.knowledge_evidence import sha256_bytes
 from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
-from llm_wiki_engine.markdown_sections import normalize_markdown
+from llm_wiki_engine.markdown_sections import WrittenTexts, normalize_markdown
 from llm_wiki_engine.source_retirement import (
     SOURCE_MEMBER_REMOVED_HEADER, retired_entity_mappings, retired_entity_semantics, with_entity_retirement_state,
 )
@@ -33,7 +33,8 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path
 
 from .bootstrap_runtime import shown_semantics
 from .described_pages import (
-    FORMER, TABLES, Declaration, current_texts, declaration, described_declaration, page_scope, page_text, recorded_texts, without_notice,
+    FORMER, TABLES, Declaration, current_texts, declaration, described_declaration, page_scope, page_text, recorded_rows, recorded_texts,
+    without_notice,
 )
 from .merge_conflicts import Combined, Losses, Versions, combine_described, has_own_text, known_texts
 from .merged_pages import Dropped, Layout, page_before
@@ -193,13 +194,14 @@ class _Search:
 
     def other_texts(
         self, pages: Mapping[str, ManifestPageSource], files: Mapping[str, str], origins: Origins, hashes: Mapping[str, str],
-    ) -> tuple[dict[str, tuple[Mapping, ...]], frozenset[str]]:
-        """Collect what any side of a merge has generated for each page or its class.
+    ) -> tuple[dict[str, tuple[Mapping, ...]], dict[str, tuple[WrittenTexts, ...]], frozenset[str]]:
+        """Collect what any side of a merge has generated for each page or its class, also for each row of its tables.
 
         Return the files of those whose page has changed since our last sync as
         well. It can show such a text now, even if the file is the same.
         """
         result: dict[str, tuple[Mapping, ...]] = {}
+        rows: dict[str, tuple[WrittenTexts, ...]] = {}
         current = {**self.current, **{recorded: owner for owner, recorded in origins.items()}}
         bases = dict.fromkeys(base for _, _, base in self.others if base is not None)
         states = [*self.complete, *(manifest for _, manifest, _ in self.others), *(state for base in bases if (state := self.commits.manifest(base)) is not None)]
@@ -208,7 +210,9 @@ class _Search:
             for path, owner in pages.items():
                 known = {manifest.page_source_mappings.get(path), manifest.page_source_mappings.get(files.get(path, path)),
                          theirs.get(current[owner]) if owner in current else owner} - {None}
-                texts = (recorded_texts(manifest, other, retired) for other in known if other is not None and other.scope == owner.scope)
+                owners = [other for other in known if other is not None and other.scope == owner.scope]
+                texts = (recorded_texts(manifest, other, retired) for other in owners)
+                rows[path] = (*rows.get(path, ()), *(recorded_rows(manifest, other, retired) for other in owners))
                 result[path] = (*result.get(path, ()), *(item for item in texts if item is not None and item not in result.get(path, ())))
         changed = set()
         with StorageReadSession(self.wiki_dir).phase() as reader:
@@ -222,7 +226,7 @@ class _Search:
                 # If another state has another version of the file, the page can have lines that do not fit any more.
                 if len({manifest.sources.get(now.source_path, {}).get("hash") for manifest in (self.manifest, *(manifest for _, manifest, _ in self.others))}) > 1:
                     changed.add(now.source_path)
-        return {path: texts for path, texts in result.items() if texts}, frozenset(changed)
+        return {path: texts for path, texts in result.items() if texts}, rows, frozenset(changed)
 
     def texts_of_others(self, current: ManifestPageSource) -> Iterator[Mapping]:
         """Yield what other branches have generated for a current class or module."""
@@ -438,7 +442,7 @@ class _Records:
         return path
 
     def finish(self, hashes: Mapping[str, str]) -> SyncManifest:
-        texts, refresh = self.search.other_texts(self.mappings, self.files, self.origins, hashes)
+        texts, rows, refresh = self.search.other_texts(self.mappings, self.files, self.origins, hashes)
         # A sync has to write what belongs to a page that moves or goes, even if the source is the same.
         moved = (*self.repeated.values(), *self.origins, *(self.mappings[path] for path, file in self.files.items() if file != path))
         refresh |= {owner.source_path for owner in moved}
@@ -447,7 +451,7 @@ class _Records:
             manifest, sources=self.sources, page_source_mappings=self.mappings, evidence_baselines=self.baselines,
             tombstones=self.tombstones,
             merged=MergedPages(
-                self.files, self.origins, self.repeated, self.combined, texts=texts, refresh=refresh,
+                self.files, self.origins, self.repeated, self.combined, texts=texts, rows=rows, refresh=refresh,
                 aside=frozenset(self.search.layout.aside), names={**self.search.layout.names, **self.former, **self.search.names()},
                 of_persons=self.search.layout.keys_of_persons, given_way=frozenset(self.search.layout.given_way)),
             generation_inputs=with_entity_retirement_state(manifest.generation_inputs, self.retired, generated_semantics=self.texts),
@@ -680,8 +684,8 @@ def with_unrecorded_pages(
     # A former page only gets a place that no other one needs.
     pages = sorted(search.pages(hashes), key=lambda found: (found.former, *map(str, found.declaration), search.order(found), _in_order(found.path)))
     if not pages:
-        texts, refresh = search.other_texts(manifest.page_source_mappings, {}, {}, hashes)
-        return replace(manifest, merged=MergedPages(texts=texts, refresh=refresh, names={**layout.names, **search.names()},
+        texts, rows, refresh = search.other_texts(manifest.page_source_mappings, {}, {}, hashes)
+        return replace(manifest, merged=MergedPages(texts=texts, rows=rows, refresh=refresh, names={**layout.names, **search.names()},
                                                     of_persons=layout.keys_of_persons, given_way=frozenset(layout.given_way)))
     decisions = _Decisions(_Records(search), pages, generate)
     for found in pages:

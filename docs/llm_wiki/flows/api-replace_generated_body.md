@@ -166,24 +166,24 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| replace_generated_body | _markdown_lines | 1252 | `_markdown_lines(existing)` |
+| replace_generated_body | _markdown_lines | 1332 | `_markdown_lines(existing)` |
 | _markdown_lines | re.findall | 286 | `re.findall('[^\\n]*\\n\|[^\\n]+$', normalize_markdown(...))` |
 | _markdown_lines | normalize_markdown | 286 | `normalize_markdown(markdown)` |
 | normalize_markdown | text.replace(…).replace | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace | 150 | `text.replace('\r\n', '\n')` |
 | _markdown_lines | _line_content | 287 | `_line_content(line)` |
 | _line_content | line.endswith | 280 | `line.endswith('\n')` |
-| replace_generated_body | _markdown_lines | 1252 | `_markdown_lines(generated)` |
-| replace_generated_body | _generated_bounds | 1253 | `_generated_bounds(old, heading)` |
-| _generated_bounds | _level_two_bounds | 960 | `_level_two_bounds(lines, heading)` |
-| _level_two_bounds | heading.casefold | 938 | `heading.casefold(data not statically known)` |
+| replace_generated_body | _markdown_lines | 1332 | `_markdown_lines(generated)` |
+| replace_generated_body | _generated_bounds | 1333 | `_generated_bounds(old, heading)` |
+| _generated_bounds | _level_two_bounds | 1040 | `_level_two_bounds(lines, heading)` |
+| _level_two_bounds | heading.casefold | 1018 | `heading.casefold(data not statically known)` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| mutation | `found.append` | `_level_two_bounds` | 947 |
-| mutation | `found.append` | `_level_two_bounds` | 950 |
+| mutation | `found.append` | `_level_two_bounds` | 1027 |
+| mutation | `found.append` | `_level_two_bounds` | 1030 |
 
 ### Static analysis gaps
 
@@ -193,7 +193,7 @@ flowchart LR
 | unresolved_call | `normalize_markdown` | `text.replace('\r\n', '\n').replace` | 150 |
 | unresolved_call | `normalize_markdown` | `text.replace` | 150 |
 | unresolved_call | `_line_content` | `line.endswith` | 280 |
-| unresolved_call | `_level_two_bounds` | `heading.casefold` | 938 |
+| unresolved_call | `_level_two_bounds` | `heading.casefold` | 1018 |
 | step_limit | `replace_generated_body` | `first 12 steps` | 0 |
 
 ## Behavior

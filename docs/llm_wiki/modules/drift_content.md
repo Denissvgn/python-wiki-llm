@@ -15,6 +15,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 |--------|---------|
 | `.` | `bootstrap_runtime` |
 | `.change_selection` | `_safe_diff_path` |
+| `.described_pages` | `recorded_rows`, `recorded_texts`, `repeated_rows` |
 | `.drift_admission` | `named_paths` |
 | `.drift_comparison` | `Docstrings`, `SectionDifference`, `compare_page`, `described_row`, `described_rows` |
 | `.drift_evidence` | `Collector` |
@@ -43,6 +44,7 @@ candidate's manifest is an oracle for the expected content of a live page.
 | `llm_wiki_engine.knowledge_storage` | `MAX_OBJECT_BYTES`, `KnowledgeStorageError` |
 | `llm_wiki_engine.knowledge_storage_io` | `StorageReadSession` |
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
+| `llm_wiki_engine.markdown_sections` | `WrittenTexts` |
 | `llm_wiki_engine.source_retirement` | `SOURCE_MEMBER_REMOVED_HEADER`, `historical_entity_semantics` |
 | `llm_wiki_engine.source_selection` | `locate_exact_repository_path` |
 | `llm_wiki_engine.sync_manifest` | `MANIFEST_FILENAME`, `ManifestPageSource`, `PRODUCER_BASIS_INCOMPATIBLE`, `SyncManifest`, `TOMBSTONE_SOURCE_MISSING` |
@@ -69,19 +71,19 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (3) |
-| Outbound | `src` (30) |
+| Outbound | `src` (32) |
 
-> All 33 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 35 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [ContentMismatch](../entities/ContentMismatch.md) | 57 | — | An owned obligation. Human prose is absent from both comparison hashes. |
-| [ContentVerification](../entities/ContentVerification.md) | 70 | — | Carry identical mismatches or proven subsets for the same owner. |
-| [_Wiki](../entities/Wiki.md) | 119 | — | — |
-| [_Expected](../entities/Expected.md) | 200 | — | — |
-| [_Inspection](../entities/Inspection.md) | 349 | — | — |
+| [ContentMismatch](../entities/ContentMismatch.md) | 59 | — | An owned obligation. Human prose is absent from both comparison hashes. |
+| [ContentVerification](../entities/ContentVerification.md) | 72 | — | Carry identical mismatches or proven subsets for the same owner. |
+| [_Wiki](../entities/Wiki.md) | 121 | — | — |
+| [_Expected](../entities/Expected.md) | 202 | — | — |
+| [_Inspection](../entities/Inspection.md) | 362 | — | — |
 
 ## Functions
 
@@ -98,6 +100,7 @@ flowchart LR
 | `_retired_content` | `(path: str, text: str, wiki: _Wiki, current: Set[ManifestPageSource]) -> bool` | — | A marker alone cannot retire a live page or prove the old identity. |
 | `_recorded_page` | `(path: str, recorded: ManifestPageSource) -> OwnedPage` | — | — |
 | `_recorded_texts` | `(manifests: Iterable[SyncManifest \| None], owner: OwnedPage \| ViewPage) -> tuple[set[tuple[str, str]], tuple[str, ...], Mapping \| None]` | — | Return what earlier syncs wrote on one source page: its table rows and docstrings. |
+| `_written_texts` | `(manifests: Iterable[SyncManifest \| None], owner: OwnedPage \| ViewPage) -> WrittenTexts \| None` | — | Return what the last sync has written into each row of a source page, for its next one. |
 | `_difference` | `(owner: OwnedPage \| ViewPage, difference: SectionDifference) -> ContentMismatch` | — | — |
 | `_row_mismatches` | `(item: ContentMismatch) -> tuple[ContentMismatch, ...]` | — | Keep row identities qualified by the same page, owner and locator. |
 | `_partial_repair` | `(item: ContentMismatch, prior: ContentMismatch \| None) -> bool` | — | The owner and expected content must be unchanged for a live section. |

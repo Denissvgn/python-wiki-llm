@@ -1,6 +1,6 @@
 # _RowDelta
 
-**Location:** `src/llm_wiki_cli/services/drift_comparison.py:45`
+**Location:** `src/llm_wiki_cli/services/drift_comparison.py:49`
 **Kind:** Class
 **Bases:** —
 **Module:** [drift_comparison](../modules/drift_comparison.md)

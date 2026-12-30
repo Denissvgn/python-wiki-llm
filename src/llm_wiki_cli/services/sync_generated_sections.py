@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 from typing import Mapping
 
 from .bootstrap_runtime import _generate_entity_md, _generate_module_md, shown_docstring
+from .described_pages import recorded_rows, rows_of_all_sides
+from llm_wiki_engine.knowledge_evidence import semantic_hash_for_file
 from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES, KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.markdown_sections import (
     MarkdownSection,
+    WrittenRow,
+    WrittenTexts,
     close_open_block,
     describe_new_page,
     describe_page,
@@ -21,15 +25,19 @@ from llm_wiki_engine.markdown_sections import (
     is_placeholder_description,
     mixed_table_projection,
     normalize_markdown,
+    pair_table_rows,
     parse_markdown_document,
+    rows_by_name,
     uncover_sections,
+    written_rows,
 )
 from llm_wiki_engine.section_ownership import (
     SectionOwnership,
     classify_section_ownership,
     repair_source_page_header,
 )
-from llm_wiki_engine.sync_manifest import ManifestPageSource
+from llm_wiki_engine.source_retirement import retired_entity_semantics
+from llm_wiki_engine.sync_manifest import ManifestPageSource, SyncManifest
 from .sync_transitions import (
     PageTransitionError,
     PageTransitionPlan,
@@ -71,37 +79,48 @@ def _structural(section, ownership):
     )
 
 
-def _preserve_cells(current, generated, path):
+def _rows(text: str) -> dict[str, list]:
+    return rows_by_name(description_table_cells(text))
+
+
+def _says_nothing(cells) -> bool:
+    return all(is_placeholder_description(cell.description) for cell in cells)
+
+
+def _preserve_cells(title, current, generated, path, written: WrittenTexts | None):
     """Reject ambiguous attribution instead of using last-duplicate-wins."""
-    existing = description_table_cells(current.exact_text)
-    expected = description_table_cells(generated.exact_text)
-    existing_counts = Counter(c.key for c in existing)
-    expected_counts = Counter(c.key for c in expected)
-    descriptions = {}
-    for cell in existing:
-        if is_placeholder_description(cell.description):
-            continue
-        # Several rows can have one name. Then their order tells them apart.
-        if existing_counts[cell.key] != expected_counts[cell.key]:
-            raise PageTransitionError(
-                f"Generated section drift at {path!r}/{current.title}: "
-                f"ambiguous Description cell for {cell.key!r}; preserve it before repairing identity"
-            )
-        descriptions[cell.key, cell.occurrence] = cell.description
+    existing, expected = _rows(current.exact_text), _rows(generated.exact_text)
     if not existing and "|" in current.body and expected:
         raise PageTransitionError(
             f"Generated section drift at {path!r}/{current.title}: unsupported Description table structure"
         )
-    # With unchanged source, each uniquely attributed non-placeholder cell is
-    # retained verbatim, including values equal to the generated default.
     lines = generated.exact_text.split("\n")
-    for cell in expected:
-        description = descriptions.get((cell.key, cell.occurrence))
-        if description is not None:
-            row = list(cell.cells)
-            row[cell.description_index] = description
-            lines[cell.row_index] = format_table_row(row)
+    for name, cells in existing.items():
+        places = expected.get(name, [])
+        rows = written_rows(cells, written(title, name, len(cells))) if written is not None else None
+        if rows is not None:
+            pairs = pair_table_rows(rows, places)
+        elif len(cells) == len(places) or _says_nothing(cells):
+            # Only the order tells rows with one name apart. With unchanged facts,
+            # each text is retained verbatim, also if it equals the generated one.
+            pairs = [(WrittenRow(cell), place) for cell, place in zip(cells, places)]
+        else:
+            pairs = None
+        if pairs is None:
+            raise PageTransitionError(
+                f"Generated section drift at {path!r}/{current.title}: "
+                f"ambiguous Description cell for {name!r}; preserve it before repairing identity"
+            )
+        for old, new in pairs:
+            if old.is_edited:
+                row = list(new.cells)
+                row[new.description_index] = old.cell.description
+                lines[new.row_index] = format_table_row(row)
     return "\n".join(lines)
+
+
+def _descriptions(text: str) -> list[str]:
+    return [cell.description for cell in description_table_cells(text)]
 
 
 def _level_two(markdown: str) -> list[tuple[str, MarkdownSection]]:
@@ -150,9 +169,14 @@ def _divide(
 
 
 def repair_source_sections(
-    existing: str, generated: str, kind: PageKind, path: str, docstring: str | None = None
+    existing: str, generated: str, kind: PageKind, path: str, docstring: str | None = None, written: WrittenTexts | None = None
 ) -> str:
-    """Replace only source-derived generated projections, retaining other text."""
+    """Replace only source-derived generated projections, retaining other text.
+
+    Other files can change the facts of a page, such as the methods of a type in
+    Go. Then ``written`` tells which rows are from the last sync. These can go,
+    and their descriptions follow the source until somebody edits them.
+    """
     front, normalized, target_sections = _divide(existing, generated, docstring)
     current, expected = _sections(normalized, kind), _sections(target_sections, kind)
     replacements = []
@@ -168,17 +192,21 @@ def repair_source_sections(
             continue
         section, found, copies = current[title]
         # A person can have written another table with the same columns.
-        if any(_structural(copy, found) == _structural(target, ownership) for copy in copies):
-            continue
-        if len(copies) > 1:
+        same = next((copy for copy in copies if _structural(copy, found) == _structural(target, ownership)), None)
+        if same is None and len(copies) > 1:
             raise PageTransitionError(
                 f"Generated section drift at {path!r}: ambiguous repeated heading {target.title!r}"
             )
+        section = same or section
+        if same is not None and (written is None or ownership is not SectionOwnership.MIXED):
+            continue
         replacement = (
-            _preserve_cells(section, target, path)
+            _preserve_cells(title, section, target, path, written)
             if ownership is SectionOwnership.MIXED
             else target.exact_text
         )
+        if same is not None and _descriptions(replacement) == _descriptions(section.exact_text):
+            continue
         padding = section.exact_text[len(section.exact_text.rstrip()) :]
         replacements.append(
             (section.start, section.end, replacement.rstrip() + padding)
@@ -188,9 +216,9 @@ def repair_source_sections(
             continue
         if len(copies) > 1 or (
             ownership is SectionOwnership.MIXED
-            and any(
-                not is_placeholder_description(cell.description)
-                for cell in description_table_cells(section.exact_text)
+            and not all(
+                _says_nothing(cells) or written is not None and len(written(title, name, len(cells))) == len(cells)
+                for name, cells in _rows(section.exact_text).items()
             )
         ):
             raise PageTransitionError(
@@ -240,6 +268,7 @@ def _source_markdown(
 def plan_generated_source_repairs(
     wiki_dir: Path,
     plan: PageTransitionPlan,
+    manifest: SyncManifest,
     inventory: Mapping,
     module_pages: Mapping,
     entity_pages: Mapping,
@@ -250,6 +279,8 @@ def plan_generated_source_repairs(
     """Preflight all retained owners and semantic attribution before any write."""
     repairs = []
     owners = {}
+    retired = retired_entity_semantics(manifest)
+    has_other_facts: dict[str, bool] = {}
     reader = StorageReadSession(wiki_dir)
     try:
         with reader.phase():
@@ -271,8 +302,16 @@ def plan_generated_source_repairs(
                     if item.owner.scope == "module"
                     else PageKind.ENTITIES
                 )
+                source = item.owner.source_path
+                if source not in has_other_facts:
+                    # The file itself has not changed, but others can have changed its facts.
+                    before = manifest.sources.get(source, {}).get("semantic_hash")
+                    has_other_facts[source] = before != semantic_hash_for_file(inventory[source])
+                # A merge can have brought rows of another branch.
+                others = manifest.merged.rows.get(item.old_path or "", ()) if manifest.merged is not None else ()
+                written = rows_of_all_sides(recorded_rows(manifest, item.owner, retired), *others)
                 repaired = repair_source_sections(
-                    text, generated, kind, item.final_path, docstring
+                    text, generated, kind, item.final_path, docstring, written if has_other_facts[source] or others else None,
                 )
                 if repaired == text:
                     continue

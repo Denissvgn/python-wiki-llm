@@ -78,7 +78,7 @@ flowchart LR
 | [ManifestEvidenceBaseline](../entities/ManifestEvidenceBaseline.md) | 259 | — | Known or explicitly unknown evidence for one active concept page. |
 | [ManifestTombstone](../entities/ManifestTombstone.md) | 364 | — | Evidence retained for a stale module/entity page. |
 | [ManifestArtifactHashes](../entities/ManifestArtifactHashes.md) | 453 | — | All-or-none exact-byte commitment to the generated artifact set. |
-| [SyncManifest](../entities/SyncManifest.md) | 899 | — | Operational state; maintenance is present only after explicit adoption. |
+| [SyncManifest](../entities/SyncManifest.md) | 922 | — | Operational state; maintenance is present only after explicit adoption. |
 
 ## Functions
 
@@ -94,6 +94,7 @@ flowchart LR
 | `_infer_language_from_path` | `(filepath: str) -> str \| None` | — | — |
 | `_first_doc_line` | `(info: Mapping[str, Any]) -> str` | — | — |
 | `_descriptions` | `(records: Iterable[Mapping[str, Any]]) -> dict[str, str]` | — | Return one description for each name, as a sync reads it from a table. |
+| `_repeated_rows` | `(tables: Mapping[str, Iterable[Mapping[str, Any]]], **owner: object) -> list[dict[str, Any]]` | — | Return the descriptions of all rows with the same name in a table, in their order. |
 | `_build_module_page_map` | `(inventory: Mapping[str, Mapping[str, Any]]) -> dict[str, str]` | — | — |
 | `_build_entity_occurrence_page_map` | `(inventory: Mapping[str, Mapping[str, Any]], module_page_map: Mapping[str, str]) -> dict[tuple[str, str, int], str]` | — | Name entity pages with the active pack without command imports. |
 | `generated_semantics_for_file` | `(filepath: str, file_data: Mapping[str, Any]) -> dict[str, Any]` | — | Return generated description fields retained by current sync behavior. |

@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 987 | [Open section](#entities) |
+| Entities | 989 | [Open section](#entities) |
 | Modules | 373 | [Open section](#modules) |
 | Workflows | 452 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 585 | [Open section](#entry-point-flows) |
+| Entry-point flows | 592 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -950,6 +950,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [WorkingTreeState](entities/WorkingTreeState.md)
 - [WorkspaceStateError](entities/WorkspaceStateError.md)
 - [WriteBasis](entities/WriteBasis.md)
+- [WrittenRow](entities/WrittenRow.md)
+- [WrittenTexts](entities/WrittenTexts.md)
 - [api_ContextSession](entities/api_ContextSession.md)
 - [api_types_WikiPage](entities/api_types_WikiPage.md)
 - [bootstrap_service_BootstrapRequest](entities/bootstrap_service_BootstrapRequest.md)
@@ -2156,6 +2158,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-page_text](flows/api-page_text.md) - entry: `page_text`
 - [api-page_uri](flows/api-page_uri.md) - entry: `page_uri`
 - [api-pages_for_symbol](flows/api-pages_for_symbol.md) - entry: `pages_for_symbol`
+- [api-pair_table_rows](flows/api-pair_table_rows.md) - entry: `pair_table_rows`
 - [api-parse_governance_ledger](flows/api-parse_governance_ledger.md) - entry: `parse_governance_ledger`
 - [api-parse_knowledge_index](flows/api-parse_knowledge_index.md) - entry: `parse_knowledge_index`
 - [api-parse_markdown_document](flows/api-parse_markdown_document.md) - entry: `parse_markdown_document`
@@ -2194,6 +2197,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-record_calibration_agent_result-api](flows/api-record_calibration_agent_result-api.md) - entry: `record_calibration_agent_result`
 - [api-record_calibration_agent_result-controller](flows/api-record_calibration_agent_result-controller.md) - entry: `record_calibration_agent_result`
 - [api-record_documentation_agent_result](flows/api-record_documentation_agent_result.md) - entry: `record_documentation_agent_result`
+- [api-recorded_rows](flows/api-recorded_rows.md) - entry: `recorded_rows`
 - [api-recorded_texts](flows/api-recorded_texts.md) - entry: `recorded_texts`
 - [api-recover_maintenance](flows/api-recover_maintenance.md) - entry: `recover_maintenance`
 - [api-redact_credentials](flows/api-redact_credentials.md) - entry: `redact_credentials`
@@ -2212,6 +2216,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-render_managed_workflow](flows/api-render_managed_workflow.md) - entry: `render_managed_workflow`
 - [api-render_with_pack](flows/api-render_with_pack.md) - entry: `render_with_pack`
 - [api-repair_source_page_header](flows/api-repair_source_page_header.md) - entry: `repair_source_page_header`
+- [api-repeated_rows](flows/api-repeated_rows.md) - entry: `repeated_rows`
 - [api-replace_generated_body](flows/api-replace_generated_body.md) - entry: `replace_generated_body`
 - [api-replace_generated_section](flows/api-replace_generated_section.md) - entry: `replace_generated_section`
 - [api-replace_section_body](flows/api-replace_section_body.md) - entry: `replace_section_body`
@@ -2262,6 +2267,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-retained_concept_page_paths](flows/api-retained_concept_page_paths.md) - entry: `retained_concept_page_paths`
 - [api-review_publication_candidate](flows/api-review_publication_candidate.md) - entry: `review_publication_candidate`
 - [api-review_scope_hash](flows/api-review_scope_hash.md) - entry: `review_scope_hash`
+- [api-rows_by_name](flows/api-rows_by_name.md) - entry: `rows_by_name`
+- [api-rows_of_all_sides](flows/api-rows_of_all_sides.md) - entry: `rows_of_all_sides`
+- [api-rows_of_former_page](flows/api-rows_of_former_page.md) - entry: `rows_of_former_page`
 - [api-run-install_ci_cmd](flows/api-run-install_ci_cmd.md) - entry: `run`
 - [api-run-knowledge_cmd](flows/api-run-knowledge_cmd.md) - entry: `run`
 - [api-run_verification](flows/api-run_verification.md) - entry: `run_verification`
@@ -2374,6 +2382,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-without_notice](flows/api-without_notice.md) - entry: `without_notice`
 - [api-workspace_paths](flows/api-workspace_paths.md) - entry: `workspace_paths`
 - [api-write_verification_receipt](flows/api-write_verification_receipt.md) - entry: `write_verification_receipt`
+- [api-written_rows](flows/api-written_rows.md) - entry: `written_rows`
 
 **cli**
 

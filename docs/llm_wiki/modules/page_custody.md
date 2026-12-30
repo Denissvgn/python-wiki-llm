@@ -24,6 +24,7 @@ that is gone makes room as soon as a current one needs its name.
 | `functools` | `cached_property` |
 | `itertools` | `count`, `product` |
 | `llm_wiki_engine.knowledge_evidence` | `hash_json`, `normalize_entity_observation` |
+| `llm_wiki_engine.markdown_sections` | `WrittenTexts` |
 | `llm_wiki_engine.pack_interfaces` | `_page_name_from_source_path`, `_page_name_with_extension` |
 | `llm_wiki_engine.source_retirement` | `SourceRetirementError`, `historical_entity_semantics`, `retired_entity_semantics` |
 | `llm_wiki_engine.sync_manifest` | `ManifestPageSource`, `SyncManifest`, `generated_semantics_for_file` |
@@ -53,20 +54,20 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (5) |
-| Outbound | `src` (8) |
+| Outbound | `src` (9) |
 
-> All 12 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [RetainedPage](../entities/RetainedPage.md) | 47 | — | The page of a declaration that is gone, under the name it has from now on. |
-| [PageCustody](../entities/PageCustody.md) | 68 | — | Current owners with the recorded owners they continue, and all other pages. |
-| [MergedPages](../entities/MergedPages.md) | 77 | — | What a merge has done to the pages since the last sync. |
-| [_Definition](../entities/Definition.md) | 116 | — | What is known about one class, from the source or from the last sync. |
-| [_Traits](../entities/Traits.md) | 236 | — | What tells the classes with one name in a file, or the file itself, from others. |
-| [_Recorded](../entities/Recorded.md) | 533 | — | The definitions and pages that the previous sync left behind. |
+| [RetainedPage](../entities/RetainedPage.md) | 48 | — | The page of a declaration that is gone, under the name it has from now on. |
+| [PageCustody](../entities/PageCustody.md) | 69 | — | Current owners with the recorded owners they continue, and all other pages. |
+| [MergedPages](../entities/MergedPages.md) | 78 | — | What a merge has done to the pages since the last sync. |
+| [_Definition](../entities/Definition.md) | 118 | — | What is known about one class, from the source or from the last sync. |
+| [_Traits](../entities/Traits.md) | 238 | — | What tells the classes with one name in a file, or the file itself, from others. |
+| [_Recorded](../entities/Recorded.md) | 535 | — | The definitions and pages that the previous sync left behind. |
 
 ## Functions
 
