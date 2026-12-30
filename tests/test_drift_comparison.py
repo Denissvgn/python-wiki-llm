@@ -221,6 +221,19 @@ def test_repeated_row_is_a_plain_difference_while_its_name_keeps_a_row(row):
     assert result.differences and not result.limitations
 
 
+def test_edited_row_can_go_although_another_one_has_its_name():
+    byte, word = "| `from` | `(x: u8)` | — | {} |\n", "| `from` | `(x: u16)` | — | {} |\n"
+    table = "## Functions\n\n| Function | Signature | Decorators | Description |\n|---|---|---|---|\n"
+    page = _INTRO + table + byte.format("By hand.") + word.format("From a word.")
+    texts = {("functions", "from"): [("From a byte.",), ("From a word.",)]}
+    stays, goes = (compare_page(
+        kind=PageKind.MODULES, locator=_LOCATOR, expected=_INTRO + table + row, actual=page,
+        recorded={described_row("from", "From a word.")}, docstrings=Docstrings(rows=lambda table, name, count: texts[table, name]),
+    ) for row in (byte.format("From a byte."), word.format("From a word.")))
+    assert stays.differences and not stays.limitations
+    assert goes.differences and goes.limitations == ("A sync would drop the edited Description cell of a row: from",)
+
+
 def test_only_a_description_that_nobody_generated_needs_a_person():
     documented = _MODULE.replace("— |", "Holds one item. |")
     without = _INTRO + _IMPORTS

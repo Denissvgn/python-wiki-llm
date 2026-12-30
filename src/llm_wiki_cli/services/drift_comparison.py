@@ -18,6 +18,7 @@ from llm_wiki_engine.markdown_sections import (
     MarkdownSection,
     MarkdownSectionDocument,
     TableDescriptionCell,
+    WrittenTexts,
     close_open_block,
     describe_new_page,
     describe_page,
@@ -28,9 +29,12 @@ from llm_wiki_engine.markdown_sections import (
     is_placeholder_description,
     is_table_separator,
     mixed_table_projection,
+    pair_table_rows,
     parse_markdown_document,
+    rows_by_name,
     semantic_table_key,
     split_table_row,
+    written_rows,
 )
 from llm_wiki_engine.section_ownership import (
     SectionOwnership, classify_section_ownership, merge_entity_semantics, merge_module_semantics,
@@ -101,6 +105,7 @@ class Docstrings:
     previous: str | None = None
     recorded: tuple[str, ...] = ()  # By earlier syncs, the latest one first.
     semantics: Mapping[str, object] | None = None  # All texts in the record that a sync of the page uses.
+    rows: WrittenTexts | None = None  # The texts of each table row in this record.
 
     def divide(self, markdown: str, starts: Mapping[str, str]) -> _Description | None:
         """Divide a committed page at its Description, as a sync does."""
@@ -284,6 +289,19 @@ def _edited(name: str, description: str, generated: Set[tuple[str, str]]) -> boo
     return not is_placeholder_description(description) and described_row(name, description) not in generated
 
 
+def _rows_that_go(observed: _ComparedPage, target: _ComparedPage, written: WrittenTexts | None) -> Iterable[TableDescriptionCell]:
+    """Yield the rows of a page that do not continue when a sync repairs it."""
+    for title, sections in observed.sections.items():
+        places = rows_by_name(cell for section in target.sections.get(title, ()) for cell in section.cells)
+        for name, cells in (group for section in sections for group in rows_by_name(section.cells).items()):
+            rows = written_rows(cells, written(title, name, len(cells))) if written is not None else None
+            if rows is not None:
+                kept = [row.cell for row, _ in pair_table_rows(rows, places.get(name, ())) or ()]
+                yield from (cell for cell in cells if cell not in kept)
+            elif name not in places:
+                yield from cells
+
+
 def _dropped_descriptions(
     kind: PageKind, text: str, expected: str, observed: _ComparedPage, target: _ComparedPage,
     generated: Set[tuple[str, str]], rewritten: bool, docstrings: Docstrings, starts: Mapping[str, str],
@@ -293,21 +311,21 @@ def _dropped_descriptions(
     A sync repairs a page section by section, and an edited cell stays with its
     row. If it writes the page anew, ask its own merge instead of modelling it.
     """
-    edited = {described_row(cell.key, cell.description): (key, cell.key)
-              for key, group in observed.sections.items() for section in group for cell in section.cells
+    edited = {described_row(cell.key, cell.description): cell.key
+              for group in observed.sections.values() for section in group for cell in section.cells
               if _edited(cell.key, cell.description, generated)}
     if not edited:
         return set()
     if not rewritten:
-        rows = {(key, cell.key) for key, group in target.sections.items() for section in group for cell in section.cells}
-        return {name for key, name in edited.values() if (key, name) not in rows}
+        return {cell.key for cell in _rows_that_go(observed, target, docstrings.rows)
+                if described_row(cell.key, cell.description) in edited}
     merge = merge_entity_semantics if kind is PageKind.ENTITIES else merge_module_semantics
     record = docstrings.semantics or {"description": docstrings.recorded}
     merged = merge(text, expected, record, description=docstrings.expected).text
     kept = _described_rows(_comparison_page(
         merged, kind, kind.value, frozenset(), set(), docstrings.divide(merged, starts),
     ))
-    return {name for row, (_, name) in edited.items() if row not in kept}
+    return {name for row, name in edited.items() if row not in kept}
 
 
 def _comparison_page(

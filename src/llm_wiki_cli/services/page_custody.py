@@ -19,6 +19,7 @@ import re
 from typing import TYPE_CHECKING
 
 from llm_wiki_engine.knowledge_evidence import hash_json, normalize_entity_observation
+from llm_wiki_engine.markdown_sections import WrittenTexts
 from llm_wiki_engine.pack_interfaces import _page_name_from_source_path, _page_name_with_extension
 from llm_wiki_engine.source_retirement import (
     SourceRetirementError, historical_entity_semantics, retired_entity_semantics,
@@ -85,6 +86,7 @@ class MergedPages:
     acknowledgments: tuple[Mapping, ...] = field(default=(), repr=False)  # Those of merged branches that we do not have.
     # What merged branches have generated for a class or module, by its recorded page. The page can show it.
     texts: Mapping[str, tuple[Mapping, ...]] = field(default_factory=dict, repr=False)
+    rows: Mapping[str, tuple[WrittenTexts, ...]] = field(default_factory=dict, repr=False)  # The same for each row of a table.
     refresh: frozenset[str] = frozenset()  # Files whose pages can show such a text, although they are unchanged.
     aside: frozenset[str] = frozenset()  # Pages that only this sync has written, to combine them.
     # The names that merged branches use in their links, with what these stand for now: a class or module, or a recorded page.

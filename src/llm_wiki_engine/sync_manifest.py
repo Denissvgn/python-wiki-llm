@@ -545,6 +545,22 @@ def _descriptions(records: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     return result
 
 
+def _repeated_rows(tables: Mapping[str, Iterable[Mapping[str, Any]]], **owner: object) -> list[dict[str, Any]]:
+    """Return the descriptions of all rows with the same name in a table, in their order.
+
+    The record above only has one of them. These entries are apart from it,
+    because earlier versions accept no others there.
+    """
+    result = []
+    for table, records in tables.items():
+        texts: dict[str, list[str]] = {}
+        for record in records:
+            texts.setdefault(record["name"], []).append(
+                record.get("description") or "—" if table == "attributes" else _first_doc_line(record))
+        result += [{**owner, "table": table, "name": name, "texts": rows} for name, rows in texts.items() if len(rows) > 1]
+    return result
+
+
 def _build_module_page_map(
     inventory: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, str]:
@@ -590,8 +606,13 @@ def generated_semantics_for_file(
     }
     counts = Counter(cls["name"] for cls in file_data.get("classes", []))
     duplicate_semantics: dict[str, list] = {}
+    repeated = _repeated_rows({table: file_data.get(table, []) for table in ("classes", "functions")})
+    seen: Counter[str] = Counter()
     for cls in file_data.get("classes", []):
         name = cls["name"]
+        seen[name] += 1
+        repeated += _repeated_rows(
+            {table: cls.get(table, []) for table in ("attributes", "methods")}, entity=name, occurrence=seen[name])
         if counts[name] > 1:
             # Keep the legacy projection, but retain each declaration's own
             # baseline so a later rename cannot merge against another one.
@@ -599,6 +620,8 @@ def generated_semantics_for_file(
             duplicate_semantics.setdefault(name, []).append(semantics["entities"][name])
     if duplicate_semantics:
         result["entity_occurrences"] = duplicate_semantics
+    if repeated:
+        result["repeated_rows"] = repeated
     return result
 
 

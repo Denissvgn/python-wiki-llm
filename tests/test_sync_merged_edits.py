@@ -9,6 +9,7 @@ import pytest
 
 from llm_wiki_cli import api
 
+from tests.linked_methods import functions_source, link_methods, method_texts
 from tests.merged_branches import PLACES, SHOP, Project, class_source
 
 
@@ -265,3 +266,46 @@ def test_a_page_of_a_person_can_have_a_name_that_only_differs_in_case(project, c
         if own:
             assert project.place("My own page.") == "guides/address.md"
         assert (f"git show {commit}:wiki/entities/URL.md  # entities/URL.md: the whole page" in told) is not bool(own)
+
+
+@pytest.mark.parametrize("later", [False, True], ids=["at once", "later"])
+def test_methods_in_other_files_of_both_branches_follow_the_source(tmp_path, monkeypatch, later):
+    """The file of the class is the same everywhere. Only its methods in other files differ."""
+    link_methods(monkeypatch, "box.py", "left.py", "right.py")
+    left, right = ({f"{side}_{number}": f"Returns {number}." for number in range(6)} for side in ("left", "right"))
+    project = Project(tmp_path / "project", monkeypatch)
+    project.start({"box.py": 'class Box:\n    """A box."""\n', "left.py": functions_source(**left), "right.py": functions_source(**right)})
+    left["left_0"], right["right_9"] = "Returns nothing.", "Returns 9."
+    project.branch("left", {"left.py": functions_source(**left)})
+    project.branch("right", {"right.py": functions_source(**right)})
+    project.merge()
+    if later:
+        # Nobody has run a sync for the merge before the next change.
+        project.resolve("helper")
+        project.commit()
+        right["right_8"], left["left_0"] = right.pop("right_9"), "Returns zero."
+        project.write({"left.py": functions_source(**left), "right.py": functions_source(**right)})
+    for way in project.ways(*(() if not later else ("nothing",))):
+        if not later:
+            project.resolve(way)
+        project.finish()
+        assert method_texts(project.text("entities/Box.md")) == {**left, **right}
+
+
+def test_edited_text_of_one_of_two_methods_with_the_same_name_stays_after_a_merge(tmp_path, monkeypatch):
+    link_methods(monkeypatch, "box.py", "left.py", "right.py")
+    project = Project(tmp_path / "project", monkeypatch)
+    twice = functions_source(open="Opens on Unix.") + "\n" + functions_source(open="Opens on Windows.")
+    right = {f"right_{number}": f"Returns {number}." for number in range(6)}
+    project.start({"box.py": 'class Box:\n    """A box."""\n', "left.py": twice, "right.py": functions_source(**right)})
+    project.branch("left", {})
+    project.edit("entities/Box.md", ("Opens on Windows.", "Mine."), ("## Methods", "## Notes\n\nBy hand.\n\n## Methods"))
+    project.finish()
+    project.branch("right", {"right.py": functions_source(**right, right_9="Returns 9.")})
+    project.merge()
+    for way in project.ways("helper"):
+        project.resolve(way)
+        project.finish()
+        page = project.text("entities/Box.md")
+        assert "Opens on Unix. |\n| `open` | `()` | — | Mine. |\n" in page and "Returns 9." in page
+        assert "## Notes\n\nBy hand.\n\n## Methods" in page

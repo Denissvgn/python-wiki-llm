@@ -156,7 +156,10 @@ headings with one or two `#`, each part between them counts separately:
 In a table, edit only the Description column. `sync` restores all other cells.
 If it can no longer tell to which row a description belongs, for example because
 you have added a row or changed a name, it stops and names the table. Undo the
-change, then run `sync` again.
+change, then run `sync` again. If a type has several methods with one name and
+one of them comes or goes, `sync` can also stop without a change of yours. Then
+clear the cells of all rows with this name, run `sync`, and put your text into
+the right row.
 
 To make an edited page follow the docstring again, delete it and run `sync`.
 Its edited table descriptions go as well.

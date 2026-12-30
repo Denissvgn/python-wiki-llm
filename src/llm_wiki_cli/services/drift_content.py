@@ -19,6 +19,7 @@ from llm_wiki_engine.knowledge_evidence import hash_json
 from llm_wiki_engine.knowledge_storage import MAX_OBJECT_BYTES, KnowledgeStorageError
 from llm_wiki_engine.knowledge_storage_io import StorageReadSession
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
+from llm_wiki_engine.markdown_sections import WrittenTexts
 from llm_wiki_engine.source_retirement import SOURCE_MEMBER_REMOVED_HEADER, historical_entity_semantics
 from llm_wiki_engine.source_selection import locate_exact_repository_path
 from llm_wiki_engine.sync_manifest import (
@@ -29,6 +30,7 @@ from llm_wiki_engine.wiki_surface import PageKind, canonical_path, collect_wiki_
 
 from . import bootstrap_runtime as generator
 from .change_selection import _safe_diff_path
+from .described_pages import recorded_rows, recorded_texts, repeated_rows
 from .drift_admission import named_paths
 from .drift_comparison import Docstrings, SectionDifference, compare_page, described_row, described_rows
 from .drift_evidence import Collector
@@ -297,6 +299,8 @@ def _recorded_texts(
             records.append(historical_entity_semantics(
                 manifest, ManifestPageSource("entity", owner.source, owner.symbol, owner.occurrence),
             ))
+        rows.update(described_row(name, form) for _, name, texts in repeated_rows(semantics, owner.symbol, owner.occurrence)
+                    for forms in texts for form in forms)
         for record in records:
             shown = generator.shown_semantics(record) if isinstance(record, Mapping) else None
             latest = latest or shown
@@ -306,6 +310,15 @@ def _recorded_texts(
                 else:
                     docstrings.extend(text for text in group if text)
     return rows, tuple(docstrings), latest
+
+
+def _written_texts(manifests: Iterable[SyncManifest | None], owner: OwnedPage | ViewPage) -> WrittenTexts | None:
+    """Return what the last sync has written into each row of a source page, for its next one."""
+    if not isinstance(owner, OwnedPage):
+        return None
+    source = ManifestPageSource("module" if owner.kind is PageKind.MODULES else "entity", owner.source, owner.symbol, owner.occurrence)
+    return next((recorded_rows(manifest, source) for manifest in manifests
+                 if manifest is not None and recorded_texts(manifest, source) is not None), None)
 
 
 def _difference(
@@ -498,6 +511,7 @@ def _inspect_content(
                         docstrings=Docstrings(
                             expected.docstrings.get(path),
                             previous.docstrings.get(path) if previous is not None else None, written, semantics,
+                            _written_texts(manifests, owner),
                         ),
                     )
                     differences.extend(_difference(owner, delta) for delta in result.differences)

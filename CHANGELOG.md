@@ -73,6 +73,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   definition when their order changes. Before, another definition got it.
 - A workflow page keeps its Behavior text when its function moves to another
   file and no other workflow has the same name. Before, `sync` stopped.
+- In Go and Rust, `sync` no longer stops when a method with a comment is in
+  another file than its type, and you delete or rename it, or the file of the
+  type goes and comes back. The page of the type now also follows the comments
+  in other files. Before, it kept the old text, as if a person had written it.
+  If a page still shows an old text after the upgrade, delete it and run `sync`.
+  Descriptions that you have edited on this page go as well.
 - The drift check now knows what every `sync` in a pull request has done. Before,
   it could report `drift` or `incomplete` for a current wiki, for example if a
   class changed or appeared in one commit and went in a later one.
