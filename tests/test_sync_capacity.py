@@ -9,15 +9,17 @@ import json
 import os
 import stat
 import shutil
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from llm_wiki_cli import api
+from llm_wiki_cli.cli import main
 from llm_wiki_cli.services import sync_analysis_cache
 from llm_wiki_cli.services.source_snapshot import build_source_snapshot
 from llm_wiki_cli.services.sync_runtime import SyncAborted
-from llm_wiki_engine import knowledge_packs, knowledge_storage as storage
+from llm_wiki_engine import knowledge_packs, knowledge_storage as storage, knowledge_storage_diagnostics as diagnostics
 from llm_wiki_engine import maintenance_recovery, sync_recovery as recovery
 from llm_wiki_engine.io import write_bytes_atomic
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
@@ -97,6 +99,35 @@ def _project(tmp_path, monkeypatch, layout):
     (source / "existing.py").write_text("class Existing:\n    def added(self):\n        return 2\n")
     (source / "new.py").write_text("class New:\n    pass\n")
     return source, wiki
+
+
+@pytest.mark.parametrize("layout", ["v1", "packed-v4-deflate"])
+@pytest.mark.parametrize("ignored", [False, True])
+def test_sync_warns_before_it_reaches_a_limit(tmp_path, monkeypatch, capsys, layout, ignored):
+    source, wiki = _project(tmp_path, monkeypatch, layout)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    if ignored:
+        (tmp_path / ".gitignore").write_text("wiki/\n")
+    monkeypatch.setattr("sys.argv", ["llm-wiki", "sync", "--src-dir", "source", "--wiki-dir", "wiki"])
+
+    def sync(text):
+        (source / "new.py").write_text(f'class New:\n    """{text}"""\n')
+        main()
+        assert text in (wiki / "entities/New.md").read_text()
+        output = capsys.readouterr()
+        assert "% of a limit" not in output.out
+        return [line for line in output.err.splitlines() if "% of a limit" in line]
+
+    assert sync("First.") == []
+    rows = {row["quantity"]: row for row in diagnostics.storage_report(wiki, full=True)["capacity"]}
+    monkeypatch.setattr(diagnostics, "MAX_READ_OBJECTS", rows["files"]["used"])
+    # Without a delivery, there is no limit for the number of files.
+    warnings = sync("Second.")
+    assert len(warnings) == (not ignored)
+    assert all(line.startswith(f"Warning: The wiki uses 100 % of a limit: files {rows['files']['used']}, limit") for line in warnings)
+    monkeypatch.setattr(diagnostics, "MAX_EXPANDED_BYTES", max(row["used"] for name, row in rows.items() if name != "files"))
+    warning, = sync("Third.")
+    assert "sync stops at the limit" in warning and "files" not in warning.partition(" limit ")[0]
 
 
 @pytest.mark.parametrize("layout", ["v1", "packed-v4-deflate"])

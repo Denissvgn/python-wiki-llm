@@ -6,12 +6,15 @@ import sys
 
 import pytest
 
+from llm_wiki_cli import api
 from llm_wiki_cli.cli import main
 from llm_wiki_engine import knowledge_storage_diagnostics as diagnostics
 from llm_wiki_engine.knowledge_artifacts import build_knowledge_commit_plan, commit_knowledge_artifacts
 from llm_wiki_engine.knowledge_loader import load_knowledge_state
-from llm_wiki_engine.knowledge_storage import KnowledgeStorageError, canonical_bytes, digest, object_path
-from llm_wiki_engine.knowledge_storage_lifecycle import prune_knowledge_storage, restore_pruned_storage
+from llm_wiki_engine.knowledge_storage import (
+    MAX_EXPANDED_BYTES, KnowledgeStorageError, canonical_bytes, digest, object_path,
+)
+from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs, prune_knowledge_storage, restore_pruned_storage
 from tests.test_knowledge_loader import _committed_state
 from tests.test_knowledge_storage_lifecycle import git, snapshot
 
@@ -77,6 +80,38 @@ def test_quick_and_flat_full_have_distinct_reachability_without_implicit_migrati
     with pytest.raises(KnowledgeStorageError, match="indexed root"):
         prune_knowledge_storage(tmp_path)
     assert snapshot(tmp_path) == before
+
+
+def test_full_check_shows_how_much_of_each_limit_the_current_wiki_uses(tmp_path, monkeypatch):
+    """Objects of earlier generations take up space, but no sync reads them."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/app.py").write_text("class App:\n    pass\n")
+    api.bootstrap_wiki("src", "wiki")
+    assert "capacity" not in diagnostics.storage_report("wiki")
+    first = diagnostics.storage_report("wiki", full=True)["capacity"]
+    (tmp_path / "src/app.py").write_text("class App:\n    pass\n\n\nclass Other:\n    pass\n")
+    api.sync_wiki("src", "wiki")
+    report = diagnostics.storage_report("wiki", full=True)
+    assert report["ok"] and report["unreferenced_objects"] and report["warnings"] == []
+    rows = {row["quantity"]: row for row in report["capacity"]}
+    assert list(rows) == ["decoded-bytes", "expanded-bytes", "checked-bytes", "files"]
+    assert all(row["used"] > 0 and row["percent"] == row["used"] * 100 // row["limit"] for row in rows.values())
+    # The second class adds one page. Another sync reads as much as this check has counted.
+    assert rows["files"]["used"] == first[3]["used"] + 1
+    _, session, _ = _committed_inputs("wiki")
+    assert rows["files"]["used"] == len(session.observations)
+    assert rows["checked-bytes"]["used"] == 2 * sum(len(row.content) for row in session.observations.values())
+
+    used = rows["decoded-bytes"]["used"]
+    assert used > rows["checked-bytes"]["used"] // 4
+    for limit, percent in ((used, 100), (used * 5 // 4, 80), (used * 5 // 4 + 2, None)):
+        capacity = diagnostics.storage_capacity({"decoded_bytes": used * MAX_EXPANDED_BYTES // limit}, [])
+        assert [row["percent"] for row in diagnostics.nearly_reached(capacity)] == ([percent] if percent else [])
+    monkeypatch.setattr(diagnostics, "MAX_READ_OBJECTS", rows["files"]["used"])
+    report = diagnostics.storage_report("wiki", full=True)
+    warning, = report["warnings"]
+    assert report["ok"] and warning["reason"] == "storage-capacity" and warning["quantity"] == "files" and warning["percent"] == 100
 
 
 def test_other_storage_errors_keep_their_distinct_failure(tmp_path, monkeypatch):

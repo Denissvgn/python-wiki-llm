@@ -358,6 +358,27 @@ candidates with verified recovery copies outside the wiki. Repeat the full audit
 before capture. Reads never prune files or increase limits, and small physical
 archives do not remove oversized objects from Git history.
 
+### How large a wiki can get
+
+`sync` and `git-check` stop when a wiki reaches a limit. `storage-check --full`
+shows in `capacity` how much of each limit it uses:
+
+| `quantity` | What counts | Limit |
+|---|---|---:|
+| `decoded-bytes` | The knowledge store without its compression | 1 GiB |
+| `expanded-bytes` | The records in it, with a copy of each shared value wherever it is used | 1 GiB |
+| `checked-bytes` | What one `sync` or `git-check` reads. It reads each file twice | 1 GiB |
+| `files` | The files of the wiki, if Git does not ignore it | 100,000 |
+
+So a wiki has to stay well below 1 GiB. For example, one of 128 MiB for 1,850
+source files uses a third of the first limit. It can grow to about 400 MiB.
+
+If 80 % of a limit are used, `storage-check --full` warns, and so does each `sync`
+that changes the wiki. The warning names the limit that comes first. To make room,
+leave out sources that need no pages, with a
+[source selection](wiki-guide.md#source-selection). Objects of earlier versions do
+not count here, so `prune-storage` does not help.
+
 `storage-check --stream` audits every referenced storage object, native record
 shape, logical commitment, reference and routing membership using private spill
 files. It reports `complete-storage-and-routing`. Surface/Markdown/governance
@@ -395,12 +416,6 @@ a linked worktree, `LLM_WIKI_CACHE_DIR` when set, and this wiki's entries in
 the system temporary directory. Without `--apply` nothing is deleted and
 `reclaim.candidates` shows what would be. Recovery classes keep entries newer
 than `--older-than-days` (default 7). Symbolic links are never followed.
-
-`capacity` compares the wiki with two limits at which `sync` stops: 1 GiB for the
-content of the knowledge store without its compression, and 100,000 files. When
-80 % of a limit are used, `warnings` names the one that comes first. `sync` prints
-such a warning as well. To make room, leave out sources that need no pages, with a
-[source selection](wiki-guide.md#source-selection).
 
 Storage cleanup keeps its own footprint small. When Git's `HEAD` holds every
 object it removes, no second copy is written and the result reports

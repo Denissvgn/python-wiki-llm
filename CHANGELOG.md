@@ -15,15 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   To replace it, run the command from the
   [guide](docs/automation.md#install-the-read-only-drift-workflow), which
   contains the new commit.
-- `sync` and `llm-wiki knowledge storage-usage` warn when a wiki has used 80 % of
-  a limit at which `sync` stops. See
-  [disk use](docs/knowledge-storage.md#see-and-reclaim-the-tools-disk-use).
+- `sync` warns when a wiki has used 80 % of a limit at which it stops.
+  `llm-wiki knowledge storage-check --full` shows how much of each limit a wiki
+  uses. See [How large a wiki can get](docs/knowledge-storage.md#how-large-a-wiki-can-get).
 
 ### Fixed
 
 - `llm-wiki knowledge git-check --staged` no longer fails for a wiki above
-  128 MiB or 20,000 files. It now has the limits of the store, 1 GiB and 100,000
-  files. If it cannot decide, the result says why in `error`.
+  128 MiB or 20,000 files, or in a repository with very many other files. It now
+  stops only at the [limits of the store](docs/knowledge-storage.md#how-large-a-wiki-can-get).
+  If it cannot decide, the result contains the message in `error`.
 - Python files that import a neighbour by bare name are now linked to it, for
   example in a folder of scripts or in a package below a subfolder such as
   `backend/app`. Before, this only worked when the wiki covered just that

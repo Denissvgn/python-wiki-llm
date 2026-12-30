@@ -997,7 +997,8 @@ def test_each_staged_object_reaches_the_comparison_once(tmp_path):
         b"blob\ndata %d\n%s\n" % (len(content), content) for content in contents))
     expected = {
         hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest().encode(): content for content in contents}
-    kept = set(sorted(expected)[::100])
+    kept = {identity: len(expected[identity]) for identity in sorted(expected)[::100]}
+    too_large = sorted(expected)[50]
     seen = {}
 
     def visit(identity, digest, content):
@@ -1005,7 +1006,7 @@ def test_each_staged_object_reaches_the_comparison_once(tmp_path):
         assert content == (expected[identity] if identity in kept else None)
         seen[identity] = digest
 
-    delivery._read_blobs(tmp_path, expected.keys(), visit, keep=kept)
+    delivery._read_blobs(tmp_path, expected.keys(), visit, {**kept, too_large: len(expected[too_large]) - 1})
     assert seen.keys() == expected.keys() and len(seen) > 24_000
 
 
@@ -1049,9 +1050,9 @@ class _OtherGit(Host):
 
 
 @pytest.mark.parametrize("program, message", [
-    ("import sys, time; sys.stdin.readline(); time.sleep(60)", "sent no staged object for 1 seconds"),
+    ("import sys, time; sys.stdin.readline(); time.sleep(60)", "sent nothing for 1 seconds"),
     ("import sys, time; sys.stdout.write(sys.stdin.readline().strip() + ' blob 9\\nhalf'); sys.stdout.flush(); time.sleep(60)",
-     "sent no staged object for 1 seconds"),
+     "sent nothing for 1 seconds"),
     ("import sys; sys.stdout.write(sys.stdin.readline().strip() + ' blob 9\\nhalf')", "incomplete"),
     ("import sys; sys.stdout.write(sys.stdin.readline().strip() + ' commit 9\\n')", "not an available blob"),
     ("import sys; sys.stdout.write('x' * 100_000)", "not an available blob"),
@@ -1076,7 +1077,40 @@ def test_git_that_sends_more_than_the_staged_objects_is_not_trusted(tmp_path):
     identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
     program = "import sys; sys.stdout.write(sys.stdin.readline().strip() + ' blob 5\\ntext\\n\\n' + 'more')"
     with using_host(_OtherGit(program)), pytest.raises(KnowledgeStorageError, match="sent more than"):
-        delivery._read_blobs(tmp_path, {identity}, lambda *_: None)
+        delivery._read_blobs(tmp_path, {identity}, lambda *_: None, {})
+
+
+def test_slow_git_can_go_on_as_long_as_it_sends_something(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q")
+    identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
+    program = ("import sys, time\n"
+               "for part in (sys.stdin.readline().strip() + ' blob 5\\n', *'text\\n\\n'):\n"
+               "    sys.stdout.write(part); sys.stdout.flush(); time.sleep(0.4)")
+    monkeypatch.setattr(delivery, "GIT_SECONDS", 2)
+    seen = []
+    with using_host(_OtherGit(program)):
+        delivery._read_blobs(tmp_path, {identity}, lambda *row: seen.append(row), {identity: 5})
+    assert seen == [(identity, hashlib.sha256(b"text\n").digest(), b"text\n")]
+
+
+def test_large_object_at_the_path_of_a_page_is_not_held(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    page = "wiki/entities/User.md"
+    identity = git(root, "hash-object", "-w", "--stdin", data=bytes(20 * 1024 * 1024))
+    git(root, "update-index", "--cacheinfo", "100644", identity.decode().strip(), page)
+    original = delivery._read_blobs
+    sizes = []
+
+    def measured(root, identities, visit, keep):
+        def seen(identity, digest, content):
+            sizes.append(len(content or b""))
+            visit(identity, digest, content)
+        original(root, identities, seen, keep)
+
+    monkeypatch.setattr(delivery, "_read_blobs", measured)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["staged"]["mismatched_samples"] == [page] and max(sizes) < 100_000
 
 
 @pytest.mark.parametrize("excess", [0, 1])

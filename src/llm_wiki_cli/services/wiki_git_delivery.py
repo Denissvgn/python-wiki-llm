@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Container, Mapping
+from collections.abc import Callable, Collection, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 import hashlib
+from io import BufferedReader
 import os
 from pathlib import Path
 import re
 import subprocess
 from threading import Event, Thread
 from time import monotonic
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from llm_wiki_engine.host import current_host
 from llm_wiki_engine.io import decode_markdown_bytes
@@ -20,7 +21,9 @@ from llm_wiki_engine.knowledge_loader import KnowledgeLoadResult
 from llm_wiki_engine.knowledge_storage import (
     GIT_FAILURE_BYTES, GIT_WARNING_BYTES, MAX_EXPANDED_BYTES, MAX_READ_OBJECTS, KnowledgeStorageError,
 )
-from llm_wiki_engine.knowledge_storage_diagnostics import GIT_SECONDS, _git, _git_call, inspect_git_range
+from llm_wiki_engine.knowledge_storage_diagnostics import (
+    GIT_SECONDS, _git, _git_call, inspect_git_range, nearly_reached, storage_capacity,
+)
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
 from llm_wiki_engine.knowledge_storage_io import _absolute_path, StorageReadSession
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
@@ -155,11 +158,12 @@ def _unreadable(message: str) -> KnowledgeStorageError:
 
 
 def _read_blobs(
-    root: Path, identities: Collection[bytes], visit: Callable[[bytes, bytes, bytes | None], None], *,
-    keep: Container[bytes] = (),
+    root: Path, identities: Collection[bytes], visit: Callable[[bytes, bytes, bytes | None], None],
+    keep: Mapping[bytes, int],
 ) -> None:
-    """Pass each staged object to *visit*: its ID, the SHA-256 of its content and, if it is in *keep*, the content.
+    """Pass each staged object to *visit*: its ID, the SHA-256 of its content, and the content or None.
 
+    The content is only kept for the objects in *keep*, up to the size given there.
     Git sends one object after the other, so a large wiki needs little memory.
     It can also send an object that is cut short or altered. So the content of
     each object is compared with its ID.
@@ -172,8 +176,8 @@ def _read_blobs(
     received = [monotonic()]
     with current_host().popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, env=environment) as process:
-        stdin, stdout = process.stdin, process.stdout
-        assert stdin is not None and stdout is not None
+        assert process.stdin is not None and process.stdout is not None
+        stdin, stdout = process.stdin, cast(BufferedReader, process.stdout)
 
         def ask() -> None:
             with suppress(OSError, ValueError):
@@ -188,7 +192,7 @@ def _read_blobs(
                     return
 
         def read(size: int) -> bytes:
-            piece = stdout.read(size)
+            piece = stdout.read1(size)  # What has arrived, not everything that is asked for.
             received[0] = monotonic()
             if not piece:
                 raise _unreadable("the staged objects are incomplete")
@@ -209,21 +213,22 @@ def _read_blobs(
                 _check_limit("staged blob bytes", total, MAX_DELIVERY_BYTES)
                 proof = hashlib.new("sha1" if len(identity) == 40 else "sha256", b"blob %d\0" % size, usedforsecurity=False)
                 content, pieces = hashlib.sha256(), []
+                kept = size <= keep.get(identity, -1)
                 while size:
                     piece = read(min(size, _PIECE_BYTES))
                     size -= len(piece)
                     proof.update(piece)
                     content.update(piece)
-                    if identity in keep:
+                    if kept:
                         pieces.append(piece)
                 if read(1) != b"\n" or proof.hexdigest().encode("ascii") != identity:
                     raise _unreadable(f"staged object {identity.decode('ascii')} is damaged. Check it with 'git fsck'")
-                visit(identity, content.digest(), b"".join(pieces) if identity in keep else None)
+                visit(identity, content.digest(), b"".join(pieces) if kept else None)
             if stdout.read(1) or process.wait(timeout=GIT_SECONDS):
                 raise _unreadable("Git sent more than the staged objects or failed")
         except (KnowledgeStorageError, subprocess.TimeoutExpired) as exc:
             if stalled.is_set() or isinstance(exc, subprocess.TimeoutExpired):
-                raise _unreadable(f"Git sent no staged object for {GIT_SECONDS} seconds") from exc
+                raise _unreadable(f"Git sent nothing for {GIT_SECONDS} seconds") from exc
             raise
         finally:
             finished.set()
@@ -280,7 +285,7 @@ def _staged(
     _, entries = index
     unexpected = sorted(path for path in absent if path.encode("utf-8") in entries)
     paths: dict[bytes, list[str]] = {}
-    pages: set[bytes] = set()
+    pages: dict[bytes, int] = {}
     missing: list[str] = []
     mismatched: list[str] = []
     for path in expected:
@@ -296,7 +301,8 @@ def _staged(
         else:
             paths.setdefault(rows[0][1], []).append(path)
             if path in markdown:
-                pages.add(rows[0][1])
+                # Other line endings can at most double the size.
+                pages[rows[0][1]] = max(pages.get(rows[0][1], 0), 2 * len(expected[path]))
 
     def compare(identity: bytes, digest: bytes, content: bytes | None) -> None:
         for path in paths[identity]:
@@ -304,7 +310,7 @@ def _staged(
                     path in markdown and content is not None and _same_markdown(content, expected[path])):
                 mismatched.append(path)
 
-    _read_blobs(root, paths, compare, keep=pages)
+    _read_blobs(root, paths, compare, pages)
     return index, {
         "status": "incomplete" if missing or mismatched or unexpected else "complete",
         "missing": len(missing),
@@ -411,6 +417,13 @@ def _check_blob(name: str, size: int, warnings: list[str]) -> None:
         warnings.append(f"Git blob {name!r} is {size} bytes, above the warning threshold {GIT_WARNING_BYTES}.")
 
 
+def _capacity_warnings(state: KnowledgeLoadResult, sizes: list[int], *, count_files: bool) -> list[str]:
+    statistics = state.validated_artifacts.storage_statistics if state.validated_artifacts is not None else {}
+    return [f"The wiki uses {row['percent']} % of a limit: {row['quantity']} {row['used']}, limit {row['limit']}. sync stops at the "
+            "limit. To make room, leave out sources that need no pages, with a source selection."
+            for row in nearly_reached(storage_capacity(statistics, sizes, count_files=count_files))]
+
+
 def _check_handoff(
     repository: Path, prefix: Path, session: StorageReadSession, snapshot: _RequiredSnapshot, index: _Index,
     delivery: GitDelivery, warnings: list[str],
@@ -465,7 +478,7 @@ def _check_proposal(
         if (delivery is None and policy.reason in {"not-repository", "git-unavailable"}
                 and not any((parent / ".git").exists() for parent in (cwd, *cwd.parents))):
             session.recheck()
-            return ()
+            return tuple(_capacity_warnings(state, [len(row.content) for row in session.observations.values()], count_files=False))
         raise KnowledgeStorageError("git", f"target repository is indeterminate ({policy.reason})")
 
     if delivery is not None:
@@ -482,7 +495,8 @@ def _check_proposal(
     index = _proposal_index(repository, head, staged=delivery is not None)
     _, entries = index
     warnings: list[str] = []
-    if delivery is None and len(ignored) == len(paths):
+    local_only = delivery is None and len(ignored) == len(paths)
+    if local_only:
         # A new ignore rule cannot turn a tracked wiki into a local-only one,
         # even if a pending deletion has removed it from the active index.
         start = b"" if prefix == Path(".") else prefix.as_posix().encode("utf-8") + b"/"
@@ -512,7 +526,8 @@ def _check_proposal(
         raise KnowledgeStorageError("git", "Git policy, index or HEAD changed", code="git-delivery-mutation")
     session.recheck()
     _require_absent_authority(session.root, absent_authority)
-    return tuple(warnings)
+    sizes = [len(row.content) for row in session.observations.values()]
+    return *warnings, *_capacity_warnings(state, sizes, count_files=not local_only)
 
 
 def check_proposed_delivery(

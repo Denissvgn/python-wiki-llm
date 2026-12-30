@@ -8,14 +8,12 @@ import shutil
 import subprocess
 import tempfile
 import time
-import zipfile
 from pathlib import Path
 from typing import Any
 
-from llm_wiki_engine.knowledge_loader import KnowledgeLoadResult
-from llm_wiki_engine.knowledge_storage import MAX_EXPANDED_BYTES, MAX_READ_OBJECTS, KnowledgeStorageError
+from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
 from llm_wiki_engine.layout import DEFAULT_LAYOUT
-from llm_wiki_engine.knowledge_storage_io import StorageReadSession, _absolute_path
+from llm_wiki_engine.knowledge_storage_io import _absolute_path
 
 from .inventory_cache import CACHE_FILENAME, ENV_CACHE_DIR
 from .sync_analysis_cache import FILENAME as ANALYSIS_FILENAME
@@ -23,7 +21,6 @@ from .sync_analysis_cache import FILENAME as ANALYSIS_FILENAME
 SCHEMA = "llm-wiki-storage-usage/v1"
 DEFAULT_RECOVERY_AGE_DAYS = 7
 MAX_SCANNED_FILES = 2_000_000
-WARNING_PERCENT = 80
 
 WIKI_STORE = "wiki-store"
 MAINTENANCE_RECOVERY = "maintenance-recovery"
@@ -82,50 +79,6 @@ def _measure(path: Path, budget: list[int]) -> tuple[int, int]:
             except OSError:
                 continue
     return total, files
-
-
-def _capacity(**used: int) -> list[dict[str, Any]]:
-    """Compare what a wiki uses with the limits at which ``sync`` stops."""
-    limits = {name: MAX_READ_OBJECTS if name == "files" else MAX_EXPANDED_BYTES for name in used}
-    return [{"quantity": name.replace("_", "-"), "used": amount, "limit": limits[name], "percent": amount * 100 // limits[name]}
-            for name, amount in used.items()]
-
-
-def _capacity_warnings(rows: list[dict[str, Any]]) -> list[str]:
-    """Name the limit that comes first, once it is nearly reached."""
-    first = max(rows, key=lambda row: row["used"] / row["limit"])
-    if first["percent"] < WARNING_PERCENT:
-        return []
-    return [f"The wiki uses {first['percent']} % of a storage limit: {first['quantity']} {first['used']}, limit {first['limit']}. "
-            "sync stops at the limit. Leave out sources that need no pages, with a source selection."]
-
-
-def sync_capacity_warnings(state: KnowledgeLoadResult, session: StorageReadSession) -> list[str]:
-    """Warn before a wiki reaches a limit, from what loading and checking it has read."""
-    statistics = state.validated_artifacts.storage_statistics if state.validated_artifacts is not None else {}
-    return _capacity_warnings(_capacity(
-        decoded_bytes=statistics.get("decoded_bytes", 0), expanded_bytes=statistics.get("expanded_bytes", 0),
-        checked_bytes=session.bytes_read, files=len(session.observations),
-    ))
-
-
-def _decoded_bytes(path: Path) -> int:
-    """Return the size of a store without its compression, from the directory of each pack."""
-    total = 0
-    for folder, _, names in () if path.is_symlink() else os.walk(path):
-        for name in names:
-            file = Path(folder, name)
-            try:
-                if file.is_symlink():
-                    continue
-                if file.suffix == ".zip":
-                    with zipfile.ZipFile(file) as pack:
-                        total += sum(member.file_size for member in pack.infolist())
-                else:
-                    total += file.stat().st_size
-            except (OSError, zipfile.BadZipFile):
-                continue
-    return total
 
 
 def _git_directories(wiki: Path) -> list[Path]:
@@ -236,8 +189,7 @@ def storage_usage(
 
     The report is read-only. ``reclaim`` names classes to remove; nothing is
     deleted unless ``apply`` is true. Recovery classes only give up entries
-    older than ``older_than_days``. ``capacity`` compares the wiki with the
-    limits at which ``sync`` stops, without loading it.
+    older than ``older_than_days``.
     """
     if type(apply) is not bool:
         raise KnowledgeStorageError("apply", "must be a boolean")
@@ -276,11 +228,8 @@ def storage_usage(
         for kind, target, size in planned:
             _remove(target)
             removed.append({"class": kind, "path": str(target), "bytes": size})
-    capacity = _capacity(decoded_bytes=_decoded_bytes(wiki / DEFAULT_LAYOUT.knowledge_store), files=_measure(wiki, budget)[1])
     return {
         "schema_version": SCHEMA,
-        "capacity": capacity,
-        "warnings": _capacity_warnings(capacity),
         "wiki_dir": str(wiki),
         "ok": True,
         "total_bytes": sum(row["bytes"] for row in totals.values()),
