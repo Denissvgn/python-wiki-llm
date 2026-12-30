@@ -849,6 +849,19 @@ def test_workflow_page_follows_a_function_into_another_file(project, stays):
     assert "**Entry point:** `go.process`" in text and "`send.send`" in text and text.endswith("## Behavior\n\nBy hand.\n")
 
 
+def test_private_function_takes_over_the_page_name_of_a_former_workflow(project):
+    """Without the underscore, both functions have the same page name. The first one has become too short for a page."""
+    project.start({**LIBRARY, "release.py": _process("load", "check", "store")})
+    assert "**Entry point:** `release.process`" in project.text("workflows/process.md")
+    project.sync({
+        "release.py": _process("load", "check"),
+        "delivery.py": _process("load", "check", "store").replace("def process", "def _process"),
+    })
+    assert "**Entry point:** `delivery._process`" in project.text("workflows/process.md")
+    assert project.pages("workflows") == {"process"}
+    project.lint()
+
+
 @pytest.mark.parametrize("calls, same", [
     (("load", "check", "store"), True), (("load", "check", "store", "send"), True), (("load", "check"), True),
     # Many scripts begin with the same calls.

@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name of an earlier one in another folder.
 - If a file defines a class more than once, your text now stays with its
   definition when their order changes. Before, another definition got it.
+- `sync` no longer stops with `Review uncertain workflow owner` when a new
+  function takes over the page name of a workflow that has no page any more, such
+  as `_release` after `release`.
 - A workflow page keeps its Behavior text when its function moves to another
   file and no other workflow has the same name. Before, `sync` stopped.
 - In Go and Rust, `sync` no longer stops when a method with a comment is in
@@ -110,6 +113,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   branches on a page and leaves only those to you that both have changed. Before,
   it could replace both with generated text, and the next `sync` stopped. It also
   keeps the entries of both logs whole, instead of each line only once.
+
+### Security
+
+- The TypeScript extractor helper now installs minimatch 11.0.31, which fixes
+  GHSA-p9q2-3w37-w9wr. Because the helper's locked dependencies changed, an
+  existing managed helper cache is prepared again on first use.
 
 ### Compatibility
 
