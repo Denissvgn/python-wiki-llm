@@ -301,8 +301,8 @@ def _staged(
         else:
             paths.setdefault(rows[0][1], []).append(path)
             if path in markdown:
-                # Other line endings can at most double the size.
-                pages[rows[0][1]] = max(pages.get(rows[0][1], 0), 2 * len(expected[path]))
+                # Other line endings or another encoding make no page more than three times as large.
+                pages[rows[0][1]] = max(pages.get(rows[0][1], 0), 3 * len(expected[path]))
 
     def compare(identity: bytes, digest: bytes, content: bytes | None) -> None:
         for path in paths[identity]:

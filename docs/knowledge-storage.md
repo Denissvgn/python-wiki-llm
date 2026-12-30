@@ -367,11 +367,12 @@ shows in `capacity` how much of each limit it uses:
 |---|---|---:|
 | `decoded-bytes` | The knowledge store without its compression | 1 GiB |
 | `expanded-bytes` | The records in it, with a copy of each shared value wherever it is used | 1 GiB |
-| `checked-bytes` | What one `sync` or `git-check` reads. It reads each file twice | 1 GiB |
-| `files` | The files of the wiki, if Git does not ignore it | 100,000 |
+| `checked-bytes` | What one `sync` reads, which is each file twice. `git-check` reads a little more | 1 GiB |
+| `files` | The files of the wiki. This limit only applies if Git does not ignore the wiki | 100,000 |
 
 So a wiki has to stay well below 1 GiB. For example, one of 128 MiB for 1,850
-source files uses a third of the first limit. It can grow to about 400 MiB.
+source files uses a third of the first limit. It can grow to about 400 MiB. The
+format `v1` has no store, so the first two lines are missing there.
 
 If 80 % of a limit are used, `storage-check --full` warns, and so does each `sync`
 that changes the wiki. The warning names the limit that comes first. To make room,

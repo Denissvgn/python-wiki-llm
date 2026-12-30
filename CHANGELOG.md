@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `llm-wiki knowledge git-check --staged` no longer fails for a wiki above
   128 MiB or 20,000 files, or in a repository with very many other files. It now
-  stops only at the [limits of the store](docs/knowledge-storage.md#how-large-a-wiki-can-get).
+  has the [limits of the store](docs/knowledge-storage.md#how-large-a-wiki-can-get).
   If it cannot decide, the result contains the message in `error`.
 - Python files that import a neighbour by bare name are now linked to it, for
   example in a folder of scripts or in a package below a subfolder such as
