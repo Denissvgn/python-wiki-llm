@@ -947,11 +947,7 @@ def test_explicit_delivery_rechecks_policy_index_and_proposal(tmp_path, monkeypa
 
 def _object_format(tmp_path, monkeypatch, name):
     """Return a repository with a complete staged wiki and the given object IDs."""
-    if name == "sha256":
-        probe = tmp_path / "probe"
-        if subprocess.run(["git", "init", "-q", "--object-format=sha256", str(probe)], capture_output=True).returncode:
-            pytest.skip("this Git has no SHA-256 repositories")
-        monkeypatch.setenv("GIT_DEFAULT_HASH", "sha256")
+    monkeypatch.setenv("GIT_DEFAULT_HASH", name)
     root, wiki = project(tmp_path, monkeypatch)
     monkeypatch.delenv("GIT_DEFAULT_HASH", raising=False)
     git(root, "add", "--", "wiki")
