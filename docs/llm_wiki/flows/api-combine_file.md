@@ -203,9 +203,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| combine_file | path.partition | 100 | `path.partition('/')` |
-| combine_file | Combined | 102 | `Combined(combine_log(...))` |
-| combine_file | combine_log | 102 | `combine_log(files)` |
+| combine_file | path.partition | 101 | `path.partition('/')` |
+| combine_file | Combined | 103 | `Combined(combine_log(...))` |
+| combine_file | combine_log | 103 | `combine_log(files)` |
 | combine_log | _log_entries | 261 | `_log_entries(files.ours)` |
 | _log_entries | zip (src/llm_wiki_cli/services…conflicts.py:_log_entries) | 251 | `zip(text.splitlines(...), ...)` |
 | _log_entries | text.splitlines | 251 | `text.splitlines(data not statically known)` |
@@ -229,7 +229,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `combine_file` | `path.partition` | 100 |
+| unresolved_call | `combine_file` | `path.partition` | 101 |
 | external_call | `_log_entries` | `zip` | 251 |
 | unresolved_call | `_log_entries` | `text.splitlines` | 251 |
 | unresolved_call | `_log_entries` | `mask_fenced_code_blocks(text).splitlines` | 251 |

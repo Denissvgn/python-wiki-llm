@@ -104,17 +104,17 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| open_source_conflicts | commits.top.resolve | 73 | `commits.top.resolve(data not statically known)` |
-| open_source_conflicts | Path(…).resolve | 73 | `commits.top.resolve(data not statically known)` |
-| open_source_conflicts | Path | 73 | `Path(src_dir)` |
-| open_source_conflicts | commits.open_conflicts | 74 | `commits.open_conflicts(data not statically known)` |
-| open_source_conflicts | (…).is_relative_to | 74 | `(top / path).is_relative_to(source)` |
-| open_source_conflicts | path.lower().endswith | 74 | `path.lower().endswith('.md')` |
-| open_source_conflicts | path.lower | 74 | `path.lower(data not statically known)` |
-| open_source_conflicts | len (src/llm_wiki_cli/services…e.py:open_source_conflicts) | 75 | `len(sources)` |
-| open_source_conflicts | listed | 75 | `listed(sources)` |
-| listed | ', '.join | 64 | `', '.join(...)` |
-| listed | len (src/llm_wiki_cli/services/wiki_merge.py:listed) | 64 | `len(paths)` |
+| open_source_conflicts | commits.top.resolve | 74 | `commits.top.resolve(data not statically known)` |
+| open_source_conflicts | Path(…).resolve | 74 | `commits.top.resolve(data not statically known)` |
+| open_source_conflicts | Path | 74 | `Path(src_dir)` |
+| open_source_conflicts | commits.open_conflicts | 75 | `commits.open_conflicts(data not statically known)` |
+| open_source_conflicts | (…).is_relative_to | 75 | `(top / path).is_relative_to(source)` |
+| open_source_conflicts | path.lower().endswith | 75 | `path.lower().endswith('.md')` |
+| open_source_conflicts | path.lower | 75 | `path.lower(data not statically known)` |
+| open_source_conflicts | len (src/llm_wiki_cli/services…e.py:open_source_conflicts) | 76 | `len(sources)` |
+| open_source_conflicts | listed | 76 | `listed(sources)` |
+| listed | ', '.join | 65 | `', '.join(...)` |
+| listed | len (src/llm_wiki_cli/services/wiki_merge.py:listed) | 65 | `len(paths)` |
 
 ### Boundary effects
 
@@ -124,13 +124,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `open_source_conflicts` | `commits.top.resolve` | 73 |
-| unresolved_call | `open_source_conflicts` | `Path(src_dir).resolve` | 73 |
-| unresolved_call | `open_source_conflicts` | `commits.open_conflicts` | 74 |
-| unresolved_call | `open_source_conflicts` | `(top / path).is_relative_to` | 74 |
-| unresolved_call | `open_source_conflicts` | `path.lower().endswith` | 74 |
-| unresolved_call | `open_source_conflicts` | `path.lower` | 74 |
-| unresolved_call | `listed` | `', '.join` | 64 |
+| unresolved_call | `open_source_conflicts` | `commits.top.resolve` | 74 |
+| unresolved_call | `open_source_conflicts` | `Path(src_dir).resolve` | 74 |
+| unresolved_call | `open_source_conflicts` | `commits.open_conflicts` | 75 |
+| unresolved_call | `open_source_conflicts` | `(top / path).is_relative_to` | 75 |
+| unresolved_call | `open_source_conflicts` | `path.lower().endswith` | 75 |
+| unresolved_call | `open_source_conflicts` | `path.lower` | 75 |
+| unresolved_call | `listed` | `', '.join` | 65 |
 | step_limit | `open_source_conflicts` | `first 12 steps` | 0 |
 
 ## Behavior

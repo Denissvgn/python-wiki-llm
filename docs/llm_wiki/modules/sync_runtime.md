@@ -126,6 +126,7 @@ still stop the operation.
 | `.lint_service` | `build_report`, `render_text` |
 | `.merge_conflicts` | `known_texts` |
 | `.merged_pages` | `Layout` |
+| `.merged_surfaces` | `name_lost_texts` |
 | `.module_maps` | `build_module_dependency_maps` |
 | `.page_custody` | `MergedPages` |
 | `.plugins` | `runtime_plugin_fallback_root`, `runtime_project_plugins_enabled` |
@@ -166,7 +167,7 @@ still stop the operation.
 | `llm_wiki_engine.layout` | `DEFAULT_LAYOUT` |
 | `llm_wiki_engine.maintenance_evidence` | `current_acknowledgments` |
 | `llm_wiki_engine.maintenance_protocol` | `STORAGE_LOCK_FILENAME`, `unlink_maintenance_page`, `guard_maintenance_owner`, `WikiWriteBasis`, `captured_wiki_files`, `MaintenanceProtocolError`, `maintenance_write_operation`, `MaintenanceProtocolError` |
-| `llm_wiki_engine.markdown_sections` | `format_table_row`, `is_placeholder_description`, `is_table_separator`, `normalize_markdown`, `preserve_index_custom_sections`, `preserve_level_two_section_exact`, `preserve_table_description_cells`, `replace_section_body`, `section_body`, `section_bounds`, `semantic_table_key`, `should_preserve_semantic_value`, `split_table_row`, `table_description_cells`, `trim_blank_lines`, `description_parts`, `is_generated_section`, `parse_markdown_document` |
+| `llm_wiki_engine.markdown_sections` | `format_table_row`, `is_placeholder_description`, `is_table_separator`, `normalize_markdown`, `preserve_index_custom_sections`, `preserve_level_two_section_exact`, `preserve_table_description_cells`, `replace_section_body`, `section_body`, `section_bounds`, `semantic_table_key`, `should_preserve_semantic_value`, `split_table_row`, `table_description_cells`, `trim_blank_lines`, `description_parts`, `is_generated_section`, `parse_markdown_document`, `parse_markdown_document` |
 | `llm_wiki_engine.paths` | `display_project_path`, `render_shell_command`, `is_test_source_path`, `portable_source_root_label` |
 | `llm_wiki_engine.progress` | `observed_phase`, `record_counts` |
 | `llm_wiki_engine.section_ownership` | `SemanticMergeResult`, `merge_entity_semantics`, `merge_module_semantics`, `merge_semantic_markdown`, `replace_generated_section` |
@@ -205,9 +206,9 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (5) |
-| Outbound | `src` (70) |
+| Outbound | `src` (71) |
 
-> All 75 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 76 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -352,8 +353,9 @@ flowchart LR
 | `_apply_sync_changes` | `(options: _SyncRunOptions, manifest: 'SyncManifest', inventory: dict, diff: 'SyncDiff', page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, graph_observations: _RuntimeGraphObservations, infrastructure_plan: InfrastructureSyncPlan, source_snapshot: SourceSnapshot, source_selection_prune: SourceSelectionPruneResult, *, apply_infrastructure: bool = True, transition_execution: PageTransitionExecution \| None = None, refresh_unchanged_sections: bool = True) -> 'SyncResult'` | `@observed_phase('page_application')` | — |
 | `_apply_source_selection_prune` | `(wiki_dir: Path, prune: SourceSelectionPruneResult, page_maps: _SyncPageMaps, result: SyncResult) -> None` | — | — |
 | `_workflow_link_updates` | `(wiki_dir: Path, moves: dict[str, str]) -> list[tuple[Path, str]]` | — | Rewrite only parsed workflow destinations. Keep ambiguous references for review. |
-| `_planned_workflow_moves` | `(wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState \| None) -> tuple[dict[str, str], frozenset[str]]` | — | Return renamed pages, and pages whose name another function takes over. |
-| `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False, migrate_workflows: bool = False, committed_state: CommittedKnowledgeState \| None = None) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
+| `_planned_workflow_moves` | `(wiki_dir: Path, workflows: dict, pages: list, committed_state: CommittedKnowledgeState \| None, merged_pages: Mapping[str, str]) -> tuple[dict[str, str], frozenset[str]]` | — | Return renamed pages, and pages whose name another function takes over. |
+| `_planned_generated_surface_prune` | `(wiki_dir: Path, source_snapshot: SourceSnapshot, inventory: Mapping[str, Mapping], graph_observations: _RuntimeGraphObservations, *, defer_detector_retirement: bool = False, migrate_workflows: bool = False, committed_state: CommittedKnowledgeState \| None = None, merged_pages: Mapping[str, str] \| None = None) -> _GeneratedSurfaceTransition` | — | Prove managed live workflows and generated pages absent from the live set. |
+| `_has_only_generated_sections` | `(kind: PageKind, markdown: str) -> bool` | — | — |
 | `_generated_surface_pages_without_index` | `(wiki_dir: Path) -> tuple[str, ...]` | — | Return recognizable generated flow/workflow pages lacking ownership state. |
 | `_apply_surface_page_changes` | `(options: _SyncRunOptions, inventory: dict, page_maps: _SyncPageMaps, surface_plan: _SurfaceInitializationPlan, *, graph_observations: _RuntimeGraphObservations \| None = None, source_snapshot: SourceSnapshot \| None = None, result: SyncResult \| None = None) -> None` | — | — |
 | `_detect_sync_entry_points` | `(inventory: dict, src_dir: str, *, source_snapshot: SourceSnapshot \| None = None, include_plugins: bool = True) -> _SyncEntryPointAnalysis` | — | — |
@@ -404,7 +406,7 @@ flowchart LR
 | `run_request` | `(request: SyncRequest, *, delivery: GitDelivery \| None = None) -> None` | — | Run one sync for a command: output goes to the host, stops raise SyncAborted. |
 | `_refuse_open_conflicts` | `(options: _SyncRunOptions, commits: WikiCommits, wiki: list[str]) -> None` | — | Say what to do first if a merge is not finished. ``wiki`` are pages of the wiki with conflict marks. |
 | `_finish_merge` | `(options: _SyncRunOptions, commits: WikiCommits, conflicts: list[str]) -> tuple[Layout, tuple[str, ...]]` | — | Give the wiki what both sides of a merge have, so that this sync can combine it. |
-| `_tell_dropped_texts` | `(options: _SyncRunOptions, commits: WikiCommits, layout: Layout) -> None` | — | Say which texts of the branches are not in the wiki, because somebody has chosen others. Nothing else tells about them later. |
+| `_tell_dropped_texts` | `(commits: WikiCommits, layout: Layout, is_preview: bool = False) -> None` | — | Say which texts of the branches are not in the wiki, because somebody has chosen others. Nothing else tells about them later. |
 | `_verify_written_wiki` | `(request: SyncRequest, options: _SyncRunOptions) -> None` | — | Run the strict checks once on the wiki this sync just wrote. |
 | `_run_sync_options` | `(options, write_basis = None) -> None` | — | — |
 | `_preserve_index_custom_sections` | `(old_md: str, new_md: str) -> str` | — | — |

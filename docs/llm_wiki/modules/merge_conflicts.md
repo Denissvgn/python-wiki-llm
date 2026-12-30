@@ -31,45 +31,53 @@ marks then stay around this text, unless the wiki already shows the decision.
 flowchart LR
     n0["src/llm_wiki_cli/services/merge_conflicts.py"]
     n1["src/llm_wiki_cli/services/merged_pages.py"]
-    n2["src/llm_wiki_cli/services/sync_runtime.py"]
-    n3["src/llm_wiki_cli/services/unrecorded_pages.py"]
-    n4["src/llm_wiki_cli/services/wiki_commits.py"]
-    n5["src/llm_wiki_cli/services/wiki_merge.py"]
-    n6["src/llm_wiki_engine/markdown_sections.py"]
-    n7["src/llm_wiki_engine/section_ownership.py"]
-    n8["src/llm_wiki_engine/wiki_media.py"]
-    n0 --> n6
+    n2["src/llm_wiki_cli/services/merged_surfaces.py"]
+    n3["src/llm_wiki_cli/services/sync_runtime.py"]
+    n4["src/llm_wiki_cli/services/unrecorded_pages.py"]
+    n5["src/llm_wiki_cli/services/wiki_commits.py"]
+    n6["src/llm_wiki_cli/services/wiki_merge.py"]
+    n7["src/llm_wiki_engine/markdown_sections.py"]
+    n8["src/llm_wiki_engine/section_ownership.py"]
+    n9["src/llm_wiki_engine/wiki_media.py"]
     n0 --> n7
     n0 --> n8
+    n0 --> n9
     n1 --> n0
-    n1 --> n4
+    n1 --> n5
     n2 --> n0
     n2 --> n1
-    n2 --> n3
-    n2 --> n4
     n2 --> n5
-    n2 --> n6
     n2 --> n7
     n3 --> n0
     n3 --> n1
+    n3 --> n2
     n3 --> n4
+    n3 --> n5
     n3 --> n6
+    n3 --> n7
+    n3 --> n8
     n4 --> n0
+    n4 --> n1
+    n4 --> n5
+    n4 --> n7
     n5 --> n0
-    n5 --> n1
-    n5 --> n4
-    n5 --> n6
-    n6 --> n8
-    n7 --> n6
+    n6 --> n0
+    n6 --> n1
+    n6 --> n2
+    n6 --> n5
+    n6 --> n7
+    n7 --> n9
+    n8 --> n7
     click n0 "../modules/merge_conflicts.md"
     click n1 "../modules/merged_pages.md"
-    click n2 "../modules/sync_runtime.md"
-    click n3 "../modules/unrecorded_pages.md"
-    click n4 "../modules/wiki_commits.md"
-    click n5 "../modules/wiki_merge.md"
-    click n6 "../modules/markdown_sections.md"
-    click n7 "../modules/section_ownership.md"
-    click n8 "../modules/wiki_media.md"
+    click n2 "../modules/merged_surfaces.md"
+    click n3 "../modules/sync_runtime.md"
+    click n4 "../modules/unrecorded_pages.md"
+    click n5 "../modules/wiki_commits.md"
+    click n6 "../modules/wiki_merge.md"
+    click n7 "../modules/markdown_sections.md"
+    click n8 "../modules/section_ownership.md"
+    click n9 "../modules/wiki_media.md"
 ```
 
 ### Internal neighbors
@@ -77,6 +85,7 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | [merged_pages](../modules/merged_pages.md) |
+| Inbound | [merged_surfaces](../modules/merged_surfaces.md) |
 | Inbound | [sync_runtime](../modules/sync_runtime.md) |
 | Inbound | [unrecorded_pages](../modules/unrecorded_pages.md) |
 | Inbound | [wiki_commits](../modules/wiki_commits.md) |

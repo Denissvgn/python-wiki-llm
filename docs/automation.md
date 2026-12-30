@@ -291,6 +291,19 @@ Some more things to know:
 - `git cherry-pick --no-commit` leaves no trace of the original commit. Pick it
   without this option. If the same commit goes to several branches, add `-x`, so
   that `sync` knows which version you have picked.
+- If functions in several files have the same name, their pages get longer names.
+  So a page can have another name in each branch. `sync` puts the text of a
+  workflow page on the page that the function has after the merge. At the end, it
+  names every text of a branch that is not on the page of its function, together
+  with this page.
+- `sync` stops with `Review unverified workflow page` or
+  `Review uncertain workflow` if it cannot tell to which function a page
+  belongs. Then change the page that it names first, and run `sync` again:
+  - Give a page of your own another name. If it only exists in the other branch,
+    save it under a new name with `git show`.
+  - Copy the text that you need from any other page, and delete the page.
+
+  If that does not help, take the wiki from one branch, as shown above.
 - Reviews that you have acknowledged stay valid if the source and the text are
   the same as in the branch.
 - `sync` never changes a page that a person has created. If a class needs the

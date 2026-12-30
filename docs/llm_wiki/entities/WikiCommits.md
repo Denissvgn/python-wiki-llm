@@ -115,15 +115,15 @@ flowchart LR
     n1["Layout.without_other_pages (src/llm_wiki_cli/services/merged_pages.py)"]
     n2["Side.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
     n3["Sides.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
-    n4["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
-    n5["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
-    n6["src/llm_wiki_cli/services/unfinished_merges.py"]
-    n7["_Search.__init__ (src/llm_wiki_cli/services/unrecorded_pages.py)"]
-    n8["with_unrecorded_pages (src/llm_wiki_cli/services/unrecorded_pages.py)"]
-    n9["_damaged_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n10["_removed_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n11["_stored_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
-    n12["last_state_files (src/llm_wiki_cli/services/wiki_commits.py)"]
+    n4["_page_of_function (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n5["_read (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n6["name_lost_texts (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n7["run_request (src/llm_wiki_cli/services/sync_runtime.py)"]
+    n8["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
+    n9["src/llm_wiki_cli/services/unfinished_merges.py"]
+    n10["_Search.__init__ (src/llm_wiki_cli/services/unrecorded_pages.py)"]
+    n11["with_unrecorded_pages (src/llm_wiki_cli/services/unrecorded_pages.py)"]
+    n12["_damaged_objects (src/llm_wiki_cli/services/wiki_commits.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -140,14 +140,14 @@ flowchart LR
     click n1 "../modules/merged_pages.md"
     click n2 "../modules/merged_pages.md"
     click n3 "../modules/merged_pages.md"
-    click n4 "../modules/sync_runtime.md"
-    click n5 "../modules/team.md"
-    click n6 "../modules/unfinished_merges.md"
-    click n7 "../modules/unrecorded_pages.md"
-    click n8 "../modules/unrecorded_pages.md"
-    click n9 "../modules/wiki_commits.md"
-    click n10 "../modules/wiki_commits.md"
-    click n11 "../modules/wiki_commits.md"
+    click n4 "../modules/merged_surfaces.md"
+    click n5 "../modules/merged_surfaces.md"
+    click n6 "../modules/merged_surfaces.md"
+    click n7 "../modules/sync_runtime.md"
+    click n8 "../modules/team.md"
+    click n9 "../modules/unfinished_merges.md"
+    click n10 "../modules/unrecorded_pages.md"
+    click n11 "../modules/unrecorded_pages.md"
     click n12 "../modules/wiki_commits.md"
 ```
 
@@ -164,14 +164,14 @@ flowchart LR
 | `Layout.without_other_pages` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Side.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Sides.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `_page_of_function` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
+| `_read` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
+| `name_lost_texts` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
 | `run_request` | call | [sync_runtime](../modules/sync_runtime.md) | 1 |
 | `resolve_conflicts` | call | [team](../modules/team.md) | 1 |
 | `unfinished_merges` | import | [unfinished_merges](../modules/unfinished_merges.md) | — |
 | `_Search.__init__` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |
 | `with_unrecorded_pages` | type_reference | [unrecorded_pages](../modules/unrecorded_pages.md) | — |
 | `_damaged_objects` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
-| `_removed_objects` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
-| `_stored_objects` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
-| `last_state_files` | type_reference | [wiki_commits](../modules/wiki_commits.md) | — |
 
-> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.
+> References: showing 12 of 23 logical references; 11 omitted by the 12-row generated summary limit.

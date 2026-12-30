@@ -54,10 +54,10 @@ flowchart LR
 
 | Direction | Module |
 |---|---|
-| Inbound | `src` (4) |
+| Inbound | `src` (5) |
 | Outbound | `src` (9) |
 
-> All 13 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 14 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Classes
 
@@ -66,12 +66,12 @@ flowchart LR
 | [Source](../entities/Source.md) | 40 | — | The source files in the work tree, and which of them a sync reads. |
 | [Origin](../entities/merged_pages_Origin.md) | 70 | — | The page that a file of the wiki has, as a commit has recorded it. |
 | [Dropped](../entities/Dropped.md) | 81 | — | Texts that are not in the wiki any more, because somebody has chosen another version. |
-| [Layout](../entities/merged_pages_Layout.md) | 91 | — | What a wiki needs so that it has the versions of all sides. |
-| [Version](../entities/Version.md) | 136 | — | The page of a class or module as one side has it. |
-| [Page](../entities/Page.md) | 179 | — | The page of one class or module on all sides that have it, in the order in which a sync adds them. |
-| [Side](../entities/Side.md) | 240 | — | The pages of one side. |
-| [Sides](../entities/Sides.md) | 292 | — | The pages of all branches that a sync has to combine. |
-| [_Placement](../entities/Placement.md) | 514 | — | — |
+| [Layout](../entities/merged_pages_Layout.md) | 92 | — | What a wiki needs so that it has the versions of all sides. |
+| [Version](../entities/merged_pages_Version.md) | 140 | — | The page of a class or module as one side has it. |
+| [Page](../entities/Page.md) | 183 | — | The page of one class or module on all sides that have it, in the order in which a sync adds them. |
+| [Side](../entities/Side.md) | 244 | — | The pages of one side. |
+| [Sides](../entities/Sides.md) | 296 | — | The pages of all branches that a sync has to combine. |
+| [_Placement](../entities/Placement.md) | 518 | — | — |
 
 ## Functions
 

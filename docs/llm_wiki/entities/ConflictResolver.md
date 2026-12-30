@@ -1,6 +1,6 @@
 # ConflictResolver
 
-**Location:** `src/llm_wiki_cli/services/wiki_merge.py:541`
+**Location:** `src/llm_wiki_cli/services/wiki_merge.py:562`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_merge](../modules/wiki_merge.md)

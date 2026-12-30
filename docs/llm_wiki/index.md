@@ -6,11 +6,11 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 984 | [Open section](#entities) |
-| Modules | 372 | [Open section](#modules) |
-| Workflows | 446 | [Open section](#workflows) |
+| Entities | 987 | [Open section](#entities) |
+| Modules | 373 | [Open section](#modules) |
+| Workflows | 452 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
-| Entry-point flows | 584 | [Open section](#entry-point-flows) |
+| Entry-point flows | 585 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
 | HTTP API contracts | 0 | No pages |
 | Dependency architecture | 2 | [Open section](#dependency-architecture) |
@@ -537,6 +537,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [Merge](entities/Merge.md)
 - [Merged](entities/Merged.md)
 - [MergedPages](entities/MergedPages.md)
+- [MergedSurfaces](entities/MergedSurfaces.md)
 - [MessageStream](entities/MessageStream.md)
 - [MigrateAborted](entities/MigrateAborted.md)
 - [MigrateError](entities/MigrateError.md)
@@ -907,7 +908,6 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [VerificationReceiptError](entities/VerificationReceiptError.md)
 - [VerificationReceiptEvaluation](entities/VerificationReceiptEvaluation.md)
 - [VerificationResult](entities/VerificationResult.md)
-- [Version](entities/Version.md)
 - [Versions](entities/Versions.md)
 - [ViewDiscovery](entities/ViewDiscovery.md)
 - [ViewPage](entities/ViewPage.md)
@@ -982,6 +982,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [merge_conflicts_Page](entities/merge_conflicts_Page.md)
 - [merged_pages_Layout](entities/merged_pages_Layout.md)
 - [merged_pages_Origin](entities/merged_pages_Origin.md)
+- [merged_pages_Version](entities/merged_pages_Version.md)
+- [merged_surfaces_Page](entities/merged_surfaces_Page.md)
+- [merged_surfaces_Version](entities/merged_surfaces_Version.md)
 - [obsidian_WikiPage](entities/obsidian_WikiPage.md)
 - [pack_interfaces_BuiltInPageRenderer](entities/pack_interfaces_BuiltInPageRenderer.md)
 - [pack_interfaces_DomainPack](entities/pack_interfaces_DomainPack.md)
@@ -1221,6 +1224,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [mcp_server](modules/mcp_server.md) - Workspace read-only MCP services for exposing an LLM Wiki to agents.
 - [merge_conflicts](modules/merge_conflicts.md) - Combine the two versions of a wiki page that a merge leaves in one file.
 - [merged_pages](modules/merged_pages.md) - The files of a wiki as all sides of its merges have them.
+- [merged_surfaces](modules/merged_surfaces.md) - Flow and workflow pages that a merge has brought from another branch.
 - [metrics](modules/metrics.md) - `src/llm_wiki_cli/services/metrics.py`
 - [metrics_cmd](modules/metrics_cmd.md) - `src/llm_wiki_cli/commands/metrics_cmd.py`
 - [migrate_runtime](modules/migrate_runtime.md) - Legacy wiki migration.
@@ -1398,6 +1402,8 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [InventoryCache_save](workflows/InventoryCache_save.md) - entry: `inventory_cache.InventoryCache.save`
 - [MaintenanceReconciliation_apply](workflows/MaintenanceReconciliation_apply.md) - entry: `maintenance_state._MaintenanceReconciliation.apply`
 - [McpWikiService_build_task_context](workflows/McpWikiService_build_task_context.md) - entry: `mcp_server.McpWikiService.build_task_context`
+- [MergedSurfaces__bring_texts](workflows/MergedSurfaces__bring_texts.md) - entry: `merged_surfaces.MergedSurfaces._bring_texts`
+- [MergedSurfaces__has_text](workflows/MergedSurfaces__has_text.md) - entry: `merged_surfaces.MergedSurfaces._has_text`
 - [NewPageJournal__persist](workflows/NewPageJournal__persist.md) - entry: `sync_recovery.NewPageJournal._persist`
 - [NewPageJournal_before_write](workflows/NewPageJournal_before_write.md) - entry: `sync_recovery.NewPageJournal.before_write`
 - [NewPageJournal_discard_committed](workflows/NewPageJournal_discard_committed.md) - entry: `sync_recovery.NewPageJournal.discard_committed`
@@ -1405,6 +1411,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [PageTransitionExecution_apply](workflows/PageTransitionExecution_apply.md) - entry: `sync_transition_execution.PageTransitionExecution.apply`
 - [PageTransitionExecution_write](workflows/PageTransitionExecution_write.md) - entry: `sync_transition_execution.PageTransitionExecution.write`
 - [Page_is_merged](workflows/Page_is_merged.md) - entry: `merged_pages.Page.is_merged`
+- [Page_read](workflows/Page_read.md) - entry: `merged_surfaces._Page.read`
 - [Placement__find_leftovers](workflows/Placement__find_leftovers.md) - entry: `merged_pages._Placement._find_leftovers`
 - [Placement__lay_aside](workflows/Placement__lay_aside.md) - entry: `merged_pages._Placement._lay_aside`
 - [ScopedRepairBoundary_validate_plan](workflows/ScopedRepairBoundary_validate_plan.md) - entry: `scoped_sync_repair.ScopedRepairBoundary.validate_plan`
@@ -1596,6 +1603,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [join](workflows/join.md) - entry: `drift_sections._join`
 - [knowledge_projection](workflows/knowledge_projection.md) - entry: `obsidian_cmd._knowledge_projection`
 - [knowledge_storage_cmd_flow](workflows/knowledge_storage_cmd_flow.md) - entry: `knowledge_storage_cmd.run`
+- [lay_out](workflows/lay_out.md) - entry: `wiki_merge.lay_out`
 - [lay_out_files](workflows/lay_out_files.md) - entry: `wiki_merge._lay_out_files`
 - [links](workflows/links.md) - entry: `drift_history._links`
 - [lint_wiki](workflows/lint_wiki.md) - entry: `api.lint_wiki`
@@ -1774,8 +1782,10 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [sync_basis](workflows/sync_basis.md) - entry: `drift_projection.sync_basis`
 - [sync_run_options_from_request](workflows/sync_run_options_from_request.md) - entry: `sync_runtime._sync_run_options_from_request`
 - [sync_wiki](workflows/sync_wiki.md) - entry: `api.sync_wiki`
+- [take_surfaces](workflows/take_surfaces.md) - entry: `wiki_merge._take_surfaces`
 - [target_cleanup_is_ready](workflows/target_cleanup_is_ready.md) - entry: `upgrade_runtime._target_cleanup_is_ready`
 - [task_cmd_flow](workflows/task_cmd_flow.md) - entry: `task_cmd.run`
+- [tell_dropped_texts](workflows/tell_dropped_texts.md) - entry: `sync_runtime._tell_dropped_texts`
 - [try_sync_knowledge_reuse](workflows/try_sync_knowledge_reuse.md) - entry: `sync_runtime._try_sync_knowledge_reuse`
 - [unavailable](workflows/unavailable.md) - entry: `drift_action._unavailable`
 - [unchanged_commit_result](workflows/unchanged_commit_result.md) - entry: `knowledge_reuse.unchanged_commit_result`
@@ -2112,6 +2122,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [api-move_concept](flows/api-move_concept.md) - entry: `move_concept`
 - [api-move_windows_path_write_through](flows/api-move_windows_path_write_through.md) - entry: `move_windows_path_write_through`
 - [api-moved_classes](flows/api-moved_classes.md) - entry: `moved_classes`
+- [api-name_lost_texts](flows/api-name_lost_texts.md) - entry: `name_lost_texts`
 - [api-names_by_identity](flows/api-names_by_identity.md) - entry: `names_by_identity`
 - [api-natural_key_for](flows/api-natural_key_for.md) - entry: `natural_key_for`
 - [api-nonnegative_int_or_none](flows/api-nonnegative_int_or_none.md) - entry: `nonnegative_int_or_none`

@@ -85,6 +85,7 @@ class Dropped:
     parts: tuple[str, ...]
     commit: str  # It still has them.
     page: str  # The name there.
+    source: str | None = None  # The file of its function, if this is a flow or workflow page. Such a page can get another name.
 
 
 @dataclass
@@ -106,6 +107,9 @@ class Layout:
     dropped: list[Dropped] = field(default_factory=list)
     kept: list[tuple[str, str]] = field(default_factory=list)  # Files with pages that stay as history, each with the reason.
     names: dict[str, str] = field(default_factory=dict)  # Pages that have no file, with the name of the same page on another side.
+    # Flow and workflow pages that only the index of another branch names, each with the file of its function.
+    surfaces: dict[str, str] = field(default_factory=dict)
+    texts: list[Dropped] = field(default_factory=list)  # What the branches have written on such pages.
     source: Source | None = None
 
     @property
