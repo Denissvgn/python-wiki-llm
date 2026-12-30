@@ -6099,6 +6099,7 @@ def _preflight_delivery(target: Path, delivery: GitDelivery | None, *, proposal=
     """Check proposed bytes, or the committed snapshot on an explicit no-op handoff."""
     from llm_wiki_engine.knowledge_storage import KnowledgeStorageError
     from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
+    from .storage_usage import sync_capacity_warnings
     from .wiki_git_delivery import check_proposed_delivery
 
     if proposal is None and delivery is None:
@@ -6108,7 +6109,8 @@ def _preflight_delivery(target: Path, delivery: GitDelivery | None, *, proposal=
             state, session, _ = _committed_inputs(target)
         else:
             state, session = proposal
-        for warning in check_proposed_delivery(target, state, session, delivery=delivery):
+        for warning in (*check_proposed_delivery(target, state, session, delivery=delivery),
+                        *sync_capacity_warnings(state, session)):
             emit(f"Warning: {warning}", stream="stderr")
     except KnowledgeStorageError as exc:
         emit(f"Error: {exc}", stream="stderr")

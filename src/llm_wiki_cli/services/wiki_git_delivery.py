@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Collection, Container, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
 import re
+import subprocess
+from threading import Event, Thread
+from time import monotonic
 from typing import Any, NamedTuple
 
+from llm_wiki_engine.host import current_host
 from llm_wiki_engine.io import decode_markdown_bytes
 from llm_wiki_engine.knowledge_loader import KnowledgeLoadResult
-from llm_wiki_engine.knowledge_storage import GIT_FAILURE_BYTES, GIT_WARNING_BYTES, KnowledgeStorageError
-from llm_wiki_engine.knowledge_storage_diagnostics import _git, inspect_git_range
+from llm_wiki_engine.knowledge_storage import (
+    GIT_FAILURE_BYTES, GIT_WARNING_BYTES, MAX_EXPANDED_BYTES, MAX_READ_OBJECTS, KnowledgeStorageError,
+)
+from llm_wiki_engine.knowledge_storage_diagnostics import GIT_SECONDS, _git, _git_call, inspect_git_range
 from llm_wiki_engine.knowledge_storage_lifecycle import _committed_inputs
 from llm_wiki_engine.knowledge_storage_io import _absolute_path, StorageReadSession
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
@@ -21,10 +28,13 @@ from llm_wiki_engine.maintenance_protocol import ADOPTION_FILENAME
 from llm_wiki_engine.validation import is_portable_relative_path
 from .wiki_git_policy import _git_environment, classify_wiki_git_policy, WikiGitDisposition
 
-MAX_DELIVERY_FILES = 20_000
-MAX_DELIVERY_BYTES = 128 * 1024 * 1024
-MAX_GIT_METADATA_BYTES = 16 * 1024 * 1024
+# The store has the same limits, so a wiki that it accepts can also be delivered.
+MAX_DELIVERY_FILES = MAX_READ_OBJECTS
+MAX_DELIVERY_BYTES = MAX_EXPANDED_BYTES
+# For lists of paths and object IDs. The index of the whole repository is one.
+MAX_GIT_METADATA_BYTES = 64 * 1024 * 1024
 SAMPLE_LIMIT = 20
+_PIECE_BYTES = 1024 * 1024
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _IndexEntries = dict[bytes, list[tuple[bytes, bytes, bytes]]]
 _Index = tuple[bytes, _IndexEntries]
@@ -140,57 +150,86 @@ def _index(root: Path, *, staged: bool = False) -> _Index:
     return output, entries
 
 
-def _blobs(root: Path, identities: set[bytes]) -> dict[bytes, bytes]:
+def _unreadable(message: str) -> KnowledgeStorageError:
+    return KnowledgeStorageError("git", message, code="git-delivery-indeterminate")
+
+
+def _read_blobs(
+    root: Path, identities: Collection[bytes], visit: Callable[[bytes, bytes, bytes | None], None], *,
+    keep: Container[bytes] = (),
+) -> None:
+    """Pass each staged object to *visit*: its ID, the SHA-256 of its content and, if it is in *keep*, the content.
+
+    Git sends one object after the other, so a large wiki needs little memory.
+    It can also send an object that is cut short or altered. So the content of
+    each object is compared with its ID.
+    """
     if not identities:
-        return {}
+        return
     ordered = sorted(identities)
-    code, output = _command(
-        root,
-        ["cat-file", "--batch"],
-        data=b"\n".join(ordered) + b"\n",
-        # The content bound excludes Git's object ID, size and framing.
-        maximum=MAX_DELIVERY_BYTES + 96 * len(ordered),
-    )
-    if code:
-        raise KnowledgeStorageError(
-            "git", "staged objects are unavailable", code="git-delivery-indeterminate"
-        )
-    result = {}
-    offset = total = 0
-    for identity in ordered:
-        end = output.find(b"\n", offset)
-        fields = output[offset:end].split(b" ") if end >= 0 else []
-        if (
-            len(fields) != 3
-            or fields[:2] != [identity, b"blob"]
-            or not fields[2].isdigit()
-        ):
-            raise KnowledgeStorageError(
-                "git",
-                "staged object is not an available blob",
-                code="git-delivery-indeterminate",
-            )
-        size = int(fields[2])
-        total += size
-        _check_limit("staged blob bytes", total, MAX_DELIVERY_BYTES)
-        offset = end + 1
-        if (
-            size > MAX_DELIVERY_BYTES
-            or offset + size >= len(output)
-            or output[offset + size : offset + size + 1] != b"\n"
-        ):
-            raise KnowledgeStorageError(
-                "git",
-                "staged blob exceeds its bound or is incomplete",
-                code="git-delivery-indeterminate",
-            )
-        result[identity] = output[offset : offset + size]
-        offset += size + 1
-    if offset != len(output):
-        raise KnowledgeStorageError(
-            "git", "unexpected staged object output", code="git-delivery-indeterminate"
-        )
-    return result
+    command, environment = _git_call(root, ["cat-file", "--batch"], _git_environment(preserve_index=True))
+    finished, stalled = Event(), Event()
+    received = [monotonic()]
+    with current_host().popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, env=environment) as process:
+        stdin, stdout = process.stdin, process.stdout
+        assert stdin is not None and stdout is not None
+
+        def ask() -> None:
+            with suppress(OSError, ValueError):
+                stdin.write(b"\n".join(ordered) + b"\n")
+                stdin.close()
+
+        def watch() -> None:
+            while not finished.wait(min(1, GIT_SECONDS / 4)):
+                if monotonic() - received[0] > GIT_SECONDS:
+                    stalled.set()
+                    process.kill()
+                    return
+
+        def read(size: int) -> bytes:
+            piece = stdout.read(size)
+            received[0] = monotonic()
+            if not piece:
+                raise _unreadable("the staged objects are incomplete")
+            return piece
+
+        workers = [Thread(target=ask, daemon=True), Thread(target=watch, daemon=True)]
+        for worker in workers:
+            worker.start()
+        try:
+            total = 0
+            for identity in ordered:
+                fields = stdout.readline(256).split()
+                received[0] = monotonic()
+                if len(fields) != 3 or fields[:2] != [identity, b"blob"] or not fields[2].isdigit():
+                    raise _unreadable(f"staged object {identity.decode('ascii')} is not an available blob")
+                size = int(fields[2])
+                total += size
+                _check_limit("staged blob bytes", total, MAX_DELIVERY_BYTES)
+                proof = hashlib.new("sha1" if len(identity) == 40 else "sha256", b"blob %d\0" % size, usedforsecurity=False)
+                content, pieces = hashlib.sha256(), []
+                while size:
+                    piece = read(min(size, _PIECE_BYTES))
+                    size -= len(piece)
+                    proof.update(piece)
+                    content.update(piece)
+                    if identity in keep:
+                        pieces.append(piece)
+                if read(1) != b"\n" or proof.hexdigest().encode("ascii") != identity:
+                    raise _unreadable(f"staged object {identity.decode('ascii')} is damaged. Check it with 'git fsck'")
+                visit(identity, content.digest(), b"".join(pieces) if identity in keep else None)
+            if stdout.read(1) or process.wait(timeout=GIT_SECONDS):
+                raise _unreadable("Git sent more than the staged objects or failed")
+        except (KnowledgeStorageError, subprocess.TimeoutExpired) as exc:
+            if stalled.is_set() or isinstance(exc, subprocess.TimeoutExpired):
+                raise _unreadable(f"Git sent no staged object for {GIT_SECONDS} seconds") from exc
+            raise
+        finally:
+            finished.set()
+            process.kill()  # Nothing happens if it has ended.
+            for worker in workers:
+                worker.join(timeout=2)
 
 
 def _require_absent_authority(root: Path, paths: set[str]) -> None:
@@ -225,6 +264,14 @@ def _require_local_objects(root: Path) -> None:
         )
 
 
+def _same_markdown(staged: bytes, current: bytes) -> bool:
+    """Compare two pages without their line endings, which Git can change."""
+    try:
+        return decode_markdown_bytes(staged) == decode_markdown_bytes(current)
+    except (ValueError, UnicodeError):
+        return False
+
+
 def _staged(
     root: Path, expected: Mapping[str, bytes], markdown: set[str], absent: set[str], *, index: _Index | None = None,
 ):
@@ -232,8 +279,10 @@ def _staged(
     index = _index(root, staged=True) if index is None else index
     _, entries = index
     unexpected = sorted(path for path in absent if path.encode("utf-8") in entries)
-    selected = {}
-    missing, mismatched = [], []
+    paths: dict[bytes, list[str]] = {}
+    pages: set[bytes] = set()
+    missing: list[str] = []
+    mismatched: list[str] = []
     for path in expected:
         rows = entries.get(path.encode("utf-8"), [])
         if not rows:
@@ -245,19 +294,17 @@ def _staged(
         ):
             mismatched.append(path)
         else:
-            selected[path] = rows[0][1]
-    blobs = _blobs(root, set(selected.values()))
-    for path, identity in selected.items():
-        actual, current = blobs[identity], expected[path]
-        if path in markdown:
-            try:
-                same = decode_markdown_bytes(actual) == decode_markdown_bytes(current)
-            except (ValueError, UnicodeError):
-                same = False
-        else:
-            same = hashlib.sha256(actual).digest() == hashlib.sha256(current).digest()
-        if not same:
-            mismatched.append(path)
+            paths.setdefault(rows[0][1], []).append(path)
+            if path in markdown:
+                pages.add(rows[0][1])
+
+    def compare(identity: bytes, digest: bytes, content: bytes | None) -> None:
+        for path in paths[identity]:
+            if digest != hashlib.sha256(expected[path]).digest() and not (
+                    path in markdown and content is not None and _same_markdown(content, expected[path])):
+                mismatched.append(path)
+
+    _read_blobs(root, paths, compare, keep=pages)
     return index, {
         "status": "incomplete" if missing or mismatched or unexpected else "complete",
         "missing": len(missing),
@@ -567,6 +614,7 @@ def inspect_wiki_git_delivery(
             delivery_state="indeterminate",
             reason=getattr(exc, "code", "git-delivery-indeterminate"),
             ok=False,
+            error={"code": getattr(exc, "code", "git-delivery-indeterminate"), "message": str(exc)},
         )
         if staged:
             result["staged"] = {"status": "indeterminate"}

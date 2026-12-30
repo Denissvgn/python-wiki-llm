@@ -396,6 +396,12 @@ the system temporary directory. Without `--apply` nothing is deleted and
 `reclaim.candidates` shows what would be. Recovery classes keep entries newer
 than `--older-than-days` (default 7). Symbolic links are never followed.
 
+`capacity` compares the wiki with two limits at which `sync` stops: 1 GiB for the
+content of the knowledge store without its compression, and 100,000 files. When
+80 % of a limit are used, `warnings` names the one that comes first. `sync` prints
+such a warning as well. To make room, leave out sources that need no pages, with a
+[source selection](wiki-guide.md#source-selection).
+
 Storage cleanup keeps its own footprint small. When Git's `HEAD` holds every
 object it removes, no second copy is written and the result reports
 `recovery_source: git-head`. A writing sync on an adopted wiki retires the

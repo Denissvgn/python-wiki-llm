@@ -34,13 +34,23 @@ from .manifest_storage import OBJECT_NAME as MANIFEST_OBJECT_NAME, OBJECT_LIMIT 
 from llm_wiki_engine.wiki_surface_index import SURFACE_INDEX_FILENAME
 
 
+GIT_SECONDS = 30  # A command that needs longer, or sends nothing for so long, has failed.
+
+
+def _git_call(
+    root: Path, arguments: list[str], environment: dict[str, str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Return a Git command and its environment. It never asks, pages, fetches or takes optional locks."""
+    env = {**(current_host().environ if environment is None else environment), "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
+           "GIT_NO_LAZY_FETCH": "1", "GIT_PAGER": "cat"}
+    return ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
+            "-C", str(root), *arguments], env
+
+
 def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
          maximum: int = 16_777_216, environment: dict[str, str] | None = None) -> tuple[int, bytes]:
     """Drain both pipes with hard byte/time bounds; never invoke a shell."""
-    env = {**(current_host().environ if environment is None else environment), "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
-           "GIT_NO_LAZY_FETCH": "1", "GIT_PAGER": "cat"}
-    command = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
-               "-C", str(root), *arguments]
+    command, env = _git_call(root, arguments, environment)
     buffers = [bytearray(), bytearray()]
     exceeded = Event()
     observed = [0, 0]
@@ -79,16 +89,18 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
             for worker in workers:
                 worker.start()
             try:
-                code = process.wait(timeout=30)
+                code = process.wait(timeout=GIT_SECONDS)
             except subprocess.TimeoutExpired as exc:
                 process.kill()
                 process.wait()
-                raise KnowledgeStorageError("git", "range inspection timed out", code="git-check-incomplete") from exc
+                raise KnowledgeStorageError(
+                    "git", f"'git {arguments[0]}' did not end within {GIT_SECONDS} seconds", code="git-check-incomplete",
+                ) from exc
             finally:
                 for worker in workers:
                     worker.join(timeout=2)
             if exceeded.is_set() or any(worker.is_alive() for worker in workers):
-                raise KnowledgeStorageError("git", f"range inspection did not complete (observed at least "
+                raise KnowledgeStorageError("git", f"'git {arguments[0]}' did not complete (observed at least "
                                             f"{max(observed)} bytes, limit {maximum})", code="git-check-incomplete")
             return code, bytes(buffers[0])
     except OSError as exc:
