@@ -106,6 +106,14 @@ class WorkflowDestination:
         )
 
 
+def recorded_workflow(name: str, source: str, text: str) -> WorkflowDestination | None:
+    """Return the function of this file that the unchanged header of a page names."""
+    module = _module_name(source)
+    header = re.match(rf"# [^\n]*\n\n\*\*Entry point:\*\* `{re.escape(module)}\.([^`\n]+)`\n", text)
+    owner = WorkflowDestination(name, source, header[1]) if header else None
+    return owner if owner is not None and owner.accepts(name, source, text) else None
+
+
 def continues_workflow(text: str, workflow: Mapping) -> bool:
     """Whether a page describes this function, whose name it has but not its file.
 

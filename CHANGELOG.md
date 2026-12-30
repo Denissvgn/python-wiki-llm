@@ -71,9 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name of an earlier one in another folder.
 - If a file defines a class more than once, your text now stays with its
   definition when their order changes. Before, another definition got it.
-- `sync` no longer stops with `Review uncertain workflow owner` when a new
-  function takes over the page name of a workflow that has no page any more, such
-  as `_release` after `release`.
+- `sync` no longer stops with `Review uncertain workflow owner` when a function
+  takes over the page name of a workflow that has no page any more, such as
+  `_release` after `release`. This also applies if you only rename the function.
 - A workflow page keeps its Behavior text when its function moves to another
   file and no other workflow has the same name. Before, `sync` stopped.
 - In Go and Rust, `sync` no longer stops when a method with a comment is in
