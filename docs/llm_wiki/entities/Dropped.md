@@ -1,6 +1,6 @@
 # Dropped
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:88`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:90`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)

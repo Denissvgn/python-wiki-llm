@@ -192,15 +192,15 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| page_before | declaration | 872 | `declaration(owner)` |
-| page_before | any (src/llm_wiki_cli/services…rged_pages.py:page_before) | 873 | `any(...)` |
-| page_before | manifest.sources.get(…).get(…).count | 873 | `manifest.sources.get(source, {}).get('entities', []).count(name)` |
-| page_before | manifest.sources.get(…).get (src/llm_wiki_cli/services…rged_pages.py:page_before) | 873 | `manifest.sources.get(source, {}).get('entities', [...])` |
-| page_before | manifest.sources.get (src/llm_wiki_cli/services…rged_pages.py:page_before) | 873 | `manifest.sources.get(source, {...})` |
-| page_before | before.page_source_mappings.get | 874 | `before.page_source_mappings.get(path)` |
-| page_before | before.page_source_mappings.items | 876 | `before.page_source_mappings.items(data not statically known)` |
-| page_before | continued_definitions(…).get | 878 | `continued_definitions(before, state, source, name).get(owner)` |
-| page_before | continued_definitions | 878 | `continued_definitions(before, state, source, name)` |
+| page_before | declaration | 874 | `declaration(owner)` |
+| page_before | any (src/llm_wiki_cli/services…rged_pages.py:page_before) | 875 | `any(...)` |
+| page_before | manifest.sources.get(…).get(…).count | 875 | `manifest.sources.get(source, {}).get('entities', []).count(name)` |
+| page_before | manifest.sources.get(…).get (src/llm_wiki_cli/services…rged_pages.py:page_before) | 875 | `manifest.sources.get(source, {}).get('entities', [...])` |
+| page_before | manifest.sources.get (src/llm_wiki_cli/services…rged_pages.py:page_before) | 875 | `manifest.sources.get(source, {...})` |
+| page_before | before.page_source_mappings.get | 876 | `before.page_source_mappings.get(path)` |
+| page_before | before.page_source_mappings.items | 878 | `before.page_source_mappings.items(data not statically known)` |
+| page_before | continued_definitions(…).get | 880 | `continued_definitions(before, state, source, name).get(owner)` |
+| page_before | continued_definitions | 880 | `continued_definitions(before, state, source, name)` |
 | continued_definitions | _match | 532 | `_match(definitions(...), definitions(...), [...])` |
 | _match | item.changes | 454 | `item.changes(known)` |
 
@@ -214,13 +214,13 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `page_before` | `any` | 873 |
-| unresolved_call | `page_before` | `manifest.sources.get(source, {}).get('entities', []).count` | 873 |
-| unresolved_call | `page_before` | `manifest.sources.get(source, {}).get` | 873 |
-| unresolved_call | `page_before` | `manifest.sources.get` | 873 |
-| unresolved_call | `page_before` | `before.page_source_mappings.get` | 874 |
-| unresolved_call | `page_before` | `before.page_source_mappings.items` | 876 |
-| unresolved_call | `page_before` | `continued_definitions(before, state, source, name).get` | 878 |
+| external_call | `page_before` | `any` | 875 |
+| unresolved_call | `page_before` | `manifest.sources.get(source, {}).get('entities', []).count` | 875 |
+| unresolved_call | `page_before` | `manifest.sources.get(source, {}).get` | 875 |
+| unresolved_call | `page_before` | `manifest.sources.get` | 875 |
+| unresolved_call | `page_before` | `before.page_source_mappings.get` | 876 |
+| unresolved_call | `page_before` | `before.page_source_mappings.items` | 878 |
+| unresolved_call | `page_before` | `continued_definitions(before, state, source, name).get` | 880 |
 | unresolved_call | `_match` | `item.changes` | 454 |
 | step_limit | `page_before` | `first 12 steps` | 0 |
 | truncated_flow | `page_before` | `depth limit` | 0 |

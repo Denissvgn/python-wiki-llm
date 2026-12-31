@@ -1,6 +1,6 @@
 # _Version
 
-**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:59`
+**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:60`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_surfaces](../modules/merged_surfaces.md)

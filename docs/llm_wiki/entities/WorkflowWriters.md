@@ -1,6 +1,6 @@
 # WorkflowWriters
 
-**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:88`
+**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:89`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_surfaces](../modules/merged_surfaces.md)

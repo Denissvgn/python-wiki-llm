@@ -19,7 +19,7 @@ The source files in the work tree, and which of them a sync reads.
 |--------|-----------|------------|-------------|
 | `__init__` | `(root: Path, selection: SourceSelectionPolicy \| None = None)` | — | — |
 | `definitions` | `(found: Declaration) -> int` | — | Count how often a file seems to define a class. A sync decides about that later. |
-| `has_function` | `(file: str, name: str) -> bool` | — | Whether a file certainly defines a function. Most languages have a word for it. |
+| `has_function` | `(file: str, symbol: str) -> bool` | — | Whether a file certainly defines a function, or the class and the method in ``Class.method``. Most languages have a word for it. |
 | `is_selected` | `(found: Declaration) -> bool` | — | — |
 | `can_continue` | `(earlier: ManifestPageSource, owner: ManifestPageSource) -> bool` | — | Whether one class or file can be what another one was before. |
 
