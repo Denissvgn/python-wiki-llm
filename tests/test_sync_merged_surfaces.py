@@ -110,6 +110,47 @@ def test_text_only_follows_a_function_to_a_new_name_or_file_if_it_is_still_the_s
         assert ("git show" in told and "workflows/run_job.md" in told) is not is_same
 
 
+@pytest.mark.parametrize("words", ["Words on the new job.", ""])
+@pytest.mark.parametrize("current", ["left", "right"])
+def test_text_about_another_function_is_named_if_somebody_edits_the_page_before_the_sync(project, words, current, capsys):
+    project.start({**STEPS, "job.py": JOB})
+    branch(project, "left", {"job.py": job_source("_run_job", 4, 5, 6)})
+    branch(project, "right", {"other.py": class_source("Other")}, {"job.py": "Words on the job."})
+    project.git("checkout", "-q", current)
+    project.merge(other={"left": "right", "right": "left"}[current])
+    project.resolve({"left": "ours", "right": "theirs"}[current])
+    project.commit()
+    page = project.wiki / "workflows/run_job.md"
+    text = page.read_text(encoding="utf-8")
+    page.write_text(re.sub(r"(?s)(## Behavior\n\n).*", rf"\1{words}\n", text) if words else f"{text}\n", encoding="utf-8", newline="\n")
+    project.commit()
+    capsys.readouterr()
+
+    project.run("sync", *PLACES)
+    told = capsys.readouterr().err
+    text = page.read_text(encoding="utf-8")
+    assert "**Entry point:** `job._run_job`" in text and words in text and "Words on the job." not in text
+    assert "git show" in told and "workflows/run_job.md" in told
+
+
+@pytest.mark.parametrize("comment", ["", "# It was def run_job() before.\n"])
+def test_text_goes_with_a_method_whose_class_gets_a_new_name(project, comment):
+    def job(name):
+        return comment + JOB.replace("def run_job(a):", f"class {name}:\n    @staticmethod\n    def run_job(a):").replace("\n    a = ", "\n        a = ").replace(
+            '\n    """', '\n        """').replace("\n    return a", "\n        return a")
+
+    project.start({**STEPS, "job.py": job("Job")})
+    branch(project, "left", {"job.py": job("_Job")})
+    branch(project, "right", {"other.py": class_source("Other")}, {"job.py": "Words on the job."})
+
+    for way in project.ways(*ALL_WAYS):
+        project.merge()
+        project.resolve(way)
+        project.sync()
+
+        check(project, {"job.py": "Words on the job."})
+
+
 @pytest.mark.parametrize("current", ["left", "right"])
 def test_text_stays_with_its_function_if_another_one_has_the_same_calls(project, current, capsys):
     project.start({**STEPS, "job.py": JOB})

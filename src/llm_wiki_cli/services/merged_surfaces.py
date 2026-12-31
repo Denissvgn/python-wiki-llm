@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Set
 from dataclasses import dataclass, replace
 import json
+from pathlib import Path
 import re
 
 from llm_wiki_engine.markdown_sections import exact_section_body
@@ -76,7 +77,7 @@ def is_about_another_function(version: str, page: str, source: Source | None, fi
     then, now = (found[1] if (found := _ENTRY_POINT.search(text)) is not None else "" for text in (version, page))
     if then == now and (None in files or files[0] == files[1]):
         return False
-    is_there = source is not None and files[0] is not None and source.has_function(files[0], then.rpartition(".")[2])
+    is_there = source is not None and files[0] is not None and source.has_function(files[0], then.removeprefix(f"{Path(files[0]).stem}."))
     return is_there or not continues_page(version, page)
 
 

@@ -300,6 +300,9 @@ Some more things to know:
   workflow page on the page that the function has after the merge. At the end, it
   names every text of a branch that is not on the page of its function, together
   with this page.
+- If one branch has given a function another name, a text of the other branch only
+  goes with it if most of the calls are the same and the old function is gone.
+  Otherwise, `sync` takes the text off the page and names it.
 - `sync` stops with `Review unverified workflow page` or
   `Review uncertain workflow` if it cannot tell to which function a page
   belongs. Then change the page that it names first, and run `sync` again:
