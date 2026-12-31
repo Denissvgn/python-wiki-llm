@@ -6,9 +6,9 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 
 | Surface | Count | Start here |
 |---|---:|---|
-| Entities | 989 | [Open section](#entities) |
+| Entities | 990 | [Open section](#entities) |
 | Modules | 373 | [Open section](#modules) |
-| Workflows | 452 | [Open section](#workflows) |
+| Workflows | 454 | [Open section](#workflows) |
 | Guides | 11 | [Open section](#guides) |
 | Entry-point flows | 592 | [Open section](#entry-point-flows) |
 | Infrastructure | 6 | [Open section](#infrastructure) |
@@ -947,6 +947,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [WorkflowProfile](entities/WorkflowProfile.md)
 - [WorkflowRequestError](entities/WorkflowRequestError.md)
 - [WorkflowResult](entities/WorkflowResult.md)
+- [WorkflowWriters](entities/WorkflowWriters.md)
 - [WorkingTreeState](entities/WorkingTreeState.md)
 - [WorkspaceStateError](entities/WorkspaceStateError.md)
 - [WriteBasis](entities/WriteBasis.md)
@@ -1387,6 +1388,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 ## Workflows
 
 - [Capture_full](workflows/Capture_full.md) - entry: `drift_lookups._Capture.full`
+- [ConflictResolver__combined](workflows/ConflictResolver__combined.md) - entry: `wiki_merge.ConflictResolver._combined`
 - [ConflictResolver__known](workflows/ConflictResolver__known.md) - entry: `wiki_merge.ConflictResolver._known`
 - [ContextSession___init__](workflows/ContextSession___init__.md) - entry: `context_session.ContextSession.__init__`
 - [ContextSession__canonical_receipt](workflows/ContextSession__canonical_receipt.md) - entry: `context_session.ContextSession._canonical_receipt`
@@ -1707,6 +1709,7 @@ Guides lead supported tasks. The generated indexes are exhaustive reference inve
 - [query_cmd_flow](workflows/query_cmd_flow.md) - entry: `query_cmd.run`
 - [query_documentation](workflows/query_documentation.md) - entry: `api.query_documentation`
 - [range_sync_options](workflows/range_sync_options.md) - entry: `sync_range._range_sync_options`
+- [read_blobs](workflows/read_blobs.md) - entry: `wiki_git_delivery._read_blobs`
 - [read_compact_protocol_request](workflows/read_compact_protocol_request.md) - entry: `context_service._read_compact_protocol_request`
 - [read_entity_retirement_state](workflows/read_entity_retirement_state.md) - entry: `source_retirement.read_entity_retirement_state`
 - [read_manifest_header](workflows/read_manifest_header.md) - entry: `manifest_storage.read_manifest_header`

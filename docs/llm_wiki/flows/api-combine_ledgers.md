@@ -193,8 +193,8 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| combine_ledgers | GovernanceLedger.from_payload(…).to_payload | 525 | `GovernanceLedger.from_payload(json.loads(data)).to_payload(data not statically known)` |
-| combine_ledgers | GovernanceLedger.from_payload | 525 | `GovernanceLedger.from_payload(json.loads(...))` |
+| combine_ledgers | GovernanceLedger.from_payload(…).to_payload | 544 | `GovernanceLedger.from_payload(json.loads(data)).to_payload(data not statically known)` |
+| combine_ledgers | GovernanceLedger.from_payload | 544 | `GovernanceLedger.from_payload(json.loads(...))` |
 | GovernanceLedger.from_payload | parse_governance_ledger | 299 | `parse_governance_ledger(payload, expected_bundle_id=expected_bundle_id)` |
 | parse_governance_ledger | _object | 433 | `_object(payload, 'governance')` |
 | _object | require_mapping | 3486 | `require_mapping(value, error=GovernanceError(...), require_string_keys=True, key_error=GovernanceError(...))` |
@@ -213,7 +213,7 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| unresolved_call | `combine_ledgers` | `GovernanceLedger.from_payload(json.loads(data)).to_payload` | 525 |
+| unresolved_call | `combine_ledgers` | `GovernanceLedger.from_payload(json.loads(data)).to_payload` | 544 |
 | external_call | `require_mapping` | `isinstance` | 783 |
 | external_call | `_validation_error` | `isinstance` | 95 |
 | unresolved_call | `_validation_error` | `error` | 95 |

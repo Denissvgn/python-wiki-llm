@@ -50,6 +50,15 @@ class Source:
             self._defined[found] = _definitions(self.root, found)
         return self._defined[found]
 
+    def has_function(self, file: str, symbol: str) -> bool:
+        """Whether a file certainly defines a function, or the class and the method in ``Class.method``. Most languages have a word for it."""
+        path, (owner, _, name) = self.root / file, symbol.rpartition(".")
+        if not path.is_file() or owner and not self.definitions((file, owner.rpartition(".")[2])):
+            return False
+        return re.search(
+            rf"(?m)^(?!\s*(?:#|//|/?\*|--)).*?(?:\b(?:def|function\*?|func|fn)\s+(?:\([^()\n]*\)\s*)?{re.escape(name)}\b"
+            rf"|\b(?:const|let|var)\s+{re.escape(name)}\s*=)", path.read_text(encoding="utf-8", errors="replace")) is not None
+
     def is_selected(self, found: Declaration) -> bool:
         try:
             return self.selection is None or path_is_selected(self.selection, found[0])

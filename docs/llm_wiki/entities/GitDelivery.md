@@ -1,6 +1,6 @@
 # GitDelivery
 
-**Location:** `src/llm_wiki_cli/services/wiki_git_delivery.py:34`
+**Location:** `src/llm_wiki_cli/services/wiki_git_delivery.py:47`
 **Kind:** Class
 **Bases:** —
 **Module:** [wiki_git_delivery](../modules/wiki_git_delivery.md)

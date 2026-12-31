@@ -8,11 +8,15 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import tracemalloc
+import zlib
 
 import pytest
 
 from llm_wiki_cli.cli import main
 from llm_wiki_cli.services import wiki_git_delivery as delivery
+from llm_wiki_engine.host import Host, using_host
 from llm_wiki_engine.knowledge_governance import GOVERNANCE_FILENAME
 from llm_wiki_engine.knowledge_loader import (
     KnowledgeStateLoadError,
@@ -64,6 +68,17 @@ def project(tmp_path, monkeypatch, storage_format="packed-v4-deflate"):
         target.write_bytes(content)
     monkeypatch.chdir(root)
     return root, wiki
+
+
+def _after_the_objects(monkeypatch, change):
+    """Let something change right after the staged objects have been compared."""
+    original = delivery._read_blobs
+
+    def read(*args, **kwargs):
+        original(*args, **kwargs)
+        change()
+
+    monkeypatch.setattr(delivery, "_read_blobs", read)
 
 
 def hashes(root):
@@ -167,6 +182,30 @@ def test_markdown_git_newline_normalization_preserves_delivery(tmp_path, monkeyp
     assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["ok"]
 
 
+@pytest.mark.parametrize("path, delivered", [("wiki/entities/User.md", True), ("wiki/.llm-wiki-knowledge.json", False)])
+def test_only_a_page_can_have_other_line_endings_in_git(tmp_path, monkeypatch, path, delivered):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    content = (root / path).read_bytes()
+    assert b"\n" in content and b"\r" not in content
+    identity = git(root, "hash-object", "-w", "--stdin", data=content.replace(b"\n", b"\r\n"))
+    git(root, "update-index", "--cacheinfo", "100644", identity.decode().strip(), path)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["ok"] is delivered
+    assert result["staged"]["mismatched_samples"] == ([] if delivered else [path])
+
+
+def test_file_that_a_filter_changed_on_its_way_into_git_is_found(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch)
+    asset = "wiki/" + min(one_module_two_entities_fixture().assets)
+    (root / ".gitattributes").write_text(f"{asset} filter=probe\n")
+    git(root, "config", "filter.probe.clean", "echo changed")
+    git(root, "add", "--", "wiki")
+    assert git(root, "cat-file", "blob", ":" + asset) == b"changed\n"
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert not result["ok"] and result["staged"]["mismatched_samples"] == [asset]
+
+
 def test_effective_global_excludes_are_honored_and_git_redirection_is_discarded(
     tmp_path, monkeypatch
 ):
@@ -186,15 +225,7 @@ def test_effective_global_excludes_are_honored_and_git_redirection_is_discarded(
 def test_changed_index_during_delivery_is_indeterminate(tmp_path, monkeypatch):
     root, wiki = project(tmp_path, monkeypatch)
     git(root, "add", "--", "wiki")
-    original = delivery._command
-
-    def changed(repo, args, **kwargs):
-        result = original(repo, args, **kwargs)
-        if args == ["cat-file", "--batch"]:
-            git(root, "update-index", "--force-remove", "--", "wiki/index.md")
-        return result
-
-    monkeypatch.setattr(delivery, "_command", changed)
+    _after_the_objects(monkeypatch, lambda: git(root, "update-index", "--force-remove", "--", "wiki/index.md"))
     result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
     assert not result["ok"] and result["delivery_state"] == "indeterminate"
     assert result["reason"] == "git-delivery-mutation"
@@ -274,7 +305,7 @@ def test_promisor_repository_fails_closed_before_requesting_objects(
     def forbidden(*args, **kwargs):
         pytest.fail("partial repository must never request missing Git objects")
 
-    monkeypatch.setattr(delivery, "_blobs", forbidden)
+    monkeypatch.setattr(delivery, "_read_blobs", forbidden)
     before = hashes(root)
     result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
     assert result["delivery_state"] == "indeterminate" and not result["ok"]
@@ -295,7 +326,7 @@ def test_included_promisor_configuration_cannot_trigger_a_lazy_fetch(
             "included partial-clone configuration must be checked before object access"
         )
 
-    monkeypatch.setattr(delivery, "_blobs", forbidden)
+    monkeypatch.setattr(delivery, "_read_blobs", forbidden)
     result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
     assert result["delivery_state"] == "indeterminate"
     assert result["staged"]["status"] == "indeterminate" and not result["ok"]
@@ -320,8 +351,11 @@ def test_changed_ignore_policy_during_inspection_is_indeterminate(
 
 def test_missing_git_and_inspection_limits_fail_closed(tmp_path, monkeypatch):
     root, wiki = project(tmp_path, monkeypatch)
+    count = delivery.inspect_wiki_git_delivery(wiki)["required_files"]
     monkeypatch.setattr(delivery, "MAX_DELIVERY_FILES", 1)
-    assert delivery.inspect_wiki_git_delivery(wiki)["reason"] == "git-delivery-limit"
+    result = delivery.inspect_wiki_git_delivery(wiki)
+    assert result["reason"] == result["error"]["code"] == "git-delivery-limit"
+    assert result["error"]["message"] == f"git: required files {count}, limit 1"
     (root / ".git").rename(tmp_path / "saved-git")
     result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
     assert result["delivery_state"] == "indeterminate" and not result["ok"]
@@ -493,15 +527,7 @@ def test_authority_appearing_during_the_staged_check_is_indeterminate(
 ):
     root, wiki = project(tmp_path, monkeypatch)
     git(root, "add", "--", "wiki")
-    original = delivery._command
-
-    def changed(repo, args, **kwargs):
-        result = original(repo, args, **kwargs)
-        if args == ["cat-file", "--batch"]:
-            (wiki / ADOPTION_FILENAME).write_text("{}\n")
-        return result
-
-    monkeypatch.setattr(delivery, "_command", changed)
+    _after_the_objects(monkeypatch, lambda: (wiki / ADOPTION_FILENAME).write_text("{}\n"))
     result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
     assert not result["ok"] and result["delivery_state"] == "indeterminate"
     assert result["reason"] == "git-delivery-mutation"
@@ -633,15 +659,12 @@ def test_changing_only_intent_during_blob_proof_invalidates_the_result(tmp_path,
     (root / asset).write_bytes(b"")
     git(root, "add", "wiki")
     before = git(root, "ls-files", "--stage", "-z")
-    original = delivery._blobs
 
-    def replace_empty_entry(*args):
-        blobs = original(*args)
+    def replace_empty_entry():
         _intent_asset(root, asset)
         assert git(root, "ls-files", "--stage", "-z") == before
-        return blobs
 
-    monkeypatch.setattr(delivery, "_blobs", replace_empty_entry)
+    _after_the_objects(monkeypatch, replace_empty_entry)
     if handoff:
         with pytest.raises(KnowledgeStorageError, match="index.*changed.*retry"):
             _check(wiki, wiki, delivery.GitDelivery(head, head))
@@ -823,7 +846,7 @@ def test_explicit_delivery_requires_complete_pinned_local_evidence(tmp_path, mon
         _commit(root)
     elif failure == "partial":
         git(root, "config", "remote.origin.promisor", "true")
-        monkeypatch.setattr(delivery, "_blobs", lambda *_: pytest.fail("partial Git object request"))
+        monkeypatch.setattr(delivery, "_read_blobs", lambda *_, **__: pytest.fail("partial Git object request"))
     elif failure == "shallow":
         (root / ".git/shallow").write_text(head + "\n")
     elif failure == "invalid":
@@ -908,18 +931,200 @@ def test_explicit_delivery_rechecks_policy_index_and_proposal(tmp_path, monkeypa
     assert _check(live, staged, proof) == ()
     monkeypatch.delenv("GIT_DIR")
     monkeypatch.delenv("GIT_WORK_TREE")
-    original = delivery._blobs
 
-    def race(*args):
-        blobs = original(*args)
+    def race():
         if changed == "policy":
             (root / ".gitignore").write_text("*.zip\n")
         elif changed == "index":
             git(root, "update-index", "--force-remove", "wiki/index.md")
         else:
             (staged / next(iter(one_module_two_entities_fixture().assets))).write_bytes(b"bad")
-        return blobs
 
-    monkeypatch.setattr(delivery, "_blobs", race)
+    _after_the_objects(monkeypatch, race)
     with pytest.raises(KnowledgeStorageError, match="Git.*retry"):
         _check(live, staged, proof)
+
+
+def _object_format(tmp_path, monkeypatch, name):
+    """Return a repository with a complete staged wiki and the given object IDs."""
+    monkeypatch.setenv("GIT_DEFAULT_HASH", name)
+    root, wiki = project(tmp_path, monkeypatch)
+    monkeypatch.delenv("GIT_DEFAULT_HASH", raising=False)
+    git(root, "add", "--", "wiki")
+    assert len(git(root, "rev-parse", ":wiki/index.md").strip()) == {"sha1": 40, "sha256": 64}[name]
+    return root, wiki
+
+
+@pytest.mark.parametrize("damage", ["missing", "cut short", "other content", "cut pack"])
+@pytest.mark.parametrize("object_format", ["sha1", "sha256"])
+def test_damaged_staged_object_is_never_delivered(tmp_path, monkeypatch, object_format, damage):
+    root, wiki = _object_format(tmp_path, monkeypatch, object_format)
+    assert delivery.inspect_wiki_git_delivery(wiki, staged=True)["ok"]
+    page = "wiki/entities/User.md"
+    identity = git(root, "rev-parse", ":" + page).decode().strip()
+    if damage == "cut pack":
+        git(root, "repack", "-adq")
+        target, = (root / ".git/objects/pack").glob("*.pack")
+    else:
+        target = root / ".git/objects" / identity[:2] / identity[2:]
+    raw = target.read_bytes()
+    target.chmod(0o644)
+    if damage == "missing":
+        target.unlink()
+    elif damage == "other content":
+        header, _, content = zlib.decompress(raw).partition(b"\0")
+        target.write_bytes(zlib.compress(header + b"\0" + content.swapcase()))
+    else:
+        target.write_bytes(raw[: len(raw) // 2])
+    if damage in ("cut short", "other content"):
+        # Git calls such an object available, so asking for its ID is not enough.
+        listed = git(root, "cat-file", "--batch-check", data=identity.encode() + b"\n")
+        assert listed.startswith(identity.encode() + b" blob ")
+
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+
+    assert not result["ok"] and result["delivery_state"] == "indeterminate"
+    assert result["staged"] == {"status": "indeterminate"}
+    assert result["error"]["code"] == result["reason"] == "git-delivery-indeterminate"
+    assert "staged object" in result["error"]["message"]
+
+
+def test_each_staged_object_reaches_the_comparison_once(tmp_path):
+    """Git answers while it still gets IDs, so neither side may wait for the other."""
+    git(tmp_path, "init", "-q")
+    contents = [b"object %d\n" % number * (number % 50) for number in range(25_000)]
+    git(tmp_path, "fast-import", "--quiet", data=b"".join(
+        b"blob\ndata %d\n%s\n" % (len(content), content) for content in contents))
+    expected = {
+        hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest().encode(): content for content in contents}
+    kept = {identity: len(expected[identity]) for identity in sorted(expected)[::100]}
+    too_large = sorted(expected)[50]
+    seen = {}
+
+    def visit(identity, digest, content):
+        assert identity not in seen and digest == hashlib.sha256(expected[identity]).digest()
+        assert content == (expected[identity] if identity in kept else None)
+        seen[identity] = digest
+
+    delivery._read_blobs(tmp_path, expected.keys(), visit, {**kept, too_large: len(expected[too_large]) - 1})
+    assert seen.keys() == expected.keys() and len(seen) > 24_000
+
+
+def test_large_wiki_is_delivered_without_holding_the_staged_objects(tmp_path, monkeypatch):
+    """The former limit was 128 MiB for the whole wiki."""
+    root, wiki = project(tmp_path, monkeypatch, "v1")
+    for asset in one_module_two_entities_fixture().assets:
+        with (wiki / asset).open("wb") as stream:
+            stream.truncate(129 * 1024 * 1024)
+    git(root, "-c", "core.compression=1", "add", "--", "wiki")
+    original = delivery._read_blobs
+    peaks = []
+
+    def measured(*args, **kwargs):
+        tracemalloc.start()
+        try:
+            original(*args, **kwargs)
+            peaks.append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+
+    monkeypatch.setattr(delivery, "_read_blobs", measured)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["ok"], result
+    assert peaks and peaks[0] < 8 * 1024 * 1024
+
+
+class _OtherGit(Host):
+    """Answer the request for the staged objects with a program of the test."""
+
+    def __init__(self, program):
+        super().__init__()
+        self.program, self.started = program, []
+
+    def popen(self, args, **options):
+        if args[-2:] != ["cat-file", "--batch"]:
+            return super().popen(args, **options)
+        process = super().popen([sys.executable, "-c", self.program], **options)
+        self.started.append(process)
+        return process
+
+
+@pytest.mark.parametrize("program, message", [
+    ("import sys, time; sys.stdin.readline(); time.sleep(60)", "sent nothing for 1 seconds"),
+    ("import sys, time; sys.stdout.write(sys.stdin.readline().strip() + ' blob 9\\nhalf'); sys.stdout.flush(); time.sleep(60)",
+     "sent nothing for 1 seconds"),
+    ("import sys; sys.stdout.write(sys.stdin.readline().strip() + ' blob 9\\nhalf')", "incomplete"),
+    ("import sys; sys.stdout.write(sys.stdin.readline().strip() + ' commit 9\\n')", "not an available blob"),
+    ("import sys; sys.stdout.write('x' * 100_000)", "not an available blob"),
+    ("pass", "not an available blob"),
+])
+def test_git_that_stops_or_answers_wrongly_leaves_no_process_and_no_thread(tmp_path, monkeypatch, program, message):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    monkeypatch.setattr(delivery, "GIT_SECONDS", 1)
+    threads = set(threading.enumerate())
+    host = _OtherGit(program)
+    with using_host(host):
+        result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert not result["ok"] and message in result["error"]["message"]
+    process, = host.started
+    assert process.poll() is not None
+    assert set(threading.enumerate()) <= threads
+
+
+def test_git_that_sends_more_than_the_staged_objects_is_not_trusted(tmp_path):
+    git(tmp_path, "init", "-q")
+    identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
+    program = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.readline().strip() + b' blob 5\\ntext\\n\\n' + b'more')"
+    with using_host(_OtherGit(program)), pytest.raises(KnowledgeStorageError, match="sent more than"):
+        delivery._read_blobs(tmp_path, {identity}, lambda *_: None, {})
+
+
+def test_slow_git_can_go_on_as_long_as_it_sends_something(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-q")
+    identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
+    program = ("import sys, time\n"
+               "for part in (sys.stdin.buffer.readline().strip() + b' blob 5\\n', b't', b'e', b'x', b't', b'\\n', b'\\n'):\n"
+               "    sys.stdout.buffer.write(part); sys.stdout.flush(); time.sleep(0.4)")
+    monkeypatch.setattr(delivery, "GIT_SECONDS", 2)
+    seen = []
+    with using_host(_OtherGit(program)):
+        delivery._read_blobs(tmp_path, {identity}, lambda *row: seen.append(row), {identity: 5})
+    assert seen == [(identity, hashlib.sha256(b"text\n").digest(), b"text\n")]
+
+
+def test_large_object_at_the_path_of_a_page_is_not_held(tmp_path, monkeypatch):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    page = "wiki/entities/User.md"
+    identity = git(root, "hash-object", "-w", "--stdin", data=bytes(20 * 1024 * 1024))
+    git(root, "update-index", "--cacheinfo", "100644", identity.decode().strip(), page)
+    original = delivery._read_blobs
+    sizes = []
+
+    def measured(root, identities, visit, keep):
+        def seen(identity, digest, content):
+            sizes.append(len(content or b""))
+            visit(identity, digest, content)
+        original(root, identities, seen, keep)
+
+    monkeypatch.setattr(delivery, "_read_blobs", measured)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["staged"]["mismatched_samples"] == [page] and max(sizes) < 100_000
+
+
+@pytest.mark.parametrize("excess", [0, 1])
+def test_staged_check_names_the_limit_and_both_numbers(tmp_path, monkeypatch, excess):
+    root, wiki = project(tmp_path, monkeypatch)
+    git(root, "add", "--", "wiki")
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["ok"] and "error" not in result
+    _, session, _ = _committed_inputs(wiki)
+    size = sum(len(row.content) for row in session.observations.values())
+    size += sum(map(len, one_module_two_entities_fixture().assets.values()))
+    monkeypatch.setattr(delivery, "MAX_DELIVERY_BYTES", size - excess)
+    result = delivery.inspect_wiki_git_delivery(wiki, staged=True)
+    assert result["ok"] is not bool(excess)
+    if excess:
+        assert result["error"]["code"] == "git-delivery-limit"
+        assert str(size - excess) in result["error"]["message"] and "range inspection" not in result["error"]["message"]

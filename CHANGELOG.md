@@ -15,9 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   To replace it, run the command from the
   [guide](docs/automation.md#install-the-read-only-drift-workflow), which
   contains the new commit.
+- `sync` warns when a wiki has used 80 % of a limit at which it stops.
+  `llm-wiki knowledge storage-check --full` shows how much of each limit a wiki
+  uses. See [How large a wiki can get](docs/knowledge-storage.md#how-large-a-wiki-can-get).
 
 ### Fixed
 
+- `llm-wiki knowledge git-check --staged` no longer fails for a wiki above
+  128 MiB or 20,000 files, or in a repository with very many other files. It now
+  has the [limits of the store](docs/knowledge-storage.md#how-large-a-wiki-can-get).
+  If it cannot decide, the result contains the message in `error`.
 - Python files that import a neighbour by bare name are now linked to it, for
   example in a folder of scripts or in a package below a subfolder such as
   `backend/app`. Before, this only worked when the wiki covered just that
@@ -71,6 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name of an earlier one in another folder.
 - If a file defines a class more than once, your text now stays with its
   definition when their order changes. Before, another definition got it.
+- `sync` no longer stops with `Review uncertain workflow owner` when a function
+  takes over the page name of a workflow that has no page any more, such as
+  `_release` after `release`. If the function has only got a new name, so that it
+  makes most of the same calls, your Behavior text stays on the page.
 - A workflow page keeps its Behavior text when its function moves to another
   file and no other workflow has the same name. Before, `sync` stopped.
 - In Go and Rust, `sync` no longer stops when a method with a comment is in
@@ -101,15 +112,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sync` stopped after most of these merges, or text of one branch was gone. See
   [When you merge branches](docs/automation.md#when-you-merge-branches).
 - After such a merge, the text on a workflow page now stays with its function,
-  even if the page has another name in each branch. If `sync` cannot tell to
-  which function a page belongs, it stops and names the page. At the end, it
-  names every text of a branch that is not on the page of its function.
+  even if the page has another name in each branch, or if one branch has given its
+  name to another function. If `sync` cannot tell to which function a page belongs,
+  it stops and names the page. At the end, it names every text of a branch that is
+  not on the page of its function.
 - After a merge, a text no longer ends up on the page of a similar class. Git
   could put it there without a conflict.
 - `llm-wiki team resolve-conflicts --write` now combines the texts of both
   branches on a page and leaves only those to you that both have changed. Before,
   it could replace both with generated text, and the next `sync` stopped. It also
   keeps the entries of both logs whole, instead of each line only once.
+
+### Security
+
+- The TypeScript extractor helper now installs minimatch 11.0.31, which fixes
+  GHSA-p9q2-3w37-w9wr. Because the helper's locked dependencies changed, an
+  existing managed helper cache is prepared again on first use.
 
 ### Compatibility
 

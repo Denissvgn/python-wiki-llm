@@ -1,6 +1,6 @@
 # _RequiredSnapshot
 
-**Location:** `src/llm_wiki_cli/services/wiki_git_delivery.py:41`
+**Location:** `src/llm_wiki_cli/services/wiki_git_delivery.py:54`
 **Kind:** Class
 **Bases:** `NamedTuple`
 **Module:** [wiki_git_delivery](../modules/wiki_git_delivery.md)

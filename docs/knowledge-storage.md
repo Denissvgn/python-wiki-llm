@@ -358,6 +358,28 @@ candidates with verified recovery copies outside the wiki. Repeat the full audit
 before capture. Reads never prune files or increase limits, and small physical
 archives do not remove oversized objects from Git history.
 
+### How large a wiki can get
+
+`sync` and `git-check` stop when a wiki reaches a limit. `storage-check --full`
+shows in `capacity` how much of each limit it uses:
+
+| `quantity` | What counts | Limit |
+|---|---|---:|
+| `decoded-bytes` | The knowledge store without its compression | 1 GiB |
+| `expanded-bytes` | The records in it, with a copy of each shared value wherever it is used | 1 GiB |
+| `checked-bytes` | What one `sync` reads, which is each file twice. `git-check` reads a little more | 1 GiB |
+| `files` | The files of the wiki. This limit only applies if Git does not ignore the wiki | 100,000 |
+
+So a wiki has to stay well below 1 GiB. For example, one of 128 MiB for 1,850
+source files uses a third of the first limit. It can grow to about 400 MiB. The
+format `v1` has no store, so the first two lines are missing there.
+
+If 80 % of a limit are used, `storage-check --full` warns, and so does each `sync`
+that changes the wiki. The warning names the limit that comes first. To make room,
+leave out sources that need no pages, with a
+[source selection](wiki-guide.md#source-selection). Objects of earlier versions do
+not count here, so `prune-storage` does not help.
+
 `storage-check --stream` audits every referenced storage object, native record
 shape, logical commitment, reference and routing membership using private spill
 files. It reports `complete-storage-and-routing`. Surface/Markdown/governance

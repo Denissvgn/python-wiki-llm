@@ -197,15 +197,15 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| commit_knowledge_artifacts | isinstance (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 874 | `isinstance(plan, KnowledgeCommitPlan)` |
-| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 875 | `TypeError('plan must be a KnowledgeCommitPlan')` |
-| commit_knowledge_artifacts | isinstance (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 876 | `isinstance(dry_run, bool)` |
-| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 877 | `TypeError('dry_run must be a bool')` |
-| commit_knowledge_artifacts | callable (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 878 | `callable(fault_injector)` |
-| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 879 | `TypeError('fault_injector must be callable')` |
-| commit_knowledge_artifacts | callable (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 880 | `callable(before_manifest)` |
-| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 881 | `TypeError('before_manifest must be callable')` |
-| commit_knowledge_artifacts | storage_writer_lock | 887 | `storage_writer_lock(root)` |
+| commit_knowledge_artifacts | isinstance (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 873 | `isinstance(plan, KnowledgeCommitPlan)` |
+| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 874 | `TypeError('plan must be a KnowledgeCommitPlan')` |
+| commit_knowledge_artifacts | isinstance (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 875 | `isinstance(dry_run, bool)` |
+| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 876 | `TypeError('dry_run must be a bool')` |
+| commit_knowledge_artifacts | callable (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 877 | `callable(fault_injector)` |
+| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 878 | `TypeError('fault_injector must be callable')` |
+| commit_knowledge_artifacts | callable (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 879 | `callable(before_manifest)` |
+| commit_knowledge_artifacts | TypeError (src/llm_wiki_engine/knowl…ommit_knowledge_artifacts) | 880 | `TypeError('before_manifest must be callable')` |
+| commit_knowledge_artifacts | storage_writer_lock | 886 | `storage_writer_lock(root)` |
 | storage_writer_lock | _absolute_path | 59 | `_absolute_path(Path(...))` |
 | _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
 
@@ -217,14 +217,14 @@ flowchart LR
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `commit_knowledge_artifacts` | `isinstance` | 874 |
-| external_call | `commit_knowledge_artifacts` | `TypeError` | 875 |
-| external_call | `commit_knowledge_artifacts` | `isinstance` | 876 |
-| external_call | `commit_knowledge_artifacts` | `TypeError` | 877 |
-| external_call | `commit_knowledge_artifacts` | `callable` | 878 |
-| external_call | `commit_knowledge_artifacts` | `TypeError` | 879 |
-| external_call | `commit_knowledge_artifacts` | `callable` | 880 |
-| external_call | `commit_knowledge_artifacts` | `TypeError` | 881 |
+| external_call | `commit_knowledge_artifacts` | `isinstance` | 873 |
+| external_call | `commit_knowledge_artifacts` | `TypeError` | 874 |
+| external_call | `commit_knowledge_artifacts` | `isinstance` | 875 |
+| external_call | `commit_knowledge_artifacts` | `TypeError` | 876 |
+| external_call | `commit_knowledge_artifacts` | `callable` | 877 |
+| external_call | `commit_knowledge_artifacts` | `TypeError` | 878 |
+| external_call | `commit_knowledge_artifacts` | `callable` | 879 |
+| external_call | `commit_knowledge_artifacts` | `TypeError` | 880 |
 | step_limit | `commit_knowledge_artifacts` | `first 12 steps` | 0 |
 | truncated_flow | `commit_knowledge_artifacts` | `depth limit` | 0 |
 

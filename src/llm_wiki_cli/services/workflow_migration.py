@@ -5,7 +5,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from html import unescape
 from html.parser import HTMLParser
@@ -106,15 +106,35 @@ class WorkflowDestination:
         )
 
 
+def recorded_workflow(name: str, source: str, text: str) -> WorkflowDestination | None:
+    """Return the function of this file that the unchanged header of a page names."""
+    module = _module_name(source)
+    header = re.match(rf"# [^\n]*\n\n\*\*Entry point:\*\* `{re.escape(module)}\.([^`\n]+)`\n", text)
+    owner = WorkflowDestination(name, source, header[1]) if header else None
+    return owner if owner is not None and owner.accepts(name, source, text) else None
+
+
 def continues_workflow(text: str, workflow: Mapping) -> bool:
     """Whether a page describes this function, whose name it has but not its file.
 
     Many functions share a name such as ``main``, and often begin with the same
     calls. One that has only moved still makes most of its calls.
     """
-    steps = re.findall(r"^[0-9]+\. `([^`]+)`$", section_body(text, "Sequence") or "", re.MULTILINE)
-    calls = [str(site["symbol"]) for site in workflow.get("call_sites") or ()] or workflow.get("chain") or ()
-    before, after = ({str(step).rsplit(".", 1)[-1] for step in group} for group in (steps, calls))
+    return _most_calls_stay(
+        _steps(text), [str(site["symbol"]) for site in workflow.get("call_sites") or ()] or workflow.get("chain") or ())
+
+
+def continues_page(earlier: str, page: str) -> bool:
+    """Whether a page describes the function of an earlier one, which can have had another name or file."""
+    return _most_calls_stay(_steps(earlier), _steps(page))
+
+
+def _steps(text: str) -> list[str]:
+    return re.findall(r"^[0-9]+\. `([^`]+)`$", section_body(text, "Sequence") or "", re.MULTILINE)
+
+
+def _most_calls_stay(*versions: Iterable[object]) -> bool:
+    before, after = ({str(step).rsplit(".", 1)[-1] for step in steps} for steps in versions)
     return len(before & after) >= 2 and 3 * len(before & after) >= 2 * len(before | after)
 
 

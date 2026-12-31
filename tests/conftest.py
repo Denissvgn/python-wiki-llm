@@ -1,6 +1,8 @@
 """Shared fixtures for llm_wiki_cli tests."""
 
+from contextlib import suppress
 from dataclasses import dataclass
+from functools import cache
 import os
 from pathlib import Path
 import shutil
@@ -50,6 +52,36 @@ def disable_git_auto_maintenance(environ=os.environ) -> None:
 
 
 disable_git_auto_maintenance()
+
+_FAILED = pytest.StashKey[bool]()
+
+
+@cache
+def _discards_files() -> bool:
+    """Whether passed tests must not keep their files, because these are in memory. Tests that start pytest do not pass that on."""
+    return bool(os.environ.pop("LLM_WIKI_DISCARD_TEST_FILES", None))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
+    report = yield
+    item.stash[_FAILED] = item.stash.get(_FAILED, False) or report.failed
+    return report
+
+
+@pytest.fixture(autouse=True)
+def _discard_files_of_a_passed_test(request: pytest.FixtureRequest):
+    """Empty the temporary folder. The folder itself stays, because other tests can have files next to one with the same name."""
+    folder = request.getfixturevalue("tmp_path") if _discards_files() and "tmp_path" in request.fixturenames else None
+    yield
+    if folder is not None and not request.node.stash.get(_FAILED, False):
+        with suppress(OSError):  # A test can have taken away its folder, or the right to read it.
+            for entry in folder.iterdir():
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry, ignore_errors=True)
+                else:
+                    entry.unlink(missing_ok=True)
+
 
 # True when git is on PATH; used to skip/stub git-dependent steps
 _GIT_AVAILABLE = shutil.which("git") is not None

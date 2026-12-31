@@ -79,6 +79,102 @@ def test_one_branch_adds_a_second_function_with_the_same_name(project, current, 
         check(project, {"job.py": "Words on the job.", "more.py": "Words on more."}, told)
 
 
+@pytest.mark.parametrize("current", ["left", "right"])
+@pytest.mark.parametrize("place, name", [("a/job.py", "_run_job"), ("b/job.py", "run_job"), ("more.py", "run_job")])
+@pytest.mark.parametrize("steps, is_same", [((1, 2, 3), True), ((4, 5, 6), False)])
+def test_text_only_follows_a_function_to_a_new_name_or_file_if_it_is_still_the_same(project, place, name, steps, is_same, current, capsys):
+    """The page keeps its name in all cases, so Git and a sync find the versions of both functions in one file."""
+    project.start({**STEPS, "a/job.py": JOB})
+    branch(project, "left", {"a/job.py": None, place: job_source(name, *steps)})
+    branch(project, "right", {"other.py": class_source("Other")}, {"a/job.py": "Words on the job."})
+    project.git("checkout", "-q", current)
+
+    for way in project.ways(*ALL_WAYS):
+        project.merge(other={"left": "right", "right": "left"}[current])
+        project.resolve(way)
+        capsys.readouterr()
+        page = project.wiki / "workflows/run_job.md"
+        if not is_same and "`s1.step1`" in page.read_text(encoding="utf-8"):
+            # The wiki has the page of the function that is gone, so somebody has to move its text first.
+            with pytest.raises(SystemExit):
+                project.run("sync", *PLACES)
+            assert "human-authored Behavior: workflows/run_job.md" in capsys.readouterr().err
+            assert "Words on the job." in page.read_text(encoding="utf-8")
+            continue
+        project.run("sync", *PLACES)
+        told = capsys.readouterr().err
+        project.sync(again_later=True)
+
+        text = page.read_text(encoding="utf-8")
+        assert f"**Entry point:** `{Path(place).stem}.{name}`" in text and ("Words on the job." in text) is is_same
+        assert ("git show" in told and "workflows/run_job.md" in told) is not is_same
+
+
+@pytest.mark.parametrize("words", ["Words on the new job.", ""])
+@pytest.mark.parametrize("current", ["left", "right"])
+def test_text_about_another_function_is_named_if_somebody_edits_the_page_before_the_sync(project, words, current, capsys):
+    project.start({**STEPS, "job.py": JOB})
+    branch(project, "left", {"job.py": job_source("_run_job", 4, 5, 6)})
+    branch(project, "right", {"other.py": class_source("Other")}, {"job.py": "Words on the job."})
+    project.git("checkout", "-q", current)
+    project.merge(other={"left": "right", "right": "left"}[current])
+    project.resolve({"left": "ours", "right": "theirs"}[current])
+    project.commit()
+    page = project.wiki / "workflows/run_job.md"
+    text = page.read_text(encoding="utf-8")
+    page.write_text(re.sub(r"(?s)(## Behavior\n\n).*", rf"\1{words}\n", text) if words else f"{text}\n", encoding="utf-8", newline="\n")
+    project.commit()
+    capsys.readouterr()
+
+    project.run("sync", *PLACES)
+    told = capsys.readouterr().err
+    text = page.read_text(encoding="utf-8")
+    assert "**Entry point:** `job._run_job`" in text and words in text and "Words on the job." not in text
+    assert "git show" in told and "workflows/run_job.md" in told
+
+
+@pytest.mark.parametrize("comment", ["", "# It was def run_job() before.\n"])
+def test_text_goes_with_a_method_whose_class_gets_a_new_name(project, comment):
+    def job(name):
+        return comment + JOB.replace("def run_job(a):", f"class {name}:\n    @staticmethod\n    def run_job(a):").replace("\n    a = ", "\n        a = ").replace(
+            '\n    """', '\n        """').replace("\n    return a", "\n        return a")
+
+    project.start({**STEPS, "job.py": job("Job")})
+    branch(project, "left", {"job.py": job("_Job")})
+    branch(project, "right", {"other.py": class_source("Other")}, {"job.py": "Words on the job."})
+
+    for way in project.ways(*ALL_WAYS):
+        project.merge()
+        project.resolve(way)
+        project.sync()
+
+        check(project, {"job.py": "Words on the job."})
+
+
+@pytest.mark.parametrize("current", ["left", "right"])
+def test_text_stays_with_its_function_if_another_one_has_the_same_calls(project, current, capsys):
+    project.start({**STEPS, "job.py": JOB})
+    longer, private = job_source("run_job", 1, 2, 3, 4), job_source("_run_job", 1, 2, 3)
+    branch(project, "left", {"job.py": private})
+    branch(project, "right", {"job.py": longer}, {"job.py": "Words on the job."})
+    project.git("checkout", "-q", current)
+
+    for way in project.ways(*ALL_WAYS):
+        project.merge(other={"left": "right", "right": "left"}[current])
+        project.write({"job.py": f"{longer}\n\n{private}"})
+        project.git("add", "-A", "src")
+        project.resolve(way)
+        capsys.readouterr()
+        project.run("sync", *PLACES)
+        told = capsys.readouterr().err
+
+        pages = [page.read_text(encoding="utf-8") for page in (project.wiki / "workflows").glob("*.md")]
+        first, second = sorted(pages, key=lambda text: "`job._run_job`" in text)
+        assert "**Entry point:** `job.run_job`" in first and "**Entry point:** `job._run_job`" in second
+        assert "Words on the job." not in second
+        assert "Words on the job." in first or "git show" in told and "workflows/run_job.md" in told
+
+
 def test_text_from_before_both_branches_stays_with_its_function(project):
     project.start({**STEPS, "job.py": JOB})
     branch(project, "base", {}, {"job.py": "Words from before."})

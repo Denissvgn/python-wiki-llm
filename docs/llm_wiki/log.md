@@ -2456,7 +2456,6 @@ Lint text now exposes bounded advisory data-flow and unfamiliar-category preview
 - Semantic fields preserved: 10
 - Moved entities: none
 
-
 ## 2026-10-15
 
 ### Library-owned current setup
@@ -3160,7 +3159,6 @@ Python import observations include class bodies, methods and nested scopes with 
 - Semantic fields preserved: 6
 - Moved entities: none
 
-
 ## 2026-10-20
 
 ### Scoped evidence recovery across producer upgrades
@@ -3242,7 +3240,6 @@ Selected invalid structural evidence can be repaired after a producer upgrade wh
 - Surface policy updated: no
 - Generated surface pages retired: 1
 
-
 ## 2026-10-24 — Analysis evidence and bounded navigation
 
 Static navigation resolves only supported closed local functions and exposes source-bound follow-ups with bounded paging and depth frontiers. Derived views remain unmodeled for structural freshness; static observations do not establish runtime behavior or semantic review.
@@ -3298,6 +3295,7 @@ Build and development tooling use patched Setuptools 84.1.0 while retaining Pyth
 - Pages deprecated: 0
 - Semantic fields preserved: 5
 - Moved entities: none
+
 ## 2026-10-27: Qualified symbol coverage and native ownership
 
 Source-qualified class queries retain exact file ownership and legacy ambiguity.
@@ -6217,3 +6215,75 @@ Existing permissions, validation bounds and native authority remain separate.
 - Workflow pages created: 0
 - Dependency pages initialized: 0
 - Surface policy updated: no
+
+## 2026-12-31
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.5.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:1d6e7bc63de23f0da86dfede7f6c77e3843c5f0a9901726b91f8ae22c36095b7`
+- Pages created: 2
+- Pages updated: 53
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2356
+- Pages deprecated: 0
+- Semantic fields preserved: 3
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 1
+- Dependency pages initialized: 0
+- Surface policy updated: no
+
+## 2026-12-31
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.5.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:554e9f3e4e2fd4e1c319b6979bdccc27cbfbb0704b06f90fba182f391c558fa9`
+- Pages created: 1
+- Pages updated: 54
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2357
+- Pages deprecated: 0
+- Semantic fields preserved: 2
+- Moved entities: none
+- Flow pages initialized: 0 (none)
+- Workflow pages created: 1
+- Dependency pages initialized: 0
+- Surface policy updated: no
+
+## 2026-12-31
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.5.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:f0a3d295b2857ceabdd385d23a6d2100f4ff45f6b0a7cf4628b7852ceedc8fad`
+- Pages created: 0
+- Pages updated: 25
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2386
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none
+
+## 2026-12-31
+
+### Wiki sync
+- Source: `.`
+- Generator version: `6.5.0`
+- Source selection profile: `.llm-wiki/source-selection.json`
+- Source selection fingerprint: `sha256:fc733e85dd0785a78de7a13b0ec18e8858f5715bbf36ea107bf848264a33ac3d`
+- Source snapshot digest: `sha256:c0da16d07375b15ef4df172c60295fb1de59afc6db424b20c7b3eeb3b6ede8c7`
+- Pages created: 0
+- Pages updated: 1
+- Pages metadata-only: 0
+- Pages skipped (unchanged): 2411
+- Pages deprecated: 0
+- Semantic fields preserved: 0
+- Moved entities: none

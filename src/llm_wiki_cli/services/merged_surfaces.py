@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Set
 from dataclasses import dataclass, replace
 import json
+from pathlib import Path
 import re
 
 from llm_wiki_engine.markdown_sections import exact_section_body
@@ -23,9 +24,9 @@ from llm_wiki_engine.wiki_surface_index import SURFACE_INDEX_FILENAME
 
 from .described_pages import page_text
 from .merge_conflicts import Versions, combine_section, has_open_conflict, has_text
-from .merged_pages import Dropped, Layout, Sides
+from .merged_pages import Dropped, Layout, Sides, Source
 from .wiki_commits import WikiCommits
-from .workflow_migration import has_generated_surface_shape, has_neutral_generated_behavior
+from .workflow_migration import continues_page, has_generated_surface_shape, has_neutral_generated_behavior
 
 _SURFACES = (f"{PageKind.WORKFLOWS.value}/", f"{PageKind.FLOWS.value}/")
 _WORKFLOWS = _SURFACES[0]
@@ -51,7 +52,7 @@ class _Page:
         return cls(
             found[1] if found is not None and not has_open_conflict(text) else None,
             None if has_neutral_generated_behavior(kind, text) else exact_section_body(text, "Behavior") or "",
-            text.partition("\n")[2].partition("\n## Behavior")[0].strip(),
+            _generated(text),
         )
 
 
@@ -62,6 +63,57 @@ class _Version:
     commit: str
     path: str
     source: str  # The file of its function.
+
+
+def is_about_another_function(version: str, page: str, source: Source | None, files: tuple[str | None, str | None] = (None, None)) -> bool:
+    """Whether a text on one version of a workflow page does not belong on the ``page``, although both have one name.
+
+    ``run`` and ``_run`` have the same page, one after the other. The new one
+    can be the old one with another name or in another ``file``. Then it makes
+    most of the same calls, and the old one is gone.
+    """
+    if not all(has_generated_surface_shape(PageKind.WORKFLOWS, text) for text in (version, page)):
+        return False
+    then, now = (found[1] if (found := _ENTRY_POINT.search(text)) is not None else "" for text in (version, page))
+    if then == now and (None in files or files[0] == files[1]):
+        return False
+    is_there = source is not None and files[0] is not None and source.has_function(files[0], then.removeprefix(f"{Path(files[0]).stem}."))
+    return is_there or not continues_page(version, page)
+
+
+def _generated(page: str) -> str:
+    """Return what a sync has written on a flow or workflow page, apart from its title."""
+    return page.partition("\n")[2].partition("\n## Behavior")[0].strip()
+
+
+class WorkflowWriters:
+    """Find the branches that write about the function that a workflow page describes now."""
+
+    def __init__(self, sides: Sides, source: Source | None):
+        self.sides, self.source = sides, source
+        self._rows: list[dict[str, str]] | None = None
+
+    def _files(self, path: str) -> list[str | None]:
+        if self._rows is None:
+            self._rows = [_sources(self.sides.commits.read(side.commit, SURFACE_INDEX_FILENAME)) for side in self.sides.all]
+        return [row.get(path) for row in self._rows]
+
+    def _versions(self, path: str) -> dict[int, str]:
+        return {side.number: page_text(data) for side in self.sides.all if (data := self.sides.commits.read_page(side.commit, path)) is not None}
+
+    def others(self, path: str, page: str | None, former: str | None = None) -> set[int]:
+        """Return the numbers of the sides whose version of a workflow page is about another function.
+
+        Look at the versions under a ``former`` name if Git has put one of them here.
+        """
+        if page is None or not path.startswith(_WORKFLOWS):
+            return set()
+        texts, own = self._versions(former or path), _generated(page)
+        if all(_generated(text) == own for text in texts.values()):
+            return set()
+        file = next((self._files(path)[number] for number, text in self._versions(path).items() if _generated(text) == own), None)
+        return {number for number, text in texts.items() if is_about_another_function(
+            text, page, self.source, (self._files(former or path)[number], file))}
 
 
 class MergedSurfaces:

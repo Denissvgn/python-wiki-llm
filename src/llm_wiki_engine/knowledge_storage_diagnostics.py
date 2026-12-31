@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import base64
 import binascii
+from collections.abc import Collection, Mapping
 from functools import partial
 import heapq
 from pathlib import Path
@@ -15,12 +16,13 @@ from typing import Any
 
 from llm_wiki_engine.host import current_host
 from .knowledge_artifacts import validated_artifact_bytes
-from .knowledge_loader import load_knowledge_state
+from .knowledge_governance import GOVERNANCE_FILENAME
+from .knowledge_loader import KnowledgeLoadResult, load_knowledge_state
 from .knowledge_index import _model_to_payload
 from llm_wiki_engine.contracts import TYPED_GRAPH_EXTENSION_KEY, SECTION_OWNERSHIP_EXTENSION_KEY
 from .knowledge_storage import (
     GIT_FAILURE_BYTES, GIT_WARNING_BYTES, MAX_EXPANDED_BYTES, MAX_OBJECT_BYTES,
-    MAX_ROOT_BYTES, ROOT_FILENAME, STORE_SCHEMA, KnowledgeStorageError,
+    MAX_READ_OBJECTS, MAX_ROOT_BYTES, ROOT_FILENAME, STORE_SCHEMA, KnowledgeStorageError,
     canonical_bytes, parse_store_root,
 )
 from .knowledge_storage_io import StorageReadSession, _absolute_path, read_guarded
@@ -29,18 +31,49 @@ from .knowledge_packs import (
     parse_packed_root,
 )
 from .knowledge_storage_lifecycle import stored_object_paths
+from .maintenance_protocol import ADOPTION_FILENAME
 from .sync_manifest import MANIFEST_FILENAME
 from .manifest_storage import OBJECT_NAME as MANIFEST_OBJECT_NAME, OBJECT_LIMIT as MANIFEST_OBJECT_LIMIT
 from llm_wiki_engine.wiki_surface_index import SURFACE_INDEX_FILENAME
 
 
+GIT_SECONDS = 30  # A command that needs longer, or sends nothing for so long, has failed.
+CAPACITY_WARNING_PERCENT = 80
+
+
+def storage_capacity(statistics: Mapping[str, Any], sizes: Collection[int], *, count_files: bool = True) -> list[dict[str, Any]]:
+    """Compare a validated wiki with the limits at which ``sync`` and the delivery check stop.
+
+    ``sizes`` are those of the files that the wiki needs. Both commands read each of them twice.
+    """
+    rows = [(name.replace("_", "-"), statistics[name], MAX_EXPANDED_BYTES)
+            for name in ("decoded_bytes", "expanded_bytes") if name in statistics]
+    rows.append(("checked-bytes", 2 * sum(sizes), MAX_EXPANDED_BYTES))
+    if count_files:
+        rows.append(("files", len(sizes), MAX_READ_OBJECTS))
+    return [{"quantity": quantity, "used": used, "limit": limit, "percent": used * 100 // limit} for quantity, used, limit in rows]
+
+
+def nearly_reached(capacity: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the row of the limit that comes first, once ``CAPACITY_WARNING_PERCENT`` of it are used."""
+    first = max(capacity, key=lambda row: row["used"] / row["limit"])
+    return [first] if first["percent"] >= CAPACITY_WARNING_PERCENT else []
+
+
+def _git_call(
+    root: Path, arguments: list[str], environment: dict[str, str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Return a Git command and its environment. It never asks, pages, fetches or takes optional locks."""
+    env = {**(current_host().environ if environment is None else environment), "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
+           "GIT_NO_LAZY_FETCH": "1", "GIT_PAGER": "cat"}
+    return ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
+            "-C", str(root), *arguments], env
+
+
 def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
          maximum: int = 16_777_216, environment: dict[str, str] | None = None) -> tuple[int, bytes]:
     """Drain both pipes with hard byte/time bounds; never invoke a shell."""
-    env = {**(current_host().environ if environment is None else environment), "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0",
-           "GIT_NO_LAZY_FETCH": "1", "GIT_PAGER": "cat"}
-    command = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
-               "-C", str(root), *arguments]
+    command, env = _git_call(root, arguments, environment)
     buffers = [bytearray(), bytearray()]
     exceeded = Event()
     observed = [0, 0]
@@ -79,16 +112,18 @@ def _git(root: Path, arguments: list[str], *, input_bytes: bytes | None = None,
             for worker in workers:
                 worker.start()
             try:
-                code = process.wait(timeout=30)
+                code = process.wait(timeout=GIT_SECONDS)
             except subprocess.TimeoutExpired as exc:
                 process.kill()
                 process.wait()
-                raise KnowledgeStorageError("git", "range inspection timed out", code="git-check-incomplete") from exc
+                raise KnowledgeStorageError(
+                    "git", f"'git {arguments[0]}' did not end within {GIT_SECONDS} seconds", code="git-check-incomplete",
+                ) from exc
             finally:
                 for worker in workers:
                     worker.join(timeout=2)
             if exceeded.is_set() or any(worker.is_alive() for worker in workers):
-                raise KnowledgeStorageError("git", f"range inspection did not complete (observed at least "
+                raise KnowledgeStorageError("git", f"'git {arguments[0]}' did not complete (observed at least "
                                             f"{max(observed)} bytes, limit {maximum})", code="git-check-incomplete")
             return code, bytes(buffers[0])
     except OSError as exc:
@@ -228,6 +263,15 @@ def storage_report(
         report["next_action"] = _retention_recovery(root)
         report["ok"] = False
         return report
+
+
+def _required_sizes(root: Path, state: KnowledgeLoadResult) -> list[int]:
+    """Return the size of each file that a validated wiki needs."""
+    assert state.knowledge is not None and state.surface is not None and state.validated_artifacts is not None
+    names = {ROOT_FILENAME, SURFACE_INDEX_FILENAME, MANIFEST_FILENAME, *state.validated_artifacts.storage_objects,
+             *(concept.document.canonical_path for concept in state.knowledge.concepts), *state.surface["assets"]["referenced"]}
+    names.update(name for name in (ADOPTION_FILENAME, GOVERNANCE_FILENAME) if (root / name).is_file())
+    return [(root / name).stat().st_size for name in names if (root / name).is_file()]
 
 
 def _referenced_storage_report(root, report, *, git_base, git_head):
@@ -394,8 +438,10 @@ def _storage_report(root: Path, report: dict[str, Any], *, full: bool,
                     heapq.heapreplace(largest_records, item)
             report["logical_record_bytes_by_kind"] = sizes
             report["largest_records"] = [{"bytes": n, "kind": k, "id": i} for n, k, i in sorted(largest_records, reverse=True)]
-            if artifacts.storage_statistics:
-                report.update(artifacts.storage_statistics)
+            statistics = dict(artifacts.storage_statistics)
+            report["capacity"] = storage_capacity(statistics, _required_sizes(root, state))
+            report["warnings"] += [{"reason": "storage-capacity", **row} for row in nearly_reached(report["capacity"])]
+            report.update((name, value) for name, value in statistics.items() if name not in {"decoded_bytes", "expanded_bytes"})
         except ValueError as exc:
             report["integrity"] = "invalid"
             report["failures"].append({"reason": "full-audit-failed", "message": str(exc)})

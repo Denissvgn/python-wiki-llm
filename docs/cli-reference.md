@@ -3214,6 +3214,12 @@ normalization is accepted. Missing, unmerged or mismatched files fail, and an
 unavailable or changing snapshot/index is indeterminate. Unreferenced caches
 and orphan objects are outside this snapshot check.
 
+If the check cannot decide, `delivery_state` is `indeterminate`. For example, a
+staged object is damaged, or the wiki is larger than a
+[limit of the store](knowledge-storage.md#how-large-a-wiki-can-get). `error` then
+contains the message. `sync` stops at the same limits, but it does not look at
+staged files.
+
 With `--base REF`, the command checks a branch against team ownership instead
 of inspecting the snapshot:
 

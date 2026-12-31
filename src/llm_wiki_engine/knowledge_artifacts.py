@@ -391,9 +391,8 @@ def validate_knowledge_artifacts(
             )
             knowledge_payload = store_reader.materialize()
             storage_objects = freeze({**storage_objects, **physical_objects(store_reader)})
-            statistics = store_reader.statistics()
-            if max_storage_expanded_bytes != MAX_EXPANDED_BYTES:
-                statistics["expanded_bytes"] = store_reader.expanded_bytes
+            statistics = {**store_reader.statistics(), "decoded_bytes": store_reader.bytes_read,
+                          "expanded_bytes": store_reader.expanded_bytes}
             storage_statistics = freeze(statistics)
             store_reader.release_capture()
             if storage_session is not None:

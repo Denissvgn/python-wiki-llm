@@ -99,4 +99,4 @@ flowchart LR
 | `_capture_impact` | call | [drift_lookups](../modules/drift_lookups.md) | 2 |
 | `_full_records` | call | [drift_lookups](../modules/drift_lookups.md) | 1 |
 
-> References: showing 12 of 140 logical references; 128 omitted by the 12-row generated summary limit.
+> References: showing 12 of 141 logical references; 129 omitted by the 12-row generated summary limit.

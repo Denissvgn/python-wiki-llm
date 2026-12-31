@@ -1,6 +1,6 @@
 # _Placement
 
-**Location:** `src/llm_wiki_cli/services/merged_pages.py:518`
+**Location:** `src/llm_wiki_cli/services/merged_pages.py:527`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_pages](../modules/merged_pages.md)
