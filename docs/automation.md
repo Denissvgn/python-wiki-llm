@@ -170,8 +170,9 @@ only guess where an open one ends.
 
 If a flow or workflow page with your Behavior text has to go, because its entry
 point has a new name or is gone, `sync` stops and names the page. Move the text
-first, then run `sync --force`. A workflow page stays if its function has only
-moved to another file and no other workflow has the same name.
+first, then run `sync --force`. A workflow page and its text stay if the function
+still makes most of the same calls and its page keeps the name. This is the case
+if you move it to another file, or rename `release` to `_release`.
 
 If somebody removes the generated sections of a flow or workflow page, or puts
 a page of their own in its place, `sync` leaves the page alone from then on.

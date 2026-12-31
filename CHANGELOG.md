@@ -73,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   definition when their order changes. Before, another definition got it.
 - `sync` no longer stops with `Review uncertain workflow owner` when a function
   takes over the page name of a workflow that has no page any more, such as
-  `_release` after `release`. This also applies if you only rename the function.
+  `_release` after `release`. If the function has only got a new name, so that it
+  makes most of the same calls, your Behavior text stays on the page.
 - A workflow page keeps its Behavior text when its function moves to another
   file and no other workflow has the same name. Before, `sync` stopped.
 - In Go and Rust, `sync` no longer stops when a method with a comment is in
@@ -104,9 +105,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sync` stopped after most of these merges, or text of one branch was gone. See
   [When you merge branches](docs/automation.md#when-you-merge-branches).
 - After such a merge, the text on a workflow page now stays with its function,
-  even if the page has another name in each branch. If `sync` cannot tell to
-  which function a page belongs, it stops and names the page. At the end, it
-  names every text of a branch that is not on the page of its function.
+  even if the page has another name in each branch, or if one branch has given its
+  name to another function. If `sync` cannot tell to which function a page belongs,
+  it stops and names the page. At the end, it names every text of a branch that is
+  not on the page of its function.
 - After a merge, a text no longer ends up on the page of a similar class. Git
   could put it there without a conflict.
 - `llm-wiki team resolve-conflicts --write` now combines the texts of both
