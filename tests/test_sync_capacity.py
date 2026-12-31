@@ -9,6 +9,7 @@ import json
 import os
 import stat
 import shutil
+import re
 import subprocess
 from types import SimpleNamespace
 
@@ -120,12 +121,14 @@ def test_sync_warns_before_it_reaches_a_limit(tmp_path, monkeypatch, capsys, lay
 
     assert sync("First.") == []
     rows = {row["quantity"]: row for row in diagnostics.storage_report(wiki, full=True)["capacity"]}
-    monkeypatch.setattr(diagnostics, "MAX_READ_OBJECTS", rows["files"]["used"])
+    # The names of some files are hashes, so their number can change by a few with every content.
+    limit = rows["files"]["used"]
+    monkeypatch.setattr(diagnostics, "MAX_READ_OBJECTS", limit)
     # Without a delivery, there is no limit for the number of files.
     warnings = sync("Second.")
     assert len(warnings) == (not ignored)
-    assert all(line.startswith(f"Warning: The wiki uses 100 % of a limit: files {rows['files']['used']}, limit") for line in warnings)
-    monkeypatch.setattr(diagnostics, "MAX_EXPANDED_BYTES", max(row["used"] for name, row in rows.items() if name != "files"))
+    assert all(re.match(rf"Warning: The wiki uses \d+ % of a limit: files \d+, limit {limit}\. ", line) for line in warnings)
+    monkeypatch.setattr(diagnostics, "MAX_EXPANDED_BYTES", max(row["used"] for name, row in rows.items() if name != "files") // 2)
     warning, = sync("Third.")
     assert "sync stops at the limit" in warning and "files" not in warning.partition(" limit ")[0]
 
