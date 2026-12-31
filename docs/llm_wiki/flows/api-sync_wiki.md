@@ -370,4 +370,3 @@ ordinary owning update. Broad changes still require review and explicit authorit
 force is never implied by a failure or an upgrade. Fresh malformed evidence stays
 blocking. After repair, supported prose review, re-anchor and strict validation
 retain their established ownership and integrity checks.
-

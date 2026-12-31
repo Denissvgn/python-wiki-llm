@@ -70,7 +70,7 @@ flowchart LR
 | [Resolution](../entities/wiki_merge_Resolution.md) | 56 | — | The new text of a file, or the reason why a person has to decide. |
 | [_OwnFiles](../entities/OwnFiles.md) | 144 | — | The pages in the wiki that no side has recorded for a class or module. |
 | [_Merged](../entities/Merged.md) | 212 | — | A file with the changes of the sides so far. |
-| [ConflictResolver](../entities/ConflictResolver.md) | 576 | — | Combine the files in conflict for the current source, as far as nobody has to decide. |
+| [ConflictResolver](../entities/ConflictResolver.md) | 581 | — | Combine the files in conflict for the current source, as far as nobody has to decide. |
 
 ## Functions
 

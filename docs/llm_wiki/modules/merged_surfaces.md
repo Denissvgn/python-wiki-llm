@@ -31,6 +31,7 @@ function also gives the page of the first one another name.
 | `llm_wiki_engine.validation` | `portable_path_key` |
 | `llm_wiki_engine.wiki_surface` | `PageKind` |
 | `llm_wiki_engine.wiki_surface_index` | `SURFACE_INDEX_FILENAME` |
+| `pathlib` | `Path` |
 | `re` | `re` |
 
 ## Local dependency map
@@ -130,10 +131,10 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [_Page](../entities/merged_surfaces_Page.md) | 38 | — | A flow or workflow page, as far as this module has to know it. |
-| [_Version](../entities/merged_surfaces_Version.md) | 59 | — | A flow or workflow page as the index of a branch has it. |
-| [WorkflowWriters](../entities/WorkflowWriters.md) | 88 | — | Find the branches that write about the function that a workflow page describes now. |
-| [MergedSurfaces](../entities/MergedSurfaces.md) | 118 | — | Tell the sync about the pages that only the index of another branch names, and keep the texts of all branches. |
+| [_Page](../entities/merged_surfaces_Page.md) | 39 | — | A flow or workflow page, as far as this module has to know it. |
+| [_Version](../entities/merged_surfaces_Version.md) | 60 | — | A flow or workflow page as the index of a branch has it. |
+| [WorkflowWriters](../entities/WorkflowWriters.md) | 89 | — | Find the branches that write about the function that a workflow page describes now. |
+| [MergedSurfaces](../entities/MergedSurfaces.md) | 119 | — | Tell the sync about the pages that only the index of another branch names, and keep the texts of all branches. |
 
 ## Functions
 

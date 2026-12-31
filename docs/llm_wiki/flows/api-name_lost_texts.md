@@ -193,37 +193,37 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| name_lost_texts | _sources | 287 | `_sources(_read(...))` |
-| _sources | json.loads | 330 | `json.loads(...)` |
-| _sources | isinstance | 333 | `isinstance(payload, Mapping)` |
-| _sources | payload.get | 333 | `payload.get('pages')` |
-| _sources | isinstance | 335 | `isinstance(rows, list)` |
-| _sources | isinstance | 336 | `isinstance(row, Mapping)` |
-| _sources | row.get | 336 | `row.get('kind')` |
-| _sources | isinstance | 337 | `isinstance(row.get(...), str)` |
-| _sources | row.get | 337 | `row.get('canonical_path')` |
-| _sources | isinstance | 337 | `isinstance(row.get(...), str)` |
-| _sources | row.get | 337 | `row.get('source_path')` |
+| name_lost_texts | _sources | 288 | `_sources(_read(...))` |
+| _sources | json.loads | 331 | `json.loads(...)` |
+| _sources | isinstance | 334 | `isinstance(payload, Mapping)` |
+| _sources | payload.get | 334 | `payload.get('pages')` |
+| _sources | isinstance | 336 | `isinstance(rows, list)` |
+| _sources | isinstance | 337 | `isinstance(row, Mapping)` |
+| _sources | row.get | 337 | `row.get('kind')` |
+| _sources | isinstance | 338 | `isinstance(row.get(...), str)` |
+| _sources | row.get | 338 | `row.get('canonical_path')` |
+| _sources | isinstance | 338 | `isinstance(row.get(...), str)` |
+| _sources | row.get | 338 | `row.get('source_path')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| filesystem_read | `path.read_bytes` | `name_lost_texts` | 296 |
-| mutation | `layout.dropped.append` | `name_lost_texts` | 298 |
+| filesystem_read | `path.read_bytes` | `name_lost_texts` | 297 |
+| mutation | `layout.dropped.append` | `name_lost_texts` | 299 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_sources` | `json.loads` | 330 |
-| external_call | `_sources` | `isinstance` | 333 |
-| unresolved_call | `_sources` | `payload.get` | 333 |
-| external_call | `_sources` | `isinstance` | 335 |
+| external_call | `_sources` | `json.loads` | 331 |
+| external_call | `_sources` | `isinstance` | 334 |
+| unresolved_call | `_sources` | `payload.get` | 334 |
 | external_call | `_sources` | `isinstance` | 336 |
-| unresolved_call | `_sources` | `row.get` | 336 |
 | external_call | `_sources` | `isinstance` | 337 |
 | unresolved_call | `_sources` | `row.get` | 337 |
+| external_call | `_sources` | `isinstance` | 338 |
+| unresolved_call | `_sources` | `row.get` | 338 |
 | step_limit | `name_lost_texts` | `first 12 steps` | 0 |
 | truncated_flow | `name_lost_texts` | `depth limit` | 0 |
 

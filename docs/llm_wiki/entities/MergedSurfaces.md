@@ -1,6 +1,6 @@
 # MergedSurfaces
 
-**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:118`
+**Location:** `src/llm_wiki_cli/services/merged_surfaces.py:119`
 **Kind:** Class
 **Bases:** —
 **Module:** [merged_surfaces](../modules/merged_surfaces.md)

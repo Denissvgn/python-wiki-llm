@@ -184,7 +184,7 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| is_in_conflict | page_text | 730 | `page_text(data)` |
+| is_in_conflict | page_text | 735 | `page_text(data)` |
 | page_text | normalize_markdown | 28 | `normalize_markdown(decode_markdown_bytes(...))` |
 | normalize_markdown | text.replace(…).replace (src/llm_wiki_engine/markd…ions.py:normalize_markdown) | 150 | `text.replace('\r\n', '\n').replace('\r', '\n')` |
 | normalize_markdown | text.replace (src/llm_wiki_engine/markd…ions.py:normalize_markdown) | 150 | `text.replace('\r\n', '\n')` |

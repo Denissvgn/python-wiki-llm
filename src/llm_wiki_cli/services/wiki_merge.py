@@ -398,9 +398,6 @@ def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFil
     Leave out the sides ``without`` a text for it. At the end, the sync names what they have written.
     """
     commits = sides.commits
-    present = [side for side in sides.all if side.number not in without]
-    if not present:
-        return _Merged(None, None)
 
     def read(commit: str) -> str | None:
         return page_text(data) if (data := commits.read_page(commit, path)) is not None else None
@@ -423,12 +420,20 @@ def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFil
             merged.dropped.append(Dropped(path, missing, side.commit, path))
         return True
 
-    first, *others = present
-    merged, losses = _Merged(read(first.commit), first), Losses(first.number)
+    after, rows = [page_text(data) for data in sides.after_merges(path)], list[tuple[int, tuple[str, ...]]]()
+    others = [side for side in sides.all if side.number not in without]
     if edited is not None:
         merged, losses = _Merged(edited, None), Losses(None)
-        others = [side for side in present if not has_reached(side, edited)]
-    after, rows = [page_text(data) for data in sides.after_merges(path)], list[tuple[int, tuple[str, ...]]]()
+        others = [side for side in others if not has_reached(side, edited)]
+        for side in (side for side in sides.all if side.number in without and not has_reached(side, edited)):
+            earlier = [_own_texts(path, text or "") for text in before(side)]
+            own = _own_texts(path, read(side.commit) or "")
+            rows.append((side.number, tuple(name for name, text in own.items() if all(text != texts.get(name) for texts in earlier))))
+    elif others:
+        first, *others = others
+        merged, losses = _Merged(read(first.commit), first), Losses(first.number)
+    else:
+        return _Merged(None, None)
     for side in others:
         text, earlier = read(side.commit), before(side)
         if text in earlier or text == merged.text:
