@@ -420,6 +420,8 @@ jobs:
           [[ ! -L "${scratch}" && -O "${scratch}" && "$(stat -f -c %T "${scratch}")" == tmpfs ]]
           [[ -z "$(ls -A "${scratch}")" ]]
           export TMPDIR="${scratch}"
+          # The files of all tests together would not fit.
+          export LLM_WIKI_DISCARD_TEST_FILES=1
 
           workers=$(nproc)
           if (( workers > 3 )); then workers=3; fi

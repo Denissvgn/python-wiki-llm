@@ -187,8 +187,6 @@ include = ["llm_wiki_cli*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-# CI keeps the temporary folders in memory. All of them together do not fit.
-tmp_path_retention_policy = "failed"
 markers = [
     "slow: tests that exercise large real repositories or helper toolchains",
     "network: tests or utilities that require live network access",
