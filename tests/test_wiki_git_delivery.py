@@ -1075,7 +1075,7 @@ def test_git_that_stops_or_answers_wrongly_leaves_no_process_and_no_thread(tmp_p
 def test_git_that_sends_more_than_the_staged_objects_is_not_trusted(tmp_path):
     git(tmp_path, "init", "-q")
     identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
-    program = "import sys; sys.stdout.write(sys.stdin.readline().strip() + ' blob 5\\ntext\\n\\n' + 'more')"
+    program = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.readline().strip() + b' blob 5\\ntext\\n\\n' + b'more')"
     with using_host(_OtherGit(program)), pytest.raises(KnowledgeStorageError, match="sent more than"):
         delivery._read_blobs(tmp_path, {identity}, lambda *_: None, {})
 
@@ -1084,8 +1084,8 @@ def test_slow_git_can_go_on_as_long_as_it_sends_something(tmp_path, monkeypatch)
     git(tmp_path, "init", "-q")
     identity = git(tmp_path, "hash-object", "-w", "--stdin", data=b"text\n").strip()
     program = ("import sys, time\n"
-               "for part in (sys.stdin.readline().strip() + ' blob 5\\n', *'text\\n\\n'):\n"
-               "    sys.stdout.write(part); sys.stdout.flush(); time.sleep(0.4)")
+               "for part in (sys.stdin.buffer.readline().strip() + b' blob 5\\n', b't', b'e', b'x', b't', b'\\n', b'\\n'):\n"
+               "    sys.stdout.buffer.write(part); sys.stdout.flush(); time.sleep(0.4)")
     monkeypatch.setattr(delivery, "GIT_SECONDS", 2)
     seen = []
     with using_host(_OtherGit(program)):
