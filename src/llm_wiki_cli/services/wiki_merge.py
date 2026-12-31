@@ -6,7 +6,7 @@ pages, the texts of people from both sides are kept. A sync then does the rest.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 import json
@@ -31,7 +31,7 @@ from .merge_conflicts import (
     has_stray_mark, has_text, known_texts, own_texts, versions,
 )
 from .merged_pages import FOLDERS, Dropped, Layout, Side, Sides, Source, lay_out_pages
-from .merged_surfaces import MergedSurfaces
+from .merged_surfaces import MergedSurfaces, WorkflowWriters
 from .unfinished_merges import Branch
 from .wiki_commits import Edit, WikiCommits, is_same_text, state_files
 from .workflow_migration import has_generated_surface_shape, has_neutral_generated_behavior
@@ -225,7 +225,7 @@ def _lay_out_files(sides: Sides, source_root: Path, layout: Layout, misplaced: M
     edited since then. The ``misplaced`` files get their own content back, and so
     do those that they have now.
     """
-    commits, own_files = sides.commits, _OwnFiles(sides, misplaced)
+    commits, own_files, writers = sides.commits, _OwnFiles(sides, misplaced), WorkflowWriters(sides, layout.source)
     for path in sorted({path for side in sides.all for path in side.tree}):
         blobs = [side.tree.get(path) for side in sides.all]
         if path in layout.contents or len({*blobs}) == 1:
@@ -259,9 +259,14 @@ def _lay_out_files(sides: Sides, source_root: Path, layout: Layout, misplaced: M
             continue
         is_edited = now is not None and (commits.is_changed_later(path) or not any(
             commits.has_version(path, blob) for blob in blobs) and commits.is_made_by_git(path, now) is not True)
-        merged = _merged_file(sides, path, page_text(now) if now is not None and is_edited else None, own_files)
+        others = writers.others(path, page_text(now) if now is not None else None)
+        merged = _merged_file(sides, path, page_text(now) if now is not None and is_edited else None, own_files, others)
         layout.dropped += merged.dropped
         if merged.text is None:
+            continue
+        if now is not None and not is_edited and any(
+                has_text(page_text(now), text) for number in others for text in _own_texts(path, page_text(commits.read_page(sides.all[number].commit, path) or b"")).values()):
+            layout.contents[path] = merged.text.encode("utf-8")  # Git has put a text about another function here, without a conflict.
             continue
         if now is not None:
             # Only the texts of people count on a page that a sync writes anew.
@@ -387,8 +392,11 @@ def _with_texts(path: str, version: str, page: str) -> str | None:
     return combined.text if combined is not None else None
 
 
-def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFiles) -> _Merged:
-    """Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet."""
+def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFiles, without: Collection[int] = ()) -> _Merged:
+    """Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet.
+
+    Leave out the sides ``without`` a text for it. At the end, the sync names what they have written.
+    """
     commits = sides.commits
 
     def read(commit: str) -> str | None:
@@ -412,12 +420,20 @@ def _merged_file(sides: Sides, path: str, edited: str | None, own_files: _OwnFil
             merged.dropped.append(Dropped(path, missing, side.commit, path))
         return True
 
-    first, *others = sides.all
-    merged, losses = _Merged(read(first.commit), first), Losses(first.number)
+    after, rows = [page_text(data) for data in sides.after_merges(path)], list[tuple[int, tuple[str, ...]]]()
+    others = [side for side in sides.all if side.number not in without]
     if edited is not None:
         merged, losses = _Merged(edited, None), Losses(None)
-        others = [side for side in sides.all if not has_reached(side, edited)]
-    after, rows = [page_text(data) for data in sides.after_merges(path)], list[tuple[int, tuple[str, ...]]]()
+        others = [side for side in others if not has_reached(side, edited)]
+        for side in (side for side in sides.all if side.number in without and not has_reached(side, edited)):
+            earlier = [_own_texts(path, text or "") for text in before(side)]
+            own = _own_texts(path, read(side.commit) or "")
+            rows.append((side.number, tuple(name for name, text in own.items() if all(text != texts.get(name) for texts in earlier))))
+    elif others:
+        first, *others = others
+        merged, losses = _Merged(read(first.commit), first), Losses(first.number)
+    else:
+        return _Merged(None, None)
     for side in others:
         text, earlier = read(side.commit), before(side)
         if text in earlier or text == merged.text:
@@ -473,6 +489,9 @@ def _take_surfaces(sides: Sides, layout: Layout) -> tuple[set[str], dict[str, st
             if WHOLE_PAGE in _own_texts(former, text):
                 layout.contents[path] = own
                 misplaced[path] = former
+                continue
+            if WorkflowWriters(sides, layout.source).others(path, page, former):
+                layout.contents[path] = own  # Git takes similar pages for each other. At the end, the sync names the text.
                 continue
             combined = combine_section(Versions(text, text), page, "Behavior", _is_neutral(kind)).text
             layout.contents[path] = combined.encode("utf-8")
@@ -563,7 +582,7 @@ class ConflictResolver:
     """Combine the files in conflict for the current source, as far as nobody has to decide."""
 
     def __init__(self, commits: WikiCommits, inventory: dict[str, dict], kept: SyncManifest | None, source: Source | None = None):
-        self.commits, self.inventory = commits, inventory
+        self.commits, self.inventory, self.source = commits, inventory, source
         self.merge = commits.operation or next(iter(commits.merges), None)
         branches = (Branch(self.merge.ours), Branch(self.merge.theirs, self.merge.earlier, self.merge)) if self.merge is not None else ()
         self.both = Sides(commits, branches, [self.merge], source) if self.merge is not None else None
@@ -656,7 +675,13 @@ class ConflictResolver:
             if (path == "index.md" or path in _NOTED_PAGES or path.startswith(f"{PageKind.INFRASTRUCTURE.value}/")) and not any(
                     line.startswith("# ") for text in (files.ours, files.theirs) for line in text.split("\n")):
                 return None  # This is no page at all.
-            combined = combine_file(path, files, fresh if fresh is not None else page, generated=fresh)
+            page = fresh if fresh is not None else page
+            others = WorkflowWriters(self.both, self.source).others(path, page) if self.both is not None else set()
+            if others:
+                # What a branch has written about another function stays in its commit, and the next sync names it.
+                own = files.ours if others == {1} else files.theirs if others == {0} else page
+                files = Versions(own, own, files.base)
+            combined = combine_file(path, files, page, generated=fresh)
             if combined is None:
                 return Resolution(reason="only a person can combine such a page")
         reason = f"both branches have changed the same text: {', '.join(combined.undecided)}" if combined.undecided else None

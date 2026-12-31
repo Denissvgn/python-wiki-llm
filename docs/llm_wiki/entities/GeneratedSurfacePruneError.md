@@ -1,6 +1,6 @@
 # GeneratedSurfacePruneError
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:367`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:368`
 **Kind:** Class
 **Bases:** `ValueError`
 **Module:** [sync_runtime](../modules/sync_runtime.md)

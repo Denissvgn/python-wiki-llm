@@ -20,15 +20,16 @@ Only a committed file owner and a matching generated header can move prose.
 7. `io.read_md`
 8. `validation.portable_path_key`
 9. `workflow_migration.has_generated_surface_shape`
-10. `validation.portable_path_key`
-11. `workflow_migration.continues_workflow`
-12. `workflow_migration.has_generated_surface_shape`
-13. `validation.portable_path_key`
+10. `workflow_migration.recorded_workflow`
+11. `validation.portable_path_key`
+12. `workflow_migration.continues_workflow`
+13. `workflow_migration.has_generated_surface_shape`
 14. `validation.portable_path_key`
-15. `io.read_md`
-16. `workflow_migration.has_generated_surface_shape`
-17. `validation.portable_path_key`
+15. `validation.portable_path_key`
+16. `io.read_md`
+17. `workflow_migration.has_generated_surface_shape`
 18. `validation.portable_path_key`
+19. `validation.portable_path_key`
 
 ## Touches
 

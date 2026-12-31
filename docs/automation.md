@@ -170,8 +170,9 @@ only guess where an open one ends.
 
 If a flow or workflow page with your Behavior text has to go, because its entry
 point has a new name or is gone, `sync` stops and names the page. Move the text
-first, then run `sync --force`. A workflow page stays if its function has only
-moved to another file and no other workflow has the same name.
+first, then run `sync --force`. A workflow page and its text stay if the function
+still makes most of the same calls and its page keeps the name. This is the case
+if you move it to another file, or rename `release` to `_release`.
 
 If somebody removes the generated sections of a flow or workflow page, or puts
 a page of their own in its place, `sync` leaves the page alone from then on.
@@ -299,6 +300,9 @@ Some more things to know:
   workflow page on the page that the function has after the merge. At the end, it
   names every text of a branch that is not on the page of its function, together
   with this page.
+- If one branch has given a function another name, a text of the other branch only
+  goes with it if most of the calls are the same and the old function is gone.
+  Otherwise, `sync` takes the text off the page and names it.
 - `sync` stops with `Review unverified workflow page` or
   `Review uncertain workflow` if it cannot tell to which function a page
   belongs. Then change the page that it names first, and run `sync` again:

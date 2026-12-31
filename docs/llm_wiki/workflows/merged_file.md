@@ -5,12 +5,14 @@
 
 > Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet.
 
+Leave out the sides ``without`` a text for it. At the end, the sync names what they have written.
+
 ## Sequence
 
 <!-- Auto-generated static call-chain projection. Reviewed runtime ordering, branching, and side effects belong in Behavior. -->
-1. `merge_conflicts.Losses`
+1. `described_pages.page_text`
 2. `merge_conflicts.Losses`
-3. `described_pages.page_text`
+3. `merge_conflicts.Losses`
 4. `merge_conflicts.Versions`
 5. `merge_conflicts.combine_whole`
 6. `merged_pages.Dropped`

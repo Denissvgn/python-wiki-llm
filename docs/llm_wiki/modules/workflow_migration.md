@@ -14,7 +14,7 @@ Read-only evidence shared by workflow planning and historical comparison.
 | `.publication_links` | `_line_offsets`, `_parsed_resources`, `_record_span` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
-| `collections.abc` | `Iterator`, `Mapping` |
+| `collections.abc` | `Iterable`, `Iterator`, `Mapping` |
 | `dataclasses` | `dataclass` |
 | `html` | `unescape` |
 | `html.parser` | `HTMLParser` |
@@ -64,8 +64,8 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [WorkflowDestination](../entities/WorkflowDestination.md) | 74 | — | An allocated name is never enough to prove the previous file owner. |
-| [RenderedReference](../entities/RenderedReference.md) | 122 | — | — |
-| [_Anchors](../entities/Anchors.md) | 131 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
+| [RenderedReference](../entities/RenderedReference.md) | 142 | — | — |
+| [_Anchors](../entities/Anchors.md) | 151 | `HTMLParser` | Parse only raw HTML emitted by CommonMark, never the source document. |
 
 ## Functions
 
@@ -73,7 +73,11 @@ flowchart LR
 |----------|-----------|------------|-------------|
 | `has_neutral_generated_behavior` | `(kind: PageKind, markdown: str) -> bool` | — | Whether nobody has written about the behavior on a flow or workflow page. |
 | `has_generated_surface_shape` | `(kind: PageKind, markdown: str) -> bool` | — | — |
+| `recorded_workflow` | `(name: str, source: str, text: str) -> WorkflowDestination \| None` | — | Return the function of this file that the unchanged header of a page names. |
 | `continues_workflow` | `(text: str, workflow: Mapping) -> bool` | — | Whether a page describes this function, whose name it has but not its file. |
+| `continues_page` | `(earlier: str, page: str) -> bool` | — | Whether a page describes the function of an earlier one, which can have had another name or file. |
+| `_steps` | `(text: str) -> list[str]` | — | — |
+| `_most_calls_stay` | `(*versions: Iterable[object]) -> bool` | — | — |
 | `_inline_anchors` | `(children)` | — | — |
 | `_inline_context` | `(children, html)` | — | — |
 | `rendered_workflow_references` | `(text: str, *, locate: bool = True) -> Iterator[RenderedReference]` | — | Preserve each use, including repeated labels and reference definitions. |

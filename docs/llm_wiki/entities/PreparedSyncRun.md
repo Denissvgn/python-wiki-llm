@@ -1,6 +1,6 @@
 # _PreparedSyncRun
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1997`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:1998`
 **Kind:** Class
 **Bases:** `_GuardInputs`
 **Module:** [sync_runtime](../modules/sync_runtime.md)

@@ -64,14 +64,14 @@ flowchart LR
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
 | [Source](../entities/Source.md) | 40 | — | The source files in the work tree, and which of them a sync reads. |
-| [Origin](../entities/merged_pages_Origin.md) | 70 | — | The page that a file of the wiki has, as a commit has recorded it. |
-| [Dropped](../entities/Dropped.md) | 81 | — | Texts that are not in the wiki any more, because somebody has chosen another version. |
-| [Layout](../entities/merged_pages_Layout.md) | 92 | — | What a wiki needs so that it has the versions of all sides. |
-| [Version](../entities/merged_pages_Version.md) | 140 | — | The page of a class or module as one side has it. |
-| [Page](../entities/Page.md) | 183 | — | The page of one class or module on all sides that have it, in the order in which a sync adds them. |
-| [Side](../entities/Side.md) | 244 | — | The pages of one side. |
-| [Sides](../entities/Sides.md) | 296 | — | The pages of all branches that a sync has to combine. |
-| [_Placement](../entities/Placement.md) | 518 | — | — |
+| [Origin](../entities/merged_pages_Origin.md) | 79 | — | The page that a file of the wiki has, as a commit has recorded it. |
+| [Dropped](../entities/Dropped.md) | 90 | — | Texts that are not in the wiki any more, because somebody has chosen another version. |
+| [Layout](../entities/merged_pages_Layout.md) | 101 | — | What a wiki needs so that it has the versions of all sides. |
+| [Version](../entities/merged_pages_Version.md) | 149 | — | The page of a class or module as one side has it. |
+| [Page](../entities/Page.md) | 192 | — | The page of one class or module on all sides that have it, in the order in which a sync adds them. |
+| [Side](../entities/Side.md) | 253 | — | The pages of one side. |
+| [Sides](../entities/Sides.md) | 305 | — | The pages of all branches that a sync has to combine. |
+| [_Placement](../entities/Placement.md) | 527 | — | — |
 
 ## Functions
 
