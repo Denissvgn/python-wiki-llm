@@ -19,9 +19,9 @@ function also gives the page of the first one another name.
 |--------|---------|
 | `.described_pages` | `page_text` |
 | `.merge_conflicts` | `Versions`, `combine_section`, `has_open_conflict`, `has_text` |
-| `.merged_pages` | `Dropped`, `Layout`, `Sides` |
+| `.merged_pages` | `Dropped`, `Layout`, `Sides`, `Source` |
 | `.wiki_commits` | `WikiCommits` |
-| `.workflow_migration` | `has_generated_surface_shape`, `has_neutral_generated_behavior` |
+| `.workflow_migration` | `continues_page`, `has_generated_surface_shape`, `has_neutral_generated_behavior` |
 | `__future__` | `annotations` |
 | `collections` | `defaultdict` |
 | `collections.abc` | `Mapping`, `Set` |
@@ -132,12 +132,15 @@ flowchart LR
 |-------|------|-------|-------------|
 | [_Page](../entities/merged_surfaces_Page.md) | 38 | — | A flow or workflow page, as far as this module has to know it. |
 | [_Version](../entities/merged_surfaces_Version.md) | 59 | — | A flow or workflow page as the index of a branch has it. |
-| [MergedSurfaces](../entities/MergedSurfaces.md) | 67 | — | Tell the sync about the pages that only the index of another branch names, and keep the texts of all branches. |
+| [WorkflowWriters](../entities/WorkflowWriters.md) | 88 | — | Find the branches that write about the function that a workflow page describes now. |
+| [MergedSurfaces](../entities/MergedSurfaces.md) | 118 | — | Tell the sync about the pages that only the index of another branch names, and keep the texts of all branches. |
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `is_about_another_function` | `(version: str, page: str, source: Source \| None, files: tuple[str \| None, str \| None] = (None, None)) -> bool` | — | Whether a text on one version of a workflow page does not belong on the ``page``, although both have one name. |
+| `_generated` | `(page: str) -> str` | — | Return what a sync has written on a flow or workflow page, apart from its title. |
 | `name_lost_texts` | `(commits: WikiCommits, layout: Layout, is_preview: bool = False) -> None` | — | Name what a branch has written about a function that is not on its page after the sync. |
 | `_has_words` | `(page: str, text: str) -> bool` | — | Whether a page has a text. A link in it can lead to a page that has another name now. |
 | `_page_of_function` | `(commits: WikiCommits, dropped: Dropped, pages: Mapping[str, str]) -> str \| None` | — | Return the page that the function of a text has now. |

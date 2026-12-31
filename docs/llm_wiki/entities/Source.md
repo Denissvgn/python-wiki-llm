@@ -19,6 +19,7 @@ The source files in the work tree, and which of them a sync reads.
 |--------|-----------|------------|-------------|
 | `__init__` | `(root: Path, selection: SourceSelectionPolicy \| None = None)` | — | — |
 | `definitions` | `(found: Declaration) -> int` | — | Count how often a file seems to define a class. A sync decides about that later. |
+| `has_function` | `(file: str, name: str) -> bool` | — | Whether a file certainly defines a function. Most languages have a word for it. |
 | `is_selected` | `(found: Declaration) -> bool` | — | — |
 | `can_continue` | `(earlier: ManifestPageSource, owner: ManifestPageSource) -> bool` | — | Whether one class or file can be what another one was before. |
 
@@ -35,9 +36,11 @@ flowchart LR
     n5["Sides.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
     n6["Source.__init__ (src/llm_wiki_cli/services/merged_pages.py)"]
     n7["Source.can_continue (src/llm_wiki_cli/services/merged_pages.py)"]
-    n8["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
-    n9["ConflictResolver.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
-    n10["lay_out (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n8["is_about_another_function (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n9["WorkflowWriters.__init__ (src/llm_wiki_cli/services/merged_surfaces.py)"]
+    n10["resolve_conflicts (src/llm_wiki_cli/services/team.py)"]
+    n11["ConflictResolver.__init__ (src/llm_wiki_cli/services/wiki_merge.py)"]
+    n12["lay_out (src/llm_wiki_cli/services/wiki_merge.py)"]
     n1 --> n0
     n2 --> n0
     n3 --> n0
@@ -48,6 +51,8 @@ flowchart LR
     n8 --> n0
     n9 --> n0
     n10 --> n0
+    n11 --> n0
+    n12 --> n0
     click n0 "../modules/merged_pages.md"
     click n1 "../modules/merged_pages.md"
     click n2 "../modules/merged_pages.md"
@@ -56,16 +61,18 @@ flowchart LR
     click n5 "../modules/merged_pages.md"
     click n6 "../modules/merged_pages.md"
     click n7 "../modules/merged_pages.md"
-    click n8 "../modules/team.md"
-    click n9 "../modules/wiki_merge.md"
-    click n10 "../modules/wiki_merge.md"
+    click n8 "../modules/merged_surfaces.md"
+    click n9 "../modules/merged_surfaces.md"
+    click n10 "../modules/team.md"
+    click n11 "../modules/wiki_merge.md"
+    click n12 "../modules/wiki_merge.md"
 ```
 
 ### Summary
 
 | Module | Methods | Attributes |
 |---|---:|---|
-| [merged_pages](../modules/merged_pages.md) | 4 | — |
+| [merged_pages](../modules/merged_pages.md) | 5 | — |
 
 ### References
 
@@ -78,6 +85,8 @@ flowchart LR
 | `Sides.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Source.__init__` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
 | `Source.can_continue` | type_reference | [merged_pages](../modules/merged_pages.md) | — |
+| `is_about_another_function` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
+| `WorkflowWriters.__init__` | type_reference | [merged_surfaces](../modules/merged_surfaces.md) | — |
 | `resolve_conflicts` | call | [team](../modules/team.md) | 1 |
 | `ConflictResolver.__init__` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |
 | `lay_out` | call | [wiki_merge](../modules/wiki_merge.md) | 1 |

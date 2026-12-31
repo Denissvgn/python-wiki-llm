@@ -23,6 +23,7 @@ from .workflow_migration import (
     continues_workflow,
     has_generated_surface_shape as _has_generated_surface_shape,
     has_neutral_generated_behavior as _has_neutral_generated_behavior,
+    recorded_workflow,
     rendered_workflow_targets as _rendered_workflow_targets,
     rewrite_workflow_links,
 )
@@ -3499,9 +3500,11 @@ def _planned_workflow_moves(
         if owner is None:
             if portable_path_key(name) not in candidates or not _has_generated_surface_shape(PageKind.WORKFLOWS, text):
                 continue
-            if any(live.source == source and live.allocates(name) for live in owners.values()):
+            if recorded_workflow(name, source, text) is None and any(
+                    live.source == source and live.allocates(name) for live in owners.values()):
                 raise GeneratedSurfacePruneError(f"Review uncertain workflow owner: {old}")
-            # The function has left its file. Its page stays with it, or goes.
+            # The function has left its file, has another name, or calls too little for a page.
+            # Its page goes to the function that continues it, or goes.
             unverified.discard(portable_path_key(path.name))
             if name in workflows and not continues_workflow(text, workflows[name]):
                 replaced.add(old)

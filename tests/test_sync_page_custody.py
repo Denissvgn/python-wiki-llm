@@ -849,6 +849,42 @@ def test_workflow_page_follows_a_function_into_another_file(project, stays):
     assert "**Entry point:** `go.process`" in text and "`send.send`" in text and text.endswith("## Behavior\n\nBy hand.\n")
 
 
+def test_private_function_takes_over_the_page_name_of_a_former_workflow(project):
+    """Without the underscore, both functions have the same page name. The first one has become too short for a page."""
+    project.start({**LIBRARY, "release.py": _process("load", "check", "store")})
+    assert "**Entry point:** `release.process`" in project.text("workflows/process.md")
+    project.sync({
+        "release.py": _process("load", "check"),
+        "delivery.py": _process("load", "check", "store").replace("def process", "def _process"),
+    })
+    assert "**Entry point:** `delivery._process`" in project.text("workflows/process.md")
+    assert project.pages("workflows") == {"process"}
+    project.lint()
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+def test_private_function_takes_over_a_workflow_page_in_its_file(project, renamed):
+    project.start({**LIBRARY, "release.py": _process("load", "check", "store")})
+    _write_behavior(project)
+    private = _process("load", "check", "store").replace("def process", "def _process")
+    project.sync({"release.py": private if renamed else _process("load", "check") + "\n\n" + private})
+    text = project.text("workflows/process.md")
+    assert "**Entry point:** `release._process`" in text and text.endswith("## Behavior\n\nBy hand.\n")
+    assert project.pages("workflows") == {"process"}
+    project.lint()
+
+
+def test_workflow_page_that_does_not_name_its_function_stays(project):
+    project.start({**LIBRARY, "release.py": _process("load", "check", "store")})
+    page = project.wiki / "workflows/process.md"
+    page.write_text(page.read_text(encoding="utf-8").replace("`release.process`", "`release.process`, at night", 1), encoding="utf-8")
+    before = project.text("workflows/process.md")
+    project.write({"release.py": _process("load", "check", "store").replace("def process", "def _process")})
+    with pytest.raises(api.WorkspaceStateError, match="Review uncertain workflow owner: workflows/process.md"):
+        api.sync_wiki("src", "wiki")
+    assert project.text("workflows/process.md") == before
+
+
 @pytest.mark.parametrize("calls, same", [
     (("load", "check", "store"), True), (("load", "check", "store", "send"), True), (("load", "check"), True),
     # Many scripts begin with the same calls.

@@ -18,7 +18,7 @@
     "by_kind": {
       "api-contracts": 0,
       "dependencies": 1,
-      "entities": 989,
+      "entities": 990,
       "flows": 592,
       "guides": 11,
       "index": 1,
@@ -26,10 +26,10 @@
       "load-order": 1,
       "log": 1,
       "modules": 373,
-      "workflows": 452
+      "workflows": 453
     },
     "dependency_architecture": 2,
-    "total": 2427
+    "total": 2429
   },
   "dependency_pages": {
     "count": 2,
@@ -7611,7 +7611,7 @@
           "gaps": [
             {
               "kind": "unresolved_call",
-              "line": 525,
+              "line": 539,
               "step": "combine_ledgers",
               "target": "GovernanceLedger.from_payload(json.loads(data)).to_payload"
             },
@@ -19203,6 +19203,7 @@
             "src/llm_wiki_engine/io.py",
             "src/llm_wiki_cli/services/workflow_migration.py",
             "src/llm_wiki_engine/wiki_media.py",
+            "src/llm_wiki_cli/services/merged_surfaces.py",
             "src/llm_wiki_cli/services/merge_conflicts.py",
             "src/llm_wiki_cli/services/wiki_commits.py",
             "src/llm_wiki_engine/knowledge_governance.py",
@@ -19210,10 +19211,9 @@
             "src/llm_wiki_engine/knowledge_model.py",
             "src/llm_wiki_engine/source_retirement.py",
             "src/llm_wiki_cli/services/bootstrap_runtime.py",
-            "src/llm_wiki_cli/services/merged_surfaces.py",
             "src/llm_wiki_engine/wiki_surface.py"
           ],
-          "step_count": 1284,
+          "step_count": 1346,
           "truncated": true
         }
       },
@@ -19234,7 +19234,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 546,
+              "line": 553,
               "step": "_Placement.run",
               "step_index": 2,
               "target": "self.crowded.add"
@@ -19242,7 +19242,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 559,
+              "line": 566,
               "step": "_Placement.run",
               "step_index": 2,
               "target": "self.missing.pop"
@@ -19250,7 +19250,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 570,
+              "line": 577,
               "step": "_Placement.run",
               "step_index": 2,
               "target": "self.result.removed.add"
@@ -19259,13 +19259,13 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 539,
+              "line": 546,
               "step": "_Placement.run",
               "target": "sorted"
             },
             {
               "kind": "unresolved_call",
-              "line": 539,
+              "line": 546,
               "step": "_Placement.run",
               "target": "path.startswith"
             },
@@ -19283,19 +19283,19 @@
             },
             {
               "kind": "unresolved_call",
-              "line": 543,
+              "line": 550,
               "step": "_Placement.run",
               "target": "self.commits.file"
             },
             {
               "kind": "unresolved_call",
-              "line": 705,
+              "line": 712,
               "step": "_Placement._is_left_out",
               "target": "self.source.is_selected"
             },
             {
               "kind": "external_call",
-              "line": 707,
+              "line": 714,
               "step": "_Placement._is_left_out",
               "target": "any"
             },
@@ -22010,7 +22010,7 @@
             {
               "confidence": "unknown",
               "kind": "filesystem_read",
-              "line": 245,
+              "line": 296,
               "step": "name_lost_texts",
               "step_index": 1,
               "target": "path.read_bytes"
@@ -22018,7 +22018,7 @@
             {
               "confidence": "unknown",
               "kind": "mutation",
-              "line": 247,
+              "line": 298,
               "step": "name_lost_texts",
               "step_index": 1,
               "target": "layout.dropped.append"
@@ -22027,49 +22027,49 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 279,
+              "line": 330,
               "step": "_sources",
               "target": "json.loads"
             },
             {
               "kind": "external_call",
-              "line": 282,
+              "line": 333,
               "step": "_sources",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 282,
+              "line": 333,
               "step": "_sources",
               "target": "payload.get"
             },
             {
               "kind": "external_call",
-              "line": 284,
+              "line": 335,
               "step": "_sources",
               "target": "isinstance"
             },
             {
               "kind": "external_call",
-              "line": 285,
+              "line": 336,
               "step": "_sources",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 285,
+              "line": 336,
               "step": "_sources",
               "target": "row.get"
             },
             {
               "kind": "external_call",
-              "line": 286,
+              "line": 337,
               "step": "_sources",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 286,
+              "line": 337,
               "step": "_sources",
               "target": "row.get"
             },
@@ -22102,7 +22102,7 @@
             "src/llm_wiki_cli/services/merge_conflicts.py",
             "src/llm_wiki_engine/wiki_media.py"
           ],
-          "step_count": 166,
+          "step_count": 167,
           "truncated": true
         }
       },
@@ -24021,43 +24021,43 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 866,
+              "line": 873,
               "step": "page_before",
               "target": "any"
             },
             {
               "kind": "unresolved_call",
-              "line": 866,
+              "line": 873,
               "step": "page_before",
               "target": "manifest.sources.get(source, {}).get('entities', []).count"
             },
             {
               "kind": "unresolved_call",
-              "line": 866,
+              "line": 873,
               "step": "page_before",
               "target": "manifest.sources.get(source, {}).get"
             },
             {
               "kind": "unresolved_call",
-              "line": 866,
+              "line": 873,
               "step": "page_before",
               "target": "manifest.sources.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 867,
+              "line": 874,
               "step": "page_before",
               "target": "before.page_source_mappings.get"
             },
             {
               "kind": "unresolved_call",
-              "line": 869,
+              "line": 876,
               "step": "page_before",
               "target": "before.page_source_mappings.items"
             },
             {
               "kind": "unresolved_call",
-              "line": 871,
+              "line": 878,
               "step": "page_before",
               "target": "continued_definitions(before, state, source, name).get"
             },
@@ -36055,7 +36055,7 @@
             "src/llm_wiki_engine/knowledge_verification.py",
             "src/llm_wiki_engine/knowledge_observability.py"
           ],
-          "step_count": 3456,
+          "step_count": 3467,
           "truncated": true
         }
       },
@@ -50201,6 +50201,7 @@
         "entities/WorkflowProfile.md",
         "entities/WorkflowRequestError.md",
         "entities/WorkflowResult.md",
+        "entities/WorkflowWriters.md",
         "entities/WorkingTreeState.md",
         "entities/WorkspaceStateError.md",
         "entities/WriteBasis.md",
@@ -51297,6 +51298,7 @@
         "workflows/completed_inventory_result.md",
         "workflows/compute_sync_diff.md",
         "workflows/confirmed_missing_source_paths.md",
+        "workflows/ConflictResolver__combined.md",
         "workflows/ConflictResolver__known.md",
         "workflows/context_budget_flow.md",
         "workflows/context_service_flow.md",
@@ -62315,6 +62317,7 @@
       "mcp_uri": "llm-wiki://entities/Source",
       "outgoing_internal_links": [
         "modules/merged_pages.md",
+        "modules/merged_surfaces.md",
         "modules/team.md",
         "modules/wiki_merge.md"
       ],
@@ -64645,6 +64648,19 @@
       "role": "semantic",
       "source_path": "src/llm_wiki_cli/services/bootstrap_runtime.py",
       "title": "_WorkflowResult"
+    },
+    {
+      "canonical_path": "entities/WorkflowWriters.md",
+      "id": "WorkflowWriters",
+      "kind": "entities",
+      "mcp_uri": "llm-wiki://entities/WorkflowWriters",
+      "outgoing_internal_links": [
+        "modules/merged_surfaces.md",
+        "modules/wiki_merge.md"
+      ],
+      "role": "semantic",
+      "source_path": "src/llm_wiki_cli/services/merged_surfaces.py",
+      "title": "WorkflowWriters"
     },
     {
       "canonical_path": "entities/WorkingTreeState.md",
@@ -68576,6 +68592,7 @@
         "entities/merged_surfaces_Page.md",
         "entities/merged_surfaces_Version.md",
         "entities/MergedSurfaces.md",
+        "entities/WorkflowWriters.md",
         "modules/described_pages.md",
         "modules/markdown_sections.md",
         "modules/merge_conflicts.md",
@@ -73113,6 +73130,21 @@
       "title": "confirmed_missing_source_paths"
     },
     {
+      "canonical_path": "workflows/ConflictResolver__combined.md",
+      "id": "ConflictResolver__combined",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/ConflictResolver__combined",
+      "outgoing_internal_links": [
+        "modules/described_pages.md",
+        "modules/merge_conflicts.md",
+        "modules/merged_surfaces.md",
+        "modules/wiki_merge.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/wiki_merge.py",
+      "title": "ConflictResolver__combined"
+    },
+    {
       "canonical_path": "workflows/ConflictResolver__known.md",
       "id": "ConflictResolver__known",
       "kind": "workflows",
@@ -74513,6 +74545,7 @@
         "modules/described_pages.md",
         "modules/merge_conflicts.md",
         "modules/merged_pages.md",
+        "modules/merged_surfaces.md",
         "modules/wiki_merge.md"
       ],
       "role": "mixed",
@@ -77890,6 +77923,7 @@
         "modules/described_pages.md",
         "modules/merge_conflicts.md",
         "modules/merged_pages.md",
+        "modules/merged_surfaces.md",
         "modules/wiki_merge.md"
       ],
       "role": "mixed",
@@ -92266,5 +92300,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:4b99c642f0ce7be64dd1e9399c758106958b8f1af6ced20c52b6fe5e70b31191"
+  "source_hash": "sha256:dfc4d1834485913db8baa979d876152976d1f467e3cc7aff30bbab363454ac9c"
 }

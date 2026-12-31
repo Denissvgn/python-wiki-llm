@@ -1,6 +1,6 @@
 # _ReusedSync
 
-**Location:** `src/llm_wiki_cli/services/sync_runtime.py:2020`
+**Location:** `src/llm_wiki_cli/services/sync_runtime.py:2021`
 **Kind:** Class
 **Bases:** —
 **Module:** [sync_runtime](../modules/sync_runtime.md)

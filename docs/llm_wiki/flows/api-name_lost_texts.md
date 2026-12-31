@@ -44,13 +44,13 @@ sequenceDiagram
     participant p19 as _level_two_bounds
     participant p20 as PageKind
     participant p21 as _Page
-    participant p22 as normalize_markdown
-    participant p23 as _divided
-    participant p24 as _changed_lines
-    participant p25 as _fence_marker
-    participant p26 as MarkdownEncodingError
-    participant p27 as _mask_line
-    participant p28 as split_table_row
+    participant p22 as _generated
+    participant p23 as normalize_markdown
+    participant p24 as _divided
+    participant p25 as _changed_lines
+    participant p26 as _fence_marker
+    participant p27 as MarkdownEncodingError
+    participant p28 as _mask_line
     participant p29 as sorted
     participant p30 as commits.read (src/llm_wiki_cli/services…rfaces.py:name_lost_texts)
     p0->>p1: _Page.read
@@ -74,18 +74,18 @@ sequenceDiagram
     p18->>p19: _level_two_bounds
     p1->>p20: PageKind
     p1->>p21: _Page
-    p6->>p22: normalize_markdown
-    p9->>p23: _divided
-    p7->>p24: _changed_lines
-    p14->>p25: _fence_marker
-    p13->>p26: MarkdownEncodingError
-    p14->>p27: _mask_line
-    p15->>p28: split_table_row
+    p1->>p22: _generated
+    p6->>p23: normalize_markdown
+    p9->>p24: _divided
+    p7->>p25: _changed_lines
+    p14->>p26: _fence_marker
+    p13->>p27: MarkdownEncodingError
+    p14->>p28: _mask_line
     p0-->>p29: sorted(...)
     p0-->>p30: commits.read (src/llm_wiki_cli/services…rfaces.py:name_lost_texts)(row.commit, row.page)
 ```
 
-> Call sequence diagram shows 30 of 165 interactions; 135 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 166 interactions; 136 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
 > Captured boundary calls: external 1 of 34 (33 omitted); unresolved 1 of 84 (83 omitted). These counts cover the captured static trace.
 
@@ -96,12 +96,12 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_cli/services/merged_surfaces.py:_sources` | 2 | - | external | 6 |
 | `src/llm_wiki_cli/services/merged_surfaces.py:_sources` | 2 | - | unresolved | 4 |
 | `src/llm_wiki_cli/services/merged_surfaces.py:_read` | 13 | - | unresolved | 2 |
-| `src/llm_wiki_cli/services/merged_surfaces.py:_Page.read` | 16 | - | unresolved | 5 |
+| `src/llm_wiki_cli/services/merged_surfaces.py:_Page.read` | 16 | - | unresolved | 2 |
 | `src/llm_wiki_cli/services/merged_surfaces.py:_Page.read` | 16 | [src/llm_wiki_cli/services/described_pages.py](../modules/described_pages.md) | internal | 1 |
 | `src/llm_wiki_engine/markdown_sections.py:normalize_markdown` | 20 | - | unresolved | 2 |
 | `src/llm_wiki_engine/io.py:decode_markdown_bytes` | 23 | - | unresolved | 4 |
 | `src/llm_wiki_cli/services/described_pages.py:page_text` | 19 | [src/llm_wiki_engine/markdown_sections.py](../modules/markdown_sections.md) | internal | 1 |
-> Omission summary shows 8 of 54 groups; 46 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 56 groups; 48 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -114,9 +114,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 48; effect analysis evaluated: 44, partial: 0, unavailable: 4. Counts include steps omitted from the displayed trace.
+Source steps: 49; effect analysis evaluated: 45, partial: 0, unavailable: 4. Counts include steps omitted from the displayed trace.
 
-Collector observations for 44 source steps with known totals: observed: 182, emitted: 182, omitted: 0. Unavailable totals are excluded.
+Collector observations for 45 source steps with known totals: observed: 184, emitted: 184, omitted: 0. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector totals unavailable; observed counts cover captured records only.
@@ -193,37 +193,37 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| name_lost_texts | _sources | 236 | `_sources(_read(...))` |
-| _sources | json.loads | 279 | `json.loads(...)` |
-| _sources | isinstance | 282 | `isinstance(payload, Mapping)` |
-| _sources | payload.get | 282 | `payload.get('pages')` |
-| _sources | isinstance | 284 | `isinstance(rows, list)` |
-| _sources | isinstance | 285 | `isinstance(row, Mapping)` |
-| _sources | row.get | 285 | `row.get('kind')` |
-| _sources | isinstance | 286 | `isinstance(row.get(...), str)` |
-| _sources | row.get | 286 | `row.get('canonical_path')` |
-| _sources | isinstance | 286 | `isinstance(row.get(...), str)` |
-| _sources | row.get | 286 | `row.get('source_path')` |
+| name_lost_texts | _sources | 287 | `_sources(_read(...))` |
+| _sources | json.loads | 330 | `json.loads(...)` |
+| _sources | isinstance | 333 | `isinstance(payload, Mapping)` |
+| _sources | payload.get | 333 | `payload.get('pages')` |
+| _sources | isinstance | 335 | `isinstance(rows, list)` |
+| _sources | isinstance | 336 | `isinstance(row, Mapping)` |
+| _sources | row.get | 336 | `row.get('kind')` |
+| _sources | isinstance | 337 | `isinstance(row.get(...), str)` |
+| _sources | row.get | 337 | `row.get('canonical_path')` |
+| _sources | isinstance | 337 | `isinstance(row.get(...), str)` |
+| _sources | row.get | 337 | `row.get('source_path')` |
 
 ### Boundary effects
 
 | Kind | Target | Step | Line |
 |---|---|---|---:|
-| filesystem_read | `path.read_bytes` | `name_lost_texts` | 245 |
-| mutation | `layout.dropped.append` | `name_lost_texts` | 247 |
+| filesystem_read | `path.read_bytes` | `name_lost_texts` | 296 |
+| mutation | `layout.dropped.append` | `name_lost_texts` | 298 |
 
 ### Static analysis gaps
 
 | Kind | Step | Target | Line |
 |---|---|---|---:|
-| external_call | `_sources` | `json.loads` | 279 |
-| external_call | `_sources` | `isinstance` | 282 |
-| unresolved_call | `_sources` | `payload.get` | 282 |
-| external_call | `_sources` | `isinstance` | 284 |
-| external_call | `_sources` | `isinstance` | 285 |
-| unresolved_call | `_sources` | `row.get` | 285 |
-| external_call | `_sources` | `isinstance` | 286 |
-| unresolved_call | `_sources` | `row.get` | 286 |
+| external_call | `_sources` | `json.loads` | 330 |
+| external_call | `_sources` | `isinstance` | 333 |
+| unresolved_call | `_sources` | `payload.get` | 333 |
+| external_call | `_sources` | `isinstance` | 335 |
+| external_call | `_sources` | `isinstance` | 336 |
+| unresolved_call | `_sources` | `row.get` | 336 |
+| external_call | `_sources` | `isinstance` | 337 |
+| unresolved_call | `_sources` | `row.get` | 337 |
 | step_limit | `name_lost_texts` | `first 12 steps` | 0 |
 | truncated_flow | `name_lost_texts` | `depth limit` | 0 |
 
