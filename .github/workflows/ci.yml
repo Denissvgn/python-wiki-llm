@@ -289,9 +289,9 @@ jobs:
           && (needs.typescript-ownership.result == 'success'
               || (needs.plan.outputs.typescript-ownership != 'true' && needs.typescript-ownership.result == 'skipped')) }}
     runs-on: ${{ matrix.os }}
-    # The runners differ a lot in speed: the same broad selection has taken
-    # from 50 to 90 minutes on Linux. Windows runs every case in one worker.
-    timeout-minutes: 150
+    # The runners differ a lot in speed: the same broad selection takes from
+    # 90 to 160 minutes on Linux. Windows runs every case in one worker.
+    timeout-minutes: 240
     permissions:
       contents: read
     strategy:
