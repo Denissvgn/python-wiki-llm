@@ -181,7 +181,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1877; effect analysis evaluated: 1282, partial: 81, unavailable: 514. Counts include steps omitted from the displayed trace.
 
-Collector observations for 1363 source steps with known totals: observed: 7807, emitted: 7399, omitted: 408. Unavailable totals are excluded.
+Collector observations for 1363 source steps with known totals: observed: 7805, emitted: 7398, omitted: 407. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.

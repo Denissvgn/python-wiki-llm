@@ -142,7 +142,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 Source steps: 1284; effect analysis evaluated: 775, partial: 54, unavailable: 455. Counts include steps omitted from the displayed trace.
 
-Collector observations for 829 source steps with known totals: observed: 4700, emitted: 4439, omitted: 261. Unavailable totals are excluded.
+Collector observations for 829 source steps with known totals: observed: 4698, emitted: 4438, omitted: 260. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -216,9 +216,9 @@ flowchart LR
 
 | From | To | Line | Call |
 |---|---|---:|---|
-| build_knowledge_commit_plan | Path (src/llm_wiki_engine/knowl…ild_knowledge_commit_plan) | 701 | `Path(wiki_dir)` |
-| build_knowledge_commit_plan | KnowledgeArtifactError | 704 | `KnowledgeArtifactError('manifest_format', 'must be v5, indexed-v6, v7 or indexed-v8')` |
-| build_knowledge_commit_plan | current_manifest_format | 705 | `current_manifest_format(root)` |
+| build_knowledge_commit_plan | Path (src/llm_wiki_engine/knowl…ild_knowledge_commit_plan) | 700 | `Path(wiki_dir)` |
+| build_knowledge_commit_plan | KnowledgeArtifactError | 703 | `KnowledgeArtifactError('manifest_format', 'must be v5, indexed-v6, v7 or indexed-v8')` |
+| build_knowledge_commit_plan | current_manifest_format | 704 | `current_manifest_format(root)` |
 | current_manifest_format | Path (src/llm_wiki_engine/manif…y:current_manifest_format) | 348 | `Path(wiki_dir)` |
 | current_manifest_format | adoption.exists | 350 | `adoption.exists(data not statically known)` |
 | current_manifest_format | adoption.is_symlink | 350 | `adoption.is_symlink(data not statically known)` |

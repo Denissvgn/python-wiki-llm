@@ -40,6 +40,7 @@ flowchart LR
     n0 --> n3
     n1 --> n3
     n2 --> n3
+    n2 --> n4
     n3 --> n4
     click n0 "../modules/generate_prompt_cmd.md"
     click n1 "../modules/wiki_commits.md"

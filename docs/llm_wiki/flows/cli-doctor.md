@@ -156,9 +156,9 @@ sequenceDiagram
     p0-->>p30: report.to_payload (src/llm_wiki_cli/commands/doctor_cmd.py:run)(report_schema=report_schema)
 ```
 
-> Call sequence diagram shows 30 of 3035 interactions; 3005 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
+> Call sequence diagram shows 30 of 3050 interactions; 3020 omitted to keep the visualization within the 30-interaction and generated-diagram limits, with uncertain identities omitted rather than inferred.
 
-> Captured boundary calls: external 1 of 900 (899 omitted); unresolved 1 of 823 (822 omitted). These counts cover the captured static trace.
+> Captured boundary calls: external 1 of 904 (903 omitted); unresolved 1 of 831 (830 omitted). These counts cover the captured static trace.
 
 Omitted captured detail, grouped by actual caller occurrence and target module:
 
@@ -172,7 +172,7 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 | `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | - | external | 19 |
 | `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | - | unresolved | 6 |
 | `src/llm_wiki_engine/io.py:first_unsafe_path_component` | 12 | [src/llm_wiki_engine/host.py](../modules/host.md) | internal | 1 |
-> Omission summary shows 8 of 759 groups; 751 further groups are not expanded here. Counts above include all omitted interactions.
+> Omission summary shows 8 of 763 groups; 755 further groups are not expanded here. Counts above include all omitted interactions.
 > Detailed flow queries retain their own coverage and limits; omitted paths may execute at runtime.
 
 > Trace truncated at the depth limit; deeper calls are omitted.
@@ -185,9 +185,9 @@ Omitted captured detail, grouped by actual caller occurrence and target module:
 
 **Effect analysis partially available.** Flow assembly and source effect analysis are separate; empty observations do not prove an empty handler body.
 
-Source steps: 1313; effect analysis evaluated: 936, partial: 51, unavailable: 326. Counts include steps omitted from the displayed trace.
+Source steps: 1316; effect analysis evaluated: 939, partial: 51, unavailable: 326. Counts include steps omitted from the displayed trace.
 
-Collector observations for 987 source steps with known totals: observed: 5747, emitted: 5355, omitted: 392. Unavailable totals are excluded.
+Collector observations for 990 source steps with known totals: observed: 5772, emitted: 5376, omitted: 396. Unavailable totals are excluded.
 
 - Callable record unavailable for one or more source steps; those steps have no represented callable body.
 - Effect collector omitted observations before flow assembly; displayed effects are partial.
@@ -291,10 +291,10 @@ flowchart LR
 | run | getattr (src/llm_wiki_cli/commands/doctor_cmd.py:run) | 66 | `getattr(args, 'storage', False)` |
 | run | _report_storage | 67 | `_report_storage(args)` |
 | _report_storage | storage_report | 40 | `storage_report(_wiki_root(...), full=True)` |
-| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 179 | `type(full)` |
-| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 180 | `type(require_referenced)` |
-| storage_report | KnowledgeStorageError | 183 | `KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')` |
-| storage_report | _absolute_path | 186 | `_absolute_path(Path(...))` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 214 | `type(full)` |
+| storage_report | type (src/llm_wiki_engine/knowl…nostics.py:storage_report) | 215 | `type(require_referenced)` |
+| storage_report | KnowledgeStorageError | 218 | `KnowledgeStorageError('request', 'use a boolean full flag and both explicit Git range endpoints')` |
+| storage_report | _absolute_path | 221 | `_absolute_path(Path(...))` |
 | _absolute_path | Path (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `Path(os.path.abspath(...))` |
 | _absolute_path | os.path.abspath (src/llm_wiki_engine/knowl…rage_io.py:_absolute_path) | 49 | `os.path.abspath(path)` |
 | _absolute_path | first_unsafe_path_component | 50 | `first_unsafe_path_component(path)` |
@@ -318,8 +318,8 @@ flowchart LR
 |---|---|---|---:|
 | external_call | `run` | `getattr` | 65 |
 | external_call | `run` | `getattr` | 66 |
-| external_call | `storage_report` | `type` | 179 |
-| external_call | `storage_report` | `type` | 180 |
+| external_call | `storage_report` | `type` | 214 |
+| external_call | `storage_report` | `type` | 215 |
 | external_call | `_absolute_path` | `os.path.abspath` | 49 |
 | step_limit | `run` | `first 12 steps` | 0 |
 | truncated_flow | `run` | `depth limit` | 0 |

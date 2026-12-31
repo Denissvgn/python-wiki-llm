@@ -26,10 +26,10 @@
       "load-order": 1,
       "log": 1,
       "modules": 373,
-      "workflows": 453
+      "workflows": 454
     },
     "dependency_architecture": 2,
-    "total": 2429
+    "total": 2430
   },
   "dependency_pages": {
     "count": 2,
@@ -7942,49 +7942,49 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 874,
+              "line": 873,
               "step": "commit_knowledge_artifacts",
               "target": "isinstance"
+            },
+            {
+              "kind": "external_call",
+              "line": 874,
+              "step": "commit_knowledge_artifacts",
+              "target": "TypeError"
             },
             {
               "kind": "external_call",
               "line": 875,
               "step": "commit_knowledge_artifacts",
-              "target": "TypeError"
+              "target": "isinstance"
             },
             {
               "kind": "external_call",
               "line": 876,
               "step": "commit_knowledge_artifacts",
-              "target": "isinstance"
+              "target": "TypeError"
             },
             {
               "kind": "external_call",
               "line": 877,
               "step": "commit_knowledge_artifacts",
-              "target": "TypeError"
+              "target": "callable"
             },
             {
               "kind": "external_call",
               "line": 878,
               "step": "commit_knowledge_artifacts",
-              "target": "callable"
+              "target": "TypeError"
             },
             {
               "kind": "external_call",
               "line": 879,
               "step": "commit_knowledge_artifacts",
-              "target": "TypeError"
-            },
-            {
-              "kind": "external_call",
-              "line": 880,
-              "step": "commit_knowledge_artifacts",
               "target": "callable"
             },
             {
               "kind": "external_call",
-              "line": 881,
+              "line": 880,
               "step": "commit_knowledge_artifacts",
               "target": "TypeError"
             },
@@ -32894,7 +32894,7 @@
             "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/verification_contracts.py"
           ],
-          "step_count": 5094,
+          "step_count": 5138,
           "truncated": true
         }
       },
@@ -39608,25 +39608,25 @@
           "gaps": [
             {
               "kind": "external_call",
-              "line": 1096,
+              "line": 1095,
               "step": "_decode_json_object",
               "target": "isinstance"
             },
             {
               "kind": "unresolved_call",
-              "line": 1099,
+              "line": 1098,
               "step": "_decode_json_object",
               "target": "content.decode"
             },
             {
               "kind": "external_call",
-              "line": 1103,
+              "line": 1102,
               "step": "_decode_json_object",
               "target": "json.loads"
             },
             {
               "kind": "external_call",
-              "line": 1109,
+              "line": 1108,
               "step": "_decode_json_object",
               "target": "isinstance"
             },
@@ -41912,7 +41912,7 @@
             "src/llm_wiki_cli/services/health_summary.py",
             "src/llm_wiki_cli/services/metrics.py"
           ],
-          "step_count": 4360,
+          "step_count": 4375,
           "truncated": true
         }
       },
@@ -42333,13 +42333,13 @@
             },
             {
               "kind": "external_call",
-              "line": 179,
+              "line": 214,
               "step": "storage_report",
               "target": "type"
             },
             {
               "kind": "external_call",
-              "line": 180,
+              "line": 215,
               "step": "storage_report",
               "target": "type"
             },
@@ -42449,7 +42449,7 @@
             "src/llm_wiki_cli/services/extraction_jobs.py",
             "src/llm_wiki_cli/services/health_summary.py"
           ],
-          "step_count": 3036,
+          "step_count": 3051,
           "truncated": true
         }
       },
@@ -43474,7 +43474,7 @@
             "src/llm_wiki_cli/services/dependency_versions.py",
             "src/llm_wiki_engine/verification_contracts.py"
           ],
-          "step_count": 5094,
+          "step_count": 5138,
           "truncated": true
         }
       },
@@ -51500,6 +51500,7 @@
         "workflows/query_cmd_flow.md",
         "workflows/query_documentation.md",
         "workflows/range_sync_options.md",
+        "workflows/read_blobs.md",
         "workflows/read_compact_protocol_request.md",
         "workflows/read_entity_retirement_state.md",
         "workflows/read_manifest_header.md",
@@ -76426,6 +76427,21 @@
       "title": "range_sync_options"
     },
     {
+      "canonical_path": "workflows/read_blobs.md",
+      "id": "read_blobs",
+      "kind": "workflows",
+      "mcp_uri": "llm-wiki://workflows/read_blobs",
+      "outgoing_internal_links": [
+        "modules/host.md",
+        "modules/knowledge_storage_diagnostics.md",
+        "modules/wiki_git_delivery.md",
+        "modules/wiki_git_policy.md"
+      ],
+      "role": "mixed",
+      "source_path": "src/llm_wiki_cli/services/wiki_git_delivery.py",
+      "title": "read_blobs"
+    },
+    {
       "canonical_path": "workflows/read_compact_protocol_request.md",
       "id": "read_compact_protocol_request",
       "kind": "workflows",
@@ -92300,5 +92316,5 @@
     }
   ],
   "schema_version": "llm-wiki-surface-index/v1",
-  "source_hash": "sha256:dfc4d1834485913db8baa979d876152976d1f467e3cc7aff30bbab363454ac9c"
+  "source_hash": "sha256:ef9bc0ac7307712edc53d23b4545b1ea7501d3d9220f23f5b6cc8cb012489629"
 }

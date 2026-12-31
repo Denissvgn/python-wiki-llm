@@ -18,19 +18,22 @@ Logical review continuations bind both snapshot commitments, native root locatio
 | Source | Symbols |
 |--------|---------|
 | `.knowledge_artifacts` | `validated_artifact_bytes` |
+| `.knowledge_governance` | `GOVERNANCE_FILENAME` |
 | `.knowledge_index` | `_model_to_payload` |
-| `.knowledge_loader` | `load_knowledge_state` |
+| `.knowledge_loader` | `KnowledgeLoadResult`, `load_knowledge_state` |
 | `.knowledge_model` | `_concept_to_payload`, `_relationship_to_payload` |
 | `.knowledge_packs` | `PACKED_SCHEMAS`, `packed_format`, `PACK_NAME`, `INDEX_NAME`, `INDEX_PAGE_NAME`, `INDEX_PAGE_BYTES`, `MAX_PACK_BYTES`, `MAX_INDEX_BYTES`, `parse_packed_root` |
-| `.knowledge_storage` | `GIT_FAILURE_BYTES`, `GIT_WARNING_BYTES`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_ROOT_BYTES`, `ROOT_FILENAME`, `STORE_SCHEMA`, `KnowledgeStorageError`, `canonical_bytes`, `parse_store_root`, `digest`, `digest`, `digest`, `digest` |
+| `.knowledge_storage` | `GIT_FAILURE_BYTES`, `GIT_WARNING_BYTES`, `MAX_EXPANDED_BYTES`, `MAX_OBJECT_BYTES`, `MAX_READ_OBJECTS`, `MAX_ROOT_BYTES`, `ROOT_FILENAME`, `STORE_SCHEMA`, `KnowledgeStorageError`, `canonical_bytes`, `parse_store_root`, `digest`, `digest`, `digest`, `digest` |
 | `.knowledge_storage_access` | `capture_knowledge_slice` |
 | `.knowledge_storage_io` | `StorageReadSession`, `_absolute_path`, `read_guarded` |
 | `.knowledge_storage_lifecycle` | `stored_object_paths` |
+| `.maintenance_protocol` | `ADOPTION_FILENAME` |
 | `.manifest_storage` | `OBJECT_NAME`, `OBJECT_LIMIT` |
 | `.sync_manifest` | `MANIFEST_FILENAME` |
 | `__future__` | `annotations` |
 | `base64` | `base64` |
 | `binascii` | `binascii` |
+| `collections.abc` | `Collection`, `Mapping` |
 | `functools` | `partial` |
 | `heapq` | `heapq` |
 | `json` | `json` |
@@ -62,17 +65,21 @@ flowchart LR
 | Direction | Module |
 |---|---|
 | Inbound | `src` (6) |
-| Outbound | `src` (14) |
+| Outbound | `src` (16) |
 
-> All 19 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
+> All 21 module neighbor(s) are summarized by package because the module-level view exceeds the 12-node limit.
 
 ## Functions
 
 | Function | Signature | Decorators | Description |
 |----------|-----------|------------|-------------|
+| `storage_capacity` | `(statistics: Mapping[str, Any], sizes: Collection[int], *, count_files: bool = True) -> list[dict[str, Any]]` | — | Compare a validated wiki with the limits at which ``sync`` and the delivery check stop. |
+| `nearly_reached` | `(capacity: list[dict[str, Any]]) -> list[dict[str, Any]]` | — | Return the row of the limit that comes first, once ``CAPACITY_WARNING_PERCENT`` of it are used. |
+| `_git_call` | `(root: Path, arguments: list[str], environment: dict[str, str] \| None = None) -> tuple[list[str], dict[str, str]]` | — | Return a Git command and its environment. It never asks, pages, fetches or takes optional locks. |
 | `_git` | `(root: Path, arguments: list[str], *, input_bytes: bytes \| None = None, maximum: int = 16777216, environment: dict[str, str] \| None = None) -> tuple[int, bytes]` | — | Drain both pipes with hard byte/time bounds; never invoke a shell. |
 | `inspect_git_range` | `(project: str \| Path, *, base: str, head: str, environment: dict[str, str] \| None = None, staged_blobs: frozenset[bytes] = frozenset()) -> dict[str, Any]` | — | Inspect head minus base, including deleted blobs and any pending staged blobs. |
 | `storage_report` | `(wiki_dir: str \| Path, *, full: bool = False, git_base: str \| None = None, git_head: str \| None = None, require_referenced: bool = False) -> dict[str, Any]` | — | — |
+| `_required_sizes` | `(root: Path, state: KnowledgeLoadResult) -> list[int]` | — | Return the size of each file that a validated wiki needs. |
 | `_referenced_storage_report` | `(root, report, *, git_base, git_head)` | — | Audit a stable generation and namespace without performing cleanup. |
 | `_retention_recovery` | `(root: Path) -> dict[str, Any]` | — | Offer the maintained preview route, never a size-based cleanup decision. |
 | `_storage_report` | `(root: Path, report: dict[str, Any], *, full: bool, git_base: str \| None, git_head: str \| None) -> dict[str, Any]` | — | Inspect within existing bounds; the caller retains storage-limit gaps. |
