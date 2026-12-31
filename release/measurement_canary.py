@@ -742,6 +742,9 @@ def run(args):
         "error",
         "-o",
         "xfail_strict=true",
+        # The reports of the passed tests are read below.
+        "-o",
+        "tmp_path_retention_policy=all",
         "--junitxml=" + str(out / "junit.xml"),
         "--basetemp=" + str(basetemp),
     ]
