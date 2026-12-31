@@ -85,4 +85,4 @@ flowchart LR
 | `MergedSurfaces._bring_texts` | call | [merged_surfaces](../modules/merged_surfaces.md) | 1 |
 | `_Decisions._combined` | call | [unrecorded_pages](../modules/unrecorded_pages.md) | 1 |
 
-> References: showing 12 of 19 logical references; 7 omitted by the 12-row generated summary limit.
+> References: showing 12 of 20 logical references; 8 omitted by the 12-row generated summary limit.

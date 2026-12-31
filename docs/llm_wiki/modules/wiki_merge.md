@@ -17,12 +17,12 @@ pages, the texts of people from both sides are kept. A sync then does the rest.
 | `.described_pages` | `FORMER`, `TABLES`, `Declaration`, `described_declaration`, `generated_page`, `page_declaration`, `page_scope`, `page_text`, `recorded_texts` |
 | `.merge_conflicts` | `WHOLE_PAGE`, `Combined`, `Key`, `Losses`, `Versions`, `combine_described`, `combine_index`, `combine_log`, `combine_section`, `combine_whole`, `has_open_conflict`, `has_own_line`, `has_stray_mark`, `has_text`, `known_texts`, `own_texts`, `versions` |
 | `.merged_pages` | `FOLDERS`, `Dropped`, `Layout`, `Side`, `Sides`, `Source`, `lay_out_pages` |
-| `.merged_surfaces` | `MergedSurfaces` |
+| `.merged_surfaces` | `MergedSurfaces`, `WorkflowWriters` |
 | `.unfinished_merges` | `Branch` |
 | `.wiki_commits` | `Edit`, `WikiCommits`, `is_same_text`, `state_files` |
 | `.workflow_migration` | `has_generated_surface_shape`, `has_neutral_generated_behavior` |
 | `__future__` | `annotations` |
-| `collections.abc` | `Callable`, `Iterable`, `Iterator`, `Mapping` |
+| `collections.abc` | `Callable`, `Collection`, `Iterable`, `Iterator`, `Mapping` |
 | `dataclasses` | `dataclass`, `field` |
 | `functools` | `cached_property` |
 | `json` | `json` |
@@ -70,7 +70,7 @@ flowchart LR
 | [Resolution](../entities/wiki_merge_Resolution.md) | 56 | — | The new text of a file, or the reason why a person has to decide. |
 | [_OwnFiles](../entities/OwnFiles.md) | 144 | — | The pages in the wiki that no side has recorded for a class or module. |
 | [_Merged](../entities/Merged.md) | 212 | — | A file with the changes of the sides so far. |
-| [ConflictResolver](../entities/ConflictResolver.md) | 562 | — | Combine the files in conflict for the current source, as far as nobody has to decide. |
+| [ConflictResolver](../entities/ConflictResolver.md) | 576 | — | Combine the files in conflict for the current source, as far as nobody has to decide. |
 
 ## Functions
 
@@ -92,7 +92,7 @@ flowchart LR
 | `_name_lost_edits` | `(sides: Sides, layout: Layout) -> None` | — | Name what somebody has written after a merge, if a later one has dropped it, or somebody has taken the wiki of a branch then. |
 | `_generated_before` | `(commits: WikiCommits, path: str, edits: Iterable[Edit]) -> Iterator[Mapping[str, Any]]` | — | Yield what an earlier sync has written on a page that none of the branches has any more. |
 | `_with_texts` | `(path: str, version: str, page: str) -> str \| None` | — | Put what people have written in a version of a file on another one. Return nothing for a page that only people write. |
-| `_merged_file` | `(sides: Sides, path: str, edited: str \| None, own_files: _OwnFiles) -> _Merged` | — | Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet. |
+| `_merged_file` | `(sides: Sides, path: str, edited: str \| None, own_files: _OwnFiles, without: Collection[int] = ()) -> _Merged` | — | Combine all versions of a file, or bring those to an ``edited`` one that have not reached it yet. |
 | `_take_surfaces` | `(sides: Sides, layout: Layout) -> tuple[set[str], dict[str, str]]` | — | Give workflow and flow pages their right content if somebody has taken them from another name. |
 | `_lay_out_ledger` | `(sides: Sides, layout: Layout) -> None` | — | Give the wiki the ledger of all sides, if it has the one of a single side. |
 | `combine_ledgers` | `(ours: bytes, theirs: bytes, base: bytes \| None) -> str \| None` | — | Return a ledger with what both branches have added, unless they contradict each other. |

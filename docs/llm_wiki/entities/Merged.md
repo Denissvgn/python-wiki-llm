@@ -45,5 +45,5 @@ flowchart LR
 
 | Reference | Kind | Source | Call sites |
 |---|---|---|---:|
-| `_merged_file` | call | [wiki_merge](../modules/wiki_merge.md) | 2 |
+| `_merged_file` | call | [wiki_merge](../modules/wiki_merge.md) | 3 |
 | `_merged_file` | type_reference | [wiki_merge](../modules/wiki_merge.md) | — |

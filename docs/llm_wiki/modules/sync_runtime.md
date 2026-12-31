@@ -142,7 +142,7 @@ still stop the operation.
 | `.wiki_git_delivery` | `GitDelivery`, `check_proposed_delivery`, `ownership_write_refusal` |
 | `.wiki_lifecycle` | `WikiLifecycleState`, `bootstrap_guidance`, `classify_wiki_lifecycle`, `migration_guidance` |
 | `.wiki_merge` | `listed`, `open_source_conflicts`, `lay_out`, `listed` |
-| `.workflow_migration` | `WorkflowDestination`, `continues_workflow`, `has_generated_surface_shape`, `has_neutral_generated_behavior`, `rendered_workflow_targets`, `rewrite_workflow_links` |
+| `.workflow_migration` | `WorkflowDestination`, `continues_workflow`, `has_generated_surface_shape`, `has_neutral_generated_behavior`, `recorded_workflow`, `rendered_workflow_targets`, `rewrite_workflow_links` |
 | `__future__` | `annotations` |
 | `collections` | `Counter` |
 | `contextlib` | `contextmanager`, `nullcontext`, `suppress` |
@@ -214,25 +214,25 @@ flowchart LR
 
 | Class | Line | Bases | Description |
 |-------|------|-------|-------------|
-| [SyncAborted](../entities/SyncAborted.md) | 304 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
-| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 314 | `SyncAborted` | The request's options were rejected before any sync work started. |
-| [_GuardRefusal](../entities/GuardRefusal.md) | 318 | `SyncAborted` | The write was refused for reasons already present in the plan. |
-| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 323 | — | — |
-| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 367 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
-| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 371 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
-| [SyncResult](../entities/sync_runtime_SyncResult.md) | 724 | — | — |
-| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 765 | — | — |
-| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 787 | — | — |
-| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1858 | — | — |
-| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1896 | — | — |
-| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1903 | — | — |
-| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1909 | — | — |
-| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1915 | — | — |
-| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1931 | — | — |
-| [_GuardInputs](../entities/GuardInputs.md) | 1976 | — | The same observations apply when a normal sync can reuse its prior output. |
-| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1997 | `_GuardInputs` | — |
-| [_ReusedSync](../entities/ReusedSync.md) | 2020 | — | — |
-| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 2027 | — | Prior ownership proof and generated pages that cross the live boundary. |
+| [SyncAborted](../entities/SyncAborted.md) | 305 | `SystemExit` | Sync stopped after writing why to the host's stderr. |
+| [SyncRequestAborted](../entities/SyncRequestAborted.md) | 315 | `SyncAborted` | The request's options were rejected before any sync work started. |
+| [_GuardRefusal](../entities/GuardRefusal.md) | 319 | `SyncAborted` | The write was refused for reasons already present in the plan. |
+| [_OutcomeRecorder](../entities/OutcomeRecorder.md) | 324 | — | — |
+| [GeneratedSurfacePruneError](../entities/GeneratedSurfacePruneError.md) | 368 | `ValueError` | A stale generated page cannot be removed without explicit authority. |
+| [SyncRuntimeRefreshError](../entities/SyncRuntimeRefreshError.md) | 372 | `ValueError` | A runtime-basis transition cannot be applied in the requested mode. |
+| [SyncResult](../entities/sync_runtime_SyncResult.md) | 725 | — | — |
+| [_ApplyDiffContext](../entities/ApplyDiffContext.md) | 766 | — | — |
+| [_GeneratedSectionContext](../entities/GeneratedSectionContext.md) | 788 | — | — |
+| [_SyncRunOptions](../entities/SyncRunOptions.md) | 1859 | — | — |
+| [_SyncPageMaps](../entities/SyncPageMaps.md) | 1897 | — | — |
+| [_ExtractedSyncInventory](../entities/ExtractedSyncInventory.md) | 1904 | — | — |
+| [_SyncEntryPointAnalysis](../entities/SyncEntryPointAnalysis.md) | 1910 | — | — |
+| [_RuntimeGraphObservations](../entities/RuntimeGraphObservations.md) | 1916 | — | — |
+| [_SurfaceInitializationPlan](../entities/SurfaceInitializationPlan.md) | 1932 | — | — |
+| [_GuardInputs](../entities/GuardInputs.md) | 1977 | — | The same observations apply when a normal sync can reuse its prior output. |
+| [_PreparedSyncRun](../entities/PreparedSyncRun.md) | 1998 | `_GuardInputs` | — |
+| [_ReusedSync](../entities/ReusedSync.md) | 2021 | — | — |
+| [_GeneratedSurfaceTransition](../entities/GeneratedSurfaceTransition.md) | 2028 | — | Prior ownership proof and generated pages that cross the live boundary. |
 
 ## Functions
 
